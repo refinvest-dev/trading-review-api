@@ -82,3 +82,8 @@ DISCARDED_STALE로 변경하지 않는다. stale discard는 별도의 실제 검
 덮어쓰는 수단이 아니다. 기존 V5 ACK table이 Run/Session FK 없이 purge 후에도 남도록 한 의도를
 보존한다. 삭제 뒤 endpoint의 부재/거절/만료는 정본 receipt/purge 규칙으로 분류하며 임의 ACK
 성공 처리나 신규 ACK 발명을 하지 않는다. 정확한 만료 복구는 열린 계약 gate다.
+
+## ACK 정책 초안 진행
+
+context ADR-073에서 제한된 발행 판단 창과 custody protocol 대안을 검토 중이다.
+채택 전에는 기존 계약을 적용하며 G04는 열린 상태다. [소스 대조와 후속 검증](../../engineering/REPROCESSING_ACK_REVIEW.md)을 참조한다.
