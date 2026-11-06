@@ -1,0 +1,58 @@
+# Trading Review Go architecture
+
+상태: 구현 전 기준 설계. 승인된 방향과 미확정 구현 선택을 구분한다. 폴더는 목표 소유권이며
+실제 소비자가 없는 패키지는 생성하지 않는다. 제품 계약은 context ADR-072와 Trading Review 정본이다.
+
+## 전체 흐름
+```text
+Web → Core (인증/CSRF/위임) → Go HTTP API → application
+                                │             │
+                                │      PostgreSQL (동일 DB)
+                                │             ↑
+                                └──── durable dispatch ← Go Worker → Python Compute
+                                                           └─────→ Object Storage
+미래: Core 진입 역할을 Gateway로 교체. 모듈 간 호출은 프로세스 내 Go 호출.
+```
+
+## 문서 지도
+| 문서 | 내용 |
+|---|---|
+| [Go 설계](docs/architecture/11-go-design.md) | package·interface·zero value·오류·context·goroutine·stream |
+| [구조와 계층](docs/architecture/01-structure.md) | 폴더·허용 의존·모듈 조립 |
+| [조립과 실행](docs/architecture/09-composition.md) | 생성자·API/Worker handle·자원 수명 |
+| [의존 규칙](docs/architecture/10-dependency-rules.md) | 허용 import·위반 예시·리뷰 기준 |
+| [도메인과 계약](docs/architecture/02-domain-contracts.md) | Aggregate·Port·Facade·Publication |
+| [트랜잭션](docs/architecture/03-transactions.md) | 대안 비교·필수 보장·결정 gate |
+| [인증과 API](docs/architecture/04-api-security.md) | 사용자 위임·소유권·오류·멱등성·trace |
+| [실행 수명](docs/architecture/05-runtime.md) | timeout·deadline·취소·Compute·ACK |
+| [삭제와 재처리](docs/architecture/06-lifecycle.md) | Guard·원자적 공개·정리 |
+| [구현 예제](docs/architecture/07-recipes.md) | 계층을 연결하는 설명용 Go 예제 |
+| [검증](docs/architecture/08-enforcement.md) | 테스트·아키텍처 CI·구현 gate |
+| [이관](engineering/MIGRATION_PLAN.md) | 기존 DB·계약 전파·구현 단계 |
+
+## 재검토 결과
+1. 모듈 조립은 공개 module.go가 내부 adapter를 생성해 공개 runtime handle을 반환한다.
+   bootstrap은 내부 HTTP/Worker 패키지를 직접 연결하지 않는다.
+2. 모듈 간 API는 작은 capability로 노출한다. 거대한 Facade 인터페이스 하나로 합치지 않는다.
+3. Book latestRevision/latestAnalysis 포인터는 TradingRecord가 소유한다. Analysis 발행과
+   pointer 변경은 공개 계약으로 같은 Tx에 참여한다. TradingRecord가 Analysis 저장소를 읽지 않는다.
+4. Workflow 상태는 TradingRecord의 DeletionRequest/ReprocessingRun과 Analysis checkpoint에
+   저장한다. 별도 Workflow 테이블·Aggregate·엔진은 만들지 않는다.
+5. 삭제 Scope Guard는 초기 쓰기/발행부터 적용한다. 마지막 단계에 덧붙이지 않는다.
+6. WithinTx는 후보다. 공유 원자성 요구는 고정하되 Tx 전달 방식은 별도 결정한다.
+7. DB migration은 모듈별 소유권과 서비스 전체 실행 순서를 모두 가진다.
+8. 공개 HTTP와 Worker는 동일 application 규칙을 사용한다. Worker용 우회 저장 경로를 만들지 않는다.
+
+## 단계별 확정 범위
+
+1단계 context 서비스 경계는 ADR-072로 정리했다. 2단계에서 이 저장소의 폴더·계층·공개 표면·
+조립·import 규칙을 상세화했다. 이는 Go 실행 코드와 자동 검사가 구현됐다는 의미가 아니다.
+다음 3단계는 실제 데이터/이관 목록, Tx 대안, Guard SQL/포인터 경합을 검증하고 정한다.
+4단계 실행/lifecycle, 5단계 wire 보안/API, 6단계 예제 정교화, 7단계 검증/이관, 8단계 agent 라우팅을 따른다.
+
+## Go 재검토 결과
+
+계층은 유지하되 Use Case interface를 일괄 생성하지 않는다. 실제 소비자 interface/함수 주입을
+허용하고 provider contract 재사용과 consumer narrowing을 구분한다. Aggregate zero value·참조
+복사·typed nil, Context와 Tx의 동시성 차이, 오류/stream ownership을 명시했다.
+재처리 staging ACK 시점·TTL 복구는 기존 계약 대조가 필요하므로 후속 gate로 추가했다.

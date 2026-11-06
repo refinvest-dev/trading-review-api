@@ -1,0 +1,108 @@
+# 구조와 계층
+
+상태: 2단계 구조 기준. context ADR-072의 업무 경계를 구현하는 Go 패키지 설계다.
+폴더는 목표 소유권이며 실제 소비자가 생길 때 생성한다. Go package/인터페이스 세부 규칙은 [Go 설계](11-go-design.md)를 따른다. go.mod의 module 경로·Go 버전·HTTP router는
+아직 확정하지 않았다. 아래 MODULE은 예제 placeholder이며 실제 import path가 아니다.
+
+## 전체 배치
+
+```text
+cmd/
+  api/main.go
+  worker/main.go
+internal/
+  bootstrap/{api.go,worker.go,workflows.go}
+  modules/
+    tradingrecord/
+      module.go
+      contract/
+        revision/                  # published revision projection
+        lifecycle/                 # guard, pointers, deletion/reprocessing participation
+      internal/
+        domain/{account,book,importing,ledger,deletion,reprocessing}/
+        application/{account,book,importing,normalization,publication,lifecycle}/
+        port/inbound/              # 기능별 Use Case + Command/Result
+        port/outbound/             # persistence/normalization/storage 등 소비 능력
+        adapter/inbound/{http,worker}/
+        adapter/outbound/{persistence,compute,storage,identity}/
+    analysis/
+      module.go
+      contract/lifecycle/           # workflow가 필요한 취소/purge/staging/publication
+      internal/
+        domain/{run,result}/
+        application/{admission,execution,publication,query,lifecycle}/
+        port/inbound/
+        port/outbound/             # persistence/analytics/storage 등
+        adapter/inbound/{http,worker}/
+        adapter/outbound/{persistence,compute,storage,tradingrecord}/
+  workflow/
+    module.go                      # 조립 전용, workflow 객체 생성
+    application/{deletion,reprocessing}/
+    port/{inbound,outbound}/
+    adapter/inbound/{http,worker}/
+  platform/
+    {database,computehttp,config,logging,observability,identity,security}/
+api/openapi/                       # context에서 확정된 계약 snapshot
+migrations/{tradingrecord,analysis}/
+docs/{architecture,context}/        # context 하위는 향후 snapshot, 현재 생성하지 않음
+engineering/
+```
+
+Workflow module.go는 bootstrap에서 큰 생성자 조립을 반복하지 않도록 한다. 업무 상태·Aggregate·
+공개 business contract를 추가하지 않는다. workflow 하위는 module 내부 은닉을 강제하는 중첩
+internal이 없으므로 import 검사로 bootstrap→workflow application/adapter 접근을 제한한다.
+
+module.go는 파일명이며 패키지 경계를 만드는 특별한 Go 기능은 아니다. 같은 디렉터리의 공개
+Go 식별자는 외부에 노출되므로 root package를 composition API로만 제한한다.
+중첩 internal은 모듈 외 접근을 제한하지만 같은 모듈 내 계층 역전은 별도 검사해야 한다.
+
+## 기능 파일 배치 예시
+
+| 변경 | 위치 예시 |
+|---|---|
+| Book 불변식 | tradingrecord/internal/domain/book/book.go, id.go |
+| Book 생성 Command/Result | tradingrecord/internal/port/inbound/book/create.go |
+| Book 생성 순서 | tradingrecord/internal/application/book/create_service.go |
+| Book Store 계약 | tradingrecord/internal/port/outbound/persistence/book_store.go |
+| Book DB 구현 | tradingrecord/internal/adapter/outbound/persistence/book/store.go |
+| Book HTTP DTO/handler | tradingrecord/internal/adapter/inbound/http/book/ |
+| NormalizationRun | tradingrecord/internal/domain/importing/normalization_run.go |
+| 정규화 결과 검증/발행 | tradingrecord/internal/application/normalization/, publication/ |
+| 분석 결과 저장 | analysis/internal/adapter/outbound/persistence/result/ |
+| 모듈별 ACK 저장 | 각 모듈 internal/adapter/outbound/persistence/ackoutbox/ |
+| ACK 전송 순서 | 각 모듈 application/execution 또는 normalization의 실제 담당 Use Case |
+| 재처리 조율 | workflow/application/reprocessing/ |
+
+Use Case마다 반드시 한 디렉터리를 만들지 않는다. account/book 등 업무 응집성을 유지하면서
+실제 충돌·크기·소유 책임에 따라 분리한다. sql.go/model.go 같은 기술 파일은 persistence 능력
+안에 둔다. 전역 repository/model/dto/service 폴더는 만들지 않는다.
+
+## 계층 책임
+
+| 위치 | 소유 책임 | 입력/출력 |
+|---|---|---|
+| domain | Aggregate/Entity/VO/상태 전이 | 자기 업무 타입·오류 |
+| port/inbound | Use Case 경계·필요한 인터페이스/함수 계약 | Command/Query/Result |
+| port/outbound | 소비자가 요구하는 I/O 능력 | domain 또는 명시된 port projection |
+| application | 인증 actor 기반 권한·순서·Tx 경계 | inbound 구현, outbound 호출 |
+| adapter/inbound | HTTP/Worker 입력 변환 | wire DTO/tick → Command |
+| adapter/outbound | DB/Compute/Storage 변환 | port 모델 ↔ 외부 모델 |
+| contract | 다른 업무 모듈이 소비하는 최소 능력 | 내부 타입 없는 DTO/오류 |
+| module.go | 자기 내부 생성과 공개 capability 제공 | composition deps/runtime handle |
+| bootstrap | 공통 자원 생성, 모듈 연결·수명 | API/Worker 실행 환경 |
+| platform | 공통 기술 실행 | DB/HTTP transport/security/logging |
+
+Domain은 context.Context도 기본적으로 받지 않는다. 순수 상태 전이에 요청 수명·서비스 인증을
+주입하지 않는다. Application은 port/domain, 필요 시 허용된 다른 모듈 contract를 사용한다.
+Adapter는 application 구현 패키지를 import하지 않고 주입받은 port/함수 또는 소비자 인터페이스를 호출/구현한다.
+도메인 ID/오류가 port에서 공유되는 것은 자기 모듈 내부에 한정한다.
+
+## 생성 범위와 보류
+
+기반 단계는 실행에 필요한 cmd/bootstrap/config/logging/DB만 만든다. 업무 vertical slice가
+시작될 때 domain/port/application/adapter를 함께 추가한다. persistence/identity 같은 placeholder
+패키지나 공통 BaseAggregate/BaseRepository를 미리 생성하지 않는다.
+트랜잭션 관련 파일명과 Tx 타입은 [3단계](03-transactions.md) 결정 뒤 반영한다.
+
+Go interface는 실제 소비가 확인된 경계에만 둔다. inbound 인터페이스·함수 주입 대안과
+모듈 contract 예외는 Go 설계를 따른다. 레이어별 빈 package를 생성할 근거로 위 표를 사용하지 않는다.
