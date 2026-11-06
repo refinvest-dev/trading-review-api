@@ -65,3 +65,8 @@ Book 전체 generation 증가 같은 편의 구현으로 미정 계약을 대체
 
 문서의 로컬 링크·코드 블록·공백, source 링크·기존 Acceptance ID, source inventory digest와
 변경 경로를 검사한다. 실제 DB·Go compiler/race·Worker·migration replay·E2E 검증은 수행하지 않았다.
+
+## ACK 정책 초안 진행
+
+context ADR-073에서 제한된 발행 판단 창과 custody protocol 대안을 검토 중이다.
+채택 전에는 기존 계약을 적용하며 G04는 열린 상태다. [소스 대조와 후속 검증](REPROCESSING_ACK_REVIEW.md)을 참조한다.

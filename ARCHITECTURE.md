@@ -72,3 +72,8 @@ staging 조기 PERSISTED는 현행 계약상 금지다. 복합 재처리의 늦�
 migration 인계와 복구 계획을 작성했다. 기존 Analysis/Reprocessing 영속 runtime 부재를 확인했다.
 Tx 방식과 최종 SQL은 실제 Go/PostgreSQL spike 후 확정한다. staging 조기 PERSISTED는 현행
 계약상 금지이며 복합 재처리의 TTL 이후 ACK 복구는 context 후속 계약 gate다.
+
+## ACK 정책 초안 진행
+
+context ADR-073에서 제한된 발행 판단 창과 custody protocol 대안을 검토 중이다.
+채택 전에는 기존 계약을 적용하며 G04는 열린 상태다. [소스 대조와 후속 검증](engineering/REPROCESSING_ACK_REVIEW.md)을 참조한다.
