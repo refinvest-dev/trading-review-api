@@ -132,6 +132,12 @@ credential·실행 산출물·local evidence를 섞지 않는다. 명시적 경�
 
 ## 4. 검증과 PR
 
+PR 본문은 `.github/pull_request_template.md`를 사용한다. 필수 항목은
+`## Summary`, `## Changes`, `## Validation`, `## Impact`, `## Related Links`다.
+모든 항목 제목은 영어 H2, 본문은 한국어로 작성하며 전문 용어·식별자는 원문을 유지한다.
+필요하면 Migration Plan/Rollback/Evidence/Review Notes 등을 같은 형식으로 추가한다.
+실행한 검증과 미실행을 구분하고, 세부 기준은 AGENTS.md의 PR 본문 형식을 따른다.
+
 커밋 전에 scope·제목·staged diff·민감정보·임시 산출물을 확인하고 diff 공백 검사를 수행한다.
 문서 변경은 링크/코드 블록/정본 충돌을 확인한다. 코드가 생기면 format/vet/unit과 변경에 필요한
 실제 PostgreSQL/아키텍처 검사를 실행한다. 미실행·실패는 명확히 기록한다.
