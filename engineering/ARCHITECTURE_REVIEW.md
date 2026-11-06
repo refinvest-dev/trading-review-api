@@ -51,7 +51,7 @@ R01/R07은 기존 제품 정책을 바꾼 것이 아니라 삭제 완료/공유 
 
 | Gate | 미확정 내용 | 완료 증거/소유 위치 |
 |---|---|---|
-| G01 | Context/explicit scope/Tx-bound capability | Go 최소 두 대안의 실제 PostgreSQL spike |
+| G01 | Context/explicit scope/Tx-bound capability | [첫 DB spike](TRANSACTION_SPIKE.md) 수행. production binding·장애 검증·선택 ADR은 남음 |
 | G02 | 상위/하위 scope lock mode·전체 write/purge 참여·count 집합 | Go SQL conflict matrix와 실제 interleaving |
 | G03 | Analysis pointer 순서/과거 Revision 분석·재처리 child Run/Session | context 의미 대조·필요 시 정본 변경 후 Go schema/테스트 |
 | G04 | 복합 staging·최종 공개를 기다리는 ACK/TTL·실패/취소 결과 정리 | context Compute/lifecycle 계약과 E2E |

@@ -53,7 +53,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 |---|---|---|
 | 1 서비스 경계 | context ADR-072 채택 | 신규 Core→Go wire·snapshot 전파·이관 증거 |
 | 2 Go 구조·계층 | package/contract/composition 기준 작성 | 실제 컴파일·import·수명 검사 |
-| 3 저장·Tx·발행 | source 조사와 설계 후보 작성 | Tx spike·최종 SQL·실제 catalog/history·ACK TTL 계약 |
+| 3 저장·Tx·발행 | source 조사·설계 후보·첫 Tx spike 수행 | production Tx 선택·최종 SQL·실제 catalog/history·ACK TTL 계약 |
 | 4~8 | 실행/lifecycle·wire 보안/API·예제·검증/이관·agent 라우팅 후속 정교화 | 관련 선행 gate 충족 |
 
 단계 문서 작성 완료와 runtime 검증 완료를 구분한다. [1~3단계 리뷰](engineering/ARCHITECTURE_REVIEW.md)는
@@ -77,3 +77,9 @@ Tx 방식과 최종 SQL은 실제 Go/PostgreSQL spike 후 확정한다. staging 
 
 context ADR-073에서 제한된 발행 판단 창과 custody protocol 대안을 검토 중이다.
 채택 전에는 기존 계약을 적용하며 G04는 열린 상태다. [소스 대조와 후속 검증](engineering/REPROCESSING_ACK_REVIEW.md)을 참조한다.
+
+## 첫 실행 검증
+
+Go module과 격리된 [PostgreSQL Tx 실험](engineering/TRANSACTION_SPIKE.md)을 추가했다.
+명시 scope와 Tx-bound capability의 원자성·수명 검사를 통과했다. production 모듈과 실제 Guard
+SQL은 아직 없으며, Context 방식·전체 아키텍처·E2E 검증 완료로 해석하지 않는다.

@@ -4,7 +4,8 @@
 동일 DB의 Record/Analysis 변경은 동일 실제 Tx에서 전부 Commit 또는 Rollback한다.
 교차 Workflow가 원자적 경계를 결정하고 모듈 참여 메서드는 별도 Commit하지 않는다.
 외부 Compute/Storage I/O는 Tx 밖에서 한다. 원자적 저장의 Tx 누락은 오류이며 Pool fallback 금지.
-종료된 scope 재사용, 중첩 Tx, callback 내 비동기 goroutine DB 접근은 초기 구현에서 거절한다.
+종료 scope 재사용과 전파된 Context의 중첩 Tx는 오류로 거절한다. callback 내 비동기 goroutine
+DB 접근은 금지한다. Go가 goroutine identity나 임의의 새 Context의 중첩을 자동 검사하지는 않는다.
 오류/취소/panic에서 rollback·자원 정리를 시도하고 원래 원인을 보존한다.
 취소된 요청 Context 때문에 cleanup 자체가 무력화되지 않도록 제한된 cleanup context를 검토한다.
 Commit 응답 유실은 업무 실패로 단정하지 않고 멱등 키/영속 상태 재조회로 복구한다.
@@ -79,7 +80,10 @@ cleanup 책임을 Runner에 둔다. pgx의 nested Begin은 savepoint일 수 있�
 규칙과 혼동하지 않는다. 정확한 버전 선택 후 동작을 검사한다.
 [pgxpool BeginTx](https://pkg.go.dev/github.com/jackc/pgx/v5/pgxpool#Pool.BeginTx)
 
-아직 spike를 실행하지 않았으며 WithinTx를 최종 권장안으로 승격하지 않았다.
+[첫 PostgreSQL spike](../../engineering/TRANSACTION_SPIKE.md)에서 명시 scope와 Tx-bound
+capability의 공통 정합성·수명을 검사했다. 같은 Runner를 공유한 호출부 비교이며 Context Tx
+lookup 방식의 구현/비교나 production 방식 최종 채택은 아니다. capability를 우선 구체화하되
+실제 모듈 binding과 장애 검증·선택 ADR은 남아 있다. WithinTx를 최종 권장안으로 승격하지 않았다.
 잠금과 publication은 [Guard 설계](13-locking-publication.md), 저장 원자성은
 [persistence 경계](12-persistence-boundaries.md)를 함께 검증해야 한다.
 
