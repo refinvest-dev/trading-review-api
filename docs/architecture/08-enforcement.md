@@ -46,3 +46,16 @@ contract→platform/내부 타입 금지, adapter→application 구현 금지를
 - race 검사 성공만으로 DB 동시성/업무 원자성을 증명하지 않는다. 실제 PostgreSQL 경합 검증을 유지한다.
 - contract에는 DTO/오류 외 필요한 작은 인터페이스만 두며 함수 주입과 소비자 인터페이스도 검사에서 허용한다.
 - 재처리 staging ACK 시점과 TTL 복구는 계약 확정 후 테스트를 추가한다. 현재 성공을 주장하지 않는다.
+
+## 1~3단계 리뷰 회귀 시나리오
+
+- Book 차단 뒤에도 권한 있는 purge/ACK 제어 작업은 진행하고 정상 query/admission은 거절.
+- 공개 Commit 후 삭제·ACK 재시도 경합에서 원 disposition/identity 유지, 실패/부재를 임의 성공 처리하지 않음.
+- 분석만 재처리할 때 새 Revision 없음, 복합 재처리 실패/취소 시 R1/A1 유지.
+- 기존 ACCEPTED Session을 변경하지 않는 재처리 준비·최종 공개, 일반 retry와 child identity 분리.
+- bounded Revision reader의 page 간 pin/순서 유지, 삭제 중 접근 거절, reader 자원 정리.
+- 같은 key 재전송 사이 registry/default/token/trace가 달라져도 기존 admission pin과 결과 유지.
+- Tx-bound capability 종료 후 호출·rollback 실패·commit 결과 불명확성 분류.
+- 공유 DB restore 계획이 다른 서비스 데이터를 침범하지 않는지 이관 리허설에서 확인.
+
+이 목록은 추가할 검증 명세이며 이번 문서 리뷰에서 실행한 runtime 테스트가 아니다.

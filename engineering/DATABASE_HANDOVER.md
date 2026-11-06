@@ -60,3 +60,14 @@ submission은 사라지지 않으므로 checkpoint를 보존한다.
 기존 ID/hash/pin/count provenance 유지, source와 실제 catalog/history 일치, 새/기존 lookup,
 교차 Tx rollback, 삭제/발행 경합, Worker restart, 동일 ACK replay 증거가 필요하다.
 현재는 정적 문서 검토만 완료했다. 실제 DB catalog 조사·restore·migration replay·Go spike·E2E는 미실행이다.
+
+## 공유 DB 복구 범위
+
+기존 PostgreSQL은 Core/Compute 데이터도 공유한다. Trading Review backup으로 전체 DB를
+복원하면 다른 서비스의 신규 데이터까지 되돌릴 수 있으므로 이를 Go 단독 rollback으로 수행하지
+않는다. 검증된 table/object 단위 복구·forward fix 또는 모든 소유 서비스가 합의한 전체 복구를
+구분한다. FK·공유 key·migration history를 포함한 복구 범위와 시점을 사전에 확인한다.
+실제 사용자 DB restore는 별도 명시 승인과 검증된 절차가 필요한 운영 작업이다.
+
+source inventory는 특정 Core revision의 역사적 조사다. 후속 Core 변경에 자동 갱신되거나 실제
+DB와 계속 일치한다고 가정하지 않는다. 인계 직전 drift를 재조사하고 catalog/history evidence를 남긴다.

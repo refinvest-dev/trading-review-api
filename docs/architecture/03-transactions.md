@@ -82,3 +82,11 @@ cleanup 책임을 Runner에 둔다. pgx의 nested Begin은 savepoint일 수 있�
 아직 spike를 실행하지 않았으며 WithinTx를 최종 권장안으로 승격하지 않았다.
 잠금과 publication은 [Guard 설계](13-locking-publication.md), 저장 원자성은
 [persistence 경계](12-persistence-boundaries.md)를 함께 검증해야 한다.
+
+## Tx 경계와 복구 책임 재검토
+
+어떤 오류도 UNKNOWN으로 일괄 처리하지 않는다. callback 오류·서버가 명시한 rollback/constraint
+실패와 commit 응답 유실 같은 결과 불명확성을 구분한다. rollback 실패는 원래 원인과 함께
+관측하고 실패한 connection을 정상 pool 자원으로 재사용하지 않도록 실제 driver cleanup을 확인한다.
+무조건 재시도 대신 key·영속 상태로 판단한다. Tx-bound capability를 callback 밖에 저장할 수
+없는 것은 Go type system만으로 보장되지 않으므로 scope 수명 검사를 실제로 구현/검증한다.

@@ -54,3 +54,15 @@ export 여부만으로 신뢰를 증명할 수 없으므로 미검증 header/bod
 허용하지 않는다. Worker는 영속 admission 입력과 현재 Guard를 사용한다.
 middleware/로그/metrics/reverse proxy의 자동 header dump에서도 Authorization·cookie·grant를
 제외한다. trace가 연결되더라도 인증 토큰을 Worker checkpoint에 복제하지 않는다.
+
+## 멱등 재전송과 중계 오류 경계
+
+semantic fingerprint는 대상 ID와 요청 의미를 고정하며 trace·서비스 토큰·JWT 만료 시각 같은
+transport metadata를 제외한다. 동일 key 재전송에서 현재 registry/default를 재선택해 새 요청으로
+판단하지 않는다. 현재 인증·접근 정책을 확인한 뒤 기존 key의 요청 일치/저장 결과를 판정하고,
+새 admission에만 당시 version/default pin을 확정한다. 기존 pin을 현재 값으로 덮어쓰지 않는다.
+정확한 정규화·보관/만료 정책은 context wire 설계에서 확정한다.
+
+Core→Go 서비스 인증 실패와 Web 사용자의 인증 실패를 구분해 중계한다. 내부 서비스 credential
+오류를 그대로 public 401로 전달해 브라우저 재로그인 루프를 만드는 것을 기본값으로 삼지 않는다.
+내부→공개 오류 mapping과 trace 연결은 context API gate에서 확정하며 기존 ErrorResponse를 유지한다.

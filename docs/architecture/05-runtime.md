@@ -49,10 +49,9 @@ goroutine의 생성·join·오류 전달과 stream/rows/file의 Close·크기 �
 따른다. lease heartbeat 중단과 작업 goroutine 종료를 확인하고 pool을 닫는다. request Context와
 Tx/버퍼를 Worker로 넘기지 않는다. 제한된 worker pool/backpressure와 stale attempt fencing을 함께 적용한다.
 
-일반 발행과 복합 재처리 staging의 ACK 시점을 구분해야 한다. A2 준비에 필요한 R2/A2를 Go에
-durably 수신했다는 사실이 공개 발행 완료와 같은지는 Compute disposition 계약과 대조한다.
-staging 단계에서 PERSISTED를 보낼 수 있는지, ACK를 늦출 경우 terminal payload TTL 전에 복구를
-어떻게 보장할지는 3~4단계 계약 검토 항목이다. 임의의 새 disposition이나 조기 PERSISTED를 만들지 않는다.
+일반 발행과 복합 재처리 staging을 구분한다. 현행 계약상 staging만 완료한 시점의
+조기 PERSISTED는 금지다. 최종 발행을 기다리는 동안의 ACK/terminal receipt TTL 복구는
+아래 3단계 확인 항목의 후속 계약 gate로 남긴다.
 ACK 전달 보장은 재시도·보존·관측 정책과 결합하며 무제한 exactly-once 보장으로 표현하지 않는다.
 
 현재 Normalization 결과 수신은 정본대로 transparent decompression을 끄고 Content-Encoding을
@@ -69,3 +68,17 @@ publication commit 이후 PERSISTED ACK를 허용한다. 따라서 비공개 R2/
 durable local 보존과 ACK 전달 가능성은 별개다. 현재 정본에는 이 경로의 늦은 ACK 완료/만료
 receipt 복구 절차가 충분히 정의되어 있지 않으므로 재처리 runtime 구현 전 context 계약 gate로 둔다.
 단순히 payload를 다시 계산하거나 대기 시간을 임의로 늘리는 해결책을 사용하지 않는다.
+
+## 삭제 후 수행 가능한 제어 작업
+
+Guard가 차단하는 정상 admission/retry/publication/query/grant와 삭제·cleanup·ACK 제어 경로를
+구분한다. Worker의 모든 동작에 ACTIVE Book 검사를 일괄 적용하면 삭제 후 purge/ACK도
+영구 중단될 수 있다. 제어 경로는 서비스 인증과 자신의 request/outbox/checkpoint·owner·scope·
+lease 권한을 검증하고, 차단 상태에서도 필요한 최소 작업만 수행한다. 정상 읽기/발행 권한을
+되살리는 우회 API는 제공하지 않는다.
+
+publication Tx에서 PERSISTED로 확정된 outbox는 이후 삭제가 발생해도 재전송 중 disposition을
+DISCARDED_STALE로 변경하지 않는다. stale discard는 별도의 실제 검증 결정이며 동일 ACK를
+덮어쓰는 수단이 아니다. 기존 V5 ACK table이 Run/Session FK 없이 purge 후에도 남도록 한 의도를
+보존한다. 삭제 뒤 endpoint의 부재/거절/만료는 정본 receipt/purge 규칙으로 분류하며 임의 ACK
+성공 처리나 신규 ACK 발명을 하지 않는다. 정확한 만료 복구는 열린 계약 gate다.

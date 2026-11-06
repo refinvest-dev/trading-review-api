@@ -43,7 +43,7 @@ Record canonical content와 membership·snapshot의 공유/보존 관계는 기�
 | Normalization publication | Guard/attempt/pin 재검증, Revision/근거/Session/Book/Run/ACK | 수신/검증 먼저, ACK 이후 | 전부 rollback |
 | Analysis publication | Guard/Run 검증, Result/COMPLETED/Record pointer/ACK | compute/input/result I/O, ACK | 기존 result/pointer 유지 |
 | 삭제 접수 | scope 잠금·count/checklist·generation/tombstone/request·Analysis 차단 | 취소·purge·실제 부재 확인 | 차단과 request 함께 rollback |
-| 재처리 공개 | R2/A2/lineage/pointers/완료·해당 ACK decision | R2/A2 준비·검증/cleanup | R1/A1 유지 |
+| 재처리 공개 | 요청 child/lineage/pointers/완료·해당 ACK decision | 요청 단계 준비·검증/cleanup | 기존 공개 상태 유지, 복합 요청은 R1/A1 유지 |
 | ACK dispatcher | lease claim·성공/실패 기록 | 동일 ACK 전송 | 결과 재발행 금지 |
 
 publication 전에 외부 I/O와 무거운 hash 검증을 끝낸다. 그러나 이전 검증만으로 stale 데이터를
@@ -64,3 +64,15 @@ Go migration baseline 결정 이후 생성한다. 다음 constraint를 설계 �
 - purge와 count snapshot에 새 모델을 포함하며 기존 LEGACY_PARTIAL을 소급 변경하지 않음.
 
 scope 접근·hash·상태 계약을 바꿀 필요가 생기면 context를 먼저 변경한다.
+
+## 대용량과 기존 Aggregate 경로
+
+Store의 Aggregate 복원은 Book의 전체 ledger 또는 Result의 전체 evidence를 메모리에 로딩한다는
+의미가 아니다. command에 필요한 상태와 불변 descriptor만 복원하고 큰 데이터는 Revision에
+고정된 bounded reader/staging capability로 검증한다. streaming 검증 완료 표식은 정확한 hash/
+version/attempt와 결속되어야 하며 임의 bool만으로 완전한 결과를 주장하지 않는다.
+
+재처리 준비에는 기존 Session ACCEPTED 전이를 재실행하지 않는 전용 경로가 필요하다.
+정상 validation 재시도와 immutable 재처리의 identity/허용 상태를 구분한다. 그 child Run/Session
+저장 계약을 정본과 맞추기 전에는 V3 active-session constraint를 완화하지 않는다.
+삭제 후 제어 outbox/checkpoint의 보존은 정상 사용자 조회 차단과 별개이며 정책에 맞게 최소화한다.
