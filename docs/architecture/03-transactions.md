@@ -41,3 +41,44 @@ scope가 Context에 있어도 Tx 자체의 병렬 안전성을 뜻하지 않는�
 DB 작업을 순서대로 수행하며 cleanup·panic·취소 계약은 [Go 설계](11-go-design.md)를 따른다.
 Tx 오류가 retryable이어도 외부 I/O가 포함된 전체 Use Case를 무조건 재실행하지 않는다.
 DB-only 재시도와 Commit 결과 불명확 재조회를 구분한다.
+
+## 3단계 비교 결과와 실험 순서
+
+현재 선택: 미확정. 먼저 명시 scope 또는 Tx-bound capability를 실험하고 Context 방식과 비교한다.
+기존 Spring의 thread-bound Tx를 그대로 이식하는 것을 선택 근거로 삼지 않는다.
+
+| 후보 | 모듈 경계 문제 | 빠지면 안 되는 검증 |
+|---|---|---|
+| Context scope | 필수 의존이 숨겨짐, 종료 Context 재사용 | private key·adapter 전용 접근·Tx 없음 오류·동일 pool |
+| 명시 opaque scope | 공통 타입 위치/제조 권한/가짜 scope | pgx 비노출·잘못된 DB/scope 거절·수명/close |
+| Tx-bound module capability | scope마다 모듈별 facade/store 묶음 필요 | closure 유출/종료 후 호출 거절·실제 같은 Tx |
+
+명시 scope의 type을 platform에 두면 contract→platform 금지 규칙과 충돌한다. scope는 public
+business DTO가 아니라 기술 실행 계약이므로 별도의 작은 기술 패키지와 예외를 명시하거나,
+Tx-bound capability로 business contract에서 제거하는 대안을 비교한다. 아직 예외를 승인하지 않았다.
+서로 다른 package가 각자 정의한 이름 타입은 같은 구조라도 자동으로 같은 Tx scope가 되지 않는다.
+unexported marker 메서드를 쓰면 타 package의 구현을 막으므로 factory/검증 위치까지 설계한다.
+
+### 실험 fixture 요구
+
+실제 Aggregate 대신 두 개의 작은 모듈과 test table을 사용해 최소 두 대안을 같은 시나리오로 비교한다.
+Go module/toolchain과 PostgreSQL 실행 환경을 준비한 뒤 integration 전용 DB에 한정한다.
+
+| 실험 | 기대 |
+|---|---|
+| A 저장 후 B 실패 | 양쪽 rollback, outbox/idempotency도 rollback |
+| 성공 | 두 변경이 같은 DB Tx identity에서 commit |
+| Tx 없음/종료 scope/다른 pool·DB/중첩 | 실패, Pool fallback/별도 commit 없음 |
+| callback 오류/취소/panic | 제한된 rollback 시도·자원 반환·원인 전파 |
+| 취소와 commit 경합/commit 응답 유실 | UNKNOWN 구분, 동일 key 상태 재조회로 복구 |
+| capability callback 밖 보관·재사용 | 종료 scope 오류 |
+| DB-only deadlock/serialization retry | 새 Tx에서 전체 DB 단위 재시도, 외부 I/O 반복 없음 |
+
+pgxpool BeginTx의 context는 begin 동작에 영향을 주며 취소만으로 자동 rollback되지 않는다.
+cleanup 책임을 Runner에 둔다. pgx의 nested Begin은 savepoint일 수 있어 서비스의 중첩 거부
+규칙과 혼동하지 않는다. 정확한 버전 선택 후 동작을 검사한다.
+[pgxpool BeginTx](https://pkg.go.dev/github.com/jackc/pgx/v5/pgxpool#Pool.BeginTx)
+
+아직 spike를 실행하지 않았으며 WithinTx를 최종 권장안으로 승격하지 않았다.
+잠금과 publication은 [Guard 설계](13-locking-publication.md), 저장 원자성은
+[persistence 경계](12-persistence-boundaries.md)를 함께 검증해야 한다.

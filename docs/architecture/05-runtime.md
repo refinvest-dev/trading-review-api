@@ -57,3 +57,15 @@ ACK 전달 보장은 재시도·보존·관측 정책과 결합하며 무제한 
 
 현재 Normalization 결과 수신은 정본대로 transparent decompression을 끄고 Content-Encoding을
 body 수신 전에 검증한다. 범용 transport 기본값이 이 정책을 우회하지 않도록 adapter가 명시한다.
+
+## 3단계 ACK 계약 확인
+
+context TRADING_REVIEW_PERSISTENCE §7.1과 TRADING_ANALYTICS_JOB_PROTOCOL은 검증된 결과의
+publication commit 이후 PERSISTED ACK를 허용한다. 따라서 비공개 R2/A2 staging만 완료한 시점의
+조기 PERSISTED는 현재 계약으로 금지한다. 새로운 disposition을 발명하지 않는다.
+일반 발행 ACK는 확정 outbox를 동일 identity로 재전송한다.
+
+복합 재처리에서 R2가 A2를 기다리는 동안 terminal/receipt TTL이 만료될 수 있다. 준비 결과의
+durable local 보존과 ACK 전달 가능성은 별개다. 현재 정본에는 이 경로의 늦은 ACK 완료/만료
+receipt 복구 절차가 충분히 정의되어 있지 않으므로 재처리 runtime 구현 전 context 계약 gate로 둔다.
+단순히 payload를 다시 계산하거나 대기 시간을 임의로 늘리는 해결책을 사용하지 않는다.

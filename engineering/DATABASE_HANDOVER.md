@@ -1,0 +1,62 @@
+# 기존 PostgreSQL 인계와 검증 계획
+
+상태: 운영 적용 전 계획. 이번 작업에서 DB에 연결하거나 DDL·purge를 실행하지 않았다.
+[source inventory](CORE_PERSISTENCE_INVENTORY.md)와 JSON manifest는 코드 조사 결과다.
+
+## Migration authority
+
+Core는 JPA ddl-auto=validate와 Flyway baseline-on-migrate=true/baseline-version=0 설정을 사용한다.
+이는 실행 DB가 migration 0 상태이거나 Go에서도 자동 baseline해도 된다는 증거가 아니다.
+Core 전체 migration 번호에는 다른 feature가 섞여 있다. 기존 Flyway history 파일을 삭제·수정하거나
+새 Go 도구에서 V1부터 재생하지 않는다. source SHA-256을 Flyway checksum으로 비교하지 않는다.
+
+두 대안을 인계 spike에서 비교한다.
+
+| 대안 | 장점 | 필요한 증거 |
+|---|---|---|
+| 기존 history를 보존한 단일 migration authority | 의존 순서·기존 checksum 유지 | 실행 책임 인계, Core가 Trading DDL을 재실행하지 않음 |
+| Go 전용 history + 검증된 baseline, 기존 history read-only 보존 | 이후 Go DDL 수명 독립 | catalog·기존 history의 일치 증명, 공통 DDL 동시 실행 차단 |
+
+아직 도구/대안을 선택하지 않았다. 어떤 방식이든 TradingRecord/Analysis 파일 소유권과 서비스 전체
+실행 순서를 명시한다. 신규 번호는 최대 번호만 보고 임의 선정하지 않고 적용 authority와 먼저 합의한다.
+빈 DB 생성 경로와 기존 DB upgrade 경로는 별개로 검증한다.
+
+## 인계 전 read-only 조사
+
+- 실제 DB identity·schema/search_path·PostgreSQL 버전·extension 확인. credential은 증적에 기록하지 않음.
+- migration history의 version/script/checksum/success와 source를 비교. 사용자 DB에 자동 repair 금지.
+- table/column/type/default/NOT NULL/unique/partial index/FK/trigger/function을 catalog에서 대조.
+- Member owner FK와 cascade, Core 회원 탈퇴 시 Go 삭제 연계, schema usage/role 권한 확인.
+- ID 생성기·BIGINT/UUID/TEXT·sequence 및 시간/decimal/json 의미와 V8/V9/V17 상태 확인.
+- 실행 중 Run/attempt/unknown create/lease/ACK/staging·deletion checkpoint와 key/object 위치 조사.
+
+이 목록은 실행 계획이며 실제 사용자 데이터 값이나 연결 정보를 문서에 복사하지 않는다.
+
+## 인계 순서
+
+1. 복구 가능한 backup/restore 절차와 migration authority를 확정하고 integration DB에서 리허설한다.
+2. Core Trading Review의 신규 접수·Worker를 중단한다. 기존 transition pause/advisory gate의 역할을
+   인계 절차에 반영하되 Go가 Kotlin advisory lock을 자동으로 공유한다고 가정하지 않는다.
+3. 진행 중 작업을 완료·재개·명시 종료 대상으로 분류한다. unknown create는 기존 Compute key로
+   조회하며 새 key/job를 임의 생성하지 않는다. claim lease/attempt identity를 보존한다.
+4. DB schema·history 검증과 필요한 신규 Analysis/Reprocessing DDL을 적용한다. Member DDL을 인계하지 않는다.
+5. Object/DEK·grant signing/TTL와 DB 권한을 검증한다. 단기 grant 만료는 기존 update/attempt 계약으로 복구한다.
+6. Go를 기동하고 저장·접수·발행·삭제·ACK 검증, 새/기존 데이터 조회를 수행한다.
+7. 초기 Core 인증/중계 연결을 활성화하되 기존 Core 업무/Worker는 계속 비활성화한다.
+
+Core/Go dual-write는 요구하지 않는다. 중단 배포라도 기존 outbox·Compute terminal TTL과 unknown
+submission은 사라지지 않으므로 checkpoint를 보존한다.
+
+## 실패 복구
+
+- 신규 쓰기 전 실패: Go 중단, 자원/권한 원복과 baseline 확인 후 검증된 이전 경로를 복구한다.
+- 신규 Go 쓰기 후: 이전 Kotlin이 새 schema/state/pin을 읽을 수 있는지 증명 전에는 Core Worker를
+  재기동하지 않는다. forward fix 또는 검증된 restore를 선택하고 작업 유실/중복을 대조한다.
+- schema downgrade가 immutable Revision/result의 삭제·재작성으로 이어지면 자동 수행하지 않는다.
+- 실패해도 tombstone·idempotency·ACK receipt를 버리고 재접수하지 않는다. 현재 영속 상태로 복구한다.
+
+## 완료 기준과 미실행
+
+기존 ID/hash/pin/count provenance 유지, source와 실제 catalog/history 일치, 새/기존 lookup,
+교차 Tx rollback, 삭제/발행 경합, Worker restart, 동일 ACK replay 증거가 필요하다.
+현재는 정적 문서 검토만 완료했다. 실제 DB catalog 조사·restore·migration replay·Go spike·E2E는 미실행이다.
