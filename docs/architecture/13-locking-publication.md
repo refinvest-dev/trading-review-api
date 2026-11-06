@@ -25,7 +25,7 @@ FK 자동 잠금만으로 삭제·count·발행의 업무 직렬화를 보장한
 | Analysis admission/발행/접근 | Account/Book, Revision와 연결 | Book 차단 뒤 신규 공개 없음 |
 | Raw-only 삭제 | 상위 scope + 대상 Raw, 관련 Session | Raw만 무효화, 기존 Ledger/Analysis 보존 |
 | Book/Account 삭제 | 대상 상위 scope와 영향 집합 | 이후 접수/발행/정상 접근 차단 |
-| 재처리 준비/공개 | Account/Book + source/target scope | R2/A2를 함께 공개 |
+| 재처리 준비/공개 | Account/Book + source/target scope | 요청된 child 전체를 공개, 복합 요청은 R2/A2 원자 공개 |
 
 일반 query를 모두 FOR UPDATE로 바꾸지 않는다. 조회 시작 시 Guard 필터와 이미 시작한
 query/기발급 URL의 별도 철회 정책을 구분한다. generation은 의미별 Raw/Book/불변 source 값을
@@ -73,3 +73,11 @@ Commit 결과 불명확은 같은 방식으로 재실행하지 않고 멱등 상
 공식 근거: [PostgreSQL isolation](https://www.postgresql.org/docs/current/transaction-iso.html),
 [explicit locks](https://www.postgresql.org/docs/current/explicit-locking.html).
 실제 설치 버전의 동작·lock timeout·계획/인덱스를 검증한 후 이 후보를 확정한다.
+
+## 제어 경로와 count 안정성
+
+삭제 후 purge·ACK의 권한은 ACTIVE 조건이 아니라 검증된 DeletionRequest/Outbox/lease에서 나온다.
+Guard/row 잠금 순서는 유지하되 차단을 이유로 모든 제어 작업을 거절하지 않는다.
+checkpoint만 갱신하는 작업과 count 대상 집합을 바꾸는 실제 purge를 구분하고 후자는 scope fence에
+참여해야 한다. 고정 target list로 대체할 경우도 새 요청의 inventory와 공유 row 경합을 증명해야 한다.
+별도 lock mode·최종 순서는 아직 검증 전이다.

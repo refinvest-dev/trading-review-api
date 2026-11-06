@@ -32,3 +32,19 @@ Raw-only 삭제는 Book generation 전체를 무효화하는 구현으로 단순
 Go가 Object를 이미 수신해도 Compute purge 완료를 추정하지 않는다. DB pointer rollback과
 외부 object 삭제는 별도 복구 경로다. 최종 공개 Tx 후 외부 작업 실패 때문에 공개 결과를 임의로
 숨기거나 R1/A1로 되돌리는 보상 동작을 도입하지 않고 정본 lifecycle 계약을 따른다.
+
+## 재처리 유형과 기존 상태 보존
+
+R2+A2 원자적 공개는 새 Ledger와 새 Analysis를 함께 요청한 복합 재처리에 적용한다.
+분석만 재실행하면 기존 Revision에 고정된 A2를 만들고, Ledger만 요청한 경우에는 요청 범위의
+새 Revision을 발행한다. 각 유형의 latest pointer 선택은 context의 requested output/compatibility
+의미를 따르며 모든 재처리에 R2와 A2를 강제로 생성하지 않는다.
+Ledger-only 요청의 latestAnalysis 유지/해제 정책도 기존 정본과 대조해 확정하며 임의로 선택하지 않는다.
+
+기존 ACCEPTED ImportSession을 RECEIVED/VALIDATING으로 되돌려 일반 normalization 경로를
+재사용하지 않는다. 원본 Session/Revision provenance는 보존하고 ReprocessingRun과 child 실행의
+identity·Session 연결·staging 소유를 명시해야 한다. 정확한 child Run 상태/DDL은 context 계약과
+3단계 검증을 완료한 뒤 정하며, 기존 active-session unique를 제거하는 것으로 해결하지 않는다.
+
+삭제 Worker는 정상 Guard 차단과 구분된 제한적 제어 권한으로 checkpoint/purge를 진행한다.
+이미 공개된 Revision 접근을 풀지 않고도 object/key·runtime의 실제 부재를 검증할 수 있어야 한다.

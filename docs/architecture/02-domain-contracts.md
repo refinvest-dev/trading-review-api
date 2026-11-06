@@ -93,3 +93,12 @@ Go exported 타입의 zero value/복사와 typed ID 변환은 [Go 설계](11-go-
 private field만으로 불변식·불변 DTO를 자동 보장하지 않는다. 계약의 불변성은 copy·ownership과
 전이/저장 검증으로 구현한다. 같은 모듈 내부 호출도 arbitrary ActorID 생성이 허용되는 인증 경로가
 되어서는 안 되며 검증된 inbound/Worker의 승인된 입력 경계로 한정한다.
+
+## Revision 조회 크기와 수명
+
+공개 Revision DTO에 모든 canonical record·ReviewUnit·evidence 배열을 넣어 한 번에 반환하지
+않는다. 작은 immutable descriptor와 필요 필드를 제공하고 큰 집합은 고정 Revision에 대한
+bounded page/cursor 또는 제한된 resource 읽기 capability로 소비한다. 전부 모으는 Reader는 피한다.
+page 간 Revision/hash/order는 고정하지만 접근 가능 여부는 삭제 Guard에 따라 달라질 수 있다.
+권한 발급과 읽기의 TTL·삭제 중단·reader close 책임을 contract에 명시하고 새 wire hash를 만들지 않는다.
+정확한 조회 시그니처는 실제 소비자와 기존 분석 입력 계약에 맞춰 구현 시 결정한다.
