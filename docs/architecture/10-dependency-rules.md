@@ -1,0 +1,57 @@
+# 의존 방향과 리뷰 기준
+
+## 허용 import
+
+| 출발 | 허용 대상 |
+|---|---|
+| cmd | bootstrap, 진입에 필요한 표준 라이브러리 |
+| bootstrap | 모듈/workflow root composition, public contract, platform |
+| 모듈 root | 자기 internal, 자기 contract, public 상대 contract(Analysis만 Record), platform·composition 기술 |
+| domain | 표준 순수 라이브러리, 자기 모듈 domain의 비순환 타입 |
+| port | 자기 domain, 자기 port의 작은 공용 모델, contract 직접 사용을 선택한 DTO |
+| application | 자기 domain/port, 자기 contract, 허용된 상대 contract |
+| inbound adapter | 자기 inbound port/domain ID 변환, 필요한 인증/HTTP/관측 기술 |
+| outbound adapter | 자기 outbound port/domain/contract, 외부 SDK/platform, 허용된 상대 contract |
+| contract | 표준 데이터·context/error 타입, 자기 contract의 비순환 DTO |
+| workflow application/port | 자기 port, 두 모듈 public contract |
+| workflow adapter | 자기 port와 필요한 기술 |
+| platform | 표준/외부 기술 library, platform의 비순환 package |
+
+자기 모듈이라는 조건을 생략해 다른 모듈 내부 접근을 허용하지 않는다. contract→platform과
+contract→domain은 금지한다. domain의 순수 decimal library 등 추가 의존은 정본 정밀도 필요성과
+I/O 부재를 검토한 명시 allowlist로 관리한다. application의 공통 기술 의존은 기본 허용하지 않으며
+관측 같은 예외가 필요하면 이유·경로·검사 범위를 문서화한다.
+
+## 반드시 거절할 변경
+
+| 위반 예시 | 문제 | 수정 방향 |
+|---|---|---|
+| bootstrap→tradingrecord/internal/adapter | 모듈 은닉 우회 | root composition API 사용 |
+| analysis/domain→Record contract | 순수 모델이 모듈 협력에 결합 | application/adapter에서 변환 |
+| tradingrecord→analysis/contract | 업무 독립성 위반 | Workflow로 조율 이동 |
+| application→pgx/sql/http client | 기술 구현 결합 | 소비자 outbound port |
+| HTTP handler→Store | 권한/Tx/상태 규칙 우회 | inbound Use Case 호출 |
+| platform→ScopeGuard business rule | 기술 계층이 업무 권위 소유 | Record application/domain |
+| Record Store→Analysis table | 저장 소유권 위반 | 공개 capability + 같은 Tx |
+| contract DTO→내부 Aggregate alias | 내부 타입 유출 | 명시적 projection 복사 |
+| 업무 코드→모듈 root Module handle | 모든 기능 접근 가능 | 작은 public contract 주입 |
+
+## 리뷰에서 확인할 항목
+
+1. 새 파일의 owner/module/layer와 실제 소비자를 설명할 수 있는가.
+2. interface는 필요한 능력만 표현하고 DTO/error 변환의 책임이 하나인가.
+3. 외부 contract에 내부 모델/기술 타입이 유출되지 않는가.
+4. 조립 순서와 런타임 호출 모두 순환하지 않는가.
+5. HTTP/Worker가 같은 application 규칙을 거치는가.
+6. Tx 참여와 Guard 재검증이 facade 뒤에 숨겨진 별도 commit으로 깨지지 않는가.
+7. package 분리가 테스트 가능성과 업무 응집성을 높이며 빈 계층을 늘리지 않는가.
+
+검사 구현과 음성 fixture 요구는 [검증 문서](08-enforcement.md)를 따른다.
+현재는 문서 기준이며 자동 import 검사나 Go 컴파일 검증이 이미 구축된 상태는 아니다.
+
+## Go 인터페이스 허용 범위
+
+inbound adapter는 Use Case 함수 값 또는 자기 소비자 인터페이스를 받을 수 있다. 이 경우에도
+application 구체 package import는 허용하지 않는다. 모듈 간 소비자 interface narrowing은 동일
+공개 DTO를 쓰고 구조적으로 주입할 수 있으며 변환 없는 wrapper를 강제하지 않는다.
+상세 예외와 zero value/오류/동시성 규칙은 [Go 설계](11-go-design.md)를 따른다.

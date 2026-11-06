@@ -1,0 +1,42 @@
+# 구현·이관 계획
+
+## 결정과 현재 상태
+기존 PostgreSQL을 사용하고 Trading Review 관련 테이블/Artifact만 Go로 이전한다.
+Core와 Go의 기존 Trading Review Worker 동시 운영은 요구하지 않는다.
+Core 중단 기간에는 integration이 Go에 직접 접근한다. Core 경유 연결 시 기존 Trading Review
+업무/Worker는 비활성화하고 인증·중계만 사용한다. Core 전체를 종료한 채 Core 경유가 가능하다고 하지 않는다.
+
+## 단계와 완료 기준
+1. context ADR-072/서비스 경계와 이 저장소 문서 정리. wire/SQL 미확정 사항을 명시한다.
+2. 기존 Kotlin 기능/테이블/migration/테스트 → Go 소유 모듈 → Acceptance ID 대응표 작성.
+   기존 코드가 정본과 다르면 drift로 기록한다. 복원 계산은 Python에 유지한다.
+3. Go module/toolchain/HTTP/config/logging/health/shutdown/CI 최소 기반 생성.
+4. 실제 PostgreSQL Tx 대안 spike와 boundary 검사. Scope Guard 계약을 초기부터 적용.
+5. Account/Book/Import/Normalization/Publication → Compute dispatch/result/ACK → Analysis → Workflow.
+6. 기존 DB migration baseline/이력 인계, compatibility와 재시작 검증 후 연결.
+
+## DB 인계
+Trading Review 실제 table/index/constraint/FK/object/key/dispatch/outbox 목록을 먼저 작성한다.
+같은 DB 사용은 schema 무변경을 뜻하지 않는다. 기존 데이터/ID/version/hash 보존을 검증한다.
+기존 migration을 새 도구로 처음부터 재실행하지 않는다. baseline과 service 전체 migration
+순서를 정하고 모듈별 파일 소유권을 유지한다. 두 모듈의 번호 충돌을 막는다.
+Member 등 Core 소유 테이블의 DDL/DML은 Go migration에 넣지 않는다.
+기존 FK와 회원 삭제 연계, 진행 중 Run/Attempt/Lease/ACK, 암호화 key 접근 인계를 점검한다.
+DB reset은 승인 없이 하지 않는다. 테스트는 integration DB에서만 실행한다.
+
+## 계약/자동화 후속 작업
+integration contract-sync-map/contract_sync.py/verify-contract-sync.ps1에 tradingReviewApi 추가.
+문서 snapshot은 docs/context, API는 api/openapi로 충돌 없이 매핑하고 Context revision을 기록한다.
+golden vectors를 byte 그대로 동기화한다. Go의 신규 wire 계약은 context에서 먼저 확정한다.
+propagation/candidate/evidence workflow와 compatibility schema에 Go SHA를 포함한다.
+새 저장소 remote가 정해지기 전에 CI checkout URL/핀을 추측하지 않는다.
+Go API/Worker start/stop/status·경로/포트 parameter·migration·E2E를 integration에 추가한다.
+이번 문서 작성은 이 자동화나 서버 실행의 완료를 뜻하지 않는다.
+
+## 구현 전 열려 있는 선택
+- Tx 전달 방식과 실제 SQL 잠금 순서, snapshot/checklist 증명.
+- 위임 토큰 발급/키 관리/claim/TTL/철회와 회원 상태 연계.
+- 내부 Core→Go OpenAPI, 오류 호환성, 멱등성 보관 정책, 취소 endpoint/state.
+- 기존 Compute credential 정책을 보존하는 Go 호출자 등록 및 최소 권한.
+- 측정에 따른 timeout/메모리/staging 한도. ADR-071 초안과 승인된 정책 구분.
+- 기발급 grant/진행 중 조회의 철회 정책과 purge 완료 증거.
