@@ -10,7 +10,7 @@ Core 중단 기간에는 integration이 Go에 직접 접근한다. Core 경유 �
 1. context ADR-072/서비스 경계와 이 저장소 문서 정리. wire/SQL 미확정 사항을 명시한다.
 2. 기존 Kotlin 기능/테이블/migration/테스트 → Go 소유 모듈 → Acceptance ID 대응표 작성.
    기존 코드가 정본과 다르면 drift로 기록한다. 복원 계산은 Python에 유지한다.
-3. Go module/toolchain/HTTP/config/logging/health/shutdown/CI 최소 기반 생성.
+3. Go module/toolchain과 Tx 실험 CI를 먼저 구성했다. HTTP/config/logging/health/shutdown은 후속 구현이다.
 4. 실제 PostgreSQL Tx 대안 spike와 boundary 검사. Scope Guard 계약을 초기부터 적용.
 5. Account/Book/Import/Normalization/Publication → Compute dispatch/result/ACK → Analysis → Workflow.
 6. 기존 DB migration baseline/이력 인계, compatibility와 재시작 검증 후 연결.
@@ -48,7 +48,8 @@ Go API/Worker start/stop/status·경로/포트 parameter·migration·E2E를 inte
 - [저장 경계](../docs/architecture/12-persistence-boundaries.md)와
   [Guard/잠금](../docs/architecture/13-locking-publication.md)은 신규 Analysis/Reprocessing 차이를 포함한다.
 - 기존 migration에 Member 생성문이 있어 복사 금지이며 V9 result-pair uniqueness·V17 legacy count를 보존한다.
-- Tx spike·실제 DB catalog/history 조사는 미실행이다. 단계를 문서 완료와 runtime 검증 완료로 구분한다.
+- [첫 Tx spike](TRANSACTION_SPIKE.md)의 실제 PostgreSQL 검증을 수행했다. 실제 DB catalog/history
+  조사·production Tx 채택·전체 잠금 증명은 남아 있다. 문서 완료와 runtime 검증 완료를 구분한다.
 
 ## 1~3단계 상세 리뷰
 

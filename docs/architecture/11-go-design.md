@@ -2,7 +2,9 @@
 
 상태: 문서 재검토 기준. 언어 동작과 이 서비스의 설계 선택을 구분한다.
 API/Worker는 하나의 go.mod를 공유한다. 두 업무 모듈은 Go package 경계이며 별도 go.mod나
-배포 서비스가 아니다. Go 버전·module 경로와 실제 코드·컴파일 검증은 아직 준비되지 않았다.
+배포 서비스가 아니다. module은 `github.com/refinvest-dev/trading-review-api`, Go 1.27.3으로
+초기화했다. 실제 컴파일·DB 검증은 [격리된 Tx 실험](../../engineering/TRANSACTION_SPIKE.md)부터
+시작하며 제품 모듈/API/Worker의 구현 완료를 뜻하지 않는다.
 
 ## 패키지와 계층
 

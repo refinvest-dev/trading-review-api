@@ -146,7 +146,8 @@ PR 제목도 커밋 형식을 사용한다. 본문에는 문제·결과·검증 
 engineering 문서를 연결한다. Core/Go/Compute 계약 변경이면 관련 context와 상대 구현 PR을
 연결한다. Go 포함 E2E는 integration 동기화 검사 후 실행한다.
 커밋 목록과 전체 diff를 검토하고 실제 구축된 필수 CI가 통과한 후 사람이 merge한다.
-현재 Go 서버·Go CI는 미구축이므로 통과한 것으로 기록하지 않는다.
+현재 Go 제품 서버는 미구축이다. transaction-spike CI는 실제 run 결과를 확인하며,
+이 검사의 성공을 서비스 E2E나 전체 아키텍처 검증 완료로 기록하지 않는다.
 
 ## 5. GitHub 강제 설정
 

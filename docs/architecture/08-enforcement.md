@@ -1,6 +1,7 @@
 # 검증과 구현 gate
 
-현재 이 문서의 검사들은 구축할 요구사항이며 실행 완료 증거가 아니다.
+이 문서는 production 검증 요구사항이다. 구축한 첫 검사는 [Tx 실험 보고서](../../engineering/TRANSACTION_SPIKE.md)의
+format/vet/PostgreSQL·실험 import 격리 검사로 한정한다. 나머지 항목은 실행 완료 증거가 아니다.
 
 ## 정적 검사
 go list 기반 import graph로 production/test 각각 허용 규칙을 검사한다.

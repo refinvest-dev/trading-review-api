@@ -1,8 +1,10 @@
 # 구조와 계층
 
 상태: 2단계 구조 기준. context ADR-072의 업무 경계를 구현하는 Go 패키지 설계다.
-폴더는 목표 소유권이며 실제 소비자가 생길 때 생성한다. Go package/인터페이스 세부 규칙은 [Go 설계](11-go-design.md)를 따른다. go.mod의 module 경로·Go 버전·HTTP router는
-아직 확정하지 않았다. 아래 MODULE은 예제 placeholder이며 실제 import path가 아니다.
+폴더는 목표 소유권이며 실제 소비자가 생길 때 생성한다. Go package/인터페이스 세부 규칙은
+[Go 설계](11-go-design.md)를 따른다. module은 `github.com/refinvest-dev/trading-review-api`,
+Go 1.27.3으로 초기화했다. HTTP router는 미확정이다. 아래 MODULE은 설명용 placeholder다.
+현재 실제 Go 코드는 `experiments/transactions`에 격리하며 아래 production 폴더를 미리 생성하지 않는다.
 
 ## 전체 배치
 

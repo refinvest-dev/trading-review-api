@@ -59,7 +59,8 @@ submission은 사라지지 않으므로 checkpoint를 보존한다.
 
 기존 ID/hash/pin/count provenance 유지, source와 실제 catalog/history 일치, 새/기존 lookup,
 교차 Tx rollback, 삭제/발행 경합, Worker restart, 동일 ACK replay 증거가 필요하다.
-현재는 정적 문서 검토만 완료했다. 실제 DB catalog 조사·restore·migration replay·Go spike·E2E는 미실행이다.
+정적 문서 검토와 [격리된 Tx spike](TRANSACTION_SPIKE.md)를 수행했다. 기존 DB의 실제
+catalog/history 조사·restore·migration replay·서비스 E2E는 미실행이다.
 
 ## 공유 DB 복구 범위
 

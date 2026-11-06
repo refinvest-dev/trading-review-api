@@ -1,6 +1,7 @@
 # Trading Review API
 
-Go 기반 독립 Trading Review API/Worker의 설계 저장소다. 현재는 문서 단계이며 서버·go.mod·CI는 없다.
+Go 기반 독립 Trading Review API/Worker 저장소다. Go module과 실제 PostgreSQL 트랜잭션 실험,
+실험 검증용 CI를 추가했다. 제품 API/Worker·migration은 아직 구현하지 않았다.
 
 - 시작: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md)
 - 제품 정본: `../../context`
