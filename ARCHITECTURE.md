@@ -5,12 +5,12 @@
 
 ## 전체 흐름
 ```text
-Web → Core (인증/CSRF/위임) → Go HTTP API → application
-                                │             │
-                                │      PostgreSQL (동일 DB)
-                                │             ↑
-                                └──── durable dispatch ← Go Worker → Python Compute
-                                                           └─────→ Object Storage
+Web → Core (인증/CSRF/위임) → Go HTTP API → Application
+                                                ├→ PostgreSQL: 상태/Dispatch/Outbox
+                                                └→ Object Storage: Artifact
+Go Worker → PostgreSQL: lease/claim/checkpoint
+          → Python Compute: 제출/poll/result/ACK
+          → Object Storage: 입력·결과/cleanup
 미래: Core 진입 역할을 Gateway로 교체. 모듈 간 호출은 프로세스 내 Go 호출.
 ```
 
@@ -47,19 +47,24 @@ Web → Core (인증/CSRF/위임) → Go HTTP API → application
 7. DB migration은 모듈별 소유권과 서비스 전체 실행 순서를 모두 가진다.
 8. 공개 HTTP와 Worker는 동일 application 규칙을 사용한다. Worker용 우회 저장 경로를 만들지 않는다.
 
-## 단계별 확정 범위
+## 설계 단계와 검증 상태
 
-1단계 context 서비스 경계는 ADR-072로 정리했다. 2단계에서 이 저장소의 폴더·계층·공개 표면·
-조립·import 규칙을 상세화했다. 이는 Go 실행 코드와 자동 검사가 구현됐다는 의미가 아니다.
-다음 3단계는 실제 데이터/이관 목록, Tx 대안, Guard SQL/포인터 경합을 검증하고 정한다.
-4단계 실행/lifecycle, 5단계 wire 보안/API, 6단계 예제 정교화, 7단계 검증/이관, 8단계 agent 라우팅을 따른다.
+| 단계 | 문서 상태 | 남은 gate |
+|---|---|---|
+| 1 서비스 경계 | context ADR-072 채택 | 신규 Core→Go wire·snapshot 전파·이관 증거 |
+| 2 Go 구조·계층 | package/contract/composition 기준 작성 | 실제 컴파일·import·수명 검사 |
+| 3 저장·Tx·발행 | source 조사와 설계 후보 작성 | Tx spike·최종 SQL·실제 catalog/history·ACK TTL 계약 |
+| 4~8 | 실행/lifecycle·wire 보안/API·예제·검증/이관·agent 라우팅 후속 정교화 | 관련 선행 gate 충족 |
+
+단계 문서 작성 완료와 runtime 검증 완료를 구분한다. [1~3단계 리뷰](engineering/ARCHITECTURE_REVIEW.md)는
+발견 사항·수정·남은 검증과 문서별 검토 범위를 기록한다.
 
 ## Go 재검토 결과
 
 계층은 유지하되 Use Case interface를 일괄 생성하지 않는다. 실제 소비자 interface/함수 주입을
 허용하고 provider contract 재사용과 consumer narrowing을 구분한다. Aggregate zero value·참조
 복사·typed nil, Context와 Tx의 동시성 차이, 오류/stream ownership을 명시했다.
-재처리 staging ACK 시점·TTL 복구는 기존 계약 대조가 필요하므로 후속 gate로 추가했다.
+staging 조기 PERSISTED는 현행 계약상 금지다. 복합 재처리의 늦은 ACK/TTL 복구만 후속 계약 gate로 남긴다.
 
 ## 3단계 진행 상태
 

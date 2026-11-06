@@ -6,7 +6,7 @@ Core와 Go의 기존 Trading Review Worker 동시 운영은 요구하지 않는�
 Core 중단 기간에는 integration이 Go에 직접 접근한다. Core 경유 연결 시 기존 Trading Review
 업무/Worker는 비활성화하고 인증·중계만 사용한다. Core 전체를 종료한 채 Core 경유가 가능하다고 하지 않는다.
 
-## 단계와 완료 기준
+## 구현·이관 실행 순서 (문서 설계 단계 번호와 구분)
 1. context ADR-072/서비스 경계와 이 저장소 문서 정리. wire/SQL 미확정 사항을 명시한다.
 2. 기존 Kotlin 기능/테이블/migration/테스트 → Go 소유 모듈 → Acceptance ID 대응표 작성.
    기존 코드가 정본과 다르면 drift로 기록한다. 복원 계산은 Python에 유지한다.
@@ -49,3 +49,9 @@ Go API/Worker start/stop/status·경로/포트 parameter·migration·E2E를 inte
   [Guard/잠금](../docs/architecture/13-locking-publication.md)은 신규 Analysis/Reprocessing 차이를 포함한다.
 - 기존 migration에 Member 생성문이 있어 복사 금지이며 V9 result-pair uniqueness·V17 legacy count를 보존한다.
 - Tx spike·실제 DB catalog/history 조사는 미실행이다. 단계를 문서 완료와 runtime 검증 완료로 구분한다.
+
+## 1~3단계 상세 리뷰
+
+[ARCHITECTURE_REVIEW.md](ARCHITECTURE_REVIEW.md)의 수정 사항과 열린 gate를 후속 작업의
+입력으로 사용한다. staging 조기 ACK·Session 상태 되돌림·Raw-only의 Book 전체 무효화로
+미정 계약을 우회하지 않는다. Tx/SQL/이관 실험 전 단계 완료를 runtime 검증 완료로 표시하지 않는다.
