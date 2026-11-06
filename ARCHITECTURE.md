@@ -22,6 +22,10 @@ Web → Core (인증/CSRF/위임) → Go HTTP API → application
 | [조립과 실행](docs/architecture/09-composition.md) | 생성자·API/Worker handle·자원 수명 |
 | [의존 규칙](docs/architecture/10-dependency-rules.md) | 허용 import·위반 예시·리뷰 기준 |
 | [도메인과 계약](docs/architecture/02-domain-contracts.md) | Aggregate·Port·Facade·Publication |
+| [저장 경계](docs/architecture/12-persistence-boundaries.md) | Aggregate·Store·쓰기 원자성 |
+| [Guard와 잠금](docs/architecture/13-locking-publication.md) | 경합·count·queue lock 순서 후보 |
+| [Core inventory](engineering/CORE_PERSISTENCE_INVENTORY.md) | 실제 migration·table·코드·테스트 대응 |
+| [DB 인계](engineering/DATABASE_HANDOVER.md) | migration authority·기존 작업·복구 계획 |
 | [트랜잭션](docs/architecture/03-transactions.md) | 대안 비교·필수 보장·결정 gate |
 | [인증과 API](docs/architecture/04-api-security.md) | 사용자 위임·소유권·오류·멱등성·trace |
 | [실행 수명](docs/architecture/05-runtime.md) | timeout·deadline·취소·Compute·ACK |
@@ -56,3 +60,10 @@ Web → Core (인증/CSRF/위임) → Go HTTP API → application
 허용하고 provider contract 재사용과 consumer narrowing을 구분한다. Aggregate zero value·참조
 복사·typed nil, Context와 Tx의 동시성 차이, 오류/stream ownership을 명시했다.
 재처리 staging ACK 시점·TTL 복구는 기존 계약 대조가 필요하므로 후속 gate로 추가했다.
+
+## 3단계 진행 상태
+
+정적 source inventory, Aggregate/Store·publication 책임, Tx 비교/실험 명세, Guard 잠금 후보,
+migration 인계와 복구 계획을 작성했다. 기존 Analysis/Reprocessing 영속 runtime 부재를 확인했다.
+Tx 방식과 최종 SQL은 실제 Go/PostgreSQL spike 후 확정한다. staging 조기 PERSISTED는 현행
+계약상 금지이며 복합 재처리의 TTL 이후 ACK 복구는 context 후속 계약 gate다.

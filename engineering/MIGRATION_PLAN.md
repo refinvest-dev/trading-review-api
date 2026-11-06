@@ -40,3 +40,12 @@ Go API/Worker start/stop/status·경로/포트 parameter·migration·E2E를 inte
 - 기존 Compute credential 정책을 보존하는 Go 호출자 등록 및 최소 권한.
 - 측정에 따른 timeout/메모리/staging 한도. ADR-071 초안과 승인된 정책 구분.
 - 기발급 grant/진행 중 조회의 철회 정책과 purge 완료 증거.
+
+## 3단계 조사 결과
+
+- [Core 저장 inventory](CORE_PERSISTENCE_INVENTORY.md)와 JSON manifest에서 migration·테이블·코드를 추적한다.
+- [DB 인계](DATABASE_HANDOVER.md)는 baseline 선택과 기존 Run/ACK/key 인계를 다룬다.
+- [저장 경계](../docs/architecture/12-persistence-boundaries.md)와
+  [Guard/잠금](../docs/architecture/13-locking-publication.md)은 신규 Analysis/Reprocessing 차이를 포함한다.
+- 기존 migration에 Member 생성문이 있어 복사 금지이며 V9 result-pair uniqueness·V17 legacy count를 보존한다.
+- Tx spike·실제 DB catalog/history 조사는 미실행이다. 단계를 문서 완료와 runtime 검증 완료로 구분한다.
