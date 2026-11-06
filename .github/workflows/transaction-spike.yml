@@ -1,0 +1,49 @@
+name: Transaction spike
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    name: Go checks and PostgreSQL transactions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: refinvest_integration
+          POSTGRES_USER: refinvest
+          POSTGRES_PASSWORD: refinvest-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U refinvest -d refinvest_integration"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TRADING_REVIEW_TEST_DATABASE_URL: postgres://refinvest:refinvest-ci-only@127.0.0.1:5432/refinvest_integration?sslmode=disable
+      TRADING_REVIEW_REQUIRE_DB: '1'
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Check formatting
+        run: test -z "$(gofmt -l experiments)"
+      - name: Check module files
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+      - name: Vet
+        run: go vet ./...
+      - name: Test with race detector and required PostgreSQL
+        run: go test -race -count=1 -timeout=3m ./...
