@@ -34,6 +34,19 @@ func violations(path string, imports []string) []string {
 		if business && (strings.Contains(name, "jackc/pgx") || name == "database/sql" || name == "net/http" || strings.HasPrefix(local, "internal/platform/") || strings.Contains(local, "/adapter/")) {
 			found = append(found, "business layer imports infrastructure")
 		}
+		parts := strings.Split(path, "/")
+		if len(parts) > 3 && strings.HasPrefix(path, "internal/modules/") {
+			self := "internal/modules/" + parts[2] + "/"
+			if strings.Contains(path, "/domain/") && strings.HasPrefix(name, module) && !strings.HasPrefix(local, self+"internal/domain/") {
+				found = append(found, "domain imports non-domain module code")
+			}
+			if strings.Contains(path, "/contract/") && strings.Contains(name, ".") && !strings.HasPrefix(name, module+self+"contract/") {
+				found = append(found, "contract imports implementation or external SDK")
+			}
+			if business && strings.HasPrefix(local, "internal/modules/") && !strings.Contains(local, "/domain/") && !strings.Contains(local, "/port/") && !strings.Contains(local, "/contract/") {
+				found = append(found, "business layer imports module composition or implementation")
+			}
+		}
 		if strings.HasPrefix(path, "internal/modules/tradingrecord/") && strings.HasPrefix(local, "internal/modules/analysis") {
 			found = append(found, "record imports analysis")
 		}
@@ -52,7 +65,7 @@ func TestProductionDirectImportsStayWithinBoundaries(t *testing.T) {
 			return err
 		}
 		if entry.IsDir() {
-			if entry.Name() == ".git" || entry.Name() == "experiments" || entry.Name() == "vendor" || entry.Name() == "testsupport" {
+			if entry.Name() == ".git" || entry.Name() == "experiments" || entry.Name() == "vendor" || entry.Name() == "testsupport" || entry.Name() == "testdata" {
 				return filepath.SkipDir
 			}
 			return nil
@@ -89,6 +102,9 @@ func TestProductionDirectImportsStayWithinBoundaries(t *testing.T) {
 func TestForbiddenImportsAreDetected(t *testing.T) {
 	for _, tc := range []struct{ path, dependency string }{
 		{"cmd/api/main.go", module + "internal/platform/database"},
+		{"internal/modules/tradingrecord/internal/domain/account/access.go", module + "internal/modules/tradingrecord/contract/ownerquery"},
+		{"internal/modules/tradingrecord/contract/ownerquery/query.go", module + "internal/modules/tradingrecord/internal/domain/account"},
+		{"internal/modules/tradingrecord/internal/application/query.go", module + "internal/modules/tradingrecord"},
 		{"internal/platform/database/pool.go", module + "internal/bootstrap"},
 		{"internal/bootstrap/api.go", module + "internal/modules/tradingrecord/internal/adapter/postgres"},
 		{"internal/modules/analysis/internal/application/run.go", "github.com/jackc/pgx/v5"},
