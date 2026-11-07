@@ -30,3 +30,9 @@ DB readiness가 제품 인증·schema·migration 준비를 보장하지 않는�
 [Account/Book 소유자 단건 조회](docs/architecture/17-account-book-owner-queries.md)는 in-process
 capability로 구현했다. 현재 HTTP mux에는 연결하지 않았다. 실제 principal/wire·archive 의미와
 migration 인계는 후속 gate다. [검증 기록](engineering/ACCOUNT_BOOK_OWNER_QUERY_VERIFICATION.md)을 따른다.
+
+## 계약·인계 준비
+
+[18번 검토 문서](docs/architecture/18-owner-query-contract-handover.md)에 context ADR-074 초안의
+승격 조건과 Go 연결 순서를 둔다. [DB 조사](engineering/OWNER_QUERY_HANDOVER_REVIEW.md)는
+source 21개와 public filename 장부 10개를 구분하며 baseline/migration 적용을 보류한다.

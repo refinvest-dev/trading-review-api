@@ -107,3 +107,10 @@ production schema 검증·migration authority 인계 완료가 아니다.
 실제 인증/wire·archive 의미와 migration baseline/history를 확정한 뒤 Account/Book 생성·멱등 접수와
 초기 Guard 쓰기 경계를 구현한다. owner query의 snapshot을 write permission으로 재사용하지 않는다.
 전체 SQL writer/삭제 체크리스트·Analysis·Compute/ACK·복합 재처리와 G01~G06의 잔여 조건은 유지한다.
+
+## 계약·DB 후속 조사
+
+[18번 문서](18-owner-query-contract-handover.md)에 미채택 ADR-074의 archive metadata GET 제안과
+runtime 변경 전 조건을 둔다. [DB 조사](../../engineering/OWNER_QUERY_HANDOVER_REVIEW.md)에서
+integration filename 장부를 확인했지만 source 전체 적용/체크섬/실제 인계 DB의 증거는 아니므로
+baseline은 보류한다. 기존 Go의 ARCHIVED Book/parent 거절과 HTTP 미연결 상태는 유지한다.

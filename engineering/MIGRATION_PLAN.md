@@ -94,3 +94,11 @@ API/config/health/shutdown 미구현 표시는 해당 실험 당시 상태다. �
 읽기 전용으로 관측했으며 public Flyway history는 확인되지 않았다. 다음은 실제 인계 DB/history와
 baseline authority·archive 의미·최소 내부 인증/wire를 확정하고 생성·멱등 접수·쓰기 Guard로 확장한다.
 현재 조회를 HTTP에 mount하거나 Member table/migration을 Go로 옮기지 않는다. G01~G06은 잔여 조건을 유지한다.
+
+## 계약 초안·이력 조사 이후
+
+context ADR-074의 [Go 검토 진입점](../docs/architecture/18-owner-query-contract-handover.md)과
+[DB 조사](OWNER_QUERY_HANDOVER_REVIEW.md)를 추가했다. 추천 인증/위임·archive/read wire는 초안이며
+Member authority와 실제 인계 DB history/checksum·baseline은 남아 있다. 현재 public filename 장부의
+V11 이후 미기록을 이유로 migration을 실행하지 않는다. 다음은 authority protocol·키 운영과
+archive/public mapping의 계약 리뷰, 실제 인계 증거 확보 뒤 HTTP/생성·멱등 접수 구현이다.

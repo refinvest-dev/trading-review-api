@@ -126,3 +126,11 @@ tombstone을 확인하며 일반 query를 FOR UPDATE로 바꾸지 않는다. dom
 policy만 두고 완전한 쓰기 Aggregate를 선제 구현하지 않았다. 공개 HTTP/인증·command·migration은
 연결하지 않았다. [증거](engineering/ACCOUNT_BOOK_OWNER_QUERY_VERIFICATION.md)는 integration catalog
 관측과 격리 fixture/전체 테스트를 구분하며 archive·history 미확정과 G01~G06을 남긴다.
+
+## 조회 계약·인계 검토
+
+[18번 문서](docs/architecture/18-owner-query-contract-handover.md)는 미채택 ADR-074와 실제 Go
+adapter 연결 순서를 분리한다. [조사 기록](engineering/OWNER_QUERY_HANDOVER_REVIEW.md)과
+[증적](engineering/owner-query-handover-evidence.json)은 Core global migration 21개와 integration
+public 장부 10개를 대조하며 history/checksum·baseline authority 미확정으로 적용을 보류한다.
+현재 runtime/HTTP·archive 정책은 변경하지 않는다.
