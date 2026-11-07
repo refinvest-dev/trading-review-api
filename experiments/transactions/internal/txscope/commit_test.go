@@ -81,3 +81,27 @@ func TestMissingScopeDoesNotNeedDatabase(t *testing.T) {
 		t.Fatal("zero scope must fail before I/O")
 	}
 }
+
+// Classification seam: this does not claim PostgreSQL emitted 40003 naturally.
+func TestStatementCompletionUnknownCannotProveRollback(t *testing.T) {
+	db := testdb.Open(t)
+	runner := New(db.Pool)
+	runner.commit = func(ctx context.Context, tx pgx.Tx) error {
+		if err := tx.Commit(ctx); err != nil {
+			return err
+		}
+		return &pgconn.PgError{Code: "40003", Message: "controlled classification fixture"}
+	}
+	err := runner.Run(context.Background(), func(ctx context.Context, s *Scope) error {
+		_, err := s.Exec(ctx, db.Pool, "INSERT INTO operations(key) VALUES('statement-unknown')")
+		return err
+	})
+	var server *pgconn.PgError
+	if !errors.Is(err, ErrCommitUnknown) || !errors.As(err, &server) || server.Code != "40003" {
+		t.Fatalf("SQLSTATE 40003 misclassified: %v", err)
+	}
+	var n int
+	if err := db.Pool.QueryRow(context.Background(), "SELECT count(*) FROM operations WHERE key='statement-unknown'").Scan(&n); err != nil || n != 1 {
+		t.Fatal("durable committed outcome not recovered")
+	}
+}
