@@ -40,7 +40,7 @@ go test -race -count=1 -timeout=3m ./...
 
 검증에는 `TRADING_REVIEW_REQUIRE_DB=1`이 필요하다. 로컬 일반 실행과 Linux race 결과를
 구분한다. 기존 testdb가 허용한 loopback `refinvest_integration`의 실행별 임시 schema 안에만
-`mb_*` table을 만든다. 기존 서비스 table/history는 변경하지 않는다.
+`mb_*`/`iq_*` table을 만든다. 기존 서비스 table/history는 변경하지 않는다.
 
 고정 sleep으로 경합 순서를 추정하지 않는다. 두 connection의 PID를 확보하고
 `pg_blocking_pids(waiter)`에서 실제 holder를 확인한 뒤 commit을 허용한다.
@@ -50,13 +50,22 @@ go test -race -count=1 -timeout=3m ./...
 
 - Account/Book을 모두 FOR UPDATE로 잠그는 보수적 baseline이다. 같은 Account의 다른 Book도
   직렬화되며 성능 최적화나 최종 production lock mode의 증거가 아니다.
-- 고정 checklist는 표본 Revision/Analysis 두 종류뿐이다. 정본의 일곱 count, Session/Artifact/
-  Run/lease/queue/회원 삭제는 구현하지 않는다.
-- fixture의 Book row에 Raw 표식 하나를 둔다. 실제 Raw Artifact schema 제안이 아니며 불변
-  sourceDeletionGeneration·Normalization 무효화·물리 Object purge를 검증하지 않는다.
+- 기본 checklist는 Revision/Analysis 두 종류다. 확장 실험은 별도 Session/Artifact/Run/Dispatch
+  네 종류의 count/target을 검사한다. 정본의 일곱 count·전체 cascade/회원 삭제는 구현하지 않는다.
+- 기본 Raw-only fixture는 Book row의 표식을, 확장 fixture는 별도 Artifact row를 쓴다.
+  실제 Raw Artifact schema·scalar sourceDeletionGeneration 매핑·정규화 상태 전이·외부
+  물리 Object purge를 구현한 것은 아니다.
 - `blocked`는 fixture의 접근 차단 표식이다. 정본의 tombstone/control plane 전체를 구현하지 않는다.
 - Analysis purge만 실행한다. Book 전체 삭제 완료·COMPLETED·실제 외부 자원 부재를 선언하지 않는다.
 - ACK/VersionSet/hash/최신 pointer/compound reprocessing protocol은 별도 검증 대상이다.
 
 결과와 남은 gate는 [보고서](../../../engineering/SCOPE_GUARD_SPIKE.md), 조립 방향은
 [설계 문서](../../../docs/architecture/14-transaction-bound-composition.md)에 기록한다.
+
+## Session·Artifact·queue 확장
+
+`input_*_test.go`, `dispatch_guard_test.go`와 Record의 `execution.go`/`inventory.go`가 입력
+parent·TTL·불변 pin, queue-only claim·lease fencing·하위 inventory를 검증한다.
+[보고서](../../../engineering/INPUT_QUEUE_SPIKE.md)와 [설계](../../../docs/architecture/15-input-queue-guards.md)를
+함께 읽는다. fixture의 PENDING/COMPLETED·pin 배열·JSON metadata·테스트 budget은 제품
+상태/Compute wire/정본 scalar sourceDeletionGeneration 표현으로 채택하지 않는다.
