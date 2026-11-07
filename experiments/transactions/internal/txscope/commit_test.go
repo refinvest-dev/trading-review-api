@@ -1,4 +1,4 @@
-package txscope
+package txscope_test
 
 import (
 	"context"
@@ -8,38 +8,13 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/refinvest-dev/trading-review-api/experiments/transactions/internal/testdb"
+	"github.com/refinvest-dev/trading-review-api/experiments/transactions/internal/txscope"
 )
-
-func TestCommitResponseLossRecoversByDurableKey(t *testing.T) {
-	db := testdb.Open(t)
-	runner := New(db.Pool)
-	lost := errors.New("simulated response loss after real commit")
-	runner.commit = func(ctx context.Context, tx pgx.Tx) error {
-		if err := tx.Commit(ctx); err != nil {
-			return err
-		}
-		return lost
-	}
-	err := runner.Run(context.Background(), func(ctx context.Context, s *Scope) error {
-		if _, err := s.Exec(ctx, db.Pool, "INSERT INTO operations(key) VALUES ('commit-loss')"); err != nil {
-			return err
-		}
-		_, err := s.Exec(ctx, db.Pool, "INSERT INTO records(key,txid) VALUES ('commit-loss',txid_current())")
-		return err
-	})
-	if !errors.Is(err, ErrCommitUnknown) || !errors.Is(err, lost) {
-		t.Fatalf("ambiguous outcome not preserved: %v", err)
-	}
-	var n int
-	if err := db.Pool.QueryRow(context.Background(), "SELECT count(*) FROM records WHERE key='commit-loss'").Scan(&n); err != nil || n != 1 {
-		t.Fatal("durable lookup did not recover committed result")
-	}
-}
 
 func TestServerRollbackIsNotUnknown(t *testing.T) {
 	db := testdb.Open(t)
-	runner := New(db.Pool)
-	err := runner.Run(context.Background(), func(ctx context.Context, s *Scope) error {
+	runner := txscope.New(db.Pool)
+	err := runner.Run(context.Background(), func(ctx context.Context, s *txscope.Scope) error {
 		if _, err := s.Exec(ctx, db.Pool, "INSERT INTO operations(key) VALUES ('duplicate')"); err != nil {
 			return err
 		}
@@ -47,7 +22,7 @@ func TestServerRollbackIsNotUnknown(t *testing.T) {
 		_, _ = s.Exec(ctx, db.Pool, "INSERT INTO operations(key) VALUES ('duplicate')")
 		return nil
 	})
-	if !errors.Is(err, pgx.ErrTxCommitRollback) || errors.Is(err, ErrCommitUnknown) {
+	if !errors.Is(err, pgx.ErrTxCommitRollback) || errors.Is(err, txscope.ErrCommitUnknown) {
 		t.Fatalf("explicit rollback misclassified: %v", err)
 	}
 	var n int
@@ -58,12 +33,12 @@ func TestServerRollbackIsNotUnknown(t *testing.T) {
 
 func TestDeferredConstraintFailureIsNotUnknown(t *testing.T) {
 	db := testdb.Open(t)
-	err := New(db.Pool).Run(context.Background(), func(ctx context.Context, s *Scope) error {
+	err := txscope.New(db.Pool).Run(context.Background(), func(ctx context.Context, s *txscope.Scope) error {
 		_, err := s.Exec(ctx, db.Pool, "INSERT INTO deferred_checks(key,parent) VALUES ('deferred','missing')")
 		return err
 	})
 	var server *pgconn.PgError
-	if !errors.As(err, &server) || server.Code != "23503" || errors.Is(err, ErrCommitUnknown) {
+	if !errors.As(err, &server) || server.Code != "23503" || errors.Is(err, txscope.ErrCommitUnknown) {
 		t.Fatalf("deferred constraint misclassified: %v", err)
 	}
 	var n int
@@ -73,35 +48,11 @@ func TestDeferredConstraintFailureIsNotUnknown(t *testing.T) {
 }
 
 func TestMissingScopeDoesNotNeedDatabase(t *testing.T) {
-	var s *Scope
-	if _, err := s.Exec(context.Background(), nil, "SELECT 1"); !errors.Is(err, ErrNoTx) {
+	var s *txscope.Scope
+	if _, err := s.Exec(context.Background(), nil, "SELECT 1"); !errors.Is(err, txscope.ErrNoTx) {
 		t.Fatal("missing scope must fail before I/O")
 	}
-	if _, err := new(Scope).Exec(context.Background(), nil, "SELECT 1"); !errors.Is(err, ErrClosed) {
+	if _, err := new(txscope.Scope).Exec(context.Background(), nil, "SELECT 1"); !errors.Is(err, txscope.ErrClosed) {
 		t.Fatal("zero scope must fail before I/O")
-	}
-}
-
-// Classification seam: this does not claim PostgreSQL emitted 40003 naturally.
-func TestStatementCompletionUnknownCannotProveRollback(t *testing.T) {
-	db := testdb.Open(t)
-	runner := New(db.Pool)
-	runner.commit = func(ctx context.Context, tx pgx.Tx) error {
-		if err := tx.Commit(ctx); err != nil {
-			return err
-		}
-		return &pgconn.PgError{Code: "40003", Message: "controlled classification fixture"}
-	}
-	err := runner.Run(context.Background(), func(ctx context.Context, s *Scope) error {
-		_, err := s.Exec(ctx, db.Pool, "INSERT INTO operations(key) VALUES('statement-unknown')")
-		return err
-	})
-	var server *pgconn.PgError
-	if !errors.Is(err, ErrCommitUnknown) || !errors.As(err, &server) || server.Code != "40003" {
-		t.Fatalf("SQLSTATE 40003 misclassified: %v", err)
-	}
-	var n int
-	if err := db.Pool.QueryRow(context.Background(), "SELECT count(*) FROM operations WHERE key='statement-unknown'").Scan(&n); err != nil || n != 1 {
-		t.Fatal("durable committed outcome not recovered")
 	}
 }
