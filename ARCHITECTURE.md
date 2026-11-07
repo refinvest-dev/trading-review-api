@@ -27,6 +27,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Core inventory](engineering/CORE_PERSISTENCE_INVENTORY.md) | 실제 migration·table·코드·테스트 대응 |
 | [DB 인계](engineering/DATABASE_HANDOVER.md) | migration authority·기존 작업·복구 계획 |
 | [트랜잭션](docs/architecture/03-transactions.md) | 대안 비교·필수 보장·결정 gate |
+| [Tx 선택 ADR](docs/adr/0001-transaction-bound-capabilities.md) | Tx-bound 방향·수명·UNKNOWN/cleanup·DB retry |
 | [Tx-bound 조립](docs/architecture/14-transaction-bound-composition.md) | 모듈 binding·소비자별 Tx 함수·공개 capability |
 | [입력·queue Guard](docs/architecture/15-input-queue-guards.md) | Session/Artifact·불변 입력·claim/lease·하위 inventory |
 | [인증과 API](docs/architecture/04-api-security.md) | 사용자 위임·소유권·오류·멱등성·trace |
@@ -45,7 +46,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 4. Workflow 상태는 TradingRecord의 DeletionRequest/ReprocessingRun과 Analysis checkpoint에
    저장한다. 별도 Workflow 테이블·Aggregate·엔진은 만들지 않는다.
 5. 삭제 Scope Guard는 초기 쓰기/발행부터 적용한다. 마지막 단계에 덧붙이지 않는다.
-6. WithinTx는 후보다. 공유 원자성 요구는 고정하되 Tx 전달 방식은 별도 결정한다.
+6. Tx-bound capability와 조립 전용 scope는 ADR-0001의 방향이다. production API/운영 설정은 포팅 검증한다.
 7. DB migration은 모듈별 소유권과 서비스 전체 실행 순서를 모두 가진다.
 8. 공개 HTTP와 Worker는 동일 application 규칙을 사용한다. Worker용 우회 저장 경로를 만들지 않는다.
 
@@ -55,7 +56,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 |---|---|---|
 | 1 서비스 경계 | context ADR-072 채택 | 신규 Core→Go wire·snapshot 전파·이관 증거 |
 | 2 Go 구조·계층 | package/contract/composition 기준 작성 | 실제 컴파일·import·수명 검사 |
-| 3 저장·Tx·발행 | Tx·모듈·Account/Book/Session/Artifact·queue fixture 검증 | production Tx 선택·실제 전체 SQL/참여 경로·catalog/history·ACK TTL 계약 |
+| 3 저장·Tx·발행 | Tx-bound 방향 ADR 채택·모듈/Guard/queue·장애/retry fixture 검증 | production 포팅·실제 전체 SQL/참여 경로·catalog/history·ACK TTL 계약 |
 | 4~8 | 실행/lifecycle·wire 보안/API·예제·검증/이관·agent 라우팅 후속 정교화 | 관련 선행 gate 충족 |
 
 단계 문서 작성 완료와 runtime 검증 완료를 구분한다. [1~3단계 리뷰](engineering/ARCHITECTURE_REVIEW.md)는
@@ -72,7 +73,7 @@ staging 조기 PERSISTED는 현행 계약상 금지다. 복합 재처리의 늦�
 
 정적 source inventory, Aggregate/Store·publication 책임, Tx 비교/실험 명세, Guard 잠금 후보,
 migration 인계와 복구 계획을 작성했다. 기존 Analysis/Reprocessing 영속 runtime 부재를 확인했다.
-Tx 방식과 최종 SQL은 실제 Go/PostgreSQL spike 후 확정한다. staging 조기 PERSISTED는 현행
+Tx 구현 방향은 ADR-0001로 기록했다. production API·최종 SQL은 실제 모델 포팅 검증이 남는다. staging 조기 PERSISTED는 현행
 계약상 금지이며 복합 재처리의 TTL 이후 ACK 복구는 context 후속 계약 gate다.
 
 ## ACK 정책 초안 진행
@@ -98,4 +99,11 @@ purge 경합을 실제 PostgreSQL에서 확인했다. Session/Artifact/queue를 
 [확장 실험](engineering/INPUT_QUEUE_SPIKE.md)에서 Session/Artifact parent·가용성·불변 Run 입력,
 claim commit 후 업무 Tx 재진입·lease owner/attempt/expiry, 하위 inventory 경합을 검증했다.
 표본 generation 배열·실행 상태·TTL은 정본 wire/상태 모델을 대신하지 않는다. 실제 제출·취소·
-외부 purge와 전체 production SQL·장애 복구·선택 ADR은 후속 gate다.
+외부 purge와 전체 production SQL·환경별 장애 복구는 후속 gate다. Tx 구현 방향은 ADR-0001을 따른다.
+
+## Tx 장애·재시도 결정
+
+[후속 실험](engineering/TRANSACTION_RECOVERY_SPIKE.md)에서 실제 TCP commit/rollback 응답
+유실·독립 cleanup deadline/panic·실제 deadlock/serialization 재시도를 검증했다. Tx-bound
+capability를 [ADR-0001](docs/adr/0001-transaction-bound-capabilities.md)의 구현 방향으로 채택했다.
+기술 선택과 production 구현·운영 검증 완료를 구분한다.

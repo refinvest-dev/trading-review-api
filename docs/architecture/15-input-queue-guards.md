@@ -79,7 +79,8 @@ bounded capture·일곱 count/provenance·remediation/restore 제약은 별도�
 
 ## 적용 전 확인
 
-- G01의 실제 commit/rollback 장애·DB-only deadlock/serialization retry와 선택 ADR.
+- G01의 [ADR-0001](../adr/0001-transaction-bound-capabilities.md) 방향을 production에 포팅하고
+  환경별 commit/rollback 장애·DB-only retry·관측/설정 검증.
 - G02의 실제 schema/전체 참여 경로·queue 종류별 충돌·정렬/Index/lock budget.
 - G03/G04의 child identity·최신 pointer·staging/ACK TTL 계약.
 - G05/G06의 인증·wire·migration 인계와 실제 서비스 검증.

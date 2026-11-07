@@ -54,3 +54,11 @@ DB 설정이 없으면 DB 테스트는 명시적으로 skip한다. 검증/CI에�
 commit 응답 유실 테스트는 실제 commit 후 fault seam에서 오류를 반환하는 모사다.
 실제 네트워크 단절, backend 종료, deadlock 재시도, Guard 삭제 경합은 별도 후속 검증이다.
 기존 [트랜잭션 설계](../../docs/architecture/03-transactions.md)와 G01~G06을 대체하지 않는다.
+
+## 장애·재시도 확장
+
+[transport_test.go](internal/txscope/transport_test.go)는 실제 TCP socket의 transaction 응답을
+숨기는 fault injection을, [dbretry](internal/dbretry/README.md)는 실제 DB 충돌과 bounded 전체
+DB 단위 재시도를 검사한다. [보고서](../../engineering/TRANSACTION_RECOVERY_SPIKE.md)와
+[ADR-0001](../../docs/adr/0001-transaction-bound-capabilities.md)을 함께 읽는다.
+기존 simulated commit fault·classification seam과 실제 transport/충돌을 구분한다.

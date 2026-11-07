@@ -1,4 +1,7 @@
-# 트랜잭션 설계 — 방식 미확정
+# 트랜잭션 설계 — Tx-bound capability 구현 방향
+
+[ADR-0001](../adr/0001-transaction-bound-capabilities.md)로 업무 경계의 Tx-bound capability와
+조립/adapter 전용 명시 scope를 채택했다. production Runner/API·전체 SQL 포팅 완료는 아니다.
 
 ## 고정 요구사항
 동일 DB의 Record/Analysis 변경은 동일 실제 Tx에서 전부 Commit 또는 Rollback한다.
@@ -17,7 +20,8 @@ Commit 응답 유실은 업무 실패로 단정하지 않고 멱등 키/영속 �
 | 명시적 opaque Tx scope | 참여 여부가 시그니처에 보임 | 여러 port로 전달, 공용 기술 타입 의존 |
 | Tx-bound Unit of Work/Store 제공 | Tx 없는 Store 호출을 줄임 | 모듈별 Store 조립 복잡, 거대 UoW 위험 |
 
-아직 어느 방식도 채택하지 않았다. pgx.Tx를 domain/application contract에 노출하는 방식은 피한다.
+Tx-bound module capability를 선택하고 명시 scope는 composition/adapter에만 둔다.
+pgx.Tx를 domain/application contract에 노출하지 않는다. 앞 표는 비교한 대안의 근거다.
 pgx.Tx는 인터페이스다. platform/database가 실제 pool/tx 생성·해석·종료를 소유한다.
 읽기 전용 Pool 조회와 Tx 필수 저장의 API를 구분한다. scope가 다른 pool/DB에서 만들어졌으면 거절한다.
 
@@ -45,7 +49,8 @@ DB-only 재시도와 Commit 결과 불명확 재조회를 구분한다.
 
 ## 3단계 비교 결과와 실험 순서
 
-현재 선택: 미확정. 먼저 명시 scope 또는 Tx-bound capability를 실험하고 Context 방식과 비교한다.
+현재 선택: Tx-bound capability. 명시 scope와 같은 Runner/SQL에서 비교하고 모듈·Guard·장애
+후속 검증을 수행했다. Context lookup은 정적 평가로 기본에서 제외했으며 구현/성능 비교한 것은 아니다.
 기존 Spring의 thread-bound Tx를 그대로 이식하는 것을 선택 근거로 삼지 않는다.
 
 | 후보 | 모듈 경계 문제 | 빠지면 안 되는 검증 |
@@ -82,8 +87,8 @@ cleanup 책임을 Runner에 둔다. pgx의 nested Begin은 savepoint일 수 있�
 
 [첫 PostgreSQL spike](../../engineering/TRANSACTION_SPIKE.md)에서 명시 scope와 Tx-bound
 capability의 공통 정합성·수명을 검사했다. 같은 Runner를 공유한 호출부 비교이며 Context Tx
-lookup 방식의 구현/비교나 production 방식 최종 채택은 아니다. capability를 우선 구체화하되
-실제 모듈 binding과 장애 검증·선택 ADR은 남아 있다. WithinTx를 최종 권장안으로 승격하지 않았다.
+lookup 방식의 구현/비교 증거는 아니다. 이후 모듈 binding·장애 검증을 추가해 ADR-0001로
+구현 방향을 기록했다. WithinTx라는 메서드 이름이나 production API/운영 budget을 고정한 것은 아니다.
 잠금과 publication은 [Guard 설계](13-locking-publication.md), 저장 원자성은
 [persistence 경계](12-persistence-boundaries.md)를 함께 검증해야 한다.
 
@@ -99,5 +104,13 @@ lookup 방식의 구현/비교나 production 방식 최종 채택은 아니다. 
 
 [모듈·Guard spike](../../engineering/SCOPE_GUARD_SPIKE.md)에서 모듈 root가 같은 Tx scope로
 Store/Application을 binding하고 Workflow가 공개 contract만 소비하는 형태를 컴파일·DB 검증했다.
-[조립 후보](14-transaction-bound-composition.md)를 우선 구체화하되 실제 production facade와
-네트워크/rollback 장애·재시도·선택 ADR은 남아 있다. fixture의 성공만으로 G01을 닫지 않는다.
+[조립 방향](14-transaction-bound-composition.md)과 [장애/재시도 후속 증거](../../engineering/TRANSACTION_RECOVERY_SPIKE.md)를
+ADR-0001에 반영했다. production facade·환경별 검증은 남아 있으며 fixture의 성공만으로
+G01의 production gate를 닫지 않는다.
+
+## 장애 분류와 재시도 결정
+
+실제 TCP 응답 유실·rollback 정리 deadline·panic·실제 40001/40P01 충돌을 후속 실험에서 검사했다.
+cleanup 실패는 원래 cause와 독립 cleanup Context 원인을 함께 보존·관측한다. 40003은 class 40에
+있어도 UNKNOWN이다. UNKNOWN/cleanup 실패/취소/budget이 있으면 SQL retry code보다 우선해
+재시도를 중단한다. 자세한 복구·caller replay safety·production 조건은 ADR-0001을 따른다.

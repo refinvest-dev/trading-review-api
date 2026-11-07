@@ -74,3 +74,11 @@ production 전체 import graph·음성 fixture 범위와 서비스 E2E가 완료
 순서·불변 pin, active-run 접수 원자성, SKIP LOCKED claim, claim commit 뒤 재진입, lease
 owner/attempt/DB-clock fencing, 하위 inventory 생성 경합·rollback을 검사했다. 실제 Compute
 제출·ACK·정본 source generation 표현·전체 production 검사와 E2E는 완료로 표시하지 않는다.
+
+## Tx 장애·DB retry 구축 범위
+
+[장애 보고서](../../engineering/TRANSACTION_RECOVERY_SPIKE.md)는 실제 loopback transport fault,
+cleanup deadline/panic·connection 폐기, 실제 deadlock/serialization의 새 Tx 재시도를 검사한다.
+40003은 별도 classification seam이며 자연 발생 server 오류 실험이 아니다. [ADR-0001](../adr/0001-transaction-bound-capabilities.md)의
+production 포팅에서는 observer 설정·권위 DB idempotency recovery·환경별 TLS/proxy·실제
+아키텍처/원자성 검사를 다시 실행한다. 모든 서버 장애·서비스 E2E 완료를 주장하지 않는다.

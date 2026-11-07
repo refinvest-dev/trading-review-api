@@ -1,7 +1,8 @@
-# Tx-bound capability 조립 후보
+# Tx-bound capability 조립
 
 상태: [모듈·Guard 실험](../../engineering/SCOPE_GUARD_SPIKE.md)으로 구조와 일부 정합성을 확인한
-우선 설계 후보다. production Tx 채택 ADR·API/Worker·전체 Guard SQL 완료를 뜻하지 않는다.
+구현 방향이다. [ADR-0001](../adr/0001-transaction-bound-capabilities.md)로 채택했다.
+production Runner/API/Worker·전체 Guard SQL 완료를 뜻하지 않는다.
 기존 [트랜잭션 비교](03-transactions.md), [조립 규칙](09-composition.md)을 구체화한다.
 
 ## 책임과 수명
@@ -20,7 +21,8 @@ bootstrap의 bridge가 필요한 필드만 골라 넘긴다. capability에 Commi
 
 기술 scope가 module root/adapter의 조립 API에 나타나는 것은 허용된 기술 의존이다.
 business contract→platform 예외를 만들거나 pgx.Tx를 application port에 노출하는 것과 구분한다.
-production의 실제 기술 타입·database package API는 최종 선택 ADR에서 확정한다.
+ADR-0001은 의존 방향·수명/복구를 정한다. production의 실제 기술 타입·database API는
+실제 소비자와 포팅할 때 이 기준에 맞춰 확정한다.
 
 ## 작은 소비자 함수
 
@@ -87,8 +89,9 @@ Session/Artifact/Run 잠금, count/provenance, queue 순서는 [Guard 설계](13
 - callback의 driver 오류를 공개 API로 그대로 전파하는 것은 허용하지 않는다. 실험은 SQLSTATE를
   검증하기 위해 내부 원인을 보존하며 production 오류 mapping은 API 계약 단계에서 정의한다.
 
-## 채택 전 남은 일
+## production 포팅에 남은 일
 
 실제 Use Case를 구현할 때 이 조립 형태를 적용하고 production import graph 검사·실제 schema의
-Guard conflict matrix·장애 복구를 추가한다. 그 결과로 수명·오류·조립 API를 선택 ADR에 기록한다.
+Guard conflict matrix·환경별 장애 복구를 추가한다. ADR-0001의 수명·오류·조립 기준에 맞춰
+정확한 production API와 검증 결과를 기록한다.
 G01/G02의 일부 증거를 G03~G06이나 서비스 E2E 완료로 확대하지 않는다. ACK 정책 초안과도 독립적이다.

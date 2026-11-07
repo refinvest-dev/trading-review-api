@@ -1,0 +1,11 @@
+# Go 구현 ADR
+
+이 디렉터리는 Go 저장소가 소유하는 구현 기술 결정이다. 제품 도메인·wire·보존 정책의 정본인
+context ADR을 복제하거나 대체하지 않는다. 제품 의미를 바꾸는 결정은 context에서 먼저 한다.
+
+| ADR | 상태·범위 |
+|---|---|
+| [0001 Transaction-bound capabilities](0001-transaction-bound-capabilities.md) | 구현 방향 채택. production Runner/API/Worker 구현·배포 완료는 아님 |
+
+결정 상태와 실제 코드/환경 검증 범위를 구분한다. 이후 구현이 불일치하면 결정 변경 또는 구현
+수정 근거를 남기며 미검증 제약을 조용히 삭제하지 않는다.

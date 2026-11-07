@@ -70,3 +70,10 @@ ADR·인증/API·이관 gate를 검증한다. API/config/health/shutdown은 아�
 이 실험의 JSON 입력·상태·TTL·표본 DDL을 production에 복사하지 않는다. 다음은 G01의 실제
 commit/rollback 장애·DB-only retry를 검증하고 실제 schema/정본 generation·전체 writer를 대조해
 production Tx 선택 ADR을 정리한다. G03~G06·API/config/health/shutdown 구현도 후속 범위다.
+
+## Tx 장애·재시도 실험 이후
+
+[장애 실험](TRANSACTION_RECOVERY_SPIKE.md)과 [ADR-0001](../docs/adr/0001-transaction-bound-capabilities.md)로
+Tx-bound 구현 방향·cleanup/UNKNOWN 복구·DB-only retry 규칙을 기록했다. 다음 production
+최소 기반과 Runner 포팅은 실제 소비자와 함께 구현하고 observer·isolation/cleanup 설정·권위
+멱등성 복구·환경별 검증을 포함한다. 실제 schema·모든 writer·G02~G06은 계속 검증한다.
