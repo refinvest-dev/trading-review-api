@@ -79,3 +79,11 @@ DB와 계속 일치한다고 가정하지 않는다. 인계 직전 drift를 재�
 integration public catalog의 Account/Book/tombstone column·제약 관측을 추가했다. 업무 data는 읽지 않았고
 DDL/DML/migration도 실행하지 않았다. public Flyway history는 관측되지 않았다. 실제 인계 DB와 다른
 schema/history 설정·baseline 승인·FK/삭제 연계 인계는 남아 있다. 이 증거를 전체 이관 완료로 사용하지 않는다.
+
+## Filename 장부 후속 조사
+
+[조사 기록](OWNER_QUERY_HANDOVER_REVIEW.md)과 [증적](owner-query-handover-evidence.json)에서
+public.integration_core_trading_migrations(V1~V10)와 Core global source(V1~V21)를 대조했다.
+이 filename-only 장부는 Flyway checksum을 증명하지 않는다. SQL과 장부 INSERT의 commit 간격,
+다른 test schema의 history, source feature와 DDL 소유권 차이를 구분한다. 자동 재실행/baseline 없이
+실제 인계 DB history/catalog/데이터·authority·복구 증거를 확보한다.

@@ -66,3 +66,9 @@ transport metadata를 제외한다. 동일 key 재전송에서 현재 registry/d
 Core→Go 서비스 인증 실패와 Web 사용자의 인증 실패를 구분해 중계한다. 내부 서비스 credential
 오류를 그대로 public 401로 전달해 브라우저 재로그인 루프를 만드는 것을 기본값으로 삼지 않는다.
 내부→공개 오류 mapping과 trace 연결은 context API gate에서 확정하며 기존 ErrorResponse를 유지한다.
+
+## 조회 계약 초안 상태
+
+context ADR-074/조회 OpenAPI는 미채택 초안이다. [18번 문서](18-owner-query-contract-handover.md)에
+Go 연결 순서와 권위 Member 상태·key 운영·archive/오류·DB 인계 gate를 둔다. Go에서 product wire를
+다시 정의하거나 초안 숫자/credential을 runtime에 먼저 적용하지 않는다.

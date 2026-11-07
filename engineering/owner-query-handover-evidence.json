@@ -1,0 +1,293 @@
+{
+  "coreRevision": "272b6b90bb1136ad598ab8eb8f70ec8aa6228c6b",
+  "sourceMigrations": [
+    {
+      "version": 1,
+      "filename": "V1__trading_account_book.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V1__trading_account_book.sql",
+      "feature": "tradingreview",
+      "gitBlob": "d0806e64f279570fa6254ff351cecfa28dd13c57",
+      "sha256GitBytes": "ced9f8160799b588834e73415842c5d6b3d1d74bbfc121c6b19d0b643092c015",
+      "ownership": "mixed-bootstrap-review"
+    },
+    {
+      "version": 2,
+      "filename": "V2__trading_import_artifacts.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V2__trading_import_artifacts.sql",
+      "feature": "tradingreview",
+      "gitBlob": "5bde275b41ccb279a13550ed3399731bd18e4478",
+      "sha256GitBytes": "9202ab5addcc3b8a8ea3204fb6af21a11c0b840c35bd52451659d14be8a699a2",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 3,
+      "filename": "V3__trading_normalization_dispatch.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V3__trading_normalization_dispatch.sql",
+      "feature": "tradingreview",
+      "gitBlob": "a13ee4ea351204867416a569c97d49ce11ebea5a",
+      "sha256GitBytes": "1020bd92782cf38013a972f59e237cf121ff78bf5a6a999f74a7d30f11a068d4",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 4,
+      "filename": "V4__trading_normalization_input_identity.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V4__trading_normalization_input_identity.sql",
+      "feature": "tradingreview",
+      "gitBlob": "4cc3b6ee5dd16af1f87e223ada969daae24e0985",
+      "sha256GitBytes": "5c0e42c9ca7c08ed4ac761de64cc7fdc705e74de1881eb871fa45c9a5ec52341",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 5,
+      "filename": "V5__trading_normalization_publication.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V5__trading_normalization_publication.sql",
+      "feature": "tradingreview",
+      "gitBlob": "72eb2badf2d49f41cca8aca3cf55720af6df3d2b",
+      "sha256GitBytes": "e4c99d6a5635ccf5cf502307d08beef656fc6bea9a118e4443af06ffadf0d439",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 6,
+      "filename": "V6__trading_result_delivery_policy.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V6__trading_result_delivery_policy.sql",
+      "feature": "tradingreview",
+      "gitBlob": "97a703369b3974b0585ad6eb1a5885e81d996aba",
+      "sha256GitBytes": "c6700c35ef309852d485234ab3d12ebfdd91dba4d360eb1521b275abfd71e856",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 7,
+      "filename": "V7__trading_result_stage_order.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V7__trading_result_stage_order.sql",
+      "feature": "tradingreview",
+      "gitBlob": "8c1a28f59d372471ef0fe9cf21a6c09b7039135a",
+      "sha256GitBytes": "a170b913c7b1143156c681eb20a815178d3f90a2e1184f3a60641302a1a0e4fc",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 8,
+      "filename": "V8__trading_analytics_input_supplement.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V8__trading_analytics_input_supplement.sql",
+      "feature": "tradingreview",
+      "gitBlob": "e916ce31f22f182e35c697c6ea994137e1c5ada1",
+      "sha256GitBytes": "ed10f4ae5e7703d526378bf273566f7aa3c56e8983688998218d0869d24895cd",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 9,
+      "filename": "V9__trading_normalization_result_pin.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V9__trading_normalization_result_pin.sql",
+      "feature": "tradingreview",
+      "gitBlob": "93d75ed367d64b877a84d8dcd13ce842fa1280b7",
+      "sha256GitBytes": "f51c34769504c70f0634930dfddcf2b32e1bb5add1432ecce751040c24059427",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 10,
+      "filename": "V10__trading_normalization_transition.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V10__trading_normalization_transition.sql",
+      "feature": "tradingreview",
+      "gitBlob": "3d50a9513f2f7ef7fb1575fac7fcc71cf6412b1c",
+      "sha256GitBytes": "2cb7fe845bf7ce415c1352adf5ea7249d78b4d49ca12c2038de7290ae6bc172b",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 11,
+      "filename": "V11__backtest_capacity_reservations.sql",
+      "path": "backtest/adapter/persistence/src/main/resources/db/migration/V11__backtest_capacity_reservations.sql",
+      "feature": "backtest",
+      "gitBlob": "755b05ddbefaecf19e5a38a2ec0380bcb2e9a4c6",
+      "sha256GitBytes": "76d64207150a473e69a7c2df3ef282a554a4c139d78e811a450962f1999d552f",
+      "ownership": "retain-core"
+    },
+    {
+      "version": 12,
+      "filename": "V12__refresh_session_family_fence.sql",
+      "path": "auth/adapter/persistence/src/main/resources/db/migration/V12__refresh_session_family_fence.sql",
+      "feature": "auth",
+      "gitBlob": "b1aadb36c18a229e0e898da324864ee8792be718",
+      "sha256GitBytes": "093efa65f8f772afa46c513785883e48ceb23dcb2b588dd6244bc4515ab8b538",
+      "ownership": "retain-core"
+    },
+    {
+      "version": 13,
+      "filename": "V13__trading_deletion_checkpoints.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V13__trading_deletion_checkpoints.sql",
+      "feature": "tradingreview",
+      "gitBlob": "18948ad0577a9fc48f1dfd8a5c2b2b842d61bed4",
+      "sha256GitBytes": "959dcda9b7d12f662e8aba1ef6875888a896046c01b694e66f33fd667a96d5ef",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 14,
+      "filename": "V14__trading_deletion_execution_leases.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V14__trading_deletion_execution_leases.sql",
+      "feature": "tradingreview",
+      "gitBlob": "ff167b5d5413cf81f4f4e9e39a631e8a0748fcb1",
+      "sha256GitBytes": "8234af061b307184e67d283aa0c2fdf05824420304fab9d9dcf55fc2452463ae",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 15,
+      "filename": "V15__trading_raw_retention_retry.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V15__trading_raw_retention_retry.sql",
+      "feature": "tradingreview",
+      "gitBlob": "858fab7a18a8383788b4e5c86c5bca2e57b5a6ee",
+      "sha256GitBytes": "e771382bc551ba9b325e4cb05a0e1acdd22c04c667f489a738f3a8631e867655",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 16,
+      "filename": "V16__trading_raw_policy_clocks.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V16__trading_raw_policy_clocks.sql",
+      "feature": "tradingreview",
+      "gitBlob": "6b72cb7f28dd3d0c68438336d893f617c182d10a",
+      "sha256GitBytes": "764c480fffa54c04a3e17c5cff45d06793f2e9425e1f18c846483d10fa803e4e",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 17,
+      "filename": "V17__trading_deletion_count_snapshot.sql",
+      "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V17__trading_deletion_count_snapshot.sql",
+      "feature": "tradingreview",
+      "gitBlob": "4d08a025902f7777791da2bb0392dd95d443cba2",
+      "sha256GitBytes": "85623316f0f1e5a42180ebdf3127eac4481d972db822557423903b26de6da2be",
+      "ownership": "tradingrecord-review"
+    },
+    {
+      "version": 18,
+      "filename": "V18__subscription_schema.sql",
+      "path": "subscription/adapter/persistence/src/main/resources/db/migration/V18__subscription_schema.sql",
+      "feature": "subscription",
+      "gitBlob": "227c99d23f2c45e3790f6b6954ae25e7aabe6d5a",
+      "sha256GitBytes": "7948d7b538aad408e9c2c0a628edfd1ffa3e9445070cd304c3a208ee3ae6399a",
+      "ownership": "retain-core"
+    },
+    {
+      "version": 19,
+      "filename": "V19__authentication_schema.sql",
+      "path": "auth/adapter/persistence/src/main/resources/db/migration/V19__authentication_schema.sql",
+      "feature": "auth",
+      "gitBlob": "93d268ba61fcd7e43e098334372b5f9d2588b481",
+      "sha256GitBytes": "0606f5d6e430b130591361b2b58beb9f384f0449c2d2e3d93fee3142477d77f4",
+      "ownership": "retain-core"
+    },
+    {
+      "version": 20,
+      "filename": "V20__strategy_schema.sql",
+      "path": "strategy/adapter/persistence/src/main/resources/db/migration/V20__strategy_schema.sql",
+      "feature": "strategy",
+      "gitBlob": "6e2eb5da59d27d06b2713b8a6c3c45c1ab82fa0a",
+      "sha256GitBytes": "81eaf8e8d05494f8acbebe1df7268189641d051e271c94a6561d0eb7bd252168",
+      "ownership": "retain-core"
+    },
+    {
+      "version": 21,
+      "filename": "V21__backtest_schema.sql",
+      "path": "backtest/adapter/persistence/src/main/resources/db/migration/V21__backtest_schema.sql",
+      "feature": "backtest",
+      "gitBlob": "d595cae4fc6347e8897d504138defdf97f21e1d9",
+      "sha256GitBytes": "a01db65d274010564e2742d5629102f496c02cf29f127fec99d64c217a9c7b05",
+      "ownership": "retain-core"
+    }
+  ],
+  "observation": {
+    "database": "refinvest_integration",
+    "integration_core_trading_migrations": [
+      {
+        "filename": "V1__trading_account_book.sql"
+      },
+      {
+        "filename": "V10__trading_normalization_transition.sql"
+      },
+      {
+        "filename": "V2__trading_import_artifacts.sql"
+      },
+      {
+        "filename": "V3__trading_normalization_dispatch.sql"
+      },
+      {
+        "filename": "V4__trading_normalization_input_identity.sql"
+      },
+      {
+        "filename": "V5__trading_normalization_publication.sql"
+      },
+      {
+        "filename": "V6__trading_result_delivery_policy.sql"
+      },
+      {
+        "filename": "V7__trading_result_stage_order.sql"
+      },
+      {
+        "filename": "V8__trading_analytics_input_supplement.sql"
+      },
+      {
+        "filename": "V9__trading_normalization_result_pin.sql"
+      }
+    ],
+    "readOnly": true,
+    "schema": "public",
+    "snapshotIsolation": "repeatable read",
+    "trading_accounts_status_counts": [
+      {
+        "count": 68,
+        "status": "ACTIVE"
+      }
+    ],
+    "trading_books_status_counts": [
+      {
+        "count": 84,
+        "status": "ACTIVE"
+      }
+    ],
+    "historyRelationSummary": [
+      {
+        "relation": "flyway_schema_history",
+        "publicSchema": false,
+        "schemaCount": 2
+      },
+      {
+        "relation": "integration_core_trading_migrations",
+        "publicSchema": false,
+        "schemaCount": 38
+      },
+      {
+        "relation": "integration_core_trading_migrations",
+        "publicSchema": true,
+        "schemaCount": 1
+      }
+    ]
+  },
+  "comparison": {
+    "sourceCount": 21,
+    "recordedCount": 10,
+    "missingInIntegrationLedger": [
+      "V11__backtest_capacity_reservations.sql",
+      "V12__refresh_session_family_fence.sql",
+      "V13__trading_deletion_checkpoints.sql",
+      "V14__trading_deletion_execution_leases.sql",
+      "V15__trading_raw_retention_retry.sql",
+      "V16__trading_raw_policy_clocks.sql",
+      "V17__trading_deletion_count_snapshot.sql",
+      "V18__subscription_schema.sql",
+      "V19__authentication_schema.sql",
+      "V20__strategy_schema.sql",
+      "V21__backtest_schema.sql"
+    ],
+    "unknownInIntegrationLedger": [],
+    "ledgerContainsChecksums": false,
+    "productionBaselineProven": false,
+    "ddlDmlOrBaselineExecuted": false
+  },
+  "limitations": [
+    "Integration snapshot only; handover database not audited",
+    "Filename-only ledger cannot prove applied SQL bytes or migration completeness",
+    "Missing ledger records do not authorize replay/baseline/repair",
+    "Git SHA-256 is not Flyway migration checksum",
+    "Status counts are aggregates of non-production fixtures, not ownership/resource data"
+  ],
+  "decision": {
+    "baselineOrMigration": "NO_GO",
+    "reason": "History/checksum/catalog equivalence and ownership authority not established"
+  }
+}
