@@ -95,3 +95,10 @@ Session/Artifact/Run 잠금, count/provenance, queue 순서는 [Guard 설계](13
 Guard conflict matrix·환경별 장애 복구를 추가한다. ADR-0001의 수명·오류·조립 기준에 맞춰
 정확한 production API와 검증 결과를 기록한다.
 G01/G02의 일부 증거를 G03~G06이나 서비스 E2E 완료로 확대하지 않는다. ACK 정책 초안과도 독립적이다.
+
+## 첫 실제 binding
+
+[Account/Book 조회](17-account-book-owner-queries.md)에서 실제 Module.Bind→private reader/service와
+bootstrap의 Runner bridge를 구현했다. Application/contract는 기술 scope나 module handle을 받지 않는다.
+nil/종료/foreign scope는 조회를 거절하고 Pool fallback을 하지 않는다. 이 read capability는 단일 SQL
+snapshot과 READ COMMITTED를 사용하며 발행/삭제 command의 잠금 capability를 대신하지 않는다.

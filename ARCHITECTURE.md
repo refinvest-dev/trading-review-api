@@ -21,6 +21,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [구조와 계층](docs/architecture/01-structure.md) | 폴더·허용 의존·모듈 조립 |
 | [조립과 실행](docs/architecture/09-composition.md) | 생성자·API/Worker handle·자원 수명 |
 | [실행 기반](docs/architecture/16-runtime-foundation.md) | 현재 cmd/config/logging/DB/health/drain 구현·실행 방법 |
+| [Account/Book 조회](docs/architecture/17-account-book-owner-queries.md) | 실제 module binding·소유자/parent/tombstone snapshot·남은 정책 |
 | [의존 규칙](docs/architecture/10-dependency-rules.md) | 허용 import·위반 예시·리뷰 기준 |
 | [도메인과 계약](docs/architecture/02-domain-contracts.md) | Aggregate·Port·Facade·Publication |
 | [저장 경계](docs/architecture/12-persistence-boundaries.md) | Aggregate·Store·쓰기 원자성 |
@@ -116,3 +117,12 @@ pool/Runner·운영 probe·제한된 drain과 handler join을 정의했다. 기�
 소비하며 독립 transaction engine을 유지하지 않는다. Worker는 job 없는 standby다.
 [검증 기록](engineering/RUNTIME_FOUNDATION_VERIFICATION.md)에 로컬 socket 실패와 CI를 구분한다.
 G01은 기술 포팅까지 진행했으며 실제 모듈 binding/멱등 복구·G02~G06·배포 검증은 남아 있다.
+
+## 첫 TradingRecord 조회 구현
+
+[17번 설계](docs/architecture/17-account-book-owner-queries.md)에서 module.go의 실제 Tx binding과
+Account/Book 단건 조회를 구현했다. 조회마다 READ COMMITTED 단일 statement로 owner/parent와
+tombstone을 확인하며 일반 query를 FOR UPDATE로 바꾸지 않는다. domain에는 실제로 쓰는 access
+policy만 두고 완전한 쓰기 Aggregate를 선제 구현하지 않았다. 공개 HTTP/인증·command·migration은
+연결하지 않았다. [증거](engineering/ACCOUNT_BOOK_OWNER_QUERY_VERIFICATION.md)는 integration catalog
+관측과 격리 fixture/전체 테스트를 구분하며 archive·history 미확정과 G01~G06을 남긴다.

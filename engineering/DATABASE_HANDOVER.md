@@ -72,3 +72,10 @@ catalog/history 조사·restore·migration replay·서비스 E2E는 미실행이
 
 source inventory는 특정 Core revision의 역사적 조사다. 후속 Core 변경에 자동 갱신되거나 실제
 DB와 계속 일치한다고 가정하지 않는다. 인계 직전 drift를 재조사하고 catalog/history evidence를 남긴다.
+
+## Account/Book read adapter 사전 관측
+
+[profile](account-book-schema-profile.json)과 [검증 기록](ACCOUNT_BOOK_OWNER_QUERY_VERIFICATION.md)에
+integration public catalog의 Account/Book/tombstone column·제약 관측을 추가했다. 업무 data는 읽지 않았고
+DDL/DML/migration도 실행하지 않았다. public Flyway history는 관측되지 않았다. 실제 인계 DB와 다른
+schema/history 설정·baseline 승인·FK/삭제 연계 인계는 남아 있다. 이 증거를 전체 이관 완료로 사용하지 않는다.

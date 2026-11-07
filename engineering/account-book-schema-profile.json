@@ -1,0 +1,247 @@
+{
+  "purpose": "Read adapter schema compatibility observation, not a migration baseline or deployment approval",
+  "contextRevision": "c7a051d76b95d6a6c25205804869bf11ef00752f",
+  "coreRevision": "272b6b90bb1136ad598ab8eb8f70ec8aa6228c6b",
+  "observation": {
+    "database": "refinvest_integration",
+    "schema": "public",
+    "readOnly": true,
+    "businessRowsCollected": false,
+    "credentialsCollected": false,
+    "historyProbe": "public.flyway_schema_history",
+    "historyRelationObserved": false
+  },
+  "columns": {
+    "trading_accounts": {
+      "id": {
+        "type": "bigint",
+        "nullable": false
+      },
+      "owner_member_id": {
+        "type": "bigint",
+        "nullable": false
+      },
+      "venue": {
+        "type": "character varying",
+        "nullable": false
+      },
+      "display_name": {
+        "type": "character varying",
+        "nullable": false
+      },
+      "status": {
+        "type": "character varying",
+        "nullable": false
+      },
+      "deletion_generation": {
+        "type": "bigint",
+        "nullable": false
+      },
+      "created_at": {
+        "type": "timestamp with time zone",
+        "nullable": false
+      },
+      "updated_at": {
+        "type": "timestamp with time zone",
+        "nullable": false
+      },
+      "version": {
+        "type": "bigint",
+        "nullable": false
+      }
+    },
+    "trading_books": {
+      "id": {
+        "type": "bigint",
+        "nullable": false
+      },
+      "account_id": {
+        "type": "bigint",
+        "nullable": false
+      },
+      "owner_member_id": {
+        "type": "bigint",
+        "nullable": false
+      },
+      "venue": {
+        "type": "character varying",
+        "nullable": false
+      },
+      "display_name": {
+        "type": "character varying",
+        "nullable": false
+      },
+      "product_family": {
+        "type": "character varying",
+        "nullable": false
+      },
+      "position_mode": {
+        "type": "character varying",
+        "nullable": false
+      },
+      "settlement_asset": {
+        "type": "character varying",
+        "nullable": false
+      },
+      "review_timezone": {
+        "type": "character varying",
+        "nullable": false
+      },
+      "status": {
+        "type": "character varying",
+        "nullable": false
+      },
+      "deletion_generation": {
+        "type": "bigint",
+        "nullable": false
+      },
+      "created_at": {
+        "type": "timestamp with time zone",
+        "nullable": false
+      },
+      "updated_at": {
+        "type": "timestamp with time zone",
+        "nullable": false
+      },
+      "version": {
+        "type": "bigint",
+        "nullable": false
+      },
+      "latest_ledger_revision_id": {
+        "type": "uuid",
+        "nullable": true
+      }
+    },
+    "trading_deleted_resources": {
+      "owner_member_id": {
+        "type": "bigint",
+        "nullable": false
+      },
+      "target_type": {
+        "type": "character varying",
+        "nullable": false
+      },
+      "target_id": {
+        "type": "bigint",
+        "nullable": false
+      },
+      "deletion_request_id": {
+        "type": "bigint",
+        "nullable": false
+      }
+    }
+  },
+  "constraints": [
+    {
+      "definition": "CHECK ((deletion_generation >= 0))",
+      "name": "trading_accounts_deletion_generation_check",
+      "table_name": "trading_accounts"
+    },
+    {
+      "definition": "CHECK ((length((display_name)::text) > 0))",
+      "name": "trading_accounts_display_name_check",
+      "table_name": "trading_accounts"
+    },
+    {
+      "definition": "UNIQUE (id, owner_member_id)",
+      "name": "trading_accounts_id_owner_member_id_key",
+      "table_name": "trading_accounts"
+    },
+    {
+      "definition": "FOREIGN KEY (owner_member_id) REFERENCES members(id)",
+      "name": "trading_accounts_owner_member_id_fkey",
+      "table_name": "trading_accounts"
+    },
+    {
+      "definition": "PRIMARY KEY (id)",
+      "name": "trading_accounts_pkey",
+      "table_name": "trading_accounts"
+    },
+    {
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'ARCHIVED'::character varying, 'DELETION_PENDING'::character varying, 'DELETION_FAILED'::character varying])::text[])))",
+      "name": "trading_accounts_status_check",
+      "table_name": "trading_accounts"
+    },
+    {
+      "definition": "CHECK (((venue)::text = 'BINANCE'::text))",
+      "name": "trading_accounts_venue_check",
+      "table_name": "trading_accounts"
+    },
+    {
+      "definition": "FOREIGN KEY (account_id, owner_member_id) REFERENCES trading_accounts(id, owner_member_id)",
+      "name": "trading_books_account_owner_fk",
+      "table_name": "trading_books"
+    },
+    {
+      "definition": "CHECK ((deletion_generation >= 0))",
+      "name": "trading_books_deletion_generation_check",
+      "table_name": "trading_books"
+    },
+    {
+      "definition": "CHECK ((length((display_name)::text) > 0))",
+      "name": "trading_books_display_name_check",
+      "table_name": "trading_books"
+    },
+    {
+      "definition": "UNIQUE (id, owner_member_id)",
+      "name": "trading_books_id_owner_member_id_key",
+      "table_name": "trading_books"
+    },
+    {
+      "definition": "FOREIGN KEY (latest_ledger_revision_id) REFERENCES trading_ledger_revisions(id)",
+      "name": "trading_books_latest_ledger_revision_id_fkey",
+      "table_name": "trading_books"
+    },
+    {
+      "definition": "PRIMARY KEY (id)",
+      "name": "trading_books_pkey",
+      "table_name": "trading_books"
+    },
+    {
+      "definition": "CHECK (((position_mode)::text = 'ONE_WAY'::text))",
+      "name": "trading_books_position_mode_check",
+      "table_name": "trading_books"
+    },
+    {
+      "definition": "CHECK (((product_family)::text = 'LINEAR_PERPETUAL'::text))",
+      "name": "trading_books_product_family_check",
+      "table_name": "trading_books"
+    },
+    {
+      "definition": "CHECK (((settlement_asset)::text = 'USDT'::text))",
+      "name": "trading_books_settlement_asset_check",
+      "table_name": "trading_books"
+    },
+    {
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'ARCHIVED'::character varying, 'DELETION_PENDING'::character varying, 'DELETION_FAILED'::character varying])::text[])))",
+      "name": "trading_books_status_check",
+      "table_name": "trading_books"
+    },
+    {
+      "definition": "CHECK (((venue)::text = 'BINANCE'::text))",
+      "name": "trading_books_venue_check",
+      "table_name": "trading_books"
+    },
+    {
+      "definition": "FOREIGN KEY (deletion_request_id) REFERENCES trading_deletion_requests(id)",
+      "name": "trading_deleted_resources_deletion_request_id_fkey",
+      "table_name": "trading_deleted_resources"
+    },
+    {
+      "definition": "FOREIGN KEY (owner_member_id) REFERENCES members(id)",
+      "name": "trading_deleted_resources_owner_member_id_fkey",
+      "table_name": "trading_deleted_resources"
+    },
+    {
+      "definition": "PRIMARY KEY (owner_member_id, target_type, target_id)",
+      "name": "trading_deleted_resources_pkey",
+      "table_name": "trading_deleted_resources"
+    }
+  ],
+  "limitations": [
+    "Integration catalog only; handover database and other schemas not inspected",
+    "Migration history/baseline authority unresolved; no migration executed",
+    "Latest revision pointer and deletion_request FK not reproduced fully by query fixture",
+    "Go must not modify Member tables or treat them as authentication authority"
+  ]
+}
