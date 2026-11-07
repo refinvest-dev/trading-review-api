@@ -9,7 +9,8 @@
 3. Go 코드/패키지 설계는 `docs/architecture/11-go-design.md`를 읽는다.
 4. Tx 작업은 [ADR-0001](docs/adr/0001-transaction-bound-capabilities.md)을 먼저 읽는다.
 5. 실행 기반은 `docs/architecture/16-runtime-foundation.md`와 `engineering/RUNTIME_FOUNDATION_VERIFICATION.md`.
-6. 변경에 해당하는 `docs/architecture/` 문서와 `engineering/MIGRATION_PLAN.md`.
+6. Account/Book 조회는 `docs/architecture/17-account-book-owner-queries.md`와 해당 검증 기록.
+7. 변경에 해당하는 `docs/architecture/` 문서와 `engineering/MIGRATION_PLAN.md`.
 
 제품 불변식·공개 계약 변경은 context에서 먼저 한다. Go 구현 규칙은 이 저장소에서 관리한다.
 현재 context는 sibling checkout으로 읽는다. 아직 snapshot 동기화나 CONTEXT_REVISION을 구축한
@@ -74,3 +75,11 @@ SQL/업무 판단을 넣지 않는다. runtime이 experiments/testsupport를 imp
 Worker는 job 없는 standby/ready 503이다. API readiness는 DB 기술 Tx 검사이며 제품 준비 완료가 아니다.
 종료는 요청 admission 중단→제한 drain→handler join→pool Close 순서다. ErrUndrained는 fatal process
 exit 경계이며 pool을 먼저 닫지 않는다. 상세 설정·실행/검증 명령은 16번 문서를 따른다.
+
+## 첫 업무 조회 경계
+
+tradingrecord.Module.Bind는 Account/Book 조회 capability만 조립한다. bootstrap.NewOwnerQueries는
+실제 Runner와 연결하지만 HTTP에 mount하지 않는다. OwnerID는 인증 증명이 아니며 future inbound는
+서명된 위임의 검증 결과만 전달한다. 단일 statement snapshot·READ COMMITTED·owner/parent/tombstone
+검사를 유지한다. 쓰기 권한이나 grant 발급으로 재사용하지 않는다. archive·DB history/baseline을
+확정하기 전에 공개 API/command/migration 인계 완료로 표시하지 않는다.

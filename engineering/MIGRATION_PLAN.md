@@ -86,3 +86,11 @@ API/config/health/shutdown 미구현 표시는 해당 실험 당시 상태다. �
 다음은 Account/Book 정본·실제 table/FK/history·소유권과 최소 내부 API 계약을 대조하고 첫 업무
 단위를 구현한다. G01 실제 binding/UNKNOWN 복구, G02 전체 Guard와 G05/G06 wire/이관 조건은 남아 있다.
 기존 DB를 초기화하거나 실험 DDL을 그대로 migration으로 승격하지 않는다.
+
+## Account/Book 조회 이후
+
+[첫 조회](../docs/architecture/17-account-book-owner-queries.md)와 [검증 기록](ACCOUNT_BOOK_OWNER_QUERY_VERIFICATION.md)에서
+실제 module binding·소유자/parent/tombstone snapshot을 구현했다. integration catalog의 column/FK만
+읽기 전용으로 관측했으며 public Flyway history는 확인되지 않았다. 다음은 실제 인계 DB/history와
+baseline authority·archive 의미·최소 내부 인증/wire를 확정하고 생성·멱등 접수·쓰기 Guard로 확장한다.
+현재 조회를 HTTP에 mount하거나 Member table/migration을 Go로 옮기지 않는다. G01~G06은 잔여 조건을 유지한다.

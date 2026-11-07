@@ -102,3 +102,10 @@ bounded page/cursor 또는 제한된 resource 읽기 capability로 소비한다.
 page 간 Revision/hash/order는 고정하지만 접근 가능 여부는 삭제 Guard에 따라 달라질 수 있다.
 권한 발급과 읽기의 TTL·삭제 중단·reader close 책임을 contract에 명시하고 새 wire hash를 만들지 않는다.
 정확한 조회 시그니처는 실제 소비자와 기존 분석 입력 계약에 맞춰 구현 시 결정한다.
+
+## 첫 구현 범위
+
+[Account/Book 조회](17-account-book-owner-queries.md)의 domain은 typed ID와 access policy를 소유한다.
+조회 projection은 완전한 write Aggregate가 아니다. 실제 생성/변경 시 Aggregate 불변식·복원·version을
+구현한다. 공개 ownerquery contract는 두 단건 조회의 작은 capability와 값 DTO만 노출하며 SDK/기술
+Scope를 넘기지 않는다. 동일한 inbound port/DTO를 추가로 복제하지 않았다.

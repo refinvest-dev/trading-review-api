@@ -89,3 +89,12 @@ production 포팅에서는 observer 설정·권위 DB idempotency recovery·환�
 기존 DB fixture, cmd build, config/로그 비노출, 실제 HTTP probe/drain/join과 직접 import 검사를 추가했다.
 Windows 로컬 실패를 전체 통과로 처리하지 않으며 Linux CI와 구분한다. 실제 업무 binding·전체
 production SQL/Guard·환경별 복구·인증/wire·migration/E2E는 남아 있다.
+
+## 실제 Account/Book 모듈 검증
+
+[조회 검증](../../engineering/ACCOUNT_BOOK_OWNER_QUERY_VERIFICATION.md)은 새 production 모듈의
+owner/parent/tombstone·bigint 보존·삭제 전후 snapshot·scope 수명·isolation을 확인한다. 직접 import
+검사에 domain의 비-domain 의존, contract의 구현/SDK 의존, 업무 코드의 module root 접근을 추가했다.
+새 production tradingrecord/internal import가 실제 Go 도구에서 거절되는 negative fixture도 검사한다.
+testdata는 production source walk에서 제외하고 해당 fixture를 별도로 명시 실행한다. 모든 build-tag나
+간접 import graph/미구현 업무·인증/E2E 완료를 뜻하지 않는다.

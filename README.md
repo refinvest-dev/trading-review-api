@@ -24,3 +24,9 @@ DB readiness가 제품 인증·schema·migration 준비를 보장하지 않는�
 
 [검증 기록](engineering/RUNTIME_FOUNDATION_VERIFICATION.md)에 로컬 Windows 실패와 Linux CI의
 범위·미검증 항목을 구분한다. runtime URL과 테스트 전용 URL을 혼용하지 않는다.
+
+## 첫 업무 조회
+
+[Account/Book 소유자 단건 조회](docs/architecture/17-account-book-owner-queries.md)는 in-process
+capability로 구현했다. 현재 HTTP mux에는 연결하지 않았다. 실제 principal/wire·archive 의미와
+migration 인계는 후속 gate다. [검증 기록](engineering/ACCOUNT_BOOK_OWNER_QUERY_VERIFICATION.md)을 따른다.

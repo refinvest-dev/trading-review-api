@@ -13,3 +13,7 @@ context snapshot 동기화 대상에 포함하지 않는다.
 [실행 기반](architecture/16-runtime-foundation.md)은 실제 cmd/config/logging/DB/probe/drain API와
 설정·예제·남은 업무 gate를 설명한다. [검증 기록](../engineering/RUNTIME_FOUNDATION_VERIFICATION.md)은
 실행한 검사와 실패·미검증을 구분한다.
+
+[Account/Book 조회](architecture/17-account-book-owner-queries.md)는 실제 module.go/정책/Use Case/
+adapter/Tx bridge의 첫 구현이다. [검증 기록](../engineering/ACCOUNT_BOOK_OWNER_QUERY_VERIFICATION.md)과
+[catalog profile](../engineering/account-book-schema-profile.json)을 함께 읽는다.
