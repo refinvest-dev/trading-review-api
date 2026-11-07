@@ -56,3 +56,10 @@ Go API/Worker start/stop/status·경로/포트 parameter·migration·E2E를 inte
 [ARCHITECTURE_REVIEW.md](ARCHITECTURE_REVIEW.md)의 수정 사항과 열린 gate를 후속 작업의
 입력으로 사용한다. staging 조기 ACK·Session 상태 되돌림·Raw-only의 Book 전체 무효화로
 미정 계약을 우회하지 않는다. Tx/SQL/이관 실험 전 단계 완료를 runtime 검증 완료로 표시하지 않는다.
+
+## 모듈·Guard 실험 이후
+
+[후속 실험](SCOPE_GUARD_SPIKE.md)에서 Tx-bound 모듈 조립과 Account/Book의 삭제·발행·count·
+Analysis purge 경합을 검증했다. 표본 DDL을 기존 DB migration으로 이관하지 않는다. 다음 실제
+Use Case/schema 설계에서 Session/Artifact/모든 write·queue를 확장하고 production binding·선택
+ADR·인증/API·이관 gate를 검증한다. API/config/health/shutdown은 아직 후속 구현이다.

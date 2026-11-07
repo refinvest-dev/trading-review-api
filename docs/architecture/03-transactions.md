@@ -94,3 +94,10 @@ lookup 방식의 구현/비교나 production 방식 최종 채택은 아니다. 
 관측하고 실패한 connection을 정상 pool 자원으로 재사용하지 않도록 실제 driver cleanup을 확인한다.
 무조건 재시도 대신 key·영속 상태로 판단한다. Tx-bound capability를 callback 밖에 저장할 수
 없는 것은 Go type system만으로 보장되지 않으므로 scope 수명 검사를 실제로 구현/검증한다.
+
+## 모듈 경계 후속 증거
+
+[모듈·Guard spike](../../engineering/SCOPE_GUARD_SPIKE.md)에서 모듈 root가 같은 Tx scope로
+Store/Application을 binding하고 Workflow가 공개 contract만 소비하는 형태를 컴파일·DB 검증했다.
+[조립 후보](14-transaction-bound-composition.md)를 우선 구체화하되 실제 production facade와
+네트워크/rollback 장애·재시도·선택 ADR은 남아 있다. fixture의 성공만으로 G01을 닫지 않는다.

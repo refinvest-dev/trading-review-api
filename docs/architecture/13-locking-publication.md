@@ -1,6 +1,7 @@
 # Guard·잠금·발행 경합 설계
 
-상태: 검증할 초기 SQL 설계안. PostgreSQL 경합 테스트를 수행한 최종 잠금 규약이 아니다.
+상태: 초기 SQL 설계안. [격리된 실험](../../engineering/SCOPE_GUARD_SPIKE.md)에서 보수적인
+Account/Book fence를 일부 검증했다. 전체 production 경로의 최종 잠금 규약은 아니다.
 현재 정본의 Account→Book→Session command 규약과 Core publication 구현을 출발점으로 한다.
 
 ## 잠금 범위와 순서 후보
@@ -80,4 +81,14 @@ Commit 결과 불명확은 같은 방식으로 재실행하지 않고 멱등 상
 Guard/row 잠금 순서는 유지하되 차단을 이유로 모든 제어 작업을 거절하지 않는다.
 checkpoint만 갱신하는 작업과 count 대상 집합을 바꾸는 실제 purge를 구분하고 후자는 scope fence에
 참여해야 한다. 고정 target list로 대체할 경우도 새 요청의 inventory와 공유 row 경합을 증명해야 한다.
-별도 lock mode·최종 순서는 아직 검증 전이다.
+최종 lock mode·전체 순서는 아직 검증 전이다. 실험에서는 같은 fence와 검증된 삭제 request로
+Analysis purge를 진행하고, 정상 발행 차단·원래 count/target 보존을 확인했다. ACK/queue/외부
+부재 확인·Book 전체 purge 완료까지 검증한 것은 아니다.
+
+## 검증한 baseline
+
+실험의 Account FOR UPDATE → Book FOR UPDATE는 같은 Account의 다른 Book도 직렬화한다.
+`pg_blocking_pids`로 실제 대기를 확인한 뒤 commit 순서를 제어해 삭제 우선 거절, 발행 우선
+count/targets 포함, 삭제 접수 DB 오류의 전체 rollback을 확인했다. READ COMMITTED의 여러
+statement가 같은 fence 아래 실행된 표본 증거이며 모든 writer의 참여를 대신하지 않는다.
+[보고서](../../engineering/SCOPE_GUARD_SPIKE.md)의 conflict matrix와 미검증 목록을 함께 읽는다.
