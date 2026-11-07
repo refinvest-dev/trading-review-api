@@ -82,3 +82,10 @@ cleanup deadline/panic·connection 폐기, 실제 deadlock/serialization의 새 
 40003은 별도 classification seam이며 자연 발생 server 오류 실험이 아니다. [ADR-0001](../adr/0001-transaction-bound-capabilities.md)의
 production 포팅에서는 observer 설정·권위 DB idempotency recovery·환경별 TLS/proxy·실제
 아키텍처/원자성 검사를 다시 실행한다. 모든 서버 장애·서비스 E2E 완료를 주장하지 않는다.
+
+## 현재 runtime 검증
+
+[실행 기반 검증](../../engineering/RUNTIME_FOUNDATION_VERIFICATION.md)에 production Runner를 소비하는
+기존 DB fixture, cmd build, config/로그 비노출, 실제 HTTP probe/drain/join과 직접 import 검사를 추가했다.
+Windows 로컬 실패를 전체 통과로 처리하지 않으며 Linux CI와 구분한다. 실제 업무 binding·전체
+production SQL/Guard·환경별 복구·인증/wire·migration/E2E는 남아 있다.

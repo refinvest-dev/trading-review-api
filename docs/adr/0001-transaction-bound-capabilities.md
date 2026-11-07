@@ -115,3 +115,11 @@ G02의 실제 전체 SQL/Raw generation·G03/G04의 pointer/child/ACK·G05/G06�
 모듈 contract는 업무 타입만 유지하고 같은 Tx 원자성을 조립 경계에서 연결할 수 있다.
 Tx별 작은 객체 생성과 binding 코드, runtime 만료 검사·복구/관측 규약의 비용이 추가된다.
 이 비용을 숨기는 전역 UoW·reflection DI·암묵적 Context service lookup은 도입하지 않는다.
+
+## 포팅 진행
+
+[실행 기반](../architecture/16-runtime-foundation.md)에서 internal/platform/database Runner와
+API/Worker 기술 조립을 구현했다. 실제 업무 module binding·멱등성 복구·production retry는 아직 없다.
+기존 실험은 같은 Runner를 소비하고 synthetic commit hook은 제거했다. 40003은 순수 classifier
+검사로 유지한다. [검증 기록](../../engineering/RUNTIME_FOUNDATION_VERIFICATION.md)의 실행 범위와
+환경별 미검증 항목을 따른다. 이 진전이 G01 전체와 G02~G06을 자동 완료시키지는 않는다.

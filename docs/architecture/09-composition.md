@@ -73,3 +73,10 @@ Store/Service를 만들고 Workflow에는 작업별 작은 capability만 넘기�
 [실험](../../engineering/SCOPE_GUARD_SPIKE.md)에서 nested internal 은닉·공개 constructor 소비·
 교차 rollback을 확인했다. 이후 [ADR-0001](../adr/0001-transaction-bound-capabilities.md)로
 방향·수명·복구 규칙을 채택했으며 production binding API/관측 설정과 환경 검증은 포팅 단계다.
+
+## 현재 runtime 구현
+
+[실행 기반](16-runtime-foundation.md)은 cmd→bootstrap→platform만 구현했다. bootstrap이 pool handle을
+보관하고 자원 수명을 소유하며 database가 기술 SQL을 실행한다. HTTP는 표준 ServeMux를 사용한다.
+실제 module.go/업무 route/Worker job은 아직 없다. API DB readiness와 Worker standby의 의미,
+drain/join deadline 및 fatal ErrUndrained 경계는 16번 문서를 따른다.

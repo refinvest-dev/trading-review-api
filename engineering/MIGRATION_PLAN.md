@@ -10,7 +10,7 @@ Core 중단 기간에는 integration이 Go에 직접 접근한다. Core 경유 �
 1. context ADR-072/서비스 경계와 이 저장소 문서 정리. wire/SQL 미확정 사항을 명시한다.
 2. 기존 Kotlin 기능/테이블/migration/테스트 → Go 소유 모듈 → Acceptance ID 대응표 작성.
    기존 코드가 정본과 다르면 drift로 기록한다. 복원 계산은 Python에 유지한다.
-3. Go module/toolchain과 Tx 실험 CI를 먼저 구성했다. HTTP/config/logging/health/shutdown은 후속 구현이다.
+3. Go module/toolchain·실험 CI에 이어 API/Worker 기술 실행 기반·production Runner를 구현했다. 업무 route/job은 후속이다.
 4. 실제 PostgreSQL Tx 대안 spike와 boundary 검사. Scope Guard 계약을 초기부터 적용.
 5. Account/Book/Import/Normalization/Publication → Compute dispatch/result/ACK → Analysis → Workflow.
 6. 기존 DB migration baseline/이력 인계, compatibility와 재시작 검증 후 연결.
@@ -34,7 +34,7 @@ Go API/Worker start/stop/status·경로/포트 parameter·migration·E2E를 inte
 이번 문서 작성은 이 자동화나 서버 실행의 완료를 뜻하지 않는다.
 
 ## 구현 전 열려 있는 선택
-- Tx 전달 방식과 실제 SQL 잠금 순서, snapshot/checklist 증명.
+- Tx-bound 전달은 ADR-0001로 선택. 실제 업무 binding/멱등 복구·전체 SQL 잠금 순서·snapshot/checklist 증명은 후속.
 - 위임 토큰 발급/키 관리/claim/TTL/철회와 회원 상태 연계.
 - 내부 Core→Go OpenAPI, 오류 호환성, 멱등성 보관 정책, 취소 endpoint/state.
 - 기존 Compute credential 정책을 보존하는 Go 호출자 등록 및 최소 권한.
@@ -77,3 +77,12 @@ production Tx 선택 ADR을 정리한다. G03~G06·API/config/health/shutdown �
 Tx-bound 구현 방향·cleanup/UNKNOWN 복구·DB-only retry 규칙을 기록했다. 다음 production
 최소 기반과 Runner 포팅은 실제 소비자와 함께 구현하고 observer·isolation/cleanup 설정·권위
 멱등성 복구·환경별 검증을 포함한다. 실제 schema·모든 writer·G02~G06은 계속 검증한다.
+
+## 기술 실행 기반 이후
+
+[실행 기반](../docs/architecture/16-runtime-foundation.md)과 [검증 기록](RUNTIME_FOUNDATION_VERIFICATION.md)에
+API/Worker cmd·설정/로그·pool/Runner·기술 probe·HTTP drain/join을 구현했다. 앞 절들의
+API/config/health/shutdown 미구현 표시는 해당 실험 당시 상태다. 현재 Worker는 standby다.
+다음은 Account/Book 정본·실제 table/FK/history·소유권과 최소 내부 API 계약을 대조하고 첫 업무
+단위를 구현한다. G01 실제 binding/UNKNOWN 복구, G02 전체 Guard와 G05/G06 wire/이관 조건은 남아 있다.
+기존 DB를 초기화하거나 실험 DDL을 그대로 migration으로 승격하지 않는다.

@@ -1,6 +1,6 @@
 # Trading Review Go architecture
 
-상태: 구현 전 기준 설계. 승인된 방향과 미확정 구현 선택을 구분한다. 폴더는 목표 소유권이며
+상태: 목표 설계와 기술 실행 기반 구현을 함께 관리한다. 승인된 방향과 미확정 선택을 구분한다. 폴더는 목표 소유권이며
 실제 소비자가 없는 패키지는 생성하지 않는다. 제품 계약은 context ADR-072와 Trading Review 정본이다.
 
 ## 전체 흐름
@@ -20,6 +20,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Go 설계](docs/architecture/11-go-design.md) | package·interface·zero value·오류·context·goroutine·stream |
 | [구조와 계층](docs/architecture/01-structure.md) | 폴더·허용 의존·모듈 조립 |
 | [조립과 실행](docs/architecture/09-composition.md) | 생성자·API/Worker handle·자원 수명 |
+| [실행 기반](docs/architecture/16-runtime-foundation.md) | 현재 cmd/config/logging/DB/health/drain 구현·실행 방법 |
 | [의존 규칙](docs/architecture/10-dependency-rules.md) | 허용 import·위반 예시·리뷰 기준 |
 | [도메인과 계약](docs/architecture/02-domain-contracts.md) | Aggregate·Port·Facade·Publication |
 | [저장 경계](docs/architecture/12-persistence-boundaries.md) | Aggregate·Store·쓰기 원자성 |
@@ -55,8 +56,8 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | 단계 | 문서 상태 | 남은 gate |
 |---|---|---|
 | 1 서비스 경계 | context ADR-072 채택 | 신규 Core→Go wire·snapshot 전파·이관 증거 |
-| 2 Go 구조·계층 | package/contract/composition 기준 작성 | 실제 컴파일·import·수명 검사 |
-| 3 저장·Tx·발행 | Tx-bound 방향 ADR 채택·모듈/Guard/queue·장애/retry fixture 검증 | production 포팅·실제 전체 SQL/참여 경로·catalog/history·ACK TTL 계약 |
+| 2 Go 구조·계층 | 기준 설계·기술 cmd/platform 구현·직접 import/HTTP 수명 검사 | 실제 업무 모듈·전체 import/수명 검사 |
+| 3 저장·Tx·발행 | Tx-bound ADR·production Runner 포팅·모듈/Guard/queue·장애/retry fixture | 업무 binding/멱등 복구·전체 SQL/참여 경로·catalog/history·ACK TTL 계약 |
 | 4~8 | 실행/lifecycle·wire 보안/API·예제·검증/이관·agent 라우팅 후속 정교화 | 관련 선행 gate 충족 |
 
 단계 문서 작성 완료와 runtime 검증 완료를 구분한다. [1~3단계 리뷰](engineering/ARCHITECTURE_REVIEW.md)는
@@ -107,3 +108,11 @@ claim commit 후 업무 Tx 재진입·lease owner/attempt/expiry, 하위 invento
 유실·독립 cleanup deadline/panic·실제 deadlock/serialization 재시도를 검증했다. Tx-bound
 capability를 [ADR-0001](docs/adr/0001-transaction-bound-capabilities.md)의 구현 방향으로 채택했다.
 기술 선택과 production 구현·운영 검증 완료를 구분한다.
+
+## 기술 실행 기반 구현
+
+[16번 설계](docs/architecture/16-runtime-foundation.md)에 현재 API/Worker 진입점·config/JSON logging·
+pool/Runner·운영 probe·제한된 drain과 handler join을 정의했다. 기존 실험은 production Runner를
+소비하며 독립 transaction engine을 유지하지 않는다. Worker는 job 없는 standby다.
+[검증 기록](engineering/RUNTIME_FOUNDATION_VERIFICATION.md)에 로컬 socket 실패와 CI를 구분한다.
+G01은 기술 포팅까지 진행했으며 실제 모듈 binding/멱등 복구·G02~G06·배포 검증은 남아 있다.
