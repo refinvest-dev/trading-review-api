@@ -172,3 +172,23 @@ func TestBoundModuleCapabilityCannotOutliveItsTransaction(t *testing.T) {
 		t.Fatalf("module capability fell back to pool: %v", err)
 	}
 }
+
+func TestDeletionWinsDirectAnalysisPublication(t *testing.T) {
+	h := setup(t)
+	release := make(chan struct{})
+	d := start(t, h, deletion("analysis-race"), release)
+	ready(t, d)
+	p := start(t, h, func(ctx context.Context, r tradingrecord.Bound, a analysis.Bound) error {
+		return a.Publication.Publish(ctx, ac.Target{Actor: "alice", Account: "a", Book: "b"}, 0, "late-analysis", "r1")
+	}, nil)
+	blocked(t, h, p, d)
+	close(release)
+	if err := finish(t, d); err != nil {
+		t.Fatal(err)
+	}
+	if err := finish(t, p); !errors.Is(err, rc.ErrBlocked) {
+		t.Fatalf("direct analysis publication accepted after deletion: %v", err)
+	}
+	equal(t, h, 0, "SELECT count(*) FROM mb_analyses WHERE id='late-analysis'")
+	snapshot(t, h, "analysis-race", 1)
+}

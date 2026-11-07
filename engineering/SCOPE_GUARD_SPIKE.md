@@ -47,12 +47,13 @@ CGO_ENABLED=0 go test -count=1 -timeout=3m -json ./...
 ```
 
 환경 변수는 실제 shell에 맞게 설정했다. `TRADING_REVIEW_REQUIRE_DB=1`로 실행했으며 DB 생략을
-허용하지 않았다. **42 pass event(부모 4개 포함), 말단 검사 38개, test skip/fail 0개**다.
+허용하지 않았다. **43 pass event(부모 4개 포함), 말단 검사 39개, test skip/fail 0개**다.
 이전 실험 29개를 포함한다. DB를 사용하지 않는 architecture 검사도 합계에 포함한다.
 
 | 시나리오 | 실제 관측/결과 |
 |---|---|
 | 삭제 먼저 → 발행 대기 | 실제 blocking PID 관계 확인, 삭제 commit 후 ErrBlocked, 늦은 결과 0개 |
+| 삭제 먼저 → 기존 Revision의 Analysis 단독 발행 대기 | 실제 blocking 확인, Analysis가 Record Access를 재검증해 ErrBlocked, 늦은 Analysis 없음 |
 | 발행 먼저 → 삭제 대기 | 실제 blocking PID 관계 확인, commit된 새 Revision/Analysis 모두 count/targets 포함 |
 | 삭제 접수 중 Analysis DB constraint 오류 | SQLSTATE 23514, 차단/generation/request/양쪽 targets 전체 rollback, 이후 정상 발행 가능 |
 | Record 성공 후 Analysis 발행 constraint 오류 | SQLSTATE 23514, 양쪽 새 결과 없음 |
