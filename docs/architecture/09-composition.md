@@ -71,4 +71,5 @@ runtime을 공유하거나 request Context를 필드에 저장하지 않는다.
 [Tx-bound 조립](14-transaction-bound-composition.md)은 root의 Bind가 같은 scope로 자기
 Store/Service를 만들고 Workflow에는 작업별 작은 capability만 넘기는 후보를 구체화한다.
 [실험](../../engineering/SCOPE_GUARD_SPIKE.md)에서 nested internal 은닉·공개 constructor 소비·
-교차 rollback을 확인했다. production binding API와 수명·오류 계약의 최종 채택은 별도다.
+교차 rollback을 확인했다. 이후 [ADR-0001](../adr/0001-transaction-bound-capabilities.md)로
+방향·수명·복구 규칙을 채택했으며 production binding API/관측 설정과 환경 검증은 포팅 단계다.
