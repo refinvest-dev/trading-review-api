@@ -92,3 +92,10 @@ Analysis purge를 진행하고, 정상 발행 차단·원래 count/target 보존
 count/targets 포함, 삭제 접수 DB 오류의 전체 rollback을 확인했다. READ COMMITTED의 여러
 statement가 같은 fence 아래 실행된 표본 증거이며 모든 writer의 참여를 대신하지 않는다.
 [보고서](../../engineering/SCOPE_GUARD_SPIKE.md)의 conflict matrix와 미검증 목록을 함께 읽는다.
+
+## Session·Artifact·queue 확장
+
+[입력·queue 설계](15-input-queue-guards.md)와 [실험 보고서](../../engineering/INPUT_QUEUE_SPIKE.md)에서
+Session/Artifact parent·ID 잠금 순서, Run의 불변 입력과 현재 가용성의 구분, 하위 count/target,
+claim 종료 후 scope 재진입·lease CAS를 검증했다. Artifact 순서는 실제 대기·NOWAIT로 확인했다.
+실제 Raw scope/sourceDeletionGeneration 매핑·전체 queue/쓰기 경로와 운영 잠금 규약은 미확정이다.

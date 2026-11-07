@@ -63,3 +63,10 @@ Go API/Worker start/stop/status·경로/포트 parameter·migration·E2E를 inte
 Analysis purge 경합을 검증했다. 표본 DDL을 기존 DB migration으로 이관하지 않는다. 다음 실제
 Use Case/schema 설계에서 Session/Artifact/모든 write·queue를 확장하고 production binding·선택
 ADR·인증/API·이관 gate를 검증한다. API/config/health/shutdown은 아직 후속 구현이다.
+
+## 입력·queue 확장 이후
+
+[후속 실험](INPUT_QUEUE_SPIKE.md)에서 Session/Artifact·claim/lease·하위 inventory 경합을 확인했다.
+이 실험의 JSON 입력·상태·TTL·표본 DDL을 production에 복사하지 않는다. 다음은 G01의 실제
+commit/rollback 장애·DB-only retry를 검증하고 실제 schema/정본 generation·전체 writer를 대조해
+production Tx 선택 ADR을 정리한다. G03~G06·API/config/health/shutdown 구현도 후속 범위다.

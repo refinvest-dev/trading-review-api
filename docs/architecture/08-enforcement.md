@@ -67,3 +67,10 @@ contract→platform/내부 타입 금지, adapter→application 구현 금지를
 모듈 nested internal import의 실제 거절, Workflow/Application/Port/Contract의 기술 의존 검사를
 추가했다. PostgreSQL 대기를 관측한 삭제 대 발행·부분 purge와 count/checklist rollback도 검사한다.
 production 전체 import graph·음성 fixture 범위와 서비스 E2E가 완료됐다는 뜻은 아니다.
+
+## 입력·queue fixture의 구축 범위
+
+[확장 실험](../../engineering/INPUT_QUEUE_SPIKE.md)에 한해 Session/Artifact parent·TTL·잠금
+순서·불변 pin, active-run 접수 원자성, SKIP LOCKED claim, claim commit 뒤 재진입, lease
+owner/attempt/DB-clock fencing, 하위 inventory 생성 경합·rollback을 검사했다. 실제 Compute
+제출·ACK·정본 source generation 표현·전체 production 검사와 E2E는 완료로 표시하지 않는다.
