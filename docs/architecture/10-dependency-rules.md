@@ -5,7 +5,7 @@
 | 출발 | 허용 대상 |
 |---|---|
 | cmd | bootstrap, 진입에 필요한 표준 라이브러리 |
-| bootstrap | 모듈/workflow root composition, public contract, platform |
+| bootstrap | 모듈/workflow root composition, public contract, platform, 자원 소유/종료용 SDK handle |
 | 모듈 root | 자기 internal, 자기 contract, public 상대 contract(Analysis만 Record), platform·composition 기술 |
 | domain | 표준 순수 라이브러리, 자기 모듈 domain의 비순환 타입 |
 | port | 자기 domain, 자기 port의 작은 공용 모델, contract 직접 사용을 선택한 DTO |
@@ -47,8 +47,10 @@ I/O 부재를 검토한 명시 allowlist로 관리한다. application의 공통 
 7. package 분리가 테스트 가능성과 업무 응집성을 높이며 빈 계층을 늘리지 않는가.
 
 검사 구현과 음성 fixture 요구는 [검증 문서](08-enforcement.md)를 따른다.
-production 전체 import graph 검사는 아직 없다. 현재 컴파일·자동 검사는
-[Tx 실험](../../engineering/TRANSACTION_SPIKE.md)과 production→experiments import 금지에 한정한다.
+현재 production 직접 import 검사와 금지 import 검출 예시는 [실행 기반](16-runtime-foundation.md)에
+정의한다. 전체 간접 graph/build-tag/향후 업무 모듈 검사가 완료된 것은 아니다. bootstrap의 SDK
+handle은 pool 생성·보관·종료에 한정하며 SQL/업무 판단이나 business contract의 SDK 노출을 허용하지 않는다.
+[Tx 실험](../../engineering/TRANSACTION_SPIKE.md)의 실제 compiler negative fixture도 유지한다.
 
 ## Go 인터페이스 허용 범위
 

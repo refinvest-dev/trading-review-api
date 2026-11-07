@@ -1,7 +1,8 @@
 # PostgreSQL transaction spike
 
 명시적 opaque scope와 Tx-bound capability를 실제 PostgreSQL에서 비교하는 실험이다.
-운영용 `platform/database` 구현이나 TradingRecord/Analysis 업무 구현이 아니다.
+현재 Runner는 production `internal/platform/database`를 test-only facade로 소비한다.
+fixture의 TradingRecord/Analysis 업무 모델·DDL은 production 구현이 아니다.
 fixture의 operations/records/analyses/ack_outbox는 정본 migration이나 제품 ACK protocol을 구현하지 않는다.
 
 ## 비교 범위
@@ -51,8 +52,9 @@ DB 설정이 없으면 DB 테스트는 명시적으로 skip한다. 검증/CI에�
 ## 증거와 한계
 
 실제 실행 결과와 미검증 항목은 [실험 보고서](../../engineering/TRANSACTION_SPIKE.md)에 기록한다.
-commit 응답 유실 테스트는 실제 commit 후 fault seam에서 오류를 반환하는 모사다.
-실제 네트워크 단절, backend 종료, deadlock 재시도, Guard 삭제 경합은 별도 후속 검증이다.
+첫 보고서 당시의 synthetic commit hook은 현재 제거했다. 실제 TCP 응답 유실·cleanup과
+DB 충돌은 후속 검증을 사용하며 40003은 production classifier의 순수 unit test다.
+현재 변경 범위와 환경별 결과는 [실행 기반 검증](../../engineering/RUNTIME_FOUNDATION_VERIFICATION.md)을 따른다.
 기존 [트랜잭션 설계](../../docs/architecture/03-transactions.md)와 G01~G06을 대체하지 않는다.
 
 ## 장애·재시도 확장
@@ -61,4 +63,4 @@ commit 응답 유실 테스트는 실제 commit 후 fault seam에서 오류를 �
 숨기는 fault injection을, [dbretry](internal/dbretry/README.md)는 실제 DB 충돌과 bounded 전체
 DB 단위 재시도를 검사한다. [보고서](../../engineering/TRANSACTION_RECOVERY_SPIKE.md)와
 [ADR-0001](../../docs/adr/0001-transaction-bound-capabilities.md)을 함께 읽는다.
-기존 simulated commit fault·classification seam과 실제 transport/충돌을 구분한다.
+현재 40003 순수 classification unit test와 실제 transport/충돌을 구분한다. 이전 보고서의 synthetic seam 결과는 당시 증거다.

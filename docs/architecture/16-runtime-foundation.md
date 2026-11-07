@@ -1,0 +1,162 @@
+# API/Worker 실행 기반
+
+현재 구현은 기술 실행 기반이다. Account/Book 업무·인증·Core 위임·Compute dispatch·migration은
+아직 연결하지 않았다. 전체 목표 구조는 [01번](01-structure.md), 업무 경계는 context 정본을 따른다.
+실행 증거와 미검증 범위는 [검증 기록](../../engineering/RUNTIME_FOUNDATION_VERIFICATION.md)에 둔다.
+
+## 현재 패키지와 책임
+
+```text
+cmd/api, cmd/worker          signal → bootstrap.Main → exit code
+internal/bootstrap          역할별 조립·listener·공통 자원 수명
+internal/platform/config    명시 환경 설정·값을 숨긴 검증 오류
+internal/platform/logging   JSON slog·민감한 원문 없는 HTTP 내부 오류
+internal/platform/database  pool·Runner·명시 Scope·기술 DB readiness
+internal/platform/httpserver admission 중단·제한된 drain·handler join
+internal/architecture       현재 production 직접 import 검사
+internal/testsupport/postgres 테스트 전용 DB/schema fixture
+```
+
+빈 업무 모듈·contract·adapter는 만들지 않는다. bootstrap은 pool을 생성·보관·종료하는 composition
+책임 때문에 `*pgxpool.Pool`을 보관한다. SQL/업무 판단은 넣지 않는다. platform 타입을 domain,
+application, port, 모듈 contract에 전달하는 예외가 아니다.
+
+## 시작과 설정
+
+Go 1.27.3과 PostgreSQL 17로 검증한다. 프로세스는 `.env`를 자동으로 읽지 않는다. secret manager나
+로컬 전용 shell 환경에서 `TRADING_REVIEW_DATABASE_URL`을 주입한다. 실제 credential은 커밋하지 않는다.
+runtime DB URL과 테스트 전용 `TRADING_REVIEW_TEST_DATABASE_URL`은 별개다.
+
+```sh
+go build -o trading-review-api ./cmd/api
+go build -o trading-review-worker ./cmd/worker
+# TRADING_REVIEW_DATABASE_URL을 환경에 설정한 후 각 binary 실행
+```
+
+아래 시간은 실행 기반의 조정 가능한 기본값이다. 정규화/분석의 장기 Run deadline이나 운영 SLO를
+승인한 값이 아니다. 업무 요청 timeout·Run deadline·사용자 취소는 [05번](05-runtime.md)을 따른다.
+
+| 환경 변수 | 기본값/의미 |
+|---|---|
+| `TRADING_REVIEW_DATABASE_URL` | 필수. PostgreSQL URL; 로그/오류 응답에 노출하지 않음 |
+| `TRADING_REVIEW_API_ADDR` | `127.0.0.1:8091` |
+| `TRADING_REVIEW_WORKER_ADDR` | `127.0.0.1:8092`, 독립 운영 HTTP listener |
+| `TRADING_REVIEW_LOG_LEVEL` | `INFO`, 표준 slog level |
+| `TRADING_REVIEW_DB_MAX_CONNS` | `10`, 프로세스별 pool 최대 connection 수 |
+| `TRADING_REVIEW_STARTUP_TIMEOUT` | `5s`, 초기 pool 연결/Ping |
+| `TRADING_REVIEW_PROBE_TIMEOUT` | `2s`, API readiness DB Tx |
+| `TRADING_REVIEW_TX_CLEANUP_TIMEOUT` | `5s`, 요청 취소와 독립된 rollback cleanup |
+| `TRADING_REVIEW_READ_HEADER_TIMEOUT` | `5s`, HTTP header 읽기 |
+| `TRADING_REVIEW_WRITE_TIMEOUT` | `10s`, HTTP response write 시간 제한 |
+| `TRADING_REVIEW_IDLE_TIMEOUT` | `30s`, keep-alive 유휴 시간 |
+| `TRADING_REVIEW_DRAIN_TIMEOUT` | `10s`, 수락한 HTTP 요청의 graceful drain |
+| `TRADING_REVIEW_FORCE_JOIN_TIMEOUT` | `10s`, connection Close 뒤 handler join 추가 대기 |
+
+주소 port는 숫자 `0..65535`를 허용한다. `0`은 로컬 테스트용 임시 port다. timeout은 양수여야 한다.
+프로세스 시작에서 role·주소·pool limit·시간 설정을 검증하고 pool Ping 후 listener를 연다.
+실패 시 이미 연 자원을 정리하고 종료 코드 1을 반환한다. API는 Worker 전용 설정을 요구하지 않는다.
+
+## 운영 endpoint와 준비 상태
+
+| 역할 | `GET/HEAD /livez` | `GET/HEAD /readyz` |
+|---|---|---|
+| API | 200 | DB가 read-write READ COMMITTED Tx를 완료하면 200, 실패/종료 중 503 |
+| Worker | 200 | 503. 실제 업무 job이 연결되지 않은 standby |
+
+응답은 `{"status":"ok"}` 또는 `{"status":"not_ready"}`이며 `Cache-Control: no-store`다.
+HEAD에는 본문이 없다. DB 상세·URL·driver 오류를 응답하지 않는다. readiness는 business table,
+migration version, 사용자 인증, Compute 연결을 검사하지 않는다. 제품 트래픽 허용의 근거로 쓰기
+전에 실제 모듈 readiness와 인증·wire gate를 추가해야 한다. 운영 endpoint는 업무 API 계약이 아니며
+현재 기본 loopback listener의 배포 접근 정책도 후속 확정한다.
+
+Worker는 `worker_standby`/`no_jobs_registered`를 기록한다. 가짜 tick·claim·lease loop를 실행하지
+않는다. job 연결 시 신규 claim 중단 → 진행 작업 drain/join → pool Close 순서를 같은 수명 규칙에
+추가한다. 지금의 Worker를 실행 가능한 업무 처리기로 배포했다고 해석하지 않는다.
+
+## 종료와 자원 수명
+
+`cmd`는 `os.Interrupt`/`SIGTERM`을 process Context로 전달한다. HTTP request Context를 이
+Context의 자식으로 일괄 취소하지 않아 수락한 요청이 drain 동안 정상 종료할 수 있게 한다.
+
+```text
+process cancel
+ → 새 요청 admission 중단 / draining 표시
+ → 독립된 DRAIN_TIMEOUT으로 http.Server.Shutdown
+ → 기한 초과 시 http.Server.Close로 connection 종료
+ → FORCE_JOIN_TIMEOUT 안에서 수락한 handler join
+ → handler 종료를 확인한 뒤 pool.Close
+```
+
+Go는 임의 goroutine을 강제로 종료하지 못한다. handler가 request Context 취소를 무시해 join하지
+않으면 `ErrUndrained`로 종료 코드 1을 반환하고 사용 중일 수 있는 pool을 먼저 닫지 않는다.
+이 오류는 main 프로세스의 종료로 수습하는 fatal 경계다. `bootstrap.Run`을 장수 host에 embed해
+오류 뒤 계속 운영하는 사용법은 지원하지 않는다. join 대기 goroutine도 해당 process exit까지 남을
+수 있다. 향후 streaming/hijacked connection을 도입하면 별도의 추적·취소·join을 먼저 구현한다.
+
+`WriteTimeout`은 handler의 CPU/DB 작업을 강제로 중단하는 기능이 아니다. 업무 endpoint를 추가할
+때 inbound에서 요청 Context budget을 정하고 durable admission commit 이후의 Run과 분리한다.
+브라우저 연결 종료를 이미 접수된 업무의 취소로 해석하지 않는다.
+
+## 실제 TransactionRunner 사용
+
+[ADR-0001](../adr/0001-transaction-bound-capabilities.md)의 Runner를
+[platform/database](../../internal/platform/database/runner.go)에 구현했다. 기본 isolation은 명시
+READ COMMITTED이며 다른 isolation은 생성 시 선택한다. 필수 cleanup observer와 유한 timeout을
+주입한다. 다음은 **composition/adapter 경계**에서 실제 API를 사용하는 형태다.
+
+```go
+runner, err := database.NewRunner(pool, database.Options{
+    CleanupTimeout: cfg.CleanupTimeout,
+    ObserveCleanup: func(err error) {
+        logger.Error("database_cleanup", "code", "rollback_cleanup_failed")
+    },
+})
+if err != nil { return err }
+
+err = runner.Run(ctx, func(txctx context.Context, scope *database.Scope) error {
+    // module.go가 같은 scope로 자기 내부 Store/Application을 binding한다.
+    // Workflow에는 작은 business capability만 넘긴다. 아직 실제 업무 binding은 없다.
+    return scope.Scan(txctx, pool, "SELECT 1", nil, &value)
+})
+```
+
+예제의 `pool`, `cfg`, `logger`, `value`는 조립부의 기존 변수이며 완전한 프로그램은 아니다.
+observer는 신속·비차단이어야 하며 panic/DB I/O/raw driver 오류 로깅을 하지 않는다.
+Scope의 Exec/Scan은 nil·종료·다른 pool을 거절하고 Pool fallback을 하지 않는다. Scope는 복사하거나
+병렬 사용하지 않는다. private Context marker는 중첩/종료 재사용 거절만 담당하고 Tx lookup으로
+의존성을 해석하지 않는다. 새 Background Context의 독립 Tx까지 전역 감지하지는 못한다.
+
+callback 실패/취소/panic은 독립된 유한 cleanup Context에서 rollback을 시도한다. 원래 오류와
+cleanup driver/deadline 원인을 보존하고 원래 panic을 전파한다. commit의 known-abort와 UNKNOWN을
+구분하며 40003은 UNKNOWN이다. 업무 멱등 key·권위 영속 상태로 UNKNOWN을 복구하는 실제 Use Case와
+production DB-only retry는 아직 없다. 자동 재시도를 Runner에 넣지 않는다.
+
+## 로그와 검사 범위
+
+로그는 표준 `slog` JSON을 사용한다. role/address/lifecycle/classified code만 기록하고 DSN,
+credential, 원문 SQL/driver 오류, 요청 payload/token을 넣지 않는다. `Config.LogValue`는 role/address만
+노출한다. `net/http` 내부 오류 로그도 원문을 버리고 `http_server_error`로 분류한다. 상세 stack은
+현재 공개 로그에 남기지 않는다. 안전한 상세 진단·trace middleware는 별도 구현이다.
+
+기존 transaction fixture는 production Runner를 test-only facade로 소비하므로 두 엔진이 갈라지지
+않는다. synthetic commit hook은 제거했고 실제 TCP 장애 검증을 유지한다. 40003 검사는 순수 오류
+분류 unit test이며 자연 발생 DB 장애 실험이 아니다.
+
+현재 import 검사는 production→experiments/testsupport, cmd의 bootstrap 우회, platform의 업무
+역의존, bootstrap의 중첩 internal, 업무 계층의 대표 infrastructure import, Record→Analysis를
+검사한다. 모든 허용 import/간접 의존/build-tag 조합을 증명하지 않는다. 모듈 구현 시 검사 범위를
+확장하고 기존 실험의 compiler negative fixture와 실제 PostgreSQL 경합 검증을 유지한다.
+
+## 다음 구현 조건
+
+G01은 기술 Runner 포팅까지 진행했다. 실제 모듈 Tx binding·멱등성 복구·환경별 TLS/proxy와
+운영 장애 검증은 남아 있다. G02 전체 writer/SQL Guard, G03 pointer/child, G04 ACK/TTL,
+G05 인증/wire, G06 migration 인계를 닫지 않는다. Account/Book의 첫 구현 전에 정본 모델·소유권,
+실제 table/FK/history와 최소 내부 API 계약을 대조한다. Core/Compute/Member table이나 migration을
+자동 이전하지 않는다. ADR-073은 계속 초안이다.
+
+## 참고
+
+- [net/http Server.Shutdown](https://pkg.go.dev/net/http#Server.Shutdown)
+- [signal.NotifyContext](https://pkg.go.dev/os/signal#NotifyContext)
+- [slog](https://pkg.go.dev/log/slog)

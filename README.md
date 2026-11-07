@@ -1,7 +1,7 @@
 # Trading Review API
 
-Go 기반 독립 Trading Review API/Worker 저장소다. Go module과 실제 PostgreSQL 트랜잭션 실험,
-실험 검증용 CI를 추가했다. 제품 API/Worker·migration은 아직 구현하지 않았다.
+Go 기반 독립 Trading Review API/Worker 저장소다. 기술 실행 기반·production TransactionRunner와
+실제 PostgreSQL 검증용 CI를 구성했다. 업무 API·Worker job·migration은 아직 구현하지 않았다.
 
 - 시작: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md)
 - 제품 정본: `../../context`
@@ -11,3 +11,16 @@ Go 기반 독립 Trading Review API/Worker 저장소다. Go module과 실제 Pos
 기존 PostgreSQL을 재사용하며 Trading Review 관련 테이블·Artifact만 Go 소유로 이전한다.
 초기 Web → Core → Go, 이후 Web → Gateway → Go이며 HTTP/JSON을 사용한다.
 Compute 계산·Member·Strategy·Backtest 소유권은 이전하지 않는다.
+
+## 실행 기반
+
+[실행 방법·환경 변수·운영 endpoint·종료 규칙](docs/architecture/16-runtime-foundation.md)을 먼저 읽는다.
+Go 1.27.3에서 `go build ./cmd/...`로 API/Worker를 빌드한다. 프로세스 실행에는 private 환경의
+`TRADING_REVIEW_DATABASE_URL`이 필요하며 `.env`를 자동으로 읽지 않는다.
+
+API는 기본 `127.0.0.1:8091`의 `/livez`, `/readyz`만 제공한다. Worker는 기본
+`127.0.0.1:8092`에서 live 200/ready 503인 standby이며 업무를 처리하지 않는다.
+DB readiness가 제품 인증·schema·migration 준비를 보장하지 않는다.
+
+[검증 기록](engineering/RUNTIME_FOUNDATION_VERIFICATION.md)에 로컬 Windows 실패와 Linux CI의
+범위·미검증 항목을 구분한다. runtime URL과 테스트 전용 URL을 혼용하지 않는다.

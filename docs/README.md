@@ -7,3 +7,9 @@ context의 `ARCHITECTURE.md`를 이 저장소의 루트 `ARCHITECTURE.md`에 덮
 
 `GIT_WORKFLOW.md`는 이 저장소 소유의 Git 규칙이다. Core 규칙을 기준으로 채택했으며
 context snapshot 동기화 대상에 포함하지 않는다.
+
+## 현재 구현 진입점
+
+[실행 기반](architecture/16-runtime-foundation.md)은 실제 cmd/config/logging/DB/probe/drain API와
+설정·예제·남은 업무 gate를 설명한다. [검증 기록](../engineering/RUNTIME_FOUNDATION_VERIFICATION.md)은
+실행한 검사와 실패·미검증을 구분한다.

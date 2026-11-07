@@ -114,3 +114,10 @@ G01의 production gate를 닫지 않는다.
 cleanup 실패는 원래 cause와 독립 cleanup Context 원인을 함께 보존·관측한다. 40003은 class 40에
 있어도 UNKNOWN이다. UNKNOWN/cleanup 실패/취소/budget이 있으면 SQL retry code보다 우선해
 재시도를 중단한다. 자세한 복구·caller replay safety·production 조건은 ADR-0001을 따른다.
+
+## Production Runner 포팅
+
+[platform/database](../../internal/platform/database/runner.go)의 Runner는 ADR-0001의 명시 scope,
+READ COMMITTED 기본값, 필수 cleanup observer·유한 timeout과 보수적 commit 분류를 구현했다.
+기존 실험도 test-only facade를 통해 같은 엔진을 검증한다. 자세한 사용법과 남은 실제 모듈 binding/
+멱등 복구 조건은 [실행 기반](16-runtime-foundation.md), 결과는 [검증 기록](../../engineering/RUNTIME_FOUNDATION_VERIFICATION.md)에 둔다.

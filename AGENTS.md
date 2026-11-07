@@ -8,7 +8,8 @@
 2. context `docs/TRADING_REVIEW_SERVICE_BOUNDARY.md`, `docs/DOMAIN.md` 및 해당 TRADING_* 정본.
 3. Go 코드/패키지 설계는 `docs/architecture/11-go-design.md`를 읽는다.
 4. Tx 작업은 [ADR-0001](docs/adr/0001-transaction-bound-capabilities.md)을 먼저 읽는다.
-5. 변경에 해당하는 `docs/architecture/` 문서와 `engineering/MIGRATION_PLAN.md`.
+5. 실행 기반은 `docs/architecture/16-runtime-foundation.md`와 `engineering/RUNTIME_FOUNDATION_VERIFICATION.md`.
+6. 변경에 해당하는 `docs/architecture/` 문서와 `engineering/MIGRATION_PLAN.md`.
 
 제품 불변식·공개 계약 변경은 context에서 먼저 한다. Go 구현 규칙은 이 저장소에서 관리한다.
 현재 context는 sibling checkout으로 읽는다. 아직 snapshot 동기화나 CONTEXT_REVISION을 구축한
@@ -27,7 +28,7 @@
 ## 정합성
 - Record/Analysis 원자적 변경은 동일 실제 PostgreSQL Tx에 참여한다.
 - Tx-bound capability와 조립 전용 명시 scope는 [ADR-0001](docs/adr/0001-transaction-bound-capabilities.md)의 구현 방향이다.
-- Context Tx lookup을 업무 의존성 전달로 쓰지 않는다. production Runner/조립/환경 검증 gate는 별도로 통과한다.
+- Context Tx lookup을 업무 의존성 전달로 쓰지 않는다. Runner는 internal/platform/database에 구현했으며 실제 업무 binding/멱등 복구/환경 gate는 남아 있다.
 - 외부 Compute/Storage 호출은 DB Tx 밖에서 수행한다. callback 내 비동기 DB 작업 금지.
 - 사용자 소유권과 현재 Scope Guard를 모두 검증한다. Worker도 발행 전 재검증한다.
 - 입력·결과·version/hash는 정본 vector로 검증한다. float64로 금액·큰 ID를 손실시키지 않는다.
@@ -64,3 +65,12 @@ Migration/배포 변경은 적용·복구 순서, E2E/성능 주장은 실제 �
 제목은 커밋 컨벤션을 따르고, 본문은 대화 이력 대신 최종 변경을 설명한다.
 API/CLI로 PR을 생성·갱신하는 자동화도 동일 형식을 적용한다. 이 문서와 template은 작성 기준이며
 CI에서 본문 형식을 자동 강제하는 기능이 이미 구축됐다는 의미는 아니다.
+
+## 현재 실행 기반
+
+cmd는 signal/exit/bootstrap만 담당한다. bootstrap은 pool 소유·종료를 위한 SDK handle만 보관하며
+SQL/업무 판단을 넣지 않는다. runtime이 experiments/testsupport를 import하지 않도록 검사한다.
+테스트 지원은 internal/testsupport/postgres이며 loopback refinvest_integration만 허용한다.
+Worker는 job 없는 standby/ready 503이다. API readiness는 DB 기술 Tx 검사이며 제품 준비 완료가 아니다.
+종료는 요청 admission 중단→제한 drain→handler join→pool Close 순서다. ErrUndrained는 fatal process
+exit 경계이며 pool을 먼저 닫지 않는다. 상세 설정·실행/검증 명령은 16번 문서를 따른다.
