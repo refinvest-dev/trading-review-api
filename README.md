@@ -36,3 +36,9 @@ migration 인계는 후속 gate다. [검증 기록](engineering/ACCOUNT_BOOK_OWN
 [18번 검토 문서](docs/architecture/18-owner-query-contract-handover.md)에 context ADR-074 초안의
 승격 조건과 Go 연결 순서를 둔다. [DB 조사](engineering/OWNER_QUERY_HANDOVER_REVIEW.md)는
 source 21개와 public filename 장부 10개를 구분하며 baseline/migration 적용을 보류한다.
+
+## Member authority 검증 준비
+
+[19번 설계](docs/architecture/19-member-authority.md)와 [TLS 실험 보고서](engineering/MEMBER_AUTHORITY_SPIKE.md)에
+context 권위 확인/키 운영 초안과 Go의 실제 TLS binding·장애/취소·credential 교체 검증을 연결했다.
+synthetic delegation 실험이며 JWT/Core authority 구현·production 인증을 활성화하지 않는다.

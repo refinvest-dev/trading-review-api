@@ -1,0 +1,9 @@
+{
+  "contextRevision": "5a098668d3b9d1bdd17bce25d8b3a255ec79ba3e",
+  "sourcePath": "fixtures/trading-review-member-authority-draft/authority-cases.json",
+  "sha256": "538ce71e718fae50a0e1df768775782725965e4491f48a015f10e746a6f4f952",
+  "contractStatus": "draft",
+  "verificationScope": "synthetic schema and TLS transport binding only",
+  "jwtSignatureValidated": false,
+  "productionEnabled": false
+}

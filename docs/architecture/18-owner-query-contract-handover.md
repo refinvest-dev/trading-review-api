@@ -73,3 +73,9 @@ ADR-074/Member authority·TLS/key rotation·archive/public mapping의 검토와 
 실제 인계 DB의 history/catalog/데이터 검증·DDL authority·복구 리허설을 먼저 완료한다.
 그 뒤 HTTP adapter/서명·위임·권한/취소 통합 검증과 Account/Book 생성·멱등 접수로 진행한다.
 기존 G01~G06·ACK 초안의 잔여 조건과 서비스 E2E 범위는 유지한다.
+
+## Authority 보완안과 실험
+
+[19번 설계](19-member-authority.md)에서 context authority/키 운영 보완안과 Go 격리 TLS 실험을
+연결한다. endpoint/response binding은 초안으로 구체화했지만 Core 상태·issuer·DB/운영 구현은 없다.
+앞 절의 미확정 gate는 이 보완안의 검토·구현·실제 검증으로 이어지며 runtime 활성화 근거가 아니다.
