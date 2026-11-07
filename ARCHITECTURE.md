@@ -28,6 +28,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [DB 인계](engineering/DATABASE_HANDOVER.md) | migration authority·기존 작업·복구 계획 |
 | [트랜잭션](docs/architecture/03-transactions.md) | 대안 비교·필수 보장·결정 gate |
 | [Tx-bound 조립](docs/architecture/14-transaction-bound-composition.md) | 모듈 binding·소비자별 Tx 함수·공개 capability |
+| [입력·queue Guard](docs/architecture/15-input-queue-guards.md) | Session/Artifact·불변 입력·claim/lease·하위 inventory |
 | [인증과 API](docs/architecture/04-api-security.md) | 사용자 위임·소유권·오류·멱등성·trace |
 | [실행 수명](docs/architecture/05-runtime.md) | timeout·deadline·취소·Compute·ACK |
 | [삭제와 재처리](docs/architecture/06-lifecycle.md) | Guard·원자적 공개·정리 |
@@ -54,7 +55,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 |---|---|---|
 | 1 서비스 경계 | context ADR-072 채택 | 신규 Core→Go wire·snapshot 전파·이관 증거 |
 | 2 Go 구조·계층 | package/contract/composition 기준 작성 | 실제 컴파일·import·수명 검사 |
-| 3 저장·Tx·발행 | Tx 비교·모듈 조립·Guard 경합 fixture 검증 | production Tx 선택·전체 SQL/참여 경로·catalog/history·ACK TTL 계약 |
+| 3 저장·Tx·발행 | Tx·모듈·Account/Book/Session/Artifact·queue fixture 검증 | production Tx 선택·실제 전체 SQL/참여 경로·catalog/history·ACK TTL 계약 |
 | 4~8 | 실행/lifecycle·wire 보안/API·예제·검증/이관·agent 라우팅 후속 정교화 | 관련 선행 gate 충족 |
 
 단계 문서 작성 완료와 runtime 검증 완료를 구분한다. [1~3단계 리뷰](engineering/ARCHITECTURE_REVIEW.md)는
@@ -91,3 +92,10 @@ SQL은 아직 없으며, Context 방식·전체 아키텍처·E2E 검증 완료�
 Workflow와 모듈 root binding을 컴파일하고, Account/Book 배타 fence의 삭제 대 발행·count·부분
 purge 경합을 실제 PostgreSQL에서 확인했다. Session/Artifact/queue를 포함한 전체 production
 잠금 규약, 물리 purge 완료와 G01/G02 최종 채택은 여전히 후속 gate다.
+
+## 입력과 queue 후속 검증
+
+[확장 실험](engineering/INPUT_QUEUE_SPIKE.md)에서 Session/Artifact parent·가용성·불변 Run 입력,
+claim commit 후 업무 Tx 재진입·lease owner/attempt/expiry, 하위 inventory 경합을 검증했다.
+표본 generation 배열·실행 상태·TTL은 정본 wire/상태 모델을 대신하지 않는다. 실제 제출·취소·
+외부 purge와 전체 production SQL·장애 복구·선택 ADR은 후속 gate다.

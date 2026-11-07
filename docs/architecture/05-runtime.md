@@ -87,3 +87,10 @@ DISCARDED_STALE로 변경하지 않는다. stale discard는 별도의 실제 검
 
 context ADR-073에서 제한된 발행 판단 창과 custody protocol 대안을 검토 중이다.
 채택 전에는 기존 계약을 적용하며 G04는 열린 상태다. [소스 대조와 후속 검증](../../engineering/REPROCESSING_ACK_REVIEW.md)을 참조한다.
+
+## claim과 입력 Guard의 후속 증거
+
+[입력·queue Guard](15-input-queue-guards.md)는 짧은 queue claim Tx를 commit한 뒤 업무 Tx에서
+현재 parent/입력 가용성·lease owner/attempt/expiry를 검사하는 후보를 구체화한다.
+[실험](../../engineering/INPUT_QUEUE_SPIKE.md)은 외부 Compute 없이 결과 반영 경계를 검증했다.
+제출 전 승인·삭제 tombstone·취소/ABSENT·ACK/외부 purge의 기존 계약은 별도로 구현해야 한다.
