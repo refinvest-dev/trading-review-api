@@ -134,3 +134,10 @@ adapter 연결 순서를 분리한다. [조사 기록](engineering/OWNER_QUERY_H
 [증적](engineering/owner-query-handover-evidence.json)은 Core global migration 21개와 integration
 public 장부 10개를 대조하며 history/checksum·baseline authority 미확정으로 적용을 보류한다.
 현재 runtime/HTTP·archive 정책은 변경하지 않는다.
+
+## Member authority/키 운영 후속
+
+[19번 설계](docs/architecture/19-member-authority.md)와 [보고서](engineering/MEMBER_AUTHORITY_SPIKE.md)에
+현재 Core Member/logout의 실제 한계, 별도 권위 상태와 판정 snapshot, 키 운영 보완안과 실제 Go TLS
+client 실험을 기록했다. fixture inactive는 DB 철회 commit이나 signing key 검증을 뜻하지 않는다.
+새 policy/issuer/route/migration은 미구현이고 ADR-074·기존 baseline NO_GO는 유지한다.

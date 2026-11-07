@@ -89,3 +89,10 @@ tradingrecord.Module.Bind는 Account/Book 조회 capability만 조립한다. boo
 context ADR-074는 미채택 초안이다. 18번 설계와 engineering/OWNER_QUERY_HANDOVER_REVIEW.md를
 읽되 토큰 숫자/이름·archive 허용을 runtime에 적용하지 않는다. filename-only integration 장부와
 Flyway checksum/history를 구분한다. 미기록 migration 재실행·자동 baseline/repair는 하지 않는다.
+
+## Authority 실험 경계
+
+context의 Member authority/키 운영 초안과 Go 19번 설계를 읽는다. experiments/memberauthority는
+synthetic token과 실제 TLS transport만 시험한다. production에서 import하지 않으며 Expected struct의
+export 여부를 검증된 principal의 증거로 쓰지 않는다. Core role/existence/logout을 Member 접근 차단이나
+즉시 위임 철회로 재해석하지 않는다. 실제 issuer/권위 상태/운영 검증 뒤에만 포팅한다.
