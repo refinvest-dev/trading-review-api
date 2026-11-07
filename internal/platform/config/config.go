@@ -1,0 +1,98 @@
+package config
+
+import (
+	"fmt"
+	"log/slog"
+	"net"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const (
+	API    = "api"
+	Worker = "worker"
+)
+
+type Config struct {
+	Role, Address, DatabaseURL                                                                                                 string
+	LogLevel                                                                                                                   slog.Level
+	MaxConns                                                                                                                   int32
+	StartupTimeout, ProbeTimeout, CleanupTimeout, ReadHeaderTimeout, WriteTimeout, IdleTimeout, DrainTimeout, ForceJoinTimeout time.Duration
+}
+
+// LogValue intentionally excludes credentials and the complete configuration.
+func (c Config) LogValue() slog.Value {
+	return slog.GroupValue(slog.String("role", c.Role), slog.String("address", c.Address))
+}
+
+func Load(role string, lookup func(string) (string, bool)) (Config, error) {
+	c := Config{Role: role, MaxConns: 10, StartupTimeout: 5 * time.Second, ProbeTimeout: 2 * time.Second, CleanupTimeout: 5 * time.Second,
+		ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, DrainTimeout: 10 * time.Second, ForceJoinTimeout: 10 * time.Second}
+	if role != API && role != Worker {
+		return c, fmt.Errorf("invalid runtime role")
+	}
+	get := func(key, fallback string) string {
+		if value, ok := lookup(key); ok {
+			return strings.TrimSpace(value)
+		}
+		return fallback
+	}
+	key := "TRADING_REVIEW_API_ADDR"
+	fallback := "127.0.0.1:8091"
+	if role == Worker {
+		key = "TRADING_REVIEW_WORKER_ADDR"
+		fallback = "127.0.0.1:8092"
+	}
+	c.Address = get(key, fallback)
+	c.DatabaseURL = get("TRADING_REVIEW_DATABASE_URL", "")
+	if err := c.LogLevel.UnmarshalText([]byte(get("TRADING_REVIEW_LOG_LEVEL", "INFO"))); err != nil {
+		return c, fmt.Errorf("invalid TRADING_REVIEW_LOG_LEVEL")
+	}
+	max, err := strconv.ParseInt(get("TRADING_REVIEW_DB_MAX_CONNS", "10"), 10, 32)
+	if err != nil || max < 1 {
+		return c, fmt.Errorf("invalid TRADING_REVIEW_DB_MAX_CONNS")
+	}
+	c.MaxConns = int32(max)
+	for _, item := range []struct {
+		key   string
+		value *time.Duration
+	}{
+		{"STARTUP_TIMEOUT", &c.StartupTimeout}, {"PROBE_TIMEOUT", &c.ProbeTimeout}, {"TX_CLEANUP_TIMEOUT", &c.CleanupTimeout},
+		{"READ_HEADER_TIMEOUT", &c.ReadHeaderTimeout}, {"WRITE_TIMEOUT", &c.WriteTimeout}, {"IDLE_TIMEOUT", &c.IdleTimeout},
+		{"DRAIN_TIMEOUT", &c.DrainTimeout}, {"FORCE_JOIN_TIMEOUT", &c.ForceJoinTimeout},
+	} {
+		key := "TRADING_REVIEW_" + item.key
+		if value, ok := lookup(key); ok {
+			parsed, err := time.ParseDuration(value)
+			if err != nil || parsed <= 0 {
+				return c, fmt.Errorf("invalid %s", key)
+			}
+			*item.value = parsed
+		}
+	}
+	return c, c.Validate()
+}
+
+func (c Config) Validate() error {
+	if c.Role != API && c.Role != Worker {
+		return fmt.Errorf("invalid runtime role")
+	}
+	if c.DatabaseURL == "" {
+		return fmt.Errorf("missing TRADING_REVIEW_DATABASE_URL")
+	}
+	_, port, addressErr := net.SplitHostPort(c.Address)
+	_, portErr := strconv.ParseUint(port, 10, 16)
+	if addressErr != nil || portErr != nil {
+		return fmt.Errorf("invalid runtime listen address")
+	}
+	if c.MaxConns < 1 {
+		return fmt.Errorf("invalid database pool limit")
+	}
+	for _, duration := range []time.Duration{c.StartupTimeout, c.ProbeTimeout, c.CleanupTimeout, c.ReadHeaderTimeout, c.WriteTimeout, c.IdleTimeout, c.DrainTimeout, c.ForceJoinTimeout} {
+		if duration <= 0 {
+			return fmt.Errorf("runtime timeout must be positive")
+		}
+	}
+	return nil
+}

@@ -1,4 +1,4 @@
-name: Transaction spike
+name: Go verification
 
 on:
   pull_request:
@@ -38,11 +38,13 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Check formatting
-        run: test -z "$(gofmt -l experiments)"
+        run: test -z "$(gofmt -l cmd internal experiments)"
       - name: Check module files
         run: |
           go mod tidy
           git diff --exit-code -- go.mod go.sum
+      - name: Build API and Worker
+        run: go build ./cmd/...
       - name: Vet
         run: go vet ./...
       - name: Test with race detector and required PostgreSQL
