@@ -60,3 +60,10 @@ contract→platform/내부 타입 금지, adapter→application 구현 금지를
 - 공유 DB restore 계획이 다른 서비스 데이터를 침범하지 않는지 이관 리허설에서 확인.
 
 이 목록은 추가할 검증 명세이며 이번 문서 리뷰에서 실행한 runtime 테스트가 아니다.
+
+## 모듈·Guard fixture의 구축 범위
+
+[후속 실험](../../engineering/SCOPE_GUARD_SPIKE.md)에 한해 모듈 root의 공개 조립 소비, 다른
+모듈 nested internal import의 실제 거절, Workflow/Application/Port/Contract의 기술 의존 검사를
+추가했다. PostgreSQL 대기를 관측한 삭제 대 발행·부분 purge와 count/checklist rollback도 검사한다.
+production 전체 import graph·음성 fixture 범위와 서비스 E2E가 완료됐다는 뜻은 아니다.

@@ -56,6 +56,17 @@ func (s *Scope) Exec(ctx context.Context, pool *pgxpool.Pool, sql string, args .
 	return tag.RowsAffected(), err
 }
 
+// Scan is an adapter-only single-row query helper for the experiment.
+func (s *Scope) Scan(ctx context.Context, pool *pgxpool.Pool, query string, args []any, destinations ...any) error {
+	if err := s.check(pool); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return s.tx.QueryRow(ctx, query, args...).Scan(destinations...)
+}
+
 type Runner struct {
 	pool   *pgxpool.Pool
 	commit func(context.Context, pgx.Tx) error // private fault seam, exercised in package tests
