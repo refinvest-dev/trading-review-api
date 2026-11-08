@@ -13,7 +13,8 @@ NormalizationRun은 ImportSession 소속이면서 독립 실행 상태를 가진
 있어도 Session 상태·소유권 규칙을 우회하지 않는다. Analysis Result의 세부 Entity/VO 경계는
 context 도메인과 실제 변경 원자성에 따라 3단계에서 확정한다.
 
-Typed ID는 소유 Aggregate 패키지에 둔다. 내부 다른 Aggregate 참조 ID는 필요한 좁은 방향으로
+신규 Aggregate Root ID는 Snowflake로 생성한다. 구현·legacy UUID 보존/인계·운영 전제는
+[21번](21-coding-conventions.md#aggregate-id-snowflake)을 따른다. Typed ID는 소유 Aggregate 패키지에 둔다. 내부 다른 Aggregate 참조 ID는 필요한 좁은 방향으로
 import한다. 순환이면 책임 분리를 먼저 검토하고 작은 leaf ID 패키지는 실제 필요할 때 도입한다.
 platform/identity는 생성 알고리즘만 소유한다. Domain의 생성/복원/전이는 모두 불변식을 검사하며
 복원 시 신규 이벤트를 재실행하지 않는다. 금액·시간·큰 ID와 canonical bytes는 정본 의미를 보존한다.
