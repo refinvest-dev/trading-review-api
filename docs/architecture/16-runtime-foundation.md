@@ -23,14 +23,35 @@ application, port, 모듈 contract에 전달하는 예외가 아니다.
 
 ## 시작과 설정
 
-Go 1.27.3과 PostgreSQL 17로 검증한다. 프로세스는 `.env`를 자동으로 읽지 않는다. secret manager나
-로컬 전용 shell 환경에서 `TRADING_REVIEW_DATABASE_URL`을 주입한다. 실제 credential은 커밋하지 않는다.
-runtime DB URL과 테스트 전용 `TRADING_REVIEW_TEST_DATABASE_URL`은 별개다.
+Go 1.27.3과 PostgreSQL 17로 검증한다. API/Worker의 `bootstrap.Main`은 실행 디렉터리의 `.env`를
+선택적으로 읽는다. 우선순위는 **명시된 process 환경변수 → .env → 기본값**이다. process 값이 빈 문자열이어도
+파일 값으로 대체하지 않는다. 필수 값이 비어 있거나 형식이 잘못되면 시작을 거절한다. `.env`가 없으면
+process 환경변수만 사용하고, 존재하는 파일의 읽기/문법 오류는 무시하지 않는다.
 
-로컬 `.env` 지원의 문서 기준은 **기존 process 환경변수 → .env → 기본값** 우선순위와 시작 시 필수 값/형식
-검증이다. 실제 값은 Git에서 제외하고 `.env.example`에는 변수 이름·안전한 예시를 둔다. 파일 읽기는 향후
-config/bootstrap에서 수행하고 업무 계층에 os.Getenv를 넣지 않는다. 현재 `.env` 자동 loader는 미구현이며
-사용자가 파일을 추가한 것과 loader 구현을 구분한다. 배포 환경은 process 환경변수 주입을 계속 사용할 수 있다.
+[.env.example](../../.env.example)을 참고해 private `.env`의 `TRADING_REVIEW_DATABASE_URL`을 설정한다.
+example의 DB URL은 비어 있어 그대로 복사한 것만으로는 기동되지 않는다. 실제 credential은 커밋하지 않는다.
+`.env`/`.env.*`는 Git에서 제외하고 `.env.example`은 추적한다. secret manager나 배포 환경의 process
+환경변수 공급도 계속 사용할 수 있다. runtime URL과 테스트 전용 `TRADING_REVIEW_TEST_DATABASE_URL`은 별개이며
+테스트 URL은 이 로더로 테스트 프로세스에 주입하지 않는다.
+
+`config.LoadWithDotEnv(role, path, lookup)`이 파일 읽기와 lookup 우선순위를 조합하고 기존 `config.Load`가
+역할별 값을 검증한다. bootstrap만 이를 호출하며 cmd와 업무 계층에서 파일을 읽거나 `os.Setenv`를 호출하지 않는다.
+명시적인 Config를 받는 `bootstrap.Run`이나 순수 lookup용 `config.Load`는 자동 파일 로딩을 하지 않는다.
+상위 디렉터리·binary 위치를 탐색하지 않고 `.env.local` 등 다른 파일을 자동 병합하지 않는다.
+
+### 지원하는 로컬 .env 구문
+
+- UTF-8(첫 BOM 허용), LF/CRLF, 빈 줄·`#` 주석, `KEY=value`, 선택적 `export KEY=value`를 지원한다.
+- key는 `[A-Za-z_][A-Za-z0-9_]*`다. 같은 파일의 중복 key는 오류이며 partial 설정은 반환하지 않는다.
+- unquoted/single-quoted/double-quoted 값을 지원한다. single quote는 literal이다. double quote에서는
+  `\n`, `\r`, `\t`, `\"`, `\\`만 해석한다. 닫는 quote 뒤에는 공백/주석만 허용한다.
+- unquoted `#`는 값의 시작이나 공백/tab 뒤에 있을 때 주석이다. URL 내부의 `#`를 임의로 잘라내지 않는다.
+- `$NAME`, `${NAME}`, `$(command)`는 literal이며 변수·명령 확장을 하지 않는다. multiline 값은 지원하지 않는다.
+- 파일 전체를 64 KiB로 제한하며 invalid UTF-8/NUL·닫히지 않은 quote·지원하지 않는 escape를 거절한다.
+- 오류에는 안전한 분류와 필요한 경우 line 번호만 포함한다. key·값·파일 원문·private path·raw I/O 원인을 노출하지 않는다.
+
+이 구문은 이 서비스의 제한된 로컬 설정 형식이며 모든 dotenv dialect를 지원한다는 뜻이 아니다.
+실행/검증 범위는 [.env 검증 기록](../../engineering/DOTENV_LOADING_VERIFICATION.md)을 따른다.
 
 ```sh
 go build -o trading-review-api ./cmd/api
