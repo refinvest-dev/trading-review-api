@@ -1,0 +1,492 @@
+{
+  "observedAt": "2026-11-08T13:06:47.379092+00:00",
+  "scope": "Read-only local readiness review; no service startup, application DB writes or migration application",
+  "revisions": {
+    "go": "1037daf57c388cc9b3b3d13904af066090852415",
+    "context": "8aaebfd638bec8c6463250436fe41dd1acb42865",
+    "core": "272b6b90bb1136ad598ab8eb8f70ec8aa6228c6b",
+    "compute": "113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963",
+    "web": "9354dfe321ee8543c10e0914249f06d6643ca6db",
+    "integration": "75817f3304232e718b8d20848b1b9b2d8ad83d95"
+  },
+  "tools": {
+    "goOnDefaultPath": false,
+    "python": {
+      "available": true,
+      "version": "Python 3.11.5"
+    },
+    "java": {
+      "available": true,
+      "version": "java version \"25.0.1\" 2025-10-21 LTS"
+    },
+    "psql": {
+      "available": true,
+      "version": "psql (PostgreSQL) 17.6"
+    },
+    "portableGo": {
+      "available": true,
+      "version": "go version go1.27.3 windows/amd64"
+    },
+    "computeVenv": {
+      "metadataReadable": true,
+      "metadata": {
+        "python": "3.11.5",
+        "packages": {
+          "fastapi": "0.141.1",
+          "psycopg": "3.3.4",
+          "boto3": "1.43.83",
+          "cryptography": "50.0.2"
+        }
+      }
+    },
+    "PyYAML": "6.0.2",
+    "jsonschema": "4.23.0"
+  },
+  "goEnvironment": {
+    "envFileExists": true,
+    "exampleExists": true,
+    "databaseKeyPresent": false,
+    "knownKeyCount": 0,
+    "autoLoaderImplemented": false,
+    "runtimeDatabaseConnected": false,
+    "files": {
+      ".env": {
+        "exists": true,
+        "bytes": 0
+      },
+      ".env.example": {
+        "exists": true,
+        "bytes": 0
+      }
+    }
+  },
+  "goChecks": [
+    {
+      "check": "build",
+      "command": "go build ./cmd/...",
+      "exitCode": 0,
+      "scope": "offline, CGO_ENABLED=0, no DB or service startup"
+    },
+    {
+      "check": "vet",
+      "command": "go vet ./...",
+      "exitCode": 0,
+      "scope": "offline, CGO_ENABLED=0, no DB or service startup"
+    },
+    {
+      "check": "pure-tests",
+      "command": "go test -count=1 -timeout=90s -json ./internal/platform/config ./internal/platform/logging ./internal/modules/tradingrecord/internal/domain/... ./internal/modules/tradingrecord/internal/application/... ./internal/architecture",
+      "exitCode": 0,
+      "scope": "offline, CGO_ENABLED=0, no DB or service startup",
+      "passEvents": 29,
+      "passedLeaves": 27,
+      "skippedTests": 0,
+      "failedEvents": 0
+    }
+  ],
+  "contractChecks": [
+    {
+      "check": "contract-sync",
+      "exitCode": 1,
+      "openapiSnapshotsMatched": true,
+      "coreDocFailures": [
+        "content mismatch: docs/DECISIONS.md -> docs/DECISIONS.md",
+        "missing Core snapshot: docs/TRADING_REPROCESSING_RESULT_LIFECYCLE_DRAFT.md",
+        "content mismatch: docs/TRADING_REVIEW_API.md -> docs/TRADING_REVIEW_API.md",
+        "missing Core snapshot: docs/TRADING_REVIEW_DELEGATION_KEY_OPERATIONS_DRAFT.md",
+        "missing Core snapshot: docs/TRADING_REVIEW_MEMBER_AUTHORITY_DRAFT.md",
+        "missing Core snapshot: docs/TRADING_REVIEW_OWNER_QUERY_CONTRACT_DRAFT.md",
+        "content mismatch: docs/TRADING_REVIEW_SERVICE_BOUNDARY.md -> docs/TRADING_REVIEW_SERVICE_BOUNDARY.md"
+      ],
+      "fullHarnessVerificationCompleted": false
+    },
+    {
+      "check": "revisions",
+      "exitCode": 1
+    },
+    {
+      "check": "owner-draft",
+      "exitCode": 0
+    },
+    {
+      "check": "authority-draft",
+      "exitCode": 0
+    },
+    {
+      "check": "normalization-v1",
+      "exitCode": 0
+    },
+    {
+      "check": "normalization-v2",
+      "exitCode": 0
+    }
+  ],
+  "integrationDatabaseMetadata": {
+    "available": true,
+    "readOnly": true,
+    "isolation": "repeatable read",
+    "databaseIsIntegration": true,
+    "serverVersionNum": "160004",
+    "publicTradingTables": [
+      "trading_accounts",
+      "trading_analytics_ack_receipts",
+      "trading_analytics_attempts",
+      "trading_analytics_cancellations",
+      "trading_analytics_grant_updates",
+      "trading_analytics_idempotency",
+      "trading_analytics_jobs",
+      "trading_analytics_payloads",
+      "trading_artifact_read_grants",
+      "trading_books",
+      "trading_deleted_resources",
+      "trading_deletion_requests",
+      "trading_idempotency",
+      "trading_import_sessions",
+      "trading_ledger_allocations",
+      "trading_ledger_analytics_supplement",
+      "trading_ledger_review_units",
+      "trading_ledger_revision_records",
+      "trading_ledger_revisions",
+      "trading_normalization_ack_dispatches",
+      "trading_normalization_attempts",
+      "trading_normalization_audit",
+      "trading_normalization_dispatches",
+      "trading_normalization_result_staging",
+      "trading_normalization_runs",
+      "trading_normalization_staged_items",
+      "trading_normalization_transition",
+      "trading_normalization_transition_audit",
+      "trading_records",
+      "trading_review_artifact_leases",
+      "trading_review_attempt_tokens",
+      "trading_review_grant_revisions",
+      "trading_review_grant_update_receipts",
+      "trading_review_job_acknowledgements",
+      "trading_review_job_attempts",
+      "trading_review_job_cancellations",
+      "trading_review_job_idempotency",
+      "trading_review_jobs",
+      "trading_review_terminal_payloads",
+      "trading_source_artifacts",
+      "trading_source_evidence_snapshots"
+    ],
+    "idAndVersionColumns": [
+      {
+        "table_name": "trading_accounts",
+        "column_name": "id",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "datetime_precision": null
+      },
+      {
+        "table_name": "trading_accounts",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "datetime_precision": 6
+      },
+      {
+        "table_name": "trading_accounts",
+        "column_name": "updated_at",
+        "data_type": "timestamp with time zone",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "datetime_precision": 6
+      },
+      {
+        "table_name": "trading_accounts",
+        "column_name": "version",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "datetime_precision": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "id",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "datetime_precision": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "account_id",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "datetime_precision": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "datetime_precision": 6
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "updated_at",
+        "data_type": "timestamp with time zone",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "datetime_precision": 6
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "version",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "datetime_precision": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "latest_ledger_revision_id",
+        "data_type": "uuid",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "datetime_precision": null
+      },
+      {
+        "table_name": "trading_ledger_revisions",
+        "column_name": "id",
+        "data_type": "uuid",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "datetime_precision": null
+      },
+      {
+        "table_name": "trading_normalization_runs",
+        "column_name": "id",
+        "data_type": "uuid",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "datetime_precision": null
+      },
+      {
+        "table_name": "trading_normalization_runs",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "datetime_precision": 6
+      },
+      {
+        "table_name": "trading_normalization_runs",
+        "column_name": "updated_at",
+        "data_type": "timestamp with time zone",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "datetime_precision": 6
+      },
+      {
+        "table_name": "trading_normalization_runs",
+        "column_name": "version",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "datetime_precision": null
+      }
+    ],
+    "publicFlywayHistory": false,
+    "filenameLedger": true,
+    "crossModuleForeignKeys": [
+      {
+        "source": "trading_accounts",
+        "target": "members",
+        "name": "trading_accounts_owner_member_id_fkey"
+      },
+      {
+        "source": "trading_deleted_resources",
+        "target": "members",
+        "name": "trading_deleted_resources_owner_member_id_fkey"
+      },
+      {
+        "source": "trading_deletion_requests",
+        "target": "members",
+        "name": "trading_deletion_requests_owner_member_id_fkey"
+      },
+      {
+        "source": "trading_idempotency",
+        "target": "members",
+        "name": "trading_idempotency_owner_member_id_fkey"
+      }
+    ],
+    "recordedMigrationFilenames": [
+      "V1__trading_account_book.sql",
+      "V10__trading_normalization_transition.sql",
+      "V2__trading_import_artifacts.sql",
+      "V3__trading_normalization_dispatch.sql",
+      "V4__trading_normalization_input_identity.sql",
+      "V5__trading_normalization_publication.sql",
+      "V6__trading_result_delivery_policy.sql",
+      "V7__trading_result_stage_order.sql",
+      "V8__trading_analytics_input_supplement.sql",
+      "V9__trading_normalization_result_pin.sql"
+    ]
+  },
+  "sourceOwnershipComparison": {
+    "publicPrefixTableCount": 41,
+    "bySourceOwner": {
+      "coreTrading": [
+        "trading_accounts",
+        "trading_artifact_read_grants",
+        "trading_books",
+        "trading_deleted_resources",
+        "trading_deletion_requests",
+        "trading_idempotency",
+        "trading_import_sessions",
+        "trading_ledger_allocations",
+        "trading_ledger_analytics_supplement",
+        "trading_ledger_review_units",
+        "trading_ledger_revision_records",
+        "trading_ledger_revisions",
+        "trading_normalization_ack_dispatches",
+        "trading_normalization_attempts",
+        "trading_normalization_audit",
+        "trading_normalization_dispatches",
+        "trading_normalization_result_staging",
+        "trading_normalization_runs",
+        "trading_normalization_staged_items",
+        "trading_normalization_transition",
+        "trading_normalization_transition_audit",
+        "trading_records",
+        "trading_source_artifacts",
+        "trading_source_evidence_snapshots"
+      ],
+      "compute": [
+        "trading_analytics_ack_receipts",
+        "trading_analytics_attempts",
+        "trading_analytics_cancellations",
+        "trading_analytics_grant_updates",
+        "trading_analytics_idempotency",
+        "trading_analytics_jobs",
+        "trading_analytics_payloads",
+        "trading_review_artifact_leases",
+        "trading_review_attempt_tokens",
+        "trading_review_grant_revisions",
+        "trading_review_grant_update_receipts",
+        "trading_review_job_acknowledgements",
+        "trading_review_job_attempts",
+        "trading_review_job_cancellations",
+        "trading_review_job_idempotency",
+        "trading_review_jobs",
+        "trading_review_terminal_payloads"
+      ]
+    },
+    "unclassified": [],
+    "coreTradingSourceTablesAbsentFromObservedPublic": [
+      "trading_deletion_checkpoints",
+      "trading_deletion_object_tasks",
+      "trading_deletion_worksets",
+      "trading_deletion_session_tasks",
+      "trading_deletion_runtime_tasks",
+      "trading_deletion_dispatch_tasks",
+      "trading_deletion_revision_tasks",
+      "trading_deletion_copy_tasks"
+    ],
+    "migrationFileCounts": {
+      "coreTrading": 15,
+      "compute": 18
+    },
+    "goEnvFiles": {
+      ".env": {
+        "exists": true,
+        "bytes": 0
+      },
+      ".env.example": {
+        "exists": true,
+        "bytes": 0
+      }
+    }
+  },
+  "githubRunsAtObservedRevisions": {
+    "go": {
+      "head": "1037daf57c388cc9b3b3d13904af066090852415",
+      "runs": [
+        {
+          "id": 42482375856,
+          "name": "Go verification",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/refinvest-dev/trading-review-api/actions/runs/42482375856"
+        }
+      ]
+    },
+    "core": {
+      "head": "272b6b90bb1136ad598ab8eb8f70ec8aa6228c6b",
+      "runs": [
+        {
+          "id": 42193270988,
+          "name": "Core verification",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/refinvest-dev/core-api/actions/runs/42193270988"
+        }
+      ]
+    },
+    "compute": {
+      "head": "113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963",
+      "runs": []
+    },
+    "integration": {
+      "head": "75817f3304232e718b8d20848b1b9b2d8ad83d95",
+      "runs": [
+        {
+          "id": 42453330891,
+          "name": "Contract sync",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/refinvest-dev/integration/actions/runs/42453330891"
+        },
+        {
+          "id": 42394225412,
+          "name": "Record candidate contract evidence",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/refinvest-dev/integration/actions/runs/42394225412"
+        },
+        {
+          "id": 42394197037,
+          "name": "Propagate Context snapshots",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/refinvest-dev/integration/actions/runs/42394197037"
+        },
+        {
+          "id": 42387230094,
+          "name": "Record candidate contract evidence",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/refinvest-dev/integration/actions/runs/42387230094"
+        },
+        {
+          "id": 42387202175,
+          "name": "Propagate Context snapshots",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/refinvest-dev/integration/actions/runs/42387202175"
+        }
+      ]
+    }
+  },
+  "unclassifiedContextFiles": [
+    "fixtures/trading-review-member-authority-draft/authority-cases.json",
+    "openapi/drafts/trading-review-member-authority.yaml",
+    "openapi/drafts/trading-review-owner-query.yaml"
+  ],
+  "notExecuted": [
+    "service startup",
+    "full local PostgreSQL/race tests",
+    "E2E",
+    "Core Gradle build/tests",
+    "Compute import/build/tests",
+    "production or handover target DB audit",
+    "migration baseline/repair/replay",
+    "object/key access verification"
+  ]
+}
