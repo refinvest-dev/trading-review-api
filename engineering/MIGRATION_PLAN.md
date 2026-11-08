@@ -1,5 +1,8 @@
 # 구현·이관 계획
 
+현재 구현/미구현·검증 증적의 진입점은 [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)다.
+이 문서의 단계별 후속 이력과 현재 완료 상태를 구분한다.
+
 ## 결정과 현재 상태
 기존 PostgreSQL을 사용하고 Trading Review 관련 테이블/Artifact만 Go로 이전한다.
 Core와 Go의 기존 Trading Review Worker 동시 운영은 요구하지 않는다.
@@ -29,7 +32,8 @@ integration contract-sync-map/contract_sync.py/verify-contract-sync.ps1에 tradi
 문서 snapshot은 docs/context, API는 api/openapi로 충돌 없이 매핑하고 Context revision을 기록한다.
 golden vectors를 byte 그대로 동기화한다. Go의 신규 wire 계약은 context에서 먼저 확정한다.
 propagation/candidate/evidence workflow와 compatibility schema에 Go SHA를 포함한다.
-새 저장소 remote가 정해지기 전에 CI checkout URL/핀을 추측하지 않는다.
+Go remote는 정해졌지만 snapshot/전파 자동화는 미구축이다. CI checkout URL/핀·Go SHA 포함 evidence를
+실제 설정과 대조하며 기존 서비스 검사 성공을 Go 전파 완료로 기록하지 않는다.
 Go API/Worker start/stop/status·경로/포트 parameter·migration·E2E를 integration에 추가한다.
 이번 문서 작성은 이 자동화나 서버 실행의 완료를 뜻하지 않는다.
 

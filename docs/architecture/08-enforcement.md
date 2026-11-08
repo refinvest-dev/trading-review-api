@@ -1,7 +1,8 @@
 # 검증과 구현 gate
 
-이 문서는 production 검증 요구사항이다. 구축한 첫 검사는 [Tx 실험 보고서](../../engineering/TRANSACTION_SPIKE.md)의
-format/vet/PostgreSQL·실험 import 격리 검사로 한정한다. 나머지 항목은 실행 완료 증거가 아니다.
+이 문서는 검증 요구사항과 단계별 구축 이력이다. 현재 CI는 build/vet/필수 PostgreSQL/race를 실행하며
+전체 업무/서비스 E2E·snippet drift 검사를 모두 구축한 것은 아니다. [현재 구현 상태](../../engineering/IMPLEMENTATION_STATUS.md)와
+[26번 테스트 기준](26-test-reference-docs.md)을 우선 진입점으로 읽고 각 보고서의 실제 범위를 확인한다.
 
 ## 정적 검사
 go list 기반 import graph로 production/test 각각 허용 규칙을 검사한다.

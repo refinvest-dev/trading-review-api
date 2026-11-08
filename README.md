@@ -6,6 +6,7 @@ Go 기반 독립 Trading Review API/Worker 저장소다. 기술 실행 기반·p
 - 시작: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md)
 - 제품 정본: `../../context`
 - 실행/E2E: `../../integration`
+- 현재 구현/검증·잔여 gate: [IMPLEMENTATION_STATUS.md](engineering/IMPLEMENTATION_STATUS.md)
 - 이관 계획: [MIGRATION_PLAN.md](engineering/MIGRATION_PLAN.md)
 
 기존 PostgreSQL을 재사용하며 Trading Review 관련 테이블·Artifact만 Go 소유로 이전한다.

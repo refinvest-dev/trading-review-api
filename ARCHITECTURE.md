@@ -3,6 +3,9 @@
 상태: 목표 설계와 기술 실행 기반 구현을 함께 관리한다. 승인된 방향과 미확정 선택을 구분한다. 폴더는 목표 소유권이며
 실제 소비자가 없는 패키지는 생성하지 않는다. 제품 계약은 context ADR-072와 Trading Review 정본이다.
 
+[현재 구현·잔여 gate](engineering/IMPLEMENTATION_STATUS.md)를 먼저 확인한다. 확정 규약·후보·설명 예제와
+실제 구현/검증 상태는 [26번](docs/architecture/26-test-reference-docs.md)의 표기로 구분한다.
+
 ## 전체 흐름
 ```text
 Web → Core (인증/CSRF/위임) → Go HTTP API → Application
@@ -27,7 +30,10 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [의존 규칙](docs/architecture/10-dependency-rules.md) | 허용 import·위반 예시·리뷰 기준 |
 | [도메인과 계약](docs/architecture/02-domain-contracts.md) | Aggregate·Port·Facade·Publication |
 | [저장 경계](docs/architecture/12-persistence-boundaries.md) | Aggregate·Store·쓰기 원자성 |
-| [Reader/Store 계약](docs/architecture/23-reader-store-contracts.md) | 조회/변경·명시 저장·Load/Get/List·batch 기준 |
+| [Reader/Store 계약](docs/architecture/23-reader-store-contracts.md) | 조회/변경·version·no-op·CAS·retry |
+| [오류/메시지](docs/architecture/24-error-contracts.md) | 계층·발생 경로·안전한 변환·관측·panic/취소 |
+| [시간/NULL/값](docs/architecture/25-time-values-null.md) | clock/precision·세 상태·decimal/JSON |
+| [테스트/문서 상태](docs/architecture/26-test-reference-docs.md) | 실제 검사·표준 예제·상태/정본 구분 |
 | [Guard와 잠금](docs/architecture/13-locking-publication.md) | 경합·count·queue lock 순서 후보 |
 | [Core inventory](engineering/CORE_PERSISTENCE_INVENTORY.md) | 실제 migration·table·코드·테스트 대응 |
 | [DB 인계](engineering/DATABASE_HANDOVER.md) | migration authority·기존 작업·복구 계획 |

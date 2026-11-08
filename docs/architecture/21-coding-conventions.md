@@ -4,6 +4,10 @@
 Go 코드 규칙이며 새 API·이벤트·DDL·archive 정책을 채택하지 않는다. 실제 예제는 [recipes](07-recipes.md),
 패키지 분리는 [22번](22-package-organization.md)을 함께 읽는다.
 
+오류/메시지는 [24번](24-error-contracts.md), 시간/NULL/값은 [25번](25-time-values-null.md),
+테스트/표준 예제·문서 상태는 [26번](26-test-reference-docs.md)을 따른다. [현재 구현 상태](../../engineering/IMPLEMENTATION_STATUS.md)는
+규약의 채택과 실제 구현·검증 완료를 구분한다.
+
 ## 이름: New, Create, Restore
 
 | 목적 | 기본 이름 | 예 |

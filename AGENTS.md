@@ -12,7 +12,10 @@
 4. Tx 작업은 [ADR-0001](docs/adr/0001-transaction-bound-capabilities.md)을 먼저 읽는다.
 5. 실행 기반은 `docs/architecture/16-runtime-foundation.md`와 `engineering/RUNTIME_FOUNDATION_VERIFICATION.md`.
 6. Account/Book 조회는 `docs/architecture/17-account-book-owner-queries.md`와 해당 검증 기록.
-7. 변경에 해당하는 `docs/architecture/` 문서와 `engineering/MIGRATION_PLAN.md`.
+7. 오류/메시지는 `24-error-contracts.md`, 시간/NULL은 `25-time-values-null.md`,
+   테스트/표준 예제는 `26-test-reference-docs.md`를 읽는다(모두 `docs/architecture/`).
+8. 현재 구현은 [IMPLEMENTATION_STATUS.md](engineering/IMPLEMENTATION_STATUS.md)와 source/증적을 확인한다.
+   변경에 해당하는 문서와 `engineering/MIGRATION_PLAN.md`를 함께 읽는다.
 
 제품 불변식·공개 계약 변경은 context에서 먼저 한다. Go 구현 규칙은 이 저장소에서 관리한다.
 현재 context는 sibling checkout으로 읽는다. 아직 snapshot 동기화나 CONTEXT_REVISION을 구축한
@@ -58,6 +61,9 @@ mutable Aggregate는 New/Restore/private validate·업무 전이·저장 검증�
 저장 Port는 [23번](docs/architecture/23-reader-store-contracts.md)의 조회용 Reader/변경용 Store를
 따른다. command의 Aggregate 로드도 Store 책임이다. 신규 Insert·조건부 Update·expected version을
 구분하고 LoadByID/GetByID/List·부재 의미를 명시한다. 실제 소비자 없는 SaveAll/CRUD는 생성하지 않는다.
+같은 Domain 오류라도 New 입력/Restore 저장 이상을 구분한다. Update 0건을 무조건 version conflict로
+단정하지 않고 no-op도 현재 Guard 검증 후 판단한다. 원본/hash 시각을 일괄 정규화하지 않는다.
+NULL/미지정/0·false를 구분하고 새 공개 오류·client version·부분 수정 schema는 context에서 먼저 확정한다.
 
 ## Git 작업
 
