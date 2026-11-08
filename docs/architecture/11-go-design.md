@@ -76,9 +76,12 @@ Worker의 context는 프로세스 lifecycle과 durable job에서 구성한다. H
 제거해 영속 실행을 대신하지 않는다. rollback/정리는 취소된 요청과 독립된 짧은 cleanup 예산으로
 시도하고 원래 오류/panic을 보존한다. 현재 Runner와 bootstrap binding은 ADR-0001/16·17번을 따른다.
 
+시간·precision·NULL·JSON/decimal은 [25번](25-time-values-null.md)의 필드별 경계를 따른다.
+
 ## 오류와 동시성
 
-오류는 error 값으로 반환한다. errors.Is/As로 분류 가능한 업무 오류만 contract로 노출한다.
+상세 규칙은 [24번](24-error-contracts.md)을 따른다. 오류는 error 값으로 반환한다.
+errors.Is/As로 분류 가능한 업무 오류만 contract로 노출한다.
 원인 wrapping은 %w 등으로 하되 DB driver 오류를 HTTP·모듈 계약으로 그대로 노출하지 않는다.
 분기 문자열 비교, 정상 conflict/validation에 panic 사용, 같은 오류를 모든 계층에서 중복 로깅하는
 방식은 피한다. 공개 오류와 내부 원인의 보존 범위를 adapter에서 명시한다.

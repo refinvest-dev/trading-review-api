@@ -192,3 +192,11 @@ logger/clock/client를 모두 하나의 Deps에 넣어 각 Use Case에 넘기는
 
 이 코드들이 완전한 Create/Worker/Outbox API를 구현한 것으로 취급하지 않는다. 기존 persistence path는
 [22번](../22-package-organization.md#현재-코드와-적용-범위)의 정리 대상으로 보존했다.
+
+## 오류·version·값의 연결
+
+요청 이름으로 New가 실패한 경우와 DB row로 Restore가 실패한 경우는 [24번](../24-error-contracts.md)의
+발생 경로로 구분한다. 원 Domain 오류 문자열을 HTTP message로 복사하지 않는다. Update의 no-op/0건/
+newVersion·retry와 client version gate는 [23번](../23-reader-store-contracts.md)을 따른다.
+시간/NULL/부분 수정의 세 상태는 [25번](../25-time-values-null.md)의 Mapper/DTO 경계에서 처리한다.
+실제 구현 여부와 예제 상태는 [현재 상태](../../../engineering/IMPLEMENTATION_STATUS.md)를 확인한다.

@@ -183,3 +183,7 @@ DB Guard·CAS·Outbox commit과 owner 차단은 이 순수 모델 테스트가 �
 독립 검증 방법: 위 fenced block을 임시 module의 book.go에 복사하고 `go mod init example.invalid/bookrecipe`,
 `gofmt -w book.go`, `go vet ./...`, 위 시나리오의 `_test.go`를 작성해 `go test ./...`를 실행한다.
 production domain에 예제 Book을 추가하지 않는다.
+
+오류의 공개 분류는 [24번](../24-error-contracts.md)을 따른다. 같은 이름 오류라도 요청 입력과 저장된
+상태의 Restore 실패를 구분한다. 위 코드는 Domain 부분 모델이며 client version/DB CAS·no-op 권한
+검사·wire 오류 매핑을 구현하지 않았다. 해당 규칙은 [23번](../23-reader-store-contracts.md)과 실제 Use Case에 적용한다.

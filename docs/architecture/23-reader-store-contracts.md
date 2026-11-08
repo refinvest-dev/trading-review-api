@@ -109,7 +109,59 @@ Update의 newVersion은 **현재 Tx 안에서 저장된 값**이다. application
 
 별도 전체 Aggregate 갱신 없이 조건부 pointer/lease/Run 전이를 수행하는 저장은 PublicationStore 등
 명시된 원자 capability를 사용한다. DB driver의 affected rows/RETURNING·unique 결과를 검증한다.
-새 version 필드·증가 규칙·schema는 실제 Aggregate와 DB 인계 검토에서 확정하며 예제를 그대로 DDL로 만들지 않는다.
+아래 기본 규칙을 적용하되 실제 version column·기존 값·constraint는 Aggregate/DB 인계 검토에서 확인한다.
+예제 signature나 기본값만으로 DDL·기존 데이터·공개 wire를 변경하지 않는다.
+
+## Version·no-op·충돌·재시도
+
+이 절은 내부 저장 규약이다. 실제 DB column/기존 version/공개 wire를 자동 변경하지 않는다.
+
+| 값 | 소유 의미 |
+|---|---|
+| Aggregate version | mutable Aggregate의 오래된 변경 검출 |
+| deletionGeneration | 해당 Raw/Book 삭제 scope의 실행·발행 유효성 |
+| attempt/lease token | 실행 시도·작업 소유권 |
+| VersionSet | 계산/schema/policy pin |
+
+신규 mutable Aggregate는 기본 version=0, 하나의 유효한 저장 변경에 +1을 사용한다. Core V1 Account/Book의
+version=0 선례와 맞춘 규칙이며 기존 데이터 version을 reset하거나 모든 모델에 column을 추가하지 않는다.
+immutable LedgerRevision/Result에는 일반 수정용 version/Update를 일괄 강제하지 않는다.
+
+Domain 업무 메서드는 version을 임의 증가시키지 않는다. 한 작업에서 여러 전이를 수행한 뒤 한 번
+Update하는 것을 기본으로 하며 Store가 expectedVersion CAS와 +1을 원자적으로 저장한다. root 불변식에
+영향을 주는 child 변경도 같은 concurrency 규약에 참여한다. Publication/lease 등의 독립 capability가
+별도 token/CAS를 쓰면 그 불변식과 root version의 관계를 명시해 우회 writer가 되지 않게 한다.
+
+no-op은 현재 owner/parent/삭제 Guard·필요한 command precondition을 확인한 뒤 판정한다. 같은 이름이라는
+이유로 검증 전에 성공하지 않는다. 의미 있는 상태 변화가 없으면 불필요한 Aggregate Update/version 증가/
+domain event를 생략한다. updatedAt 갱신 자체로 no-op을 변경 작업으로 만들지 않는다. 향후 client
+expectedVersion이 필수인 command는 no-op에서도 그 전제를 검사한다. durable idempotency 접수·응답 저장
+필요성은 별개다. 실제 필요 시 전이 결과의
+changed 등 작은 계약을 사용하고 공통 dirty-tracking/전체 DeepEqual을 강제하지 않는다.
+
+Update 0건은 무조건 version conflict가 아니다. owner/부재/삭제/generation/expectedVersion 등 실패 원인을
+같은 Guard·Tx 규약에서 확인할 수 있을 때만 구분한다. foreign와 absent는 동일하게 숨기고, DB 오류를
+NotFound로 바꾸지 않는다. 단순 추가 SELECT도 READ COMMITTED의 새 snapshot일 수 있으므로 원인을
+소급 확정했다고 주장하지 않는다. 불명확한 조건 실패는 정의한 write conflict로 처리한다.
+
+| 실패 | 기본 복구 |
+|---|---|
+| 사용자 version conflict | 최신 상태 확인, 자동 덮어쓰기/expectedVersion 갱신 재시도 금지 |
+| 삭제/generation/lease 불일치 | 해당 lifecycle의 거절·폐기·제어 처리, 재시도로 유효성 우회 금지 |
+| 40001/40P01 known-abort | 명시적으로 replay-safe인 DB-only 단위만 새 Tx에서 제한 retry |
+| unique/idempotency 충돌 | 계약에 따른 기존 결과 검증 또는 conflict, generic SQL retry 아님 |
+| commit UNKNOWN | 원 key/semantic fingerprint/Run·attempt로 권위 영속 상태 재조회 |
+| cleanup 실패·취소·deadline·소진 budget | 자동 DB retry 중단, 원인 보존/필요한 복구 |
+
+DB-only retry는 조회·Guard·업무 판단 전체와 새 binding/Aggregate 복원을 수행한다. 마지막 UPDATE만
+반복하거나 실패한 객체를 재사용하지 않는다. Compute/Storage/ACK 같은 외부 I/O는 포함하지 않는다.
+UNKNOWN은 SQLSTATE보다 우선하며 새 SELECT 0건만으로 rollback을 단정하지 않는다. 같은 unique key/
+fence와 영속 상태로 복구한다. 상세는 ADR-0001을 유지한다. 시도 수/backoff/jitter는 유한 operation 정책으로
+정하되 실험의 값을 운영값으로 자동 채택하지 않는다.
+
+서버가 매 요청 최신 Aggregate를 Load하고 CAS하는 것만으로 오래된 화면에서 보낸 수정까지 검출하지는
+못한다. client expectedVersion이 필요하면 조회 응답/수정 요청·오류 호환성의 context 계약을 먼저 확정한다.
+현재 wire에 version 필드를 자동 추가하지 않는다. 내부 오류와 공개 응답은 [24번](24-error-contracts.md)을 따른다.
 
 ## Aggregate 저장 단위와 다수 row
 

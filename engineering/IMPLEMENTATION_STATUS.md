@@ -1,0 +1,71 @@
+# Trading Review Go 현재 구현 상태
+
+상태: **현재 구현의 진입점**. 기준 product code는 `6d04d69`(Snowflake 정책 PR #16 반영 시점)이며 이번
+작업은 문서만 추가·정리한다. 이 문서는 제품 정본이나 검증 보고서를 대체하지 않는다. 코드 변경 시 이
+표와 해당 증적을 함께 갱신한다. 원격 merge/배포 여부는 PR·배포 기록으로 별도 확인한다.
+
+## 읽기와 상태 구분
+
+1. context의 채택 ADR/제품·OpenAPI 정본을 확인한다. ADR-071/073/074의 DRAFT를 runtime 계약으로 쓰지 않는다.
+2. Go의 [ADR-0001](../docs/adr/0001-transaction-bound-capabilities.md)과 [ARCHITECTURE](../ARCHITECTURE.md)를 읽는다.
+3. 작업별 [21](../docs/architecture/21-coding-conventions.md)·[23](../docs/architecture/23-reader-store-contracts.md)·
+   [24](../docs/architecture/24-error-contracts.md)·[25](../docs/architecture/25-time-values-null.md)·
+   [26](../docs/architecture/26-test-reference-docs.md)의 작성 기준을 적용한다.
+
+규약 채택은 구현 완료가 아니다. source는 구현 사실이고 규약과 다르면 drift를 기록한다. 과거 실험의 성공은
+해당 보고서 범위에 한정한다. 이전 문서의 당시 "미구현" 설명은 해당 시점의 이력으로 읽고 현재 상태는 아래
+source 링크와 표를 확인한다. code/정본 snapshot 자동 동기화가 이미 구축됐다고 가정하지 않는다.
+
+## 구현·미구현
+
+| 영역 | 현재 사실 | 남은 일/증적 |
+|---|---|---|
+| API/Worker runtime | cmd/bootstrap/config/logging·probe·drain/join 구현 | business HTTP/job·배포/부하 검증 |
+| API endpoint | livez/readyz 기술 probe | 업무 요청 인증·DTO·owner query mount 미연결 |
+| Worker | live 200/ready 503 standby | durable claim/dispatch/poll/publication/ACK job 연결 |
+| DB Tx | production Runner/Scope와 기술 검증 | 실제 command 멱등 복구/전체 writer·운영 retry |
+| Account/Book | in-process ownerquery·parent/tombstone·단일 snapshot | complete write Aggregate·Store Insert/Update·public wire |
+| Reader 경로 | adapter/outbound/persistence/ownerquery | postgres 이름 이동은 별도 코드 검증 |
+| Scope Guard/queue | 격리 DB 실험에서 일부 경합/lease 검증 | 전체 production SQL·잠금 순서·삭제 inventory |
+| Member authority | synthetic 결정 + 실제 TLS transport 실험 | Core issuer/권위 DB/endpoint·실제 철회/운영 |
+| JWT ingress | 격리 RSA/profile→TLS 실험 | production verifier/library 검토·인증 연결 |
+| Aggregate ID | 신규 Snowflake 정책 확정 | generator/node 할당·재기동·legacy UUID 인계 구현 |
+| 오류·version·시간/NULL | 23~26번 내부 규약 정리 | 실제 consumer별 mapping/CAS/precision/관측 검증 |
+| .env | 파일 운영·우선순위 규약, runtime은 process env만 읽음 | 자동 loader 미구현; 사용자 파일 변경은 별도 |
+| migration | 기존 source/catalog/history 조사 | 실제 인계 DB 검토·authority·baseline, 현재 적용 보류 |
+| 계약/문서 전파 | context sibling을 읽는 방식 | Go snapshot/golden vector 자동화·revision/evidence 전파 |
+| 테스트 | 기존 CI의 build/vet/필수 PostgreSQL/race와 실제 fixture | 전체 생산 경로/E2E·문서 snippet drift 자동화 |
+
+## 현재 코드와 증거
+
+- [runtime](../internal/bootstrap/runtime.go), [config](../internal/platform/config/config.go)
+- [Runner](../internal/platform/database/runner.go), [module](../internal/modules/tradingrecord/module.go),
+  [ownerquery bridge](../internal/bootstrap/ownerqueries.go)
+- [ownerquery application](../internal/modules/tradingrecord/internal/application/ownerquery/service.go),
+  [PostgreSQL reader](../internal/modules/tradingrecord/internal/adapter/outbound/persistence/ownerquery/reader.go)
+- [runtime 검증](RUNTIME_FOUNDATION_VERIFICATION.md), [조회 검증](ACCOUNT_BOOK_OWNER_QUERY_VERIFICATION.md),
+  [DB 인계 조사](OWNER_QUERY_HANDOVER_REVIEW.md)
+- [authority/TLS](MEMBER_AUTHORITY_SPIKE.md), [서명 실험](DELEGATION_SIGNATURE_SPIKE.md),
+  [Core 후속 계획](CORE_AUTHORITY_IMPLEMENTATION_PLAN.md)
+
+로컬 Windows socket/loader 실패와 Linux CI 성공을 구분한다. 새 문서의 error 예제 컴파일은 생산 오류
+처리·HTTP mapping·실제 DB/서비스 E2E를 검증한 것이 아니다. 이전 Domain 예제 9개 검사는 해당 당시
+로컬 검증이며 CI에 새 자동화가 추가됐다는 뜻이 아니다.
+
+## 별도 확정/적용 gate
+
+| 항목 | 현재 기본 방향 | 추가 확정/구현 위치 |
+|---|---|---|
+| auth/위임·Member 상태·archive | ADR-074/보완안 DRAFT | context 채택 검토·Core/Go 구현·운영 key/철회 |
+| 공개 오류 상세 | 기존 ErrorResponse 유지, 내부 분류와 구분 | 새 code/status/message/retryable 필요 시 context 먼저 |
+| client expectedVersion | 서버 내부 CAS와 별개로 stale 편집 방지 | 기존 응답에 필드 없음; wire 제안/전파 후 구현 |
+| idempotency | 기존 owner+operationId+key, target은 semantic fingerprint | retention/만료 복구·실제 durable admission, namespace 임의 변경 금지 |
+| 목록 | 기존 page/size/total, 안정된 보조 정렬 | 신규 sort/cursor·고정 Revision 조회 계약 |
+| 값/시간 | UTC metadata·필드별 precision/null·원본/hash 보존 | 실제 column·정본 비교, 기존 데이터를 일괄 정규화하지 않음 |
+| ID | Snowflake 정책 유지, 기존 UUID 값/참조 보존 | node 배타/재기동·DB/wire/hash/lineage 인계 |
+| DB 적용 | 같은 물리 DB·Go 소유 TradingReview만 인계 | 실제 history/FK/복구 검증 전 baseline/repair/replay 금지 |
+| 실행 인계 | Core 기존 TradingReview 업무/Worker 중단 전제 | 초기 Core 경유 시 인증·중계 역할과 기존 업무 비활성 증거 |
+| budget/ACK/URL 철회 | 기존 계약 우선, DRAFT 수치 비활성 | 실측·context lifecycle/ACK 채택·환경별 검증 |
+
+서버 코드·DDL·secret/remote 설정 변경은 이 문서의 규약 정리와 별도다. 문서상 미해결 항목을 실제
+사용자 DB reset, 임의 신규 UUID 변환, 인증 우회, prototype endpoint 활성화로 해결하지 않는다.

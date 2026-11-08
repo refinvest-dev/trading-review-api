@@ -32,13 +32,16 @@ Artifact/Evidence 접근과 grant 발급·소비도 같은 규칙을 따른다.
 범위는 owner + operation + key이며 대상 ID를 포함한 semantic request fingerprint를 비교한다.
 같은 요청은 기존 접수 결과/Run을 반환, 다른 요청은 conflict, 동시 중복은 DB unique/CAS로 차단한다.
 Run/Dispatch/접수 멱등성 기록은 같은 Tx에 저장한다. 재응답에도 현재 권한·삭제 정책을 적용한다.
-키 TTL·최대 길이·정규화·만료 후 동작은 OpenAPI에서 확정한다. timeout 후 새 키를 만들지 않는다.
+현재 정본은 1~128자의 opaque ASCII `[A-Za-z0-9._~-]` key와 owner+operationId namespace다.
+대상 scope/ID는 semantic payload fingerprint로 비교하며 namespace에 임의로 추가하지 않는다.
+TTL·만료 복구 등 미정 부분은 lifecycle/OpenAPI와 대조한다. timeout 후 새 키를 만들지 않는다.
 외부 Idempotency Key, Compute logical key/attempt, ACK ID, trace ID를 서로 대체하지 않는다.
 업로드는 동일 원칙에 더해 role/hash/불완전 object cleanup을 기존 업로드 계약대로 처리한다.
 
 ## 오류·관측
 기존 공개 오류 code와 envelope를 유지하는 것이 우선이다. RFC 9457 도입은 context OpenAPI에서
 명시적으로 호환성을 검토한 후 한다. 이 문서만으로 기존 응답 형식을 교체하지 않는다.
+계층별 오류·메시지·진단·panic/취소는 [24번](24-error-contracts.md)을 따른다.
 HTTP 접수 실패와 접수 이후 Run failure를 구분한다. 내부 SQL/stack/token을 응답에 포함하지 않는다.
 traceparent/tracestate를 Core→Go→Compute로 전달하고 검증한다. 인증 근거로 사용하지 않는다.
 Worker는 요청 trace와 연결하고 시도별 span/link를 남긴다. baggage에 거래 원문/토큰/PII 금지.
