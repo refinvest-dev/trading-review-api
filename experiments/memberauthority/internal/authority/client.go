@@ -186,7 +186,14 @@ func strictReply(data []byte) (reply, error) {
 	return result, nil
 }
 
-func (c *Client) Check(ctx context.Context, expected Expected) (Decision, error) {
+func (c *Client) Check(ctx context.Context, expected Expected) (decision Decision, err error) {
+	// A response/validation result can race caller cancellation even when Do succeeds.
+	// Classify at the method boundary; never retain an allow after known cancellation.
+	defer func() {
+		if parentErr := ctx.Err(); parentErr != nil {
+			decision, err = Decision{}, parentErr
+		}
+	}()
 	if c == nil || c.http == nil || !validExpected(expected) {
 		return Decision{}, ErrUnavailable
 	}

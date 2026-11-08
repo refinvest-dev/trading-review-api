@@ -46,3 +46,8 @@ Application/Adapter 단편은 실제 부품의 연결을 설명하는 pseudocode
 기존 reader 경로의 persistence→postgres 정리는 별도 코드 변경이다. 이 문서의 목표 이름과 실제 경로를
 섞지 않는다. auth/authority·ACK 초안과 migration baseline이 미확정인 상태에서 해당 route/쓰기 구현을
 완료했다고 표시하지 않는다. 검증 범위는 [리뷰 기록](../../engineering/CODING_CONVENTIONS_REVIEW.md)에 남긴다.
+
+## 첫 write 모델 예
+
+[27번](27-account-book-models.md)의 New/Restore/Rename/Snapshot은 실제 코드다. Account/Book의 필드·
+시간/NULL·복사·오류 의미를 설명하며 현재 Store/공개 생성 endpoint가 있다는 뜻은 아니다.

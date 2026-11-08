@@ -157,3 +157,10 @@ client 실험을 기록했다. fixture inactive는 DB 철회 commit이나 signin
 TLS authority client로 전달하는 격리 경로를 추가했다. 변조/키·actor/시간/JSON 모호성·교체를 시험한다.
 [검증 기록](engineering/DELEGATION_SIGNATURE_SPIKE.md)과 [Core 후속 계획](engineering/CORE_AUTHORITY_IMPLEMENTATION_PLAN.md)은
 테스트 issuer와 실제 Core/DB/배포를 구분한다. production authentication은 아직 미연결이다.
+
+## Account/Book 모델·durable ID 기반
+
+[27번](docs/architecture/27-account-book-models.md)에 실제 생성/복원·불변식·snapshot 경계를,
+[ADR-0002](docs/adr/0002-durable-snowflake-allocation.md)에 commit 후 반환하는 Snowflake 방향을 정의했다.
+[검증](engineering/ACCOUNT_BOOK_MODEL_VERIFICATION.md)은 격리 schema만 사용한다. 현재 Scope 조회와 새 write 모델은
+구분하며 Store/현재 Guard·멱등 접수·인증/HTTP·metadata seed/migration 인계는 후속이다.
