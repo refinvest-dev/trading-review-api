@@ -34,7 +34,7 @@ PostgreSQL 명령은 총 9개 PASS(같은 순수 3개 포함); 실제 DB 시나�
 | 같은 node, 두 pool, 32 goroutine의 64개 발급 | 중복/유실 0 |
 | 미래 high-water state·누락 schema | 역행 오류/Unavailable, 반환 ID 0, 자동 table/fallback 없음 |
 | 중첩 Runner·다른 pool Runner | 거절, 반환 ID 0 |
-| row lock + 75ms 명시 budget·취소 | deadline/cancel 거절, lock 해제 뒤 복구 |
+| row lock + 75ms caller deadline·취소 | 실제 Context 만료·ID 0, cleanup 실패 관측 시 ErrUncertain 우선, 같은 allocator/pool로 복구 |
 | deferred FK로 allocation commit 실패 | ID 0·state row rollback, 제약 해소 후 발급 |
 
 순수 vector는 Core 호환 epoch/node/sequence·int64 최대값·범위·sequence 소진을 확인했다.

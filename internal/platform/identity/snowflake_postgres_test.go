@@ -150,14 +150,28 @@ func TestPostgresSnowflakeRejectsNestedTxAndBoundsLockWait(t *testing.T) {
 	if _, err = holder.Exec(context.Background(), `SELECT node_id FROM trading_review_snowflake_nodes WHERE node_id=23 FOR UPDATE`); err != nil {
 		t.Fatal("lock fixture failed")
 	}
-	blocked := generator(t, db.Other, 23, 75*time.Millisecond)
-	if id, err := blocked.Next(context.Background()); id != 0 || !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatal("row lock wait ignored finite budget", err)
+	cleanupObserved := false
+	otherRunner, err := database.NewRunner(db.Other, database.Options{CleanupTimeout: time.Second, ObserveCleanup: func(error) { cleanupObserved = true }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocked, err := identity.NewSnowflake(db.Other, otherRunner, 23, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	timedctx, cancel := context.WithTimeout(context.Background(), 75*time.Millisecond)
+	defer cancel()
+	id, allocationErr := blocked.Next(timedctx)
+	if id != 0 || !errors.Is(timedctx.Err(), context.DeadlineExceeded) || (!errors.Is(allocationErr, context.DeadlineExceeded) && !errors.Is(allocationErr, identity.ErrUncertain)) {
+		t.Fatal("row lock wait ignored deadline or returned ID", allocationErr)
+	}
+	if errors.Is(allocationErr, identity.ErrUncertain) != cleanupObserved {
+		t.Fatal("cleanup uncertainty was hidden or unobserved")
 	}
 	if err = holder.Rollback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if id, err := g.Next(context.Background()); id <= 0 || err != nil {
+	if id, err := blocked.Next(context.Background()); id <= 0 || err != nil {
 		t.Fatal("allocation did not recover after lock release", err)
 	}
 }
