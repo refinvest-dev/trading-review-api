@@ -1,0 +1,153 @@
+# 계층별 코드 작성 규칙과 공통화
+
+상태: Go 구현·리뷰 기준. 제품 불변식과 wire는 context 정본을 따른다. 이 문서의 내부 메서드 이름은
+Go 코드 규칙이며 새 API·이벤트·DDL·archive 정책을 채택하지 않는다. 실제 예제는 [recipes](07-recipes.md),
+패키지 분리는 [22번](22-package-organization.md)을 함께 읽는다.
+
+## 이름: New, Create, Restore
+
+| 목적 | 기본 이름 | 예 |
+|---|---|---|
+| 메모리의 유효한 객체 조립 | New / New타입 | book.New, postgres.NewReader, NewCreateService |
+| 신규 업무 수행·저장·멱등 접수 | Create / Execute | CreateBook Use Case, CreateCommand, service.Execute |
+| 저장된 상태 재구성 | Restore | book.Restore(snapshot) |
+| 외부 문자열 해석 | Parse / New값타입 | ParseID, NewName |
+| 리소스 열기·수명 시작 | Open / Start / Run | OpenPool, Run(ctx) |
+
+Go에 constructor 키워드는 없다. New는 일반 함수이며 생성자만으로 객체 생성을 강제하지 못한다.
+대표 타입 하나인 package에서는 book.New를 기본으로 하고, 생성 대상이 여러 개면 NewRunner처럼
+구별한다. Create가 잘못된 Go 이름인 것은 아니다. os.Create처럼 외부 리소스 생성에 적합하다.
+이 저장소는 domain constructor의 New와 application의 Create를 구분해 I/O·업무 효과를 읽기 쉽게 한다.
+
+Domain constructor는 DB/HTTP/ID 생성/현재 시각 조회를 하지 않는다. ID와 시각은 application이 주입된
+능력에서 얻어 명시적으로 전달한다. 의존성 생성자는 객체 연결·설정 검사만 하고 goroutine을 시작하지 않는다.
+명시적인 DB Open 같은 자원 획득 함수는 bootstrap이 호출하고 실패 시 이미 연 자원을 정리한다.
+
+## Domain: 불변식과 수정 경계
+
+상태를 가진 mutable Aggregate의 기본 형식은 private field + New + Restore + 업무 전이 메서드 +
+private validate다. 작은 immutable VO는 자기 constructor/parser에서 검증한다. read-only projection에
+쓰기 Aggregate 형식을 강제하지 않는다. 현재 Book.Scope는 접근 정책 projection이고 완전한 Book은 아니다.
+
+| 경계 | 검사 | 실패 처리 |
+|---|---|---|
+| New | 새 입력 + 초기 상태 불변식 | nil,error, 외부 효과 없음 |
+| Restore | 저장 상태의 구조·관계·허용 상태/버전 | nil,error; 신규 이벤트·default·새 ID를 생성하지 않음 |
+| 업무 전이 | 현재 유효성 + 전이 전제 + 변경 후 불변식 | error; 기존 상태·이벤트 큐를 변경하지 않음 |
+| 저장용 Snapshot 또는 ValidateForSave | zero value/불변식·저장 가능한 상태 | DB 실행 전 거절 |
+| getter | 유효 receiver의 필요한 값만 반환 | 소유권·Guard 검사를 대신하지 않음 |
+
+validate는 **그 객체가 가진 상태의 순수 불변식**을 담당한다. parent owner/현재 삭제 Guard/중복 key/
+lease/fresh version처럼 DB 권위가 필요한 검사는 application과 원자 persistence capability가 담당한다.
+DB 존재 여부를 확인하는 validate나 Domain의 Validate(ctx,repository)는 만들지 않는다.
+
+외부 package가 저장 검증을 해야 하면 Snapshot() (Snapshot,error) 또는 실제 필요한 ValidateForSave를
+노출한다. private validate를 호출할 공통 인터페이스를 억지로 만들지 않는다. Go의 unexported 메서드는
+선언 package에 속하므로 각 domain package의 validate를 범용 validator로 묶는 전제가 성립하지 않는다.
+
+불변식은 New/Restore/전이/저장 경계에서 공유한다. 대형 Ledger/Result를 매번 전체 순회하는 validate를
+만들지는 않는다. 작은 metadata 검증과 검증된 bounded chunk·manifest/hash·publication capability로
+나누고, 저장 시 검증된 전체 의미를 보존한다. 검증 횟수를 줄이려고 Restore를 무검증으로 만들지 않는다.
+
+## Getter, Setter, Snapshot
+
+- getter는 ID(), Name(), CreatedAt()처럼 이름 짓는다. GetID/GetName을 일괄 생성하지 않는다.
+- Aggregate의 field는 기본 비공개다. 외부에 필요한 getter만 만들고 모든 필드에 대응 getter를 만들지 않는다.
+- SetStatus/SetOwner/SetGeneration/SetLatestRevision 같은 임의 변경은 금지한다. Rename, RequestDeletion,
+  Publish 등 정본 업무 행위와 전제·expected 값으로 변경한다. 예제 Rename은 새 제품 endpoint가 아니다.
+- 단순 기술 설정의 SetDeadline처럼 의미가 명확한 setter까지 언어 차원에서 금지하는 것은 아니다.
+- slice/map/[]byte와 그 안의 pointer·중첩 참조는 필요한 깊이까지 복사한다. slices.Clone 하나가 깊은 복사라는
+  가정을 하지 않는다. mutable 내부 Entity pointer를 getter로 반환하지 않는다.
+- Snapshot은 저장을 위한 domain 값이다. SQL row/JSON DTO는 adapter가 별도 소유한다. Snapshot을 바꾸어도
+  원 Aggregate가 바뀌지 않아야 하고, 수정한 Snapshot을 Restore할 때 불변식을 다시 확인한다.
+- Aggregate의 값 복사를 허용하는 Go 언어 특성을 고려해 pointer로 주고받고 한 Use Case/Tx가 변경을 소유한다.
+  구조체를 복사해 candidate를 만들 때도 내부 참조의 alias를 확인한다.
+
+실패한 변경이 객체를 손상시키지 않게 검증된 VO를 먼저 만들거나, 필요한 깊이로 복사한 candidate를
+검증한 뒤 반영한다. 상태 변경 후 validate 실패 시 원상 복구하는 패턴은 중첩 참조/이벤트에서 빠뜨리기 쉽다.
+Restore는 현재 신규 접수 정책을 과거 불변 입력에 덮어쓰지 않는다. version별 복원/호환성 정책이 필요하면
+context 정본에 따라 명시적인 버전 decoder와 restore 경계를 둔다.
+
+## Kotlin AggregateRoot를 Go에 적용하는 판단
+
+Kotlin 예제의 ID·동등성·이벤트 버퍼 책임은 검토할 가치가 있다. Go는 클래스 상속/abstract/protected
+메서드를 제공하지 않는다. struct embedding은 메서드를 승격하며 virtual override/template method와 다르다.
+Base.Validate가 바깥 Book.validate를 자동 호출한다고 가정하면 안 된다.
+
+| 공통 후보 | 기본 판단 | 도입할 근거 |
+|---|---|---|
+| BaseAggregate[ID], BaseEntity, Serializable ID 제약 | 도입하지 않음 | domain마다 ID·상태·동등성 의미가 다름. DB/JSON 직렬화는 adapter 책임 |
+| Aggregate interface에 ID/Validate/Events 전부 강제 | 도입하지 않음 | 실제 소비자가 요구하는 작은 메서드 집합만 interface로 정의 |
+| DomainEvent 버퍼 | 이벤트 소비자가 있을 때 해당 Aggregate에 구현 | 동일한 ownership·clear 규칙이 반복되면 작은 private helper로 합성 |
+| 공통 상태 전이 engine/범용 SetStatus | 도입하지 않음 | 정본별 다른 전이/Guard·generation을 보존해야 함 |
+| BaseService/BaseRepository/BaseController | 도입하지 않음 | 실제 반복되는 기술 동작은 작은 함수/명시 필드로 조합 |
+
+ID는 소유 Aggregate의 정의 타입으로 두고 persistence/JSON 직렬화 제약을 공통 Identifier interface에
+묶지 않는다. identity 비교는 같은 종류의 typed ID로 하고 pointer 주소나 전체 struct==를 Entity 동등성으로
+가정하지 않는다. Snapshot/VO의 값 동등성과 Entity identity는 별개다. New에서 이미 ID를 부여하므로
+ID==0 여부만으로 DB 신규/기존을 판단하는 공통 IsNew도 만들지 않는다.
+
+이벤트 버퍼를 공통화하더라도 `pending eventBuffer[BookEvent]`처럼 **이름 있는 private 필드**를 우선한다.
+anonymous embedding으로 외부가 AddEvent/Clear를 호출할 수 있게 공개 표면을 넓히지 않는다. helper는
+도메인 상태를 수정하거나 검증하지 않고 큐의 복사/보관만 담당한다. 공유 필요가 확인되기 전 platform이나
+새 shared/kernel에 올리지 않는다. 다른 package가 실제 공유하면 helper의 메서드는 필요한 범위로
+export하되 Aggregate의 이름 있는 private 필드 뒤에 숨긴다. generic Buffer[T]/Page[T]도 실제 동일한
+의미의 반복이 있을 때 검토할 수 있으며 generics 자체를 금지하는 규칙은 아니다. platform은 업무 event
+schema를 소유하지 않는다.
+
+## Domain Event와 영속 발행
+
+Domain Event는 필수 기반 기능이 아니다. 실제 후속 소비·감사·Outbox 요구가 있는 행위에만 둔다.
+메모리 이벤트가 PostgreSQL Outbox/Compute ACK Outbox/외부 integration event와 자동으로 같아지지 않는다.
+새 wire/event hash·retention은 별도 정본 계약이며 Domain에 broker/HTTP 호출을 넣지 않는다.
+
+1. New/전이에서 필요한 이벤트를 기록한다. Restore에는 pending event를 복원하지 않는다.
+2. PendingEvents는 값 복사를 반환한다. 이벤트에 mutable payload가 있으면 깊이 복사하거나 immutable 값을 쓴다.
+3. application은 같은 Tx에서 Aggregate 저장과 필요한 durable outbox 저장을 수행한다. 저장소는 자기 모듈 소유다.
+4. commit이 확정되면 그때 메모리 큐를 비우거나 해당 Aggregate instance를 폐기한다. dispatcher는 committed row만 읽는다.
+5. rollback 때 변경한 Aggregate를 재사용하지 않는다. 재시도는 영속 상태를 재조회해 새 객체로 시작한다.
+6. commit UNKNOWN이면 메모리 이벤트를 전송하지 않고 idempotency/outbox 영속 상태를 재조회한다.
+
+Kotlin clearDomainEvents처럼 반환과 clear를 합치는 DrainEvents도 가능하지만, commit 전 drain 후 실패한
+instance를 재사용하면 이벤트를 잃을 수 있다. 초기 기본은 PendingEvents 복사 + 확정 commit 후 Clear/폐기다.
+반복 가능한 DB-only callback에서도 메모리 큐나 외부 전송을 중복시키지 않는다. ACK Outbox는 계속 각 모듈이
+결과 disposition과 같은 commit에 기록한다. 범용 event bus로 대체하지 않는다.
+
+## 계층별 최소 형식과 공통화
+
+| 계층 | 기본 형식·검증 | 재사용 가능한 것 | 강제하지 않는 것 |
+|---|---|---|---|
+| domain | New/Restore/private validate·업무 메서드·필요한 getter | VO·순수 policy·반복 확인된 private event helper | 공통 부모/interface·setter·I/O·이벤트 의무 |
+| inbound port/contract | 기능별 Command/Query/Result와 오류 의미 | 실제 공유 DTO·작은 소비자 interface/함수 | 모든 Use Case Execute interface·wire/pgx 타입 |
+| application | New 구성→Execute/업무 메서드, 입력·권한·Tx·순서 | 작업별 Tx 함수·주입 Clock/ID 능력 | BaseService·전역 service locator·SDK·자체 goroutine |
+| postgres adapter | New/Bind, 명시 Row↔Restore/Snapshot, CAS/Tx/SQL | pool/Runner/Scope·기술 error 분류 | generic CRUD repo·무검증 row→domain·자동 Pool fallback |
+| HTTP adapter | New + ServeHTTP/명시 handler, bounded decode→actor→Use Case→wire | body 크기/trace/error JSON 기술 helper | BaseController·body owner 신뢰·handler의 SQL |
+| Compute/Storage adapter | 작은 port 구현, DTO/오류 변환, timeout/Close/size 제한 | computehttp/transport·SDK client | 공통 client에 업무 retry/state·무제한 결과 적재 |
+| worker adapter | Run(ctx) 또는 한 Tick, claim→Tx 밖 I/O→fresh Tx | lifecycle·timer·bounded concurrency 기술 | BaseWorker가 업무 lease/generation 소유 |
+| module/bootstrap | New/Bind·역할별 Start/Run/Close·역순 cleanup | pool/client/logger·기술 config | module handle을 업무에 주입·constructor 자동 worker 시작 |
+| config/observability | 입력 해석→검증된 값→역할별 전달 | duration/level parser·안전한 error writer | 업무 코드의 os.Getenv·secret/raw driver error 로깅 |
+
+동일한 wire ErrorResponse나 Page metadata도 정본 schema가 실제 같으면 작은 DTO/helper로 재사용할
+수 있다. 서로 다른 page/cursor/optional/null 규칙을 generic BaseResponse/BasePage로 강제하지 않는다.
+SQL row/Domain/Command/HTTP DTO를 같은 공통 Model에 합치지 않는다. serializer tag는 wire/row adapter
+모델에 두며 domain이 JSON/pgx validator tag에 의존하지 않게 한다.
+
+필수는 **검증 위치·소유권·오류·수명 규약**이다. 모든 구조체에 같은 이름의 메서드를 강제하는 것은 아니다.
+생성자의 필수 dependency는 typed nil이 섞이지 않게 composition이 구체 생성 결과를 확인한다. interface==nil
+검사만으로 typed nil을 검출했다고 하지 않는다. nil 함수는 생성 시 거절하고 reflection DI는 만들지 않는다.
+
+## 테스트·검사 기준
+
+Domain은 잘못된 New/Restore·zero value·실패한 전이의 상태/이벤트 불변·copy ownership·복원 event 미발생을
+검사한다. application은 권한 실패 시 Store/외부 호출 없음·rollback/UNKNOWN에서 성공 Result 없음을,
+adapter는 실제 Row/constraint/CAS·HTTP 계약/size/cancel·Worker lease를 검증한다. 클래스 모양을 복제하는
+mock 테스트보다 이 경계 실패 시나리오를 우선한다. 현재 구축 여부는 engineering 증적과 구분한다.
+
+새 코드 리뷰에서 각 항목은 강제/조건부/해당 없음으로 판단한다. private validate 존재를 정규식으로 찾는
+것만으로 불변식을 검증하지 않는다. 실제 compiler/import 검사와 의미 있는 테스트를 사용한다.
+
+## 언어 근거와 프로젝트 선택
+
+New/getter 이름과 embedding 동작의 근거는 [Effective Go](https://go.dev/doc/effective_go#names),
+[constructors](https://go.dev/doc/effective_go#constructors), [embedding](https://go.dev/doc/effective_go#embedding)이다.
+New/Restore 분리·setter 제한·이벤트 commit 순서는 이 서비스가 선택한 DDD/정합성 규칙이다.

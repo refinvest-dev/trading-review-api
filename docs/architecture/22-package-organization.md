@@ -1,0 +1,121 @@
+# Package와 파일 분리 기준
+
+상태: 신규 코드와 점진적 정리에 적용하는 Go 구조 기준. 실제 package/import 변경은 영향 검사와 함께
+별도 작업한다. [01번](01-structure.md)은 목표 배치, 이 문서는 분리 판단과 파일 규칙을 설명한다.
+
+## 분리 순서
+
+**업무 모듈 → 계층 → 해당 계층의 응집된 책임 → 필요한 파일** 순서로 나눈다. Go에서는 directory가
+package 경계이므로 단순 탐색용 하위 폴더를 추가해도 접근성·import API·cycle이 바뀐다. 같은 package
+안의 private field와 helper는 어느 파일에서든 공유된다. 파일 분리는 은닉 경계가 아니다.
+
+| 계층 | package 분리 축 | 예 |
+|---|---|---|
+| domain | Aggregate 또는 독립된 불변식·모델 | account, book, importing, ledger |
+| application | 응집된 업무 기능 | book, normalization, publication, lifecycle/deletion |
+| inbound port | 제공하는 업무 기능 | book, importing |
+| outbound port | 소비하는 능력·역할 | persistence, normalization, storage |
+| inbound adapter | 입력 기술/실행 진입점→필요한 기능 | http/book, worker/normalization |
+| outbound adapter | 구체 구현 기술/연동 대상→필요한 기능 | postgres/ownerquery, postgres/publication, compute, s3 |
+| contract | 다른 모듈이 실제 소비하는 작은 capability | ownerquery, revision, lifecycle |
+| platform | 업무 의미 없는 기술 책임 | database, computehttp, httpserver, config |
+
+`persistence`, `storage`는 역할이다. Port에는 필요한 능력을, Adapter에는 postgres/s3처럼 구현 대상을
+표현한다. compute/tradingrecord 같은 외부 시스템·모듈 경계 이름도 적절하다. worker는 실행 입력의 역할을
+나타낸다. 모든 directory를 vendor 제품명으로만 통일할 필요는 없다.
+
+목표 배치 예:
+
+```text
+tradingrecord/internal/
+  domain/book/
+    book.go                    # 상태·New/Restore·주요 공개 표면
+    name.go                    # 실제 독립 검증이 있는 VO
+    lifecycle.go               # 수명 전이 커질 때 같은 package의 파일
+    events.go                  # 실제 소비하는 이벤트가 있을 때
+    book_test.go
+    lifecycle_test.go
+  application/book/
+    create.go
+    get.go
+    create_test.go
+  port/inbound/book/
+    create.go                  # Command/Result/필요한 함수 계약
+    get.go
+  port/outbound/persistence/
+    book_store.go
+    owner_reader.go
+  adapter/inbound/http/book/
+    handler.go
+    create.go
+    get.go
+    request.go
+    response.go
+  adapter/outbound/postgres/book/
+    store.go
+    row.go
+    mapper.go
+    queries.go
+    store_test.go
+```
+
+표는 분리 후보이며 빈 파일을 모두 만들지 않는다. 작은 모델의 New/Restore/validate/getter는 book.go에
+함께 두어도 된다. book에는 domain 모델, application에는 기능이 중심이므로 두 계층을 같은 파일 목록으로
+맞추지 않는다. mutable ImportSession 하위 모델은 importing package에 함께 둘 수 있다. DB table마다
+Aggregate/package를 만들거나 normalization_run을 독립 모듈로 승격하지 않는다.
+
+## 파일을 나눌 때
+
+먼저 같은 package에서 책임별 파일로 나눈다. 서로 관련된 선언·메서드·상수가 모이게 하고 파일 이름이
+질문에 답하도록 한다. lifecycle.go, publication.go, mapper.go처럼 실제 책임이 있으면 사용한다.
+전역 models.go/helpers.go/types.go에 무관한 개념을 모으지 않는다. 짧은 package에서 types.go 같은
+이름 자체를 금지하지는 않지만 중심 책임을 구체적으로 이름 붙일 수 있는지 먼저 확인한다.
+
+타입마다 무조건 한 파일, 메서드마다 한 파일, constructor/validator/getter마다 한 package는 만들지
+않는다. class-per-file 관례를 Go에 그대로 옮기지 않는다. 연관된 작은 오류·private row/helper는 사용
+위치에 함께 두고, 다른 기능도 실제 공유하며 찾기 어려워질 때 errors.go/row.go 등으로 분리한다.
+테스트는 대상 가까이 `_test.go`, fixture는 해당 package의 testdata에 둔다.
+
+## 하위 package로 나눌 때
+
+다음 검토를 통과할 때 실제 package로 분리한다.
+
+1. 하나의 명확한 이름으로 책임을 설명할 수 있고, 같이 변경되는 코드끼리 모이는가.
+2. 소비자가 필요한 작은 공개 API가 있고 구현 세부를 숨길 실익이 있는가.
+3. 의존성이 분리되는가. 예: HTTP codec과 SQL mapper, 서로 독립된 admission과 publication.
+4. 불필요하게 field/helper를 exported로 바꾸거나 양방향 import를 만들지 않는가.
+5. package 간 DTO 왕복·alias·변환 없는 wrapper가 파일 탐색 이익보다 커지지 않는가.
+
+파일 수/줄 수는 **리뷰를 시작할 신호**로만 쓴다. 예를 들어 non-test 파일이 10~15개 또는 한 파일이
+300~500줄을 넘어가며 무관한 책임이 보이면 검토한다. 이는 Go 표준/CI hard limit/무조건 분리 조건이
+아니다. 20개의 응집된 작은 파일이 3개의 무관한 대형 파일보다 나을 수 있다. 장문 SQL/generated code는
+별도로 보고 testdata/generated를 업무 package 크기 판단에 섞지 않는다.
+
+분리하려면 private Aggregate field를 getter/setter로 전부 공개해야 하는 경우 같은 package의 파일
+분리를 우선한다. 다른 계층의 파일을 같은 package로 합쳐 cycle을 숨기지 않는다. 반복되는 pure type의
+leaf package는 실제 cycle 원인을 검토한 뒤 도입한다. common/util/shared로 cycle을 밀어내지 않는다.
+
+## Naming·depth·Port와 Adapter 대응
+
+- package는 짧은 소문자 단어를 쓴다. domain/book에서 book.Book과 book.New를 사용한다.
+- 다른 계층의 book package를 같이 import하면 domainbook/bookapp/bookhttp 등 필요한 alias로 구분한다.
+- port/outbound/persistence/book_store.go가 커지면 소비 capability에 따라 persistence/book 같은
+  package를 검토한다. role 폴더 안의 수십 개 무관한 Store를 그대로 유지하는 것도 피한다.
+- `adapter/outbound/persistence/postgres/book`은 기본적으로 `adapter/outbound/postgres/book`으로 줄인다.
+  현재 사용하는 단일 DB에 기술 단계까지 중복해 넣지 않는다.
+- S3-compatible API 하나로 AWS/MinIO를 지원하면 실제 구현 차이가 없는 adapter를 둘로 복제하지 않는다.
+- 별도 HTTP Router/SDK가 필요한 독립 구현이 생길 때 추가 package를 만든다. 미래 mysql/s3/localstorage를
+  선제 생성하지 않는다. Storage 제품이 미정이면 s3를 선택 완료처럼 기록하지 않는다.
+
+## 현재 코드와 적용 범위
+
+기존 실제 Reader 경로는 `adapter/outbound/persistence/ownerquery`다. 이 문서는 향후 이름을
+`adapter/outbound/postgres/ownerquery`로 정리하는 기준이며 이번 문서 작업에서 이동하지 않는다.
+과거 검증 보고서와 source 링크는 당시 실제 경로로 보존한다. 이동 시 module.go/import/architecture
+검사·컴파일을 함께 변경하며 Reader의 owner/snapshot/Tx 정책을 바꾸지 않는다.
+
+API/Worker runtime과 service module은 하나의 go.mod를 공유한다. package 분리를 위해 하위 go.mod나
+새 배포 단위를 만들지 않는다. 실제 사용자가 없는 공개 contract·helper package를 추가하지 않는다.
+
+공식 근거: [Package names](https://go.dev/blog/package-names),
+[Module layout](https://go.dev/doc/modules/layout). 수치와 역할별 배치는 이 프로젝트의 리뷰 기준이다.
