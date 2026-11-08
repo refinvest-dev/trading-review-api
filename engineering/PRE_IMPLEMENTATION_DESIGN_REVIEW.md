@@ -1,0 +1,134 @@
+# Trading Review 구현 전 설계 재검토
+
+상태: **설계 검토 단계·새 업무 코드 구현 중단**. 기존 구현은 참고/검증 자료이며 앞으로의 기능 명세를
+자동으로 확정하지 않는다. 이번 변경은 Markdown뿐이며 source/DDL/OpenAPI·실행 환경을 바꾸지 않는다.
+
+검토일 2026-11-09. Go `ab5c8c7b566189c2c1b26296907241e216ffc0c4`, Core `38a804392af4f83f748da204f0265c4f8fc60215`, context `8aaebfd638bec8c6463250436fe41dd1acb42865` 기준이다.
+Go 모델·allocator PR #20은 이미 merge됐지만 그것을 Store/신규 Use Case·API 구현 승인으로 확대하지 않는다.
+
+## 설계 작업 순서
+
+1. 전체 Domain 지도: tradingrecord/analysis/workflow 책임, Aggregate·Entity/VO·참조·불변식·상태.
+2. Account/Book Domain 카드: 기존 정의와 코드 차이를 설명하고 우선 확정한다. 다음 업무군도 같은 방식으로 반복한다.
+3. Use Case 카드: command/query 입력·result·actor/Guard·상태 전이·멱등성·오류·Tx/cancel·수용 조건.
+4. API 필드/매핑 표: 현재 public req/res와 내부 Go API를 구분하고 필요한 변경은 context에서 먼저 리뷰한다.
+5. 저장 계약·SQL 잠금/precision·ID 운영·migration·Acceptance/test 계획.
+6. 위 명세를 리뷰해 확정한 범위를 명시한 뒤 구현 단계로 전환한다. "다음 작업"만으로 검토안을 코드로 바꾸지 않는다.
+
+이미 정본에 있는 사항, Go 코드의 현재 사실, 수정 제안을 구분한다. 미확정 숫자/enum/endpoint를 예제에서 승인하지 않는다.
+[Use Case/API 경계 검토안](../docs/architecture/28-usecase-api-boundaries.md)을 공통 형식으로 사용한다.
+
+## 전체 업무 지도: 현재 정본 기준
+
+| 영역 | 모델/책임 | Use Case 묶음과 추가 설계 |
+|---|---|---|
+| TradingRecord | Account·Book, ImportSession/Artifact·NormalizationRun, immutable LedgerRevision·근거·Guard/Generation/Tombstone | 계정/Book 생성·조회, import/upload/검증·재시도, revision 조회·발행. Session 소속 Run의 변경 권위·pin을 상세화 |
+| Analysis | 특정 Revision/version/config에 고정한 AnalysisRun·결과/Metric/Finding/Evidence | 접수·상태/결과/근거 조회, 실행·검증·발행·ACK·purge. 내부 Aggregate/immutable 결과 경계 카드 필요 |
+| Workflow | 교차 삭제·복합 재처리의 Application 조율 | request/process/publish/cancel. 별도 Aggregate·workflow engine 없이 모듈 소유 상태·checkpoint 사용 |
+| Core/Gateway | 브라우저 인증/CSRF·서비스 인증/사용자 위임 전달·중계 | Go의 소유권/현재 Guard 검증을 대신하지 않음. 신규 내부 command wire는 미확정 |
+
+Module과 Aggregate는 같은 경계가 아니다. Account와 Book은 별도 Aggregate이며 Book은 owner/account/venue를
+일관되게 참조한다. 물리 table 분리로 Aggregate를 판단하지 않고 Repo/DTO를 Domain 모델로 쓰지 않는다.
+기존 UUID·version/hash·Compute 계약은 Snowflake 결정만으로 바꾸지 않는다.
+
+## Account/Book Domain 카드 초안
+
+| 모델 | 의미·불변식 | 현재 구현과 검토 지점 |
+|---|---|---|
+| Account | 사용자가 선언한 venue account container. owner/venue 고정, 이름·lifecycle·generation·metadata/version 소유 | Go New/Restore/Rename/Snapshot 구현. Rename/Archive public 기능의 존재를 뜻하지 않음 |
+| Book | 독립 복원 경계. account/owner/venue와 product/mode/settlement 조합 일치 | Go New가 complete Account를 받음. 순수 parent 값으로 좁힐지 검토하되 fresh DB Guard를 대체하지 않음 |
+| ID/참조 | 신규 Root는 Snowflake, 기존 opaque UUID/관계는 보존 | bigint Account/Book과 UUID Revision 참조의 표현·migration을 구분 |
+| 이름/시각/zone | 원문·허용 길이·IANA 의미, 저장 시각/precision·생성/수정 순서 | Unicode와 Kotlin UTF-16 차이, metadata microsecond 왕복, 고정 IANA catalog 호환성을 확정 |
+| lifecycle | owner/삭제 우선권·generation·허용 상태 전이 | ARCHIVED 조회/새 child 생성/삭제 정책을 각각 명시; 새 archive endpoint를 추정하지 않음 |
+
+Getter/setter·New/Restore·이벤트는 형식보다 실제 불변식/소비를 기준으로 한다. 공통 BaseAggregate나
+사용되지 않는 event buffer는 추가하지 않는다. Domain 오류의 새 입력/저장 손상 경로를 구분한다.
+
+## Account/Book Use Case 목록: 현재 계약과 제안 형식
+
+아래 업무 자체는 context의 기존 surface다. C/Q/Result 이름과 필드는 Go 상세 검토안이며 코드 선언이 아니다.
+모든 입력의 owner는 검증된 actor에서 공급한다. 표의 필드는 actor 외 업무 필드다.
+
+| Use Case | 입력 후보 | Result 의미 | 현재 public API |
+|---|---|---|---|
+| CreateAccount | venue, displayName, idempotency key | 생성/동일 요청의 현재 Account 값 | POST /trading-accounts, 201 |
+| GetAccount | accountId | 허용된 Account 조회 값 | GET /trading-accounts/{id}, 200 |
+| ListAccounts | page, size | bounded Account 목록 + page/size/total | GET /trading-accounts, 200 page |
+| CreateBook | path accountId, displayName, productFamily, positionMode, settlementAsset, reviewTimezone, key | 생성/동일 요청의 Book 값 | POST /trading-accounts/{id}/books, 201 |
+| GetBook | bookId | 현재 parent/Guard를 통과한 Book 조회 값 | GET /trading-books/{id}, 200 |
+| ListBooks | accountId, page, size | 부모 검증 후 bounded Book 목록/page | GET /trading-accounts/{id}/books, 200 page |
+| DeleteAccount | accountId, key | 삭제 접수·DeletionRequest 값, purge 완료 아님 | DELETE /trading-accounts/{id}, 202 |
+| DeleteBook | bookId, key | 삭제 접수·DeletionRequest 값, purge 완료 아님 | DELETE /trading-books/{id}, 202 |
+
+삭제는 전체 설계에서 Workflow가 조율하고 각 모듈이 소유 단계를 수행한다. 단순 Store.Delete/CRUD로 대체하지 않는다.
+Rename·Archive·일반 Update API는 현 surface에 없으므로 Use Case/endpoint를 자동 추가하지 않는다.
+client expectedVersion·새 cursor·새 오류 code는 별도 context 검토가 필요하다. Store.Update도 실제 소비자 없이 선제 생성하지 않는다.
+
+### CreateBook 카드에서 먼저 확정할 상세
+
+- 목적/전제: 검증된 owner의 현재 ACTIVE Account 아래 허용 조합의 Book 생성.
+- 입력 출처: actor는 검증 경로, accountId는 path, key는 header, 업무 속성은 body. ID/createdAt/version은 client 입력이 아님.
+- 입력/Domain: 필수 값·길이·enum·IANA와 parent chain. framework annotation에만 불변식을 맡기지 않음.
+- 성공/replay: 현재 201과 동일 resource 의미를 보존. operation namespace와 fingerprint는 Kotlin/정본을 대조.
+- 저장: 현재 parent·tombstone·generation을 lock 아래 확인하고 Book와 idempotency mapping을 같은 Tx에 저장.
+- 오류: foreign/absent 숨김, owned 삭제·archive·입력·key 충돌·dependency/UNKNOWN을 구분. 공개 code/message는 정본.
+- ID/시간: 새 ID 발급과 pin 시점·불필요한 replay 발급·metadata precision을 결정. per-ID DB Tx를 그대로 전제하지 않음.
+- 경합/취소: 같은 key 중복·다른 payload·삭제 선행/생성 선행·commit 실패/UNKNOWN·commit 뒤 caller 취소의 수용 기준.
+
+Account 생성은 현재 parent Account가 없는 별도 경우다. Member FK 존재 여부를 Go의 Member 권위 인증으로
+해석하지 않으며 회원 차단/탈퇴의 생성 차단 책임을 auth/수명주기 설계와 연결한다.
+
+## API DTO 대조와 수정 제안
+
+| 항목 | 관측한 사실 | 제안/확정 위치 |
+|---|---|---|
+| Account req/res | Core가 Request→Command/Query→Result→Response로 이미 분리 | 유지. Go에도 같은 책임 분리 적용 |
+| Book displayName | request·Domain·Core TradingBookResult·Go 조회 값에는 있음. context TradingBook schema와 Core TradingBookResponse에는 없음 | 응답에 필요하면 context 필드/호환성부터 제안. 현재 누락을 Go에서 임의 보정하지 않음 |
+| latest pointers | context Book response에 optional nullable latestRevisionId/latestAnalysisRunId가 있음. 현 Go ownerquery에는 없음 | 현재 read projection을 완성된 공개 response로 취급하지 않음. pin/없음·null·소유 모듈·조회 정책 설계 |
+| 내부 API | public Core OpenAPI와 ADR-074 두 GET draft가 존재 | 신규 Core→Go create/list/delete req/res·headers/auth/error는 context에서 먼저 확정 |
+| ID | 기존 API의 decimal string/opaque UUID와 내부 typed ID | JS 정밀도·legacy 참조 보존. Result와 response 사이 명시 변환 |
+| 목록 | page/size/total, 기본 size 20/최대 100 | 같은 계약 유지. nil items→JSON null·새 cursor를 편의상 도입하지 않음 |
+| version | Domain/DB의 optimistic version과 client stale-edit version은 별개 | API 필드 추가를 자동으로 하지 않음 |
+
+### 경계별 타입 소유권
+
+API req/res는 inbound HTTP adapter, Use Case C/Q/Result는 inbound port 또는 동일 의미의 실제 공개 contract가
+소유한다. Domain/DB row/HTTP DTO를 서로 alias하지 않는다. Core Result.fromDomain 패턴은 내부 port에서
+참고할 수 있지만 Go 모듈 공개 contract가 nested Domain을 import하게 만들지 않는다. 변환은 그 경계의
+Application/adapter가 담당한다. HTTP status/header/ErrorResponse는 Use Case Result에 넣지 않는다.
+
+## 기존 Go 코드의 재검토 목록
+
+| 항목 | 현재 사실 | 수정 방향/검토 질문 |
+|---|---|---|
+| ownerquery.Request | OwnerID/ResourceID를 두 GET에서 공유 | GetAccountQuery/GetBookQuery처럼 의미가 드러나는 입력·Result로 명명할지. 당장 타입을 일괄 복제하지 않음 |
+| ownerquery facade | bootstrap 실제 소비자가 있는 public contract | internal inbound와 같은 DTO면 직접 사용 가능. 모든 Use Case를 외부 contract로 공개하지 않음 |
+| Scope와 Aggregate | 조회 projection·읽기 정책과 새 write 모델이 각각 존재 | Store/Guard/조회 projection의 소비·복원·현재성 경계를 상세화 |
+| Book.New(parent Account) | parent Aggregate와 status를 이용해 chain 구성 | 작은 parent VO로 좁힐 필요·권한 snapshot 오용·모듈 내부 의존을 검토 |
+| Domain 오류 | Account의 status/ErrInvalidState 등을 Book이 참조 | ownership·입력/저장 이상·API mapping을 정리. 공통 오류 부모/거대 enum을 추가하지 않음 |
+| 이름/IANA/시각 | 기존 모델에서 특정 검증 방식을 구현 | 공개 입력·legacy·PostgreSQL precision까지 검토 후 해당 정책을 확정 |
+| Snowflake | 사용 자체는 사용자 결정. ADR-0002는 per-ID durable DB 구현 | DB 왕복·장애 의존·node/restart·seed·대안 비교를 별도 재검토. 사용 결정과 발급 방식 승인을 구분 |
+| 생성/업무 변경 | Store·멱등 creation·HTTP는 아직 미구현 | 설계 확정 전 코드를 이어 작성하지 않음. 기존 merge가 후속 구현 승인이 아님 |
+
+## 설계 확정에 필요한 수용 조건
+
+- caller/actor 검증·소유권·current Guard·archive/deletion 의미와 hidden 404·삭제 410 등 정본 taxonomy 대조.
+- owner+operationId+key namespace, Kotlin UTF-8 byte length-prefix SHA-256 fingerprint·payload 범위/retention/replay.
+- Record/Analysis/Workflow의 Tx 소유권, lock 순서·모든 writer 참여·scope inventory/checklist·UNKNOWN 복구.
+- New/Restore/Store의 불변식·version 0/CAS·no-op, metadata precision 및 nullable/omitted 결과.
+- request timeout과 durable job deadline·브라우저 취소와 취소 Use Case·trace/오류 민감정보 제한.
+- DB/table/object/key/ID 소유권·baseline/seed·Core 기존 업무 중단·호환성/복구·Acceptance ID/검증 계획.
+
+현재 정본의 기준을 먼저 보존하고, 바꿔야 할 제품 규칙/DTO는 context에서 제안→검토→확정한다.
+이 문서의 표·예제만으로 DTO/Use Case/계약 변경을 채택하거나 runtime을 활성화하지 않는다.
+
+## 읽은 근거
+
+- [context Domain](https://github.com/refinvest-dev/context/blob/8aaebfd638bec8c6463250436fe41dd1acb42865/docs/DOMAIN.md),
+  [Use Case/API](https://github.com/refinvest-dev/context/blob/8aaebfd638bec8c6463250436fe41dd1acb42865/docs/TRADING_REVIEW_API.md),
+  [OpenAPI](https://github.com/refinvest-dev/context/blob/8aaebfd638bec8c6463250436fe41dd1acb42865/openapi/core-api.yaml)
+- [Core inbound](https://github.com/refinvest-dev/core-api/tree/38a804392af4f83f748da204f0265c4f8fc60215/tradingreview/port/src/main/kotlin/com/refinvest/core/tradingreview/port/inbound),
+  [Core web](https://github.com/refinvest-dev/core-api/tree/38a804392af4f83f748da204f0265c4f8fc60215/tradingreview/adapter/web/src/main/kotlin/com/refinvest/core/tradingreview/adapter/web)
+- [Go ownerquery](../internal/modules/tradingrecord/contract/ownerquery/query.go),
+  [모델 검증/구현](ACCOUNT_BOOK_MODEL_VERIFICATION.md),
+  [현재 구현](IMPLEMENTATION_STATUS.md), [기존 설계 진입점](../ARCHITECTURE.md)

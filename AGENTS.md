@@ -21,6 +21,16 @@
 현재 context는 sibling checkout으로 읽는다. 아직 snapshot 동기화나 CONTEXT_REVISION을 구축한
 상태가 아니므로 핀·검사 성공을 주장하지 않는다. ADR-071은 초안이며 구현 요구사항이 아니다.
 
+## 현재 작업 단계: 구현 전 설계 검토
+
+새 업무 코드를 이어 구현하기 전에 Domain 경계/불변식·Use Case·Command/Query/Result·API req/res·
+저장/Tx/Guard·오류/멱등성·Acceptance 기준을 정리하고 리뷰해 범위를 확정한다.
+[설계 재검토](engineering/PRE_IMPLEMENTATION_DESIGN_REVIEW.md)와
+[입출력 경계안](docs/architecture/28-usecase-api-boundaries.md)을 먼저 읽는다.
+현재는 설계 검토 단계다. "다음 작업"만으로 새 Store/Use Case/API 코드 작성으로 자동 전환하지 않는다.
+구현 단계로의 명시적 전환과 확정한 범위에 따라 진행하며, 기존 코드/PR merge를 후속 명세 승인으로 확대하지 않는다.
+이미 합의한 기능 범위의 모든 작은 함수에 추가 승인 절차를 요구하는 규칙은 아니다.
+
 ## 강제할 경계
 - Module First: tradingrecord, analysis, 상위 workflow. 불필요한 빈 패키지 생성 금지.
 - analysis는 tradingrecord 공개 contract만 사용한다. tradingrecord는 analysis를 import하지 않는다.

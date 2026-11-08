@@ -3,6 +3,12 @@
 상태: **현재 구현의 진입점**. 이 문서는 제품 정본이나 검증 보고서를 대체하지 않는다.
 코드 변경 시 이 표와 해당 증적을 함께 갱신한다. 원격 merge/배포 여부는 PR·배포 기록으로 별도 확인한다.
 
+## 현재 진행: 설계 재검토
+
+새 Store/멱등 creation/API 구현을 멈추고 [Domain·Use Case·API 설계안](PRE_IMPLEMENTATION_DESIGN_REVIEW.md)을
+먼저 검토한다. 아래 표는 기존 구현 사실이며 설계 확정/후속 코드 작성 승인이 아니다.
+기존 코드도 수정 후보와 대조하며 제품/DTO 변경은 context에서 먼저 확정한다.
+
 ## 읽기와 상태 구분
 
 1. context의 채택 ADR/제품·OpenAPI 정본을 확인한다. ADR-071/073/074의 DRAFT를 runtime 계약으로 쓰지 않는다.
