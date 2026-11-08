@@ -23,6 +23,39 @@ Domain constructor는 DB/HTTP/ID 생성/현재 시각 조회를 하지 않는다
 능력에서 얻어 명시적으로 전달한다. 의존성 생성자는 객체 연결·설정 검사만 하고 goroutine을 시작하지 않는다.
 명시적인 DB Open 같은 자원 획득 함수는 bootstrap이 호출하고 실패 시 이미 연 자원을 정리한다.
 
+## Aggregate ID: Snowflake
+
+**결정: Go가 신규 생성하는 Aggregate Root의 고유 ID는 Snowflake를 사용한다.** TradingRecord와
+Analysis에 동일하게 적용한다. 기존 Account/Book의 canonical positive int64·외부 decimal string
+표현을 유지한다. generator 구현/운영 배포가 완료됐다는 뜻은 아니다.
+
+- Domain은 소유 Aggregate의 typed ID와 유효성만 담당하고 Snowflake 알고리즘을 import하지 않는다.
+- Application이 필요한 작은 ID 생성 능력/함수를 주입받아 ID를 얻고 New에 명시적으로 전달한다.
+- platform/identity는 공통 생성 알고리즘을, 해당 outbound identity adapter는 domain ID 변환을 담당한다.
+  실제 쓰기 소비자가 생길 때 구현하며 generator/빈 port를 선제 생성하지 않는다.
+- Core 구현의 호환 기준은 epoch `2024-01-01T00:00:00Z`, node 10 bits, sequence 12 bits다.
+  DB/기존 source와 대조해 포팅하고 Go의 단순 int 변환이나 float64를 거치지 않는다.
+- 독립 generator의 node ID 중복을 막는다. 같은 process에서 같은 node ID를 사용하는 모듈들은 하나의
+  generator를 공유한다. API/Worker·여러 인스턴스의 할당/배타성·재기동 시 재사용 안전성을 별도 검증한다.
+- 시계 역행·sequence 소진을 임의의 UUID/랜덤 ID fallback으로 처리하지 않는다. 제한된 대기/오류 정책과
+  중단 가능성을 검증하며 무제한 spin을 기본으로 하지 않는다. DB unique constraint도 최종 방어로 유지한다.
+- Restore/재전송/재처리 lineage는 기존 identity를 보존한다. 같은 logical operation의 retry에서 새 ID로
+  중복 접수하지 않으며 durable idempotency pin과 맞춘다. 새 Aggregate 생성은 별도 identity를 갖는다.
+
+**기존 UUID와 인계**: Core의 LedgerRevision 등에는 UUID 기반 identity와 UUID FK가 존재한다.
+Snowflake 생성 정책을 이유로 기존 값을 재발급·캐스팅하거나 기존 Aggregate 타입을 모두 int64로
+치환하지 않는다. 해당 Aggregate의 legacy read/Restore 표현·새 ID 저장 column·FK/checkpoint·wire/
+hash/lineage와 실제 데이터 인계를 먼저 대조하고 별도 migration/계약 검토를 수행한다. 이 문서만으로
+기존 UUID 저장 컬럼에 Snowflake를 쓸 수 있다고 가정하지 않는다. baseline 보류도 유지한다.
+
+Compute job ID·attempt/lease token·ACK 식별자·hash·canonical record identity·외부 vendor ID는 각각의
+계약을 따른다. 이 결정은 모든 문자열 식별자를 Snowflake로 교체하는 규칙이 아니다. 하위 Entity ID도
+기존 계약/실제 생성 책임을 따르며 Aggregate 정책만으로 일괄 변경하지 않는다. Domain의 typed ID는
+생성 알고리즘을 표현하는 공통 SnowflakeID 타입의 alias로 통합하지 않는다.
+
+Core source 기준:
+[SnowflakeIdGenerator](https://github.com/refinvest-dev/core-api/blob/272b6b90bb1136ad598ab8eb8f70ec8aa6228c6b/shared/infrastructure/src/main/kotlin/com/refinvest/core/shared/infrastructure/id/SnowflakeIdGenerator.kt).
+
 ## Domain: 불변식과 수정 경계
 
 상태를 가진 mutable Aggregate의 기본 형식은 private field + New + Restore + 업무 전이 메서드 +

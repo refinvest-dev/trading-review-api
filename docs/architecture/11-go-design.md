@@ -47,7 +47,9 @@ reflection으로 임의 typed nil을 수용하는 DI 계층을 만들지 않는�
 
 ## Aggregate, 값과 복사
 
-- 새 정의 타입 `type ID string`과 alias `type ID = string`을 구분한다. alias는 ID 혼용을 막지 않는다.
+- 신규 Aggregate ID는 Snowflake를 사용한다. 소유별 `type ID int64` 등 정의 타입과 alias를 구분한다.
+  기존 UUID Aggregate의 표현/인계는 [21번 ID 규칙](21-coding-conventions.md#aggregate-id-snowflake)을
+  따르며 신규 생성 정책을 이유로 일괄 int64 변환하지 않는다. alias는 ID 혼용을 막지 않는다.
 - exported struct는 `Book{}` zero value 생성과 값 복사를 완전히 막을 수 없다. 생성자만으로
   유효 상태가 강제된다고 쓰지 않는다. zero value가 무효인 Aggregate는 공개 전이/저장/복원 경계에서
   거절한다. Aggregate는 포인터로 다루되 단일 Use Case/Tx 안에서만 수정한다.

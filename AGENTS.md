@@ -27,6 +27,9 @@
 - 의존 import 세부 기준은 `docs/architecture/10-dependency-rules.md`, 조립은 `docs/architecture/09-composition.md`를 따른다.
 - platform은 기술만 소유한다. Scope Guard·소유권·발행 정책은 업무 모듈 소유다.
 - 공통 BaseAggregate/BaseRepository, 사용하지 않는 port/adapter를 선제 도입하지 않는다.
+- 신규 Go Aggregate ID는 Snowflake다. Domain은 typed ID만 소유하며 Application에 생성 능력을 주입한다.
+  기존 UUID/ID·Compute/token/hash 계약은 보존한다. legacy 저장/참조 인계와 node ID·재기동 안전성은
+  [21번](docs/architecture/21-coding-conventions.md#aggregate-id-snowflake)에 따라 검증한다.
 
 ## 정합성
 - Record/Analysis 원자적 변경은 동일 실제 PostgreSQL Tx에 참여한다.
