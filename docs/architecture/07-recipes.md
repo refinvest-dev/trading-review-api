@@ -12,6 +12,7 @@
 | [Application/Adapter 예제](recipes/application-adapters.md) | 기능별 Port·작은 Tx 함수·service constructor·Row Mapper·HTTP·Worker·조립 |
 | [21번 공통 작성 규칙](21-coding-conventions.md) | 필수/조건부 함수·검증 책임·Kotlin 부모 클래스와 Go 합성·이벤트와 commit |
 | [22번 패키지 기준](22-package-organization.md) | 응집성·파일/패키지 분리·역할별 Port/구현별 Adapter·리뷰 신호 |
+| [23번 Reader/Store](23-reader-store-contracts.md) | 조회/변경 구분·LoadByID/GetByID/List·Insert/Update/CAS·batch |
 
 Domain 예제의 fenced block 하나는 독립 컴파일 가능한 **Book 부분 모델**이다. 실제 product/owner/Guard/
 lifecycle 모델은 생략했으며 Rename/event/version schema나 새로운 외부 API를 채택하지 않는다.

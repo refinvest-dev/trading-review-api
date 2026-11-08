@@ -157,7 +157,8 @@ New와 Restore는 의도가 달라 별도 함수다. 검증 로직은 private va
 
 Snapshot의 공개 field는 adapter가 조립할 수 있지만 Restore가 다시 검증한다. DB mapper가 무검증
 constructor나 unsafe로 private field를 채우는 경로를 만들지 않는다. Snapshot에 참조 필드가 생기면 양방향
-복사 규칙을 추가한다. Save는 Snapshot/ValidateForSave 경계를 거쳐야 한다. 일반 getter는 저장 검증이 아니다.
+복사 규칙을 추가한다. Insert/Update는 Snapshot/ValidateForSave 경계를 거쳐야 한다. 일반 getter는 저장 검증이 아니다.
+Reader의 projection과 Store의 Aggregate 복원/Insert/Update 구분은 [23번](../23-reader-store-contracts.md)을 따른다.
 
 예제는 version을 임의 증가시키는 SetVersion을 공개하지 않는다. 실제 CAS 저장은 expected persisted version을
 조건으로 갱신하고, 성공한 새 version을 어떻게 반환/반영할지 실제 Store 계약에서 정한다. Tx 실패 후 같은

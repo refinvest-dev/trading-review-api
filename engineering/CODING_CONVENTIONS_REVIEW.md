@@ -48,3 +48,23 @@ SetStatus·모든 Use Case interface 생성은 채택하지 않는다. 21번 행
 문서의 Domain 부분 모델 컴파일과 순수 상태 검증은 실제 SQL·Guard·
 Core→Go HTTP·Outbox·이벤트 전달을 검증한 것이 아니다. Application/Adapter pseudocode는 실행 코드가 아니다.
 문서 변경만으로 production 전체 테스트/E2E/race 완료를 새로 주장하지 않는다.
+
+## Reader/Store 후속 합의 반영
+
+23번 문서와 관련 진입점/예제를 추가·정리했다. 당시의 9개 Domain 예제 검증과 현재의 문서 검사 결과는
+별개다. 이번에는 Domain fenced Go 코드와 product Go를 수정하지 않았으며 로컬 전체 테스트는 재실행하지 않았다.
+
+| 논의 | 반영 위치 |
+|---|---|
+| inbound/outbound·Port 능력/Adapter 구현 대상 | 01·10·22번, AGENTS |
+| New/Create/Restore·validate·getter/업무 전이·공통화 | 21번과 Domain recipes, 기존 기준 유지 |
+| 파일/package 분리·공통 Base 계열/이벤트 합성 | 21·22번, 기존 기준 유지 |
+| Reader/Store·command Aggregate 로드·projection | 12·23번과 Application recipes |
+| Insert/Update·CAS·Aggregate 여러 row/batch | 23번과 Application/Domain recipes 저장 설명 |
+| LoadByID/GetByID/List·ByName 유일성·부재/오류 | 23번, agent/recipe 안내 |
+| .env 우선순위·검증·Git 제외/example·현재 loader 부재 | 16번, 파일 변경은 사용자 작업으로 보존 |
+
+문서 53개·상대 링크 280개·fence/공백·git diff --check·합의된 명명과 변경 scope 검사를 통과했다.
+사용자 .gitignore/.env.example byte와 Domain 예제 Go block 보존을 확인했다. Application/Adapter 단편은
+pseudocode이므로 실제 DB/HTTP 검증으로 주장하지 않는다. 로컬 전체 PostgreSQL/race·E2E는 미실행이며
+PR의 기존 CI 결과는 별도 확인한다. API·DDL·DB migration·인증/ACK 초안은 변경하지 않는다.

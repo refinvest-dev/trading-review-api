@@ -1,6 +1,7 @@
 # Aggregate·저장 책임·원자성 경계
 
-상태: source 조사에 근거한 구현 전 설계. 실제 SQL/Tx 방식은 실험 gate 이후 확정한다.
+상태: source 조사와 실제 조회/Tx 구현에 근거한 저장 설계. Tx-bound 전달은 ADR-0001로 선택했다.
+아직 없는 쓰기 Aggregate·SQL/constraint·DB 인계는 해당 구현/검증 gate에서 확정한다.
 근거는 [Core inventory](../../engineering/CORE_PERSISTENCE_INVENTORY.md)와 context의
 TRADING_REVIEW_PERSISTENCE/DOMAIN/ADR-072다. 테이블 수와 Aggregate 수를 일치시키지 않는다.
 
@@ -22,8 +23,8 @@ Record canonical content와 membership·snapshot의 공유/보존 관계는 기�
 
 ## 작은 persistence capability
 
-- Aggregate Store: command-side 복원/저장·expected version 비교.
-- Reader: owner·공개 상태·Guard 조건을 반영한 query projection. Store의 업무 검증을 대체하지 않음.
+- Aggregate Store: **변경용** command-side 복원/저장. LoadByID의 SELECT도 포함하며 Insert/Update·expected version을 구분한다.
+- Reader: **조회용** 상세/목록/검색 projection. owner·공개 상태·Guard를 반영하며 Store의 변경 근거를 대체하지 않는다.
 - AdmissionStore: Run+dispatch+멱등성의 원자적 접수. 외부 Compute create는 이후.
 - StagingStore: 검증된 transport/section·bounded batch·private scope/checkpoint. public pointer 변경 금지.
 - PublicationStore: 자기 모듈의 확정 결과·실행 상태·outbox 변경. 상대 table 직접 쓰기 금지.
@@ -33,6 +34,12 @@ Record canonical content와 membership·snapshot의 공유/보존 관계는 기�
 그대로 HTTP DTO나 domain struct에 묶지 않는다. ID·NULL·decimal/time precision을 명시 변환한다.
 모든 저장은 영향받은 row 수/unique conflict를 검사한다. ON CONFLICT DO NOTHING은 무조건 성공이
 아니며 existing content/owner/pin이 같은지 확인한다.
+
+## Reader/Store 계약과 명명
+
+[23번](23-reader-store-contracts.md)이 조회용/변경용 분리·GetByID/LoadByID/List·부재 의미·
+Insert/Update/CAS·대량 저장·여러 row의 Aggregate 저장 단위를 정의한다. SQL 종류보다 목적을 기준으로
+나누고, 같은 DB/pool을 유지한다. Reader로 DTO를 가져와 command Aggregate를 무검증 재구성하지 않는다.
 
 ## 주요 쓰기 경로
 

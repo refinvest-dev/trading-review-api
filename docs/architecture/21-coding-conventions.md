@@ -68,6 +68,13 @@ DB 존재 여부를 확인하는 validate나 Domain의 Validate(ctx,repository)�
 Restore는 현재 신규 접수 정책을 과거 불변 입력에 덮어쓰지 않는다. version별 복원/호환성 정책이 필요하면
 context 정본에 따라 명시적인 버전 decoder와 restore 경계를 둔다.
 
+## 저장 Port와 생성·복원의 연결
+
+[23번](23-reader-store-contracts.md)의 Reader는 조회 projection을, Store는 변경을 위한 Aggregate
+복원과 Insert/Update를 소유한다. Store.LoadByID는 mapper→Restore로 연결하고 Save 하나가 신규/기존을
+추정하게 하지 않는다. Update의 newVersion도 Tx commit 전에는 확정 성공이 아니다. Book ID 등 initialism은
+ByID로 표기하고 optional Find와 required Load/Get의 부재 의미를 구분한다.
+
 ## Kotlin AggregateRoot를 Go에 적용하는 판단
 
 Kotlin 예제의 ID·동등성·이벤트 버퍼 책임은 검토할 가치가 있다. Go는 클래스 상속/abstract/protected
