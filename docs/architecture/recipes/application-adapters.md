@@ -23,8 +23,10 @@ type BookCreator interface {
     Insert(context.Context, *book.Book) error
 }
 type BookStore interface {
-    Load(context.Context, book.ID) (*book.Book, error)
-    Save(context.Context, *book.Book, int64 /* expectedVersion */) error
+    LoadByID(context.Context, account.OwnerID, book.ID) (*book.Book, error)
+    Update(context.Context, *book.Book, int64 /* expectedVersion */) (
+        newVersion int64, err error,
+    )
 }
 type CreateGuard interface {
     RequireCreateBook(context.Context, account.OwnerID, account.ID) error
@@ -34,8 +36,9 @@ type CreateTx func(context.Context,
 ) error
 ```
 
-Load/Insert/Save는 고정된 공통 Repository interface가 아니다. 여기서는 계약 후보를 나열했다.
-Create만 소비하면 Insert만 있는 작은 능력을 요구하고, Load/Save가 실제 필요한 소비자가 좁게 정의한다.
+변경용은 Store, 조회용은 Reader로 구분한다. LoadByID/Insert/Update를 모두 모든 소비자에게 강제하지
+않는다. Create만 소비하면 Insert만 있는 작은 능력을 받고 LoadByID/Update가 필요한 소비자는 좁게 정의한다.
+[23번](../23-reader-store-contracts.md)이 projection 조회와 command 복원·저장 메서드 기준을 정의한다.
 일반 query는 Reader projection, command의 불변식 복원은 Store, 여러 저장 요소의 발행은 PublicationStore로
 구분한다. 필요한 것만 구현하며 이 표를 거대한 Store 생성 지시로 해석하지 않는다.
 
@@ -79,7 +82,7 @@ HTTP에 mount하지 않는다. 메모리 map으로 idempotency를 대체하지 �
 callback 안에서 Result를 변수에 넣어도 Runner가 성공하기 전에는 반환하지 않는다. Record 성공/Analysis
 실패는 같은 실제 Tx에서 rollback한다. commit UNKNOWN에서 Created를 반환하거나 새 ID로 blind retry하지 않는다.
 
-## PostgreSQL: Row、Mapper、Store
+## PostgreSQL: Row·Mapper·Store
 
 ```go
 // adapter/outbound/postgres/book: private persistence model; shape example.
@@ -97,9 +100,10 @@ func (r bookRow) restore() (*domainbook.Book, error) {
     })
 }
 
-// Insert/Save obtains b.Snapshot() first; conversion performs no query or defaults.
+// Insert/Update obtains b.Snapshot() first; conversion performs no query or defaults.
 // The bound Scope then runs SQL against this module's tables in the same Tx.
-// UPDATE ... WHERE id=$id AND version=$expected; check RowsAffected, not only error.
+// UPDATE ... WHERE id=$id AND version=$expected; check RowsAffected/RETURNING.
+// newVersion is provisional until the enclosing Runner confirms commit.
 ```
 
 row↔domain 변환은 순수하게 수행한다. mapper가 pool에서 parent를 조회하거나 ID/시각을 생성하지 않는다.
@@ -110,7 +114,7 @@ Store는 nil/closed/foreign Scope와 Tx 누락을 거절하며 Pool로 fallback�
 conflict로 처리한다. 부재/타 사용자 여부를 누구에게 공개하는지는 owner-filtered query와 계약에 따른다.
 driver error를 그대로 HTTP에 wrap하지 않는다. resource Close/rows.Err와 대형 결과의 bounded mapping도 담당한다.
 
-## HTTP: Decode、Actor、Use Case、Response
+## HTTP: Decode·Actor·Use Case·Response
 
 ```go
 // adapter/inbound/http/book: pseudocode, using the actual inbound model.
@@ -138,7 +142,7 @@ HTTP request/response는 tag가 붙은 wire DTO다. Domain/Snapshot/SQL row를 �
 성공 code/schema/error envelope는 context 정본에서 확정한 값을 사용한다. 내부 401/403의 public mapping도
 proxy 계약에 따른다. 공통 error writer는 기술 JSON 출력을 재사용하고 각 domain 오류 의미는 adapter가 분류한다.
 
-## Worker、Compute、Storage
+## Worker·Compute·Storage
 
 ```text
 Run(ctx): bounded lifecycle + join
@@ -154,7 +158,7 @@ lease/CAS와 Dispatch 상태는 업무 port/application이 소유한다. generic
 바꾸지 않는다. accepted long job은 HTTP request Context와 수명을 분리한다. body/stream Close·크기/메모리
 제한·partial output cleanup을 명시한다. ACK는 commit 후 dispatcher가 같은 ackId/payload로 전송·재전송한다.
 
-## Module、Bootstrap、Config
+## Module·Bootstrap·Config
 
 ```go
 // Composition bridge shape; Scope never enters application port DTOs.

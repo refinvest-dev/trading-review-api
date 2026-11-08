@@ -82,7 +82,9 @@ latest의 정렬·경합 정책은 기존 context 의미와 대조해 3단계에
 
 ## Store와 PublicationStore
 
-Aggregate Store는 command-side 복원·저장을, Reader는 독립 조회 projection을 담당한다.
+변경용 Aggregate Store는 command-side LoadByID 복원·Insert/조건부 Update를, 조회용 Reader는
+독립 View/Page projection을 담당한다. 목적·부재 의미·expected version·대량 저장 기준은
+[23번](23-reader-store-contracts.md)을 따른다. command의 SELECT도 Store 책임이며 별도 read DB는 요구하지 않는다.
 PublicationStore는 모듈이 소유한 여러 저장 요소의 원자적 반영을 담당한다.
 Record PublicationStore가 Analysis table을 갱신하거나 그 반대는 금지한다.
 외부 리소스 staging/cleanup은 DB rollback으로 되돌아간다고 가정하지 않고 영속 checkpoint로 복구한다.

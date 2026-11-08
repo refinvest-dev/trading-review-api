@@ -27,6 +27,11 @@ Go 1.27.3과 PostgreSQL 17로 검증한다. 프로세스는 `.env`를 자동으�
 로컬 전용 shell 환경에서 `TRADING_REVIEW_DATABASE_URL`을 주입한다. 실제 credential은 커밋하지 않는다.
 runtime DB URL과 테스트 전용 `TRADING_REVIEW_TEST_DATABASE_URL`은 별개다.
 
+로컬 `.env` 지원의 문서 기준은 **기존 process 환경변수 → .env → 기본값** 우선순위와 시작 시 필수 값/형식
+검증이다. 실제 값은 Git에서 제외하고 `.env.example`에는 변수 이름·안전한 예시를 둔다. 파일 읽기는 향후
+config/bootstrap에서 수행하고 업무 계층에 os.Getenv를 넣지 않는다. 현재 `.env` 자동 loader는 미구현이며
+사용자가 파일을 추가한 것과 loader 구현을 구분한다. 배포 환경은 process 환경변수 주입을 계속 사용할 수 있다.
+
 ```sh
 go build -o trading-review-api ./cmd/api
 go build -o trading-review-worker ./cmd/worker

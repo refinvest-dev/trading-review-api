@@ -52,6 +52,9 @@ goroutine join/stream Close/context 수명 규칙은 Go 설계 문서를 따른�
 mutable Aggregate는 New/Restore/private validate·업무 전이·저장 검증을 구분하고 getter는 값/복사만
 노출한다. 공통 부모/interface로 형식을 강제하지 않는다. event queue는 필요 시 private 합성하며
 확정 commit/Outbox와 메모리 clear를 구분한다. Port는 기능/능력, Adapter는 구현 대상별로 나눈다.
+저장 Port는 [23번](docs/architecture/23-reader-store-contracts.md)의 조회용 Reader/변경용 Store를
+따른다. command의 Aggregate 로드도 Store 책임이다. 신규 Insert·조건부 Update·expected version을
+구분하고 LoadByID/GetByID/List·부재 의미를 명시한다. 실제 소비자 없는 SaveAll/CRUD는 생성하지 않는다.
 
 ## Git 작업
 

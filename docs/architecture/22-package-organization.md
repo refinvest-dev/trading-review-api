@@ -43,8 +43,9 @@ tradingrecord/internal/
     create.go                  # Command/Result/필요한 함수 계약
     get.go
   port/outbound/persistence/
-    book_store.go
-    owner_reader.go
+    book_store.go              # 변경용 LoadByID/Insert/Update 등 필요한 능력
+    book_reader.go             # 실제 Book query 소비자가 생길 때
+    owner_reader.go            # 현재 구현한 owner projection
   adapter/inbound/http/book/
     handler.go
     create.go
@@ -52,7 +53,8 @@ tradingrecord/internal/
     request.go
     response.go
   adapter/outbound/postgres/book/
-    store.go
+    reader.go                  # 조회 projection
+    store.go                   # 변경용 Aggregate 복원/저장
     row.go
     mapper.go
     queries.go
@@ -106,6 +108,12 @@ leaf package는 실제 cycle 원인을 검토한 뒤 도입한다. common/util/s
 - S3-compatible API 하나로 AWS/MinIO를 지원하면 실제 구현 차이가 없는 adapter를 둘로 복제하지 않는다.
 - 별도 HTTP Router/SDK가 필요한 독립 구현이 생길 때 추가 package를 만든다. 미래 mysql/s3/localstorage를
   선제 생성하지 않는다. Storage 제품이 미정이면 s3를 선택 완료처럼 기록하지 않는다.
+
+## Reader/Store의 파일 배치
+
+조회/변경 계약은 [23번](23-reader-store-contracts.md)을 따른다. Reader와 Store를 파일/작은 interface로
+분리하되 read/write 하위 directory·별도 DB를 강제하지 않는다. 같은 기능의 순수 row mapping은 공유할
+수 있다. package를 나누는 이유는 독립 책임/API/의존성이지 SQL SELECT 유무가 아니다.
 
 ## 현재 코드와 적용 범위
 
