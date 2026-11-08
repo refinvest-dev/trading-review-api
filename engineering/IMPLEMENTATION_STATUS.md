@@ -69,3 +69,9 @@ source 링크와 표를 확인한다. code/정본 snapshot 자동 동기화가 �
 
 서버 코드·DDL·secret/remote 설정 변경은 이 문서의 규약 정리와 별도다. 문서상 미해결 항목을 실제
 사용자 DB reset, 임의 신규 UUID 변환, 인증 우회, prototype endpoint 활성화로 해결하지 않는다.
+
+## 구현·이관 준비도 재검토
+
+2026-11-08의 [준비도 검토](MIGRATION_READINESS_REVIEW.md)에서 Go build/vet·선별 단위 검증과
+읽기 전용 integration catalog를 재확인했다. 격리된 업무 구현은 착수 가능하지만 계약 전파 실패,
+공개 인증/연결·실제 DB 인계 gate는 남아 있다. 해당 보고서의 조사 SHA와 미실행 범위를 함께 읽는다.
