@@ -2,3 +2,8 @@
 /coverage.out
 *.test
 *.test.exe
+
+# Env
+.env
+.env.*
+!.env.example
