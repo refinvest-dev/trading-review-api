@@ -124,3 +124,10 @@ export 여부를 검증된 principal의 증거로 쓰지 않는다. Core role/ex
 실제 RSA 검증을 수행하지만 좁은 초안 profile 실험이다. production JWT library/보안 리뷰를 대체하지 않는다.
 service credential→서명/profile/actor→authority의 단일 경로를 유지하고 caller가 만든 Expected를 principal로
 받지 않는다. Core issuer/권위 DB·Member policy·production 인증 구현 완료로 해석하지 않는다.
+
+## Account/Book 쓰기 기반
+
+[27번](docs/architecture/27-account-book-models.md)과 [ADR-0002](docs/adr/0002-durable-snowflake-allocation.md)를 읽는다.
+Domain은 명시 ID/시각과 순수 검증만 사용하고 IANA 이름 catalog는 SDK에서 고정한다. 현재 Scope projection을
+쓰기 Guard로 재사용하지 않는다. Snowflake는 node별 DB 상태를 commit 후 반환하며 business Runner 안에서
+호출하지 않는다. node registry/legacy seed/schema migration은 보류하며 runtime 자동 등록·기존 UUID 변환은 하지 않는다.

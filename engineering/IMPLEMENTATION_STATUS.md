@@ -23,12 +23,12 @@ source 링크와 표를 확인한다. code/정본 snapshot 자동 동기화가 �
 | API endpoint | livez/readyz 기술 probe | 업무 요청 인증·DTO·owner query mount 미연결 |
 | Worker | live 200/ready 503 standby | durable claim/dispatch/poll/publication/ACK job 연결 |
 | DB Tx | production Runner/Scope와 기술 검증 | 실제 command 멱등 복구/전체 writer·운영 retry |
-| Account/Book | in-process ownerquery·parent/tombstone·단일 snapshot | complete write Aggregate·Store Insert/Update·public wire |
+| Account/Book | ownerquery + New/Restore/Rename/Snapshot·private validate | Store/현재 Guard·멱등 creation·public wire |
 | Reader 경로 | adapter/outbound/persistence/ownerquery | postgres 이름 이동은 별도 코드 검증 |
 | Scope Guard/queue | 격리 DB 실험에서 일부 경합/lease 검증 | 전체 production SQL·잠금 순서·삭제 inventory |
 | Member authority | synthetic 결정 + 실제 TLS transport 실험 | Core issuer/권위 DB/endpoint·실제 철회/운영 |
 | JWT ingress | 격리 RSA/profile→TLS 실험 | production verifier/library 검토·인증 연결 |
-| Aggregate ID | 신규 Snowflake 정책 확정 | generator/node 할당·재기동·legacy UUID 인계 구현 |
+| Aggregate ID | durable Snowflake allocator·격리 PostgreSQL 동시/재생성 검증 | node registry·legacy seed·schema 인계·실제 쓰기 소비자 연결 |
 | 오류·version·시간/NULL | 23~26번 내부 규약 정리 | 실제 consumer별 mapping/CAS/precision/관측 검증 |
 | .env | process env→실행 디렉터리 .env→기본값, 제한된 구문·64 KiB·민감값 없는 오류 | 실제 private 값·배포 secret 공급은 환경별 설정 |
 | migration | 기존 source/catalog/history 조사 | 실제 인계 DB 검토·authority·baseline, 현재 적용 보류 |
@@ -80,3 +80,9 @@ source 링크와 표를 확인한다. code/정본 snapshot 자동 동기화가 �
 [설정 로딩 검증](DOTENV_LOADING_VERIFICATION.md)에서 optional 파일·우선순위·오류/크기/개행·
 전역 환경 비변경과 실제 API/Worker binary 8개 종료 사례를 확인했다. Snowflake·Account/Book 쓰기·
 공개 인증·DB migration 인계는 다음 별도 구현이며 이번 설정 변경으로 gate가 닫히지 않는다.
+
+## Account/Book 모델·ID 기반 이후
+
+[27번 모델](../docs/architecture/27-account-book-models.md), [ADR-0002](../docs/adr/0002-durable-snowflake-allocation.md),
+[검증 기록](ACCOUNT_BOOK_MODEL_VERIFICATION.md)을 확인한다. actual Store/Guard·멱등 접수와 기존 ID seed/
+metadata migration·운영 node 배정은 남아 있다. 이 기반을 공개 생성/기존 DB 인계 완료로 표시하지 않는다.
