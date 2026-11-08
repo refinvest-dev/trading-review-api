@@ -96,3 +96,10 @@ context의 Member authority/키 운영 초안과 Go 19번 설계를 읽는다. e
 synthetic token과 실제 TLS transport만 시험한다. production에서 import하지 않으며 Expected struct의
 export 여부를 검증된 principal의 증거로 쓰지 않는다. Core role/existence/logout을 Member 접근 차단이나
 즉시 위임 철회로 재해석하지 않는다. 실제 issuer/권위 상태/운영 검증 뒤에만 포팅한다.
+
+## 위임 서명 실험 경계
+
+[20번 설계](docs/architecture/20-delegation-ingress.md)를 따른다. experiments/memberauthority/internal/ingress는
+실제 RSA 검증을 수행하지만 좁은 초안 profile 실험이다. production JWT library/보안 리뷰를 대체하지 않는다.
+service credential→서명/profile/actor→authority의 단일 경로를 유지하고 caller가 만든 Expected를 principal로
+받지 않는다. Core issuer/권위 DB·Member policy·production 인증 구현 완료로 해석하지 않는다.

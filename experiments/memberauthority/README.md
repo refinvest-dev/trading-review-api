@@ -21,3 +21,11 @@ TRADING_REVIEW_REQUIRE_DB=1을 사용한다. 고정 external server나 productio
 fixture는 context의 대응 JSON을 byte 그대로 복사하며 source revision/hash를 기록한다. Go 테스트가
 sibling checkout을 읽거나 context를 runtime dependency로 import하지 않는다. 전체 계약 snapshot
 전파 자동화가 구현됐다고 주장하지 않는다.
+
+## 실제 서명 admission 후속
+
+[ingress_test.go](ingress_test.go)는 메모리에서 생성한 RSA 키로 서명한 토큰을
+[격리 gate](internal/ingress/gate.go)를 거쳐 기존 TLS client에 전달한다. 기존 shared synthetic fixture를
+JWT fixture로 바꾸지 않으며 실제 Core issuer/DB 권위 상태는 구현하지 않는다.
+`go test -count=1 ./experiments/memberauthority/...`로 두 범위를 함께 실행한다.
+[후속 검증 기록](../../engineering/DELEGATION_SIGNATURE_SPIKE.md)을 참조한다.

@@ -1,0 +1,29 @@
+{
+  "status": "isolated-draft-profile-experiment",
+  "productionEnabled": false,
+  "jwtSignatureValidated": true,
+  "issuer": "test-only Go signer, not Core",
+  "authority": "synthetic decision over actual TLS, not Core DB",
+  "contextRevision": "8aaebfd638bec8c6463250436fe41dd1acb42865",
+  "coreRevision": "272b6b90bb1136ad598ab8eb8f70ec8aa6228c6b",
+  "target": {
+    "passEvents": 115,
+    "leaves": 106,
+    "skipEvents": 0,
+    "failEvents": 0,
+    "exitCode": 0,
+    "race": false,
+    "packagesWithoutTests": 2
+  },
+  "full": {
+    "passEvents": 243,
+    "leaves": 223,
+    "skipEvents": 0,
+    "packagesWithoutTests": 27,
+    "failEvents": 2,
+    "exitCode": 1,
+    "race": false
+  },
+  "localRaceRun": false,
+  "e2eRun": false
+}
