@@ -123,7 +123,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 
 // Main keeps cmd entrypoints limited to signals, process exit and composition.
 func Main(ctx context.Context, role string, lookup func(string) (string, bool), writer io.Writer) int {
-	cfg, err := config.Load(role, lookup)
+	cfg, err := config.LoadWithDotEnv(role, ".env", lookup)
 	logger := logging.New(writer, cfg.LogLevel, role)
 	if err != nil {
 		logger.Error("configuration_invalid", "code", "CONFIG_INVALID")

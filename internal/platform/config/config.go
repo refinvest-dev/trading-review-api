@@ -27,6 +27,9 @@ func (c Config) LogValue() slog.Value {
 }
 
 func Load(role string, lookup func(string) (string, bool)) (Config, error) {
+	if lookup == nil {
+		return Config{Role: role}, fmt.Errorf("environment lookup required")
+	}
 	c := Config{Role: role, MaxConns: 10, StartupTimeout: 5 * time.Second, ProbeTimeout: 2 * time.Second, CleanupTimeout: 5 * time.Second,
 		ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, DrainTimeout: 10 * time.Second, ForceJoinTimeout: 10 * time.Second}
 	if role != API && role != Worker {

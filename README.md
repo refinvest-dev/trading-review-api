@@ -17,7 +17,8 @@ Compute 계산·Member·Strategy·Backtest 소유권은 이전하지 않는다.
 
 [실행 방법·환경 변수·운영 endpoint·종료 규칙](docs/architecture/16-runtime-foundation.md)을 먼저 읽는다.
 Go 1.27.3에서 `go build ./cmd/...`로 API/Worker를 빌드한다. 프로세스 실행에는 private 환경의
-`TRADING_REVIEW_DATABASE_URL`이 필요하며 `.env`를 자동으로 읽지 않는다.
+`TRADING_REVIEW_DATABASE_URL`이 필요하다. 실행 디렉터리의 `.env`를 선택적으로 읽으며 process 환경변수가
+우선한다. [.env.example](.env.example)을 참고해 private 값을 설정한다. 상세 구문·오류 정책은 위 실행 문서를 따른다.
 
 API는 기본 `127.0.0.1:8091`의 `/livez`, `/readyz`만 제공한다. Worker는 기본
 `127.0.0.1:8092`에서 live 200/ready 503인 standby이며 업무를 처리하지 않는다.

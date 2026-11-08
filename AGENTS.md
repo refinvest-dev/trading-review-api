@@ -93,6 +93,10 @@ Worker는 job 없는 standby/ready 503이다. API readiness는 DB 기술 Tx 검�
 종료는 요청 admission 중단→제한 drain→handler join→pool Close 순서다. ErrUndrained는 fatal process
 exit 경계이며 pool을 먼저 닫지 않는다. 상세 설정·실행/검증 명령은 16번 문서를 따른다.
 
+설정은 `config.LoadWithDotEnv`가 process env→실행 디렉터리 `.env`→기본값 순서로 로딩한다.
+파일 부재만 허용하며 문법/읽기 오류는 시작 전에 거절한다. 전역 환경변수나 업무 계층에서 dotenv를
+읽지 않는다. 지원 구문/64 KiB·값을 숨긴 오류는 16번 문서와 `engineering/DOTENV_LOADING_VERIFICATION.md`를 따른다.
+
 ## 첫 업무 조회 경계
 
 tradingrecord.Module.Bind는 Account/Book 조회 capability만 조립한다. bootstrap.NewOwnerQueries는

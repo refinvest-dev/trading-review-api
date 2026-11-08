@@ -1,8 +1,7 @@
 # Trading Review Go 현재 구현 상태
 
-상태: **현재 구현의 진입점**. 기준 product code는 `6d04d69`(Snowflake 정책 PR #16 반영 시점)이며 이번
-작업은 문서만 추가·정리한다. 이 문서는 제품 정본이나 검증 보고서를 대체하지 않는다. 코드 변경 시 이
-표와 해당 증적을 함께 갱신한다. 원격 merge/배포 여부는 PR·배포 기록으로 별도 확인한다.
+상태: **현재 구현의 진입점**. 이 문서는 제품 정본이나 검증 보고서를 대체하지 않는다.
+코드 변경 시 이 표와 해당 증적을 함께 갱신한다. 원격 merge/배포 여부는 PR·배포 기록으로 별도 확인한다.
 
 ## 읽기와 상태 구분
 
@@ -31,7 +30,7 @@ source 링크와 표를 확인한다. code/정본 snapshot 자동 동기화가 �
 | JWT ingress | 격리 RSA/profile→TLS 실험 | production verifier/library 검토·인증 연결 |
 | Aggregate ID | 신규 Snowflake 정책 확정 | generator/node 할당·재기동·legacy UUID 인계 구현 |
 | 오류·version·시간/NULL | 23~26번 내부 규약 정리 | 실제 consumer별 mapping/CAS/precision/관측 검증 |
-| .env | 파일 운영·우선순위 규약, runtime은 process env만 읽음 | 자동 loader 미구현; 사용자 파일 변경은 별도 |
+| .env | process env→실행 디렉터리 .env→기본값, 제한된 구문·64 KiB·민감값 없는 오류 | 실제 private 값·배포 secret 공급은 환경별 설정 |
 | migration | 기존 source/catalog/history 조사 | 실제 인계 DB 검토·authority·baseline, 현재 적용 보류 |
 | 계약/문서 전파 | context sibling을 읽는 방식 | Go snapshot/golden vector 자동화·revision/evidence 전파 |
 | 테스트 | 기존 CI의 build/vet/필수 PostgreSQL/race와 실제 fixture | 전체 생산 경로/E2E·문서 snippet drift 자동화 |
@@ -75,3 +74,9 @@ source 링크와 표를 확인한다. code/정본 snapshot 자동 동기화가 �
 2026-11-08의 [준비도 검토](MIGRATION_READINESS_REVIEW.md)에서 Go build/vet·선별 단위 검증과
 읽기 전용 integration catalog를 재확인했다. 격리된 업무 구현은 착수 가능하지만 계약 전파 실패,
 공개 인증/연결·실제 DB 인계 gate는 남아 있다. 해당 보고서의 조사 SHA와 미실행 범위를 함께 읽는다.
+
+## .env 로딩 구현 이후
+
+[설정 로딩 검증](DOTENV_LOADING_VERIFICATION.md)에서 optional 파일·우선순위·오류/크기/개행·
+전역 환경 비변경과 실제 API/Worker binary 8개 종료 사례를 확인했다. Snowflake·Account/Book 쓰기·
+공개 인증·DB migration 인계는 다음 별도 구현이며 이번 설정 변경으로 gate가 닫히지 않는다.
