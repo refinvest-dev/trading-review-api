@@ -18,6 +18,8 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | 문서 | 내용 |
 |---|---|
 | [Go 설계](docs/architecture/11-go-design.md) | package·interface·zero value·오류·context·goroutine·stream |
+| [작성 규칙](docs/architecture/21-coding-conventions.md) | New/Restore/validate·getter·전이·이벤트·계층별 공통화 |
+| [Package 기준](docs/architecture/22-package-organization.md) | 역할별 Port·구현별 Adapter·파일/패키지 분리 판단 |
 | [구조와 계층](docs/architecture/01-structure.md) | 폴더·허용 의존·모듈 조립 |
 | [조립과 실행](docs/architecture/09-composition.md) | 생성자·API/Worker handle·자원 수명 |
 | [실행 기반](docs/architecture/16-runtime-foundation.md) | 현재 cmd/config/logging/DB/health/drain 구현·실행 방법 |

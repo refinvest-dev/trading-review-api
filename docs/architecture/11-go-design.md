@@ -4,7 +4,9 @@
 API/Worker는 하나의 go.mod를 공유한다. 두 업무 모듈은 Go package 경계이며 별도 go.mod나
 배포 서비스가 아니다. module은 `github.com/refinvest-dev/trading-review-api`, Go 1.27.3으로
 초기화했다. 실제 컴파일·DB 검증은 [격리된 Tx 실험](../../engineering/TRANSACTION_SPIKE.md)부터
-시작하며 제품 모듈/API/Worker의 구현 완료를 뜻하지 않는다.
+시작했다. 현재 API/Worker 기술 기반과 ownerquery는 구현했으며 업무 HTTP/Worker job·전체 이관은 미완료다.
+구체적인 생성/복원/검증·합성은 [21번](21-coding-conventions.md), 파일/package 분리는
+[22번](22-package-organization.md), 계층별 예제는 [07번](07-recipes.md)을 따른다.
 
 ## 패키지와 계층
 
@@ -64,13 +66,13 @@ request context를 service struct에 장기 저장하지 않는다. trace/검증
 accessor로 읽고 업무 옵션/서비스 의존성은 명시적 인자로 전달한다.
 
 Context의 동시 호출 안전성은 Value 안의 Tx·Aggregate·buffer까지 보장하지 않는다. Tx callback
-안의 병렬 DB 작업은 금지한다. Context에 Tx를 숨기는 방식은 표준적인 의존 전달 관행으로
-가정하지 않고 명시 scope/UoW와 비교한다. 이 방식이 채택되더라도 private key, Tx 필수 검사,
-종료 scope 거절, pool 일치 검증과 adapter 전용 접근을 조건으로 둔다.
+안의 병렬 DB 작업은 금지한다. Tx 의존 전달은 ADR-0001의 명시 scope/Tx-bound capability를 따른다. Context에서 업무용 Tx를
+찾아 의존성을 해석하지 않는다. 현재 Runner가 중첩/종료 scope 감지용 private Context 값을 사용하는
+것은 수명 검사이며 application의 의존 주입 경로가 아니다. Tx 필수 검사·종료/foreign pool 거절을 유지한다.
 
 Worker의 context는 프로세스 lifecycle과 durable job에서 구성한다. HTTP context에서 cancellation만
 제거해 영속 실행을 대신하지 않는다. rollback/정리는 취소된 요청과 독립된 짧은 cleanup 예산으로
-시도하고 원래 오류/panic을 보존한다. Tx 구현을 선택하기 전 정확한 코드 패턴은 확정하지 않는다.
+시도하고 원래 오류/panic을 보존한다. 현재 Runner와 bootstrap binding은 ADR-0001/16·17번을 따른다.
 
 ## 오류와 동시성
 

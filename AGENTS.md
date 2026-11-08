@@ -6,7 +6,9 @@
 ## 읽기 순서와 문서 소유권
 1. 이 문서, `docs/GIT_WORKFLOW.md`, `ARCHITECTURE.md`, context `docs/DECISIONS.md`의 ADR-072.
 2. context `docs/TRADING_REVIEW_SERVICE_BOUNDARY.md`, `docs/DOMAIN.md` 및 해당 TRADING_* 정본.
-3. Go 코드/패키지 설계는 `docs/architecture/11-go-design.md`를 읽는다.
+3. Go 설계는 `docs/architecture/11-go-design.md`, 코드 형식은 `21-coding-conventions.md`,
+   package/file 분리는 `22-package-organization.md`, 상세 예제는 `07-recipes.md`를 읽는다.
+   후자의 파일도 모두 `docs/architecture/` 아래에 있다.
 4. Tx 작업은 [ADR-0001](docs/adr/0001-transaction-bound-capabilities.md)을 먼저 읽는다.
 5. 실행 기반은 `docs/architecture/16-runtime-foundation.md`와 `engineering/RUNTIME_FOUNDATION_VERIFICATION.md`.
 6. Account/Book 조회는 `docs/architecture/17-account-book-owner-queries.md`와 해당 검증 기록.
@@ -47,6 +49,9 @@
 인터페이스는 실제 소비자 기준으로 작게 만들고 모든 Use Case에 강제하지 않는다. 함수 주입도
 허용하되 adapter→application 구현 의존은 피한다. zero value/복사/typed nil/오류 wrapping,
 goroutine join/stream Close/context 수명 규칙은 Go 설계 문서를 따른다.
+mutable Aggregate는 New/Restore/private validate·업무 전이·저장 검증을 구분하고 getter는 값/복사만
+노출한다. 공통 부모/interface로 형식을 강제하지 않는다. event queue는 필요 시 private 합성하며
+확정 commit/Outbox와 메모리 clear를 구분한다. Port는 기능/능력, Adapter는 구현 대상별로 나눈다.
 
 ## Git 작업
 

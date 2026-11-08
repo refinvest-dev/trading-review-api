@@ -58,3 +58,9 @@ inbound adapter는 Use Case 함수 값 또는 자기 소비자 인터페이스�
 application 구체 package import는 허용하지 않는다. 모듈 간 소비자 interface narrowing은 동일
 공개 DTO를 쓰고 구조적으로 주입할 수 있으며 변환 없는 wrapper를 강제하지 않는다.
 상세 예외와 zero value/오류/동시성 규칙은 [Go 설계](11-go-design.md)를 따른다.
+
+## Port/Adapter 이름과 공통화
+
+Port는 inbound 업무 기능/outbound 소비 능력으로, Adapter는 inbound 입력 기술/outbound 구현 대상으로
+나눈다. [22번](22-package-organization.md)의 package 기준은 의존 규칙을 바꾸지 않는다.
+[21번](21-coding-conventions.md)의 private validate·Snapshot·함수 주입/명시 합성도 같은 계층 규칙을 따른다.

@@ -3,8 +3,9 @@
 상태: 2단계 구조 기준. context ADR-072의 업무 경계를 구현하는 Go 패키지 설계다.
 폴더는 목표 소유권이며 실제 소비자가 생길 때 생성한다. Go package/인터페이스 세부 규칙은
 [Go 설계](11-go-design.md)를 따른다. module은 `github.com/refinvest-dev/trading-review-api`,
-Go 1.27.3으로 초기화했다. HTTP router는 미확정이다. 아래 MODULE은 설명용 placeholder다.
-현재 실제 Go 코드는 `experiments/transactions`에 격리하며 아래 production 폴더를 미리 생성하지 않는다.
+Go 1.27.3으로 초기화했다. 현재 HTTP runtime은 표준 ServeMux를 쓰며 API/Worker 기반·Runner와
+Account/Book ownerquery를 구현했다. 업무 HTTP/Worker job은 미연결이다. 아래는 목표 배치이며 전체가
+구현됐다는 뜻은 아니다. 파일/package 분리는 [22번](22-package-organization.md)을 따른다.
 
 ## 전체 배치
 
@@ -26,7 +27,7 @@ internal/
         port/inbound/              # 기능별 Use Case + Command/Result
         port/outbound/             # persistence/normalization/storage 등 소비 능력
         adapter/inbound/{http,worker}/
-        adapter/outbound/{persistence,compute,storage,identity}/
+        adapter/outbound/{postgres,compute,identity}/ # storage는 선택한 구현 이름으로 추가
     analysis/
       module.go
       contract/lifecycle/           # workflow가 필요한 취소/purge/staging/publication
@@ -36,7 +37,7 @@ internal/
         port/inbound/
         port/outbound/             # persistence/analytics/storage 등
         adapter/inbound/{http,worker}/
-        adapter/outbound/{persistence,compute,storage,tradingrecord}/
+        adapter/outbound/{postgres,compute,tradingrecord}/ # storage 구현은 실제 선택 후 추가
   workflow/
     module.go                      # 조립 전용, workflow 객체 생성
     application/{deletion,reprocessing}/
@@ -66,12 +67,12 @@ Go 식별자는 외부에 노출되므로 root package를 composition API로만 
 | Book 생성 Command/Result | tradingrecord/internal/port/inbound/book/create.go |
 | Book 생성 순서 | tradingrecord/internal/application/book/create_service.go |
 | Book Store 계약 | tradingrecord/internal/port/outbound/persistence/book_store.go |
-| Book DB 구현 | tradingrecord/internal/adapter/outbound/persistence/book/store.go |
+| Book DB 구현 | tradingrecord/internal/adapter/outbound/postgres/book/store.go |
 | Book HTTP DTO/handler | tradingrecord/internal/adapter/inbound/http/book/ |
 | NormalizationRun | tradingrecord/internal/domain/importing/normalization_run.go |
 | 정규화 결과 검증/발행 | tradingrecord/internal/application/normalization/, publication/ |
-| 분석 결과 저장 | analysis/internal/adapter/outbound/persistence/result/ |
-| 모듈별 ACK 저장 | 각 모듈 internal/adapter/outbound/persistence/ackoutbox/ |
+| 분석 결과 저장 | analysis/internal/adapter/outbound/postgres/result/ |
+| 모듈별 ACK 저장 | 각 모듈 internal/adapter/outbound/postgres/ackoutbox/ |
 | ACK 전송 순서 | 각 모듈 application/execution 또는 normalization의 실제 담당 Use Case |
 | 재처리 조율 | workflow/application/reprocessing/ |
 
@@ -104,7 +105,8 @@ Adapter는 application 구현 패키지를 import하지 않고 주입받은 port
 기반 단계는 실행에 필요한 cmd/bootstrap/config/logging/DB만 만든다. 업무 vertical slice가
 시작될 때 domain/port/application/adapter를 함께 추가한다. persistence/identity 같은 placeholder
 패키지나 공통 BaseAggregate/BaseRepository를 미리 생성하지 않는다.
-트랜잭션 관련 파일명과 Tx 타입은 [3단계](03-transactions.md) 결정 뒤 반영한다.
+Tx 전달은 [ADR-0001](../adr/0001-transaction-bound-capabilities.md)의 Tx-bound capability를 따른다.
+현재 실제 Reader의 persistence 경로는 보존하며 postgres로의 코드 이동은 별도 검증 작업이다.
 
 Go interface는 실제 소비가 확인된 경계에만 둔다. inbound 인터페이스·함수 주입 대안과
 모듈 contract 예외는 Go 설계를 따른다. 레이어별 빈 package를 생성할 근거로 위 표를 사용하지 않는다.
