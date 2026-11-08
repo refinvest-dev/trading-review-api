@@ -1,6 +1,6 @@
 # Account/Book 모델·Snowflake 기반 검증
 
-구현일: 2026-11-08. base Go main `b0f1e548069d868013a3bd930c2c6cf15b2f8511`, context `8aaebfd638bec8c6463250436fe41dd1acb42865`.
+구현/검증 기간: 2026-11-08~09. base Go main `b0f1e548069d868013a3bd930c2c6cf15b2f8511`, context `8aaebfd638bec8c6463250436fe41dd1acb42865`.
 상태: Domain 모델·기술 ID allocator의 검증. creation Store/HTTP·실제 DB 이관·배포 완료가 아니다.
 
 ## 실제 구현
@@ -48,3 +48,16 @@ UNKNOWN/cleanup 우선순위·raw 원인 숨김은 순수 분류 검사이며 �
 새 table은 그 fixture 안에만 만들었다. public table/회원 데이터·Object/key·migration/baseline을 변경하지 않았다.
 개인 .env는 hash로 보존을 확인한다. Linux 전체 PostgreSQL/race는 PR CI에서 별도 확인한다.
 현재 API probe/ownerquery·Worker standby는 그대로이며 business route·ID 발급 runtime 등록은 없다.
+
+## 전체 CI에서 확인한 기존 취소 경합
+
+기존 Member authority 실험은 HTTP 응답이 caller 취소와 겹칠 때 header/body 검증의 직접 ErrUnavailable
+반환이 취소를 가릴 수 있었다. 실험 Client.Check의 반환 경계에서 현재 caller Context를 확인하고
+취소된 요청의 Decision을 비운다. production 인증·DRAFT 계약/키 정책을 활성화하지 않는다.
+네트워크 없는 header/body 재현은 원본 코드에서 실패했고 수정 후 10회 반복 PASS다.
+기존 실제 TLS cancellation/RPC budget·handler join 검사도 3회 반복 PASS다. 실행 명령:
+
+```sh
+go test -count=10 -run TestCallerCancellationWinsResponseValidationRace ./experiments/memberauthority/internal/authority
+go test -count=3 -run TestCancellationAndRPCBudgetJoinCooperativeRequest ./experiments/memberauthority
+```
