@@ -68,3 +68,8 @@ context와 byte 일치를 검사하고 pin을 기록한다. 전체 snapshot 자�
 
 JWT 서명·Member authorization migration/backfill·권위 DB/replica 일관성·origin session 연계·키 운영
 실행·Core proxy 부하·실제 HTTP→Go→DB E2E와 DB baseline은 남아 있다. ADR-074는 계속 DRAFT다.
+
+## 실제 서명 후속 실험
+
+[20번 설계](20-delegation-ingress.md)에서 실제 RSA 검증→TLS client를 연결했다. 이 문서의 synthetic fixture
+검증 범위는 그대로이고 새 테스트는 실행 중 생성한 키/토큰을 쓴다. Core issuer/권위 DB·배포 교체는 여전히 미구현이다.

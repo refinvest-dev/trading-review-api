@@ -42,3 +42,9 @@ source 21개와 public filename 장부 10개를 구분하며 baseline/migration 
 [19번 설계](docs/architecture/19-member-authority.md)와 [TLS 실험 보고서](engineering/MEMBER_AUTHORITY_SPIKE.md)에
 context 권위 확인/키 운영 초안과 Go의 실제 TLS binding·장애/취소·credential 교체 검증을 연결했다.
 synthetic delegation 실험이며 JWT/Core authority 구현·production 인증을 활성화하지 않는다.
+
+## 실제 위임 서명 검증 실험
+
+[20번 설계](docs/architecture/20-delegation-ingress.md)와 [검증 기록](engineering/DELEGATION_SIGNATURE_SPIKE.md)에
+실제 RSA 서명·service actor 결속·TLS authority 연결을 기록했다. 테스트용 issuer이며 Core issuer/권위 DB가 아니다.
+ADR-074 DRAFT·production route 미연결과 baseline NO_GO는 유지한다.

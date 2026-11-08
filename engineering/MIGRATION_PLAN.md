@@ -110,3 +110,10 @@ nonce/신원 결속·매 요청 재확인·service credential 교체·취소/제
 다음은 Core auth의 별도 Member access/control 상태·위임 issuer·권위 endpoint와 초기화/migration,
 실제 서명/철회 snapshot·키 배포/회수·Core callback 부하를 검증하는 단계다. Go production은 이를
 확인한 뒤 verifier→authority→기존 owner query로 연결한다. DB baseline/인계는 여전히 보류한다.
+
+## 실제 위임 서명 실험 이후
+
+[서명 검증 실험](DELEGATION_SIGNATURE_SPIKE.md)은 실제 RSA→TLS authority 요청의 결속을 확인한다.
+기존 synthetic transport fixture는 그대로이며 실제 Core authority를 구현한 것이 아니다.
+다음 Core 작업은 [구현 계획](CORE_AUTHORITY_IMPLEMENTATION_PLAN.md)의 계약 채택→issuer→권위 상태와
+snapshot→전용 HTTP chain→실제 철회/부하 검증 순서다. schema/운영 선택을 Go 실험 코드로 확정하지 않는다.

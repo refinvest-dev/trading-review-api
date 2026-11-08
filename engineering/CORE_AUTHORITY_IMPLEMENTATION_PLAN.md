@@ -1,0 +1,65 @@
+# Core Authority 구현 인계 계획
+
+상태: Go 이관을 위한 cross-repository 작업 순서. Core 구현이나 새 제품 계약이 아니며 ADR-074는 DRAFT다.
+실제 Core 변경은 Core AGENTS/정본 계약과 module 규칙을 따라 별도 PR로 수행한다.
+
+## 현재 소스에서 확인한 차이
+
+조사 기준 Core revision: `272b6b90bb1136ad598ab8eb8f70ec8aa6228c6b`.
+
+| 현재 파일 | 관측 | 필요한 분리 |
+|---|---|---|
+| auth/adapter/security/.../jwt/JwtAuthenticationTokenIssuer.kt | access/refresh 모두 HS256, access에는 familyId 없음 | 별도 RS256 위임 issuer와 고정 audience/type/key |
+| auth/adapter/web/.../config/SecurityConfiguration.kt | cookie 인증 filter와 unsafe method CSRF 적용 | 좁은 authority path만 별도 service-auth chain, browser chain 보존 |
+| auth/application/.../logout/LogoutService.kt | refresh family만 revoke | Member 전체 차단·특정 위임 철회와 구분 |
+| member/domain/.../Member.kt | ID/role/createdAt | role/existence를 blocked/allowed 상태로 해석하지 않음 |
+
+위 경로의 `...`는 `src/main/kotlin/com/refinvest/core/auth/adapter/security`처럼 각 module의
+Kotlin package를 생략한 표시다. 소스는 [Core 고정 revision](https://github.com/refinvest-dev/core-api/tree/272b6b90bb1136ad598ab8eb8f70ec8aa6228c6b)에서 확인한다.
+Go가 Member 테이블을 auth DB처럼 직접 조회하는 우회 구현은 만들지 않는다.
+
+## PR 단위와 완료 조건
+
+| 순서 | Core 소유 변경 후보 | 다음 단계로 넘어갈 증거 |
+|---|---|---|
+| 1 계약 리뷰 | context ADR-074 profile/authority/키 운영·archive/error mapping 채택 검토 | 승인된 값·예외/지원 범위·schema snapshot 확정. merge만으로 DRAFT가 채택됐다고 하지 않음 |
+| 2 issuer | auth port의 작은 위임 발급 capability, security adapter의 독립 RS256 signer/verifier | 기존 browser HS256 회귀 유지, 원 인증 principal·caller·scope로만 발급, 실제 Kotlin→Go 검증과 negative vector |
+| 3 authority state | Core auth 소유 Member access/control 상태·Member 연계, primary snapshot reader | migration/upsert/backfill/new Member lifecycle·revision/CAS/차단 commit 정의, 없는 상태는 거절, store 장애는 unavailable |
+| 4 endpoint | auth application 판정과 web의 전용 service 인증 chain·strict DTO/error/no-store | 무쿠키 service POST만 허용, browser CSRF 유지, Go service caller와 원 delegation actor 구분 |
+| 5 철회·운영 | Member/caller/kid/jti 제어 경로와 key/secret 공급·회수 | 실제 DB commit 전후 판정, key overlap/revoke, stale replica/cache 우회 방지, 최소 권한·감사·리허설 |
+| 6 proxy/연결 | Core proxy의 위임 발급/헤더 재구성, Go 검증→authority→owner query | 실제 TLS/HTTP/DB chain, callback capacity·deadline/cancel/trace/error·scope Guard 확인 |
+
+Member access state의 테이블/enum 이름과 migration 번호를 이 계획에서 미리 확정하지 않는다.
+schema 소유권은 Core auth이며 기존 Member FK/회원 가입·탈퇴 흐름과 initialization을 함께 설계한다.
+기존 global migration sequence와 실제 대상 catalog/history를 먼저 확인하고 임의 V22 실행이나
+baseline/repair를 하지 않는다. Go에는 Member/auth migration을 만들지 않는다.
+
+## Application·Adapter 경계 후보
+
+Core의 domain은 상태·불변식, port는 typed input/result와 작은 외부 capability, application은 검증/판정
+순서를 소유한다. security adapter는 RSA/credential/profile, persistence adapter는 단일 primary statement
+projection, web adapter는 크기/중복 header/JSON·HTTP error mapping을 소유한다. app은 조립한다.
+application이 Spring Security/JWT decoder/JDBC row를 받거나 다른 feature의 concrete service를 호출하지 않는다.
+현재 Core application의 transaction 사용 관례와 실제 snapshot 단위는 Core PR에서 검증한다.
+
+서명 검증 전 claim은 권한 근거가 아니다. 검증한 delegation binding과 권위 snapshot의 Member·caller·kid·jti
+판정을 함께 사용하고 판정 snapshot 시점에도 token 시간을 확인한다. 모든 권위 상태가 같은 DB인지,
+다른 control store를 사용할지에 따라 동등한 판정 단위를 입증해야 한다. 혼합한 cache 값만으로 active를 반환하지 않는다.
+
+Core→Go 대기 중 Core DB Tx/row lock/authority semaphore를 보유하지 않는다. authority handler는 Go나
+public proxy를 역호출하지 않는다. 동일 thread/connection pool의 고갈·timeout 증폭은 실제 callback 부하로
+시험해야 하며 모듈 import 검사가 이를 대신하지 않는다.
+
+## 반드시 실제로 검증할 시나리오
+
+- Member 차단 commit 전 판정과 commit 후 새 snapshot 판정, Member 부재/권위 row 부재·schema 미준비/DB outage 구분.
+- caller/kid/jti 철회 commit, 이전 allow/cache를 쓰지 않음, 새 public key 선배포와 구 key 폐기 순서.
+- 브라우저 JWT/쿠키/Compute key로 authority를 호출하면 거절, 전용 POST chain 밖 browser CSRF 회귀 유지.
+- Kotlin issuer의 실제 compact JWT를 Go에서 검증, duplicate JSON/alg confusion/키·issuer·actor/time 오류 거절.
+- 탈퇴의 block commit→TradingReview 삭제/FK 인계→Member 물리 삭제, 중간 실패 재개. 한 기기 logout으로 Member 전체 차단 금지.
+- authority unavailable/취소에서 resource DB query가 시작되지 않음, 기존 owner/parent/tombstone 검증은 허용 뒤 재수행.
+- Core callback 동시 부하에서 authority capacity 확보, shutdown join과 finite budget, 내부 auth 오류를 public 401로 그대로 보내지 않음.
+
+지금 Go 실험의 test signer·fixture active 변경·새 trust snapshot 생성은 이 시나리오 중 실제 Core/DB/운영
+증거를 대체하지 않는다. DB fixture는 integration 전용 격리 schema를 사용하며 production data/credential은 쓰지 않는다.
+E2E 직전에는 integration의 계약 동기화 검사를 먼저 통과해야 한다.

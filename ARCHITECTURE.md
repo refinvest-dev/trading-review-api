@@ -141,3 +141,10 @@ public 장부 10개를 대조하며 history/checksum·baseline authority 미확�
 현재 Core Member/logout의 실제 한계, 별도 권위 상태와 판정 snapshot, 키 운영 보완안과 실제 Go TLS
 client 실험을 기록했다. fixture inactive는 DB 철회 commit이나 signing key 검증을 뜻하지 않는다.
 새 policy/issuer/route/migration은 미구현이고 ADR-074·기존 baseline NO_GO는 유지한다.
+
+## 실제 서명과 admission 후속
+
+[20번 설계](docs/architecture/20-delegation-ingress.md)에서 실제 서비스 credential·RS256 검증 결과만
+TLS authority client로 전달하는 격리 경로를 추가했다. 변조/키·actor/시간/JSON 모호성·교체를 시험한다.
+[검증 기록](engineering/DELEGATION_SIGNATURE_SPIKE.md)과 [Core 후속 계획](engineering/CORE_AUTHORITY_IMPLEMENTATION_PLAN.md)은
+테스트 issuer와 실제 Core/DB/배포를 구분한다. production authentication은 아직 미연결이다.
