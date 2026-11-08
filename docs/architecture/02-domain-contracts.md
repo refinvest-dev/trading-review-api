@@ -109,3 +109,9 @@ page 간 Revision/hash/order는 고정하지만 접근 가능 여부는 삭제 G
 조회 projection은 완전한 write Aggregate가 아니다. 실제 생성/변경 시 Aggregate 불변식·복원·version을
 구현한다. 공개 ownerquery contract는 두 단건 조회의 작은 capability와 값 DTO만 노출하며 SDK/기술
 Scope를 넘기지 않는다. 동일한 inbound port/DTO를 추가로 복제하지 않았다.
+
+## 구체 코드 작성 기준
+
+New/Restore/private validate·getter/업무 전이·Snapshot·event commit은 [21번](21-coding-conventions.md),
+파일/package 분리는 [22번](22-package-organization.md), 상세 코드는 [예제 안내](07-recipes.md)를 따른다.
+공통 AggregateRoot/Repository를 선제 도입하지 않으며 필요한 기능만 합성한다.

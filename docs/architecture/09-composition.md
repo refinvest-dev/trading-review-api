@@ -76,7 +76,8 @@ Store/Service를 만들고 Workflow에는 작업별 작은 capability만 넘기�
 
 ## 현재 runtime 구현
 
-[실행 기반](16-runtime-foundation.md)은 cmd→bootstrap→platform만 구현했다. bootstrap이 pool handle을
-보관하고 자원 수명을 소유하며 database가 기술 SQL을 실행한다. HTTP는 표준 ServeMux를 사용한다.
-실제 module.go/업무 route/Worker job은 아직 없다. API DB readiness와 Worker standby의 의미,
+[실행 기반](16-runtime-foundation.md)은 cmd→bootstrap→platform과 자원 수명을 구현했다. bootstrap이
+pool handle을 보관하며 database가 기술 SQL을 실행한다. HTTP는 표준 ServeMux를 사용한다.
+[17번](17-account-book-owner-queries.md)의 실제 module.New/Bind와 in-process ownerquery도 존재한다.
+업무 HTTP route/Worker job은 미연결이다. API DB readiness와 Worker standby의 의미,
 drain/join deadline 및 fatal ErrUndrained 경계는 16번 문서를 따른다.
