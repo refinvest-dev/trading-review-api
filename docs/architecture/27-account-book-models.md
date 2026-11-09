@@ -2,6 +2,8 @@
 
 상태: 첫 쓰기를 위한 Domain 기반 구현. 현재 ownerquery는 기존 Scope projection을 계속 사용한다.
 생성 endpoint·Store·멱등 접수·현재 Guard·공개 인증·migration 인계 완료를 뜻하지 않는다.
+현재는 구현 전 설계를 재검토한다. 이 문서는 기존 코드 설명이며
+[상세 Domain 카드](../design/account-book-domain.md)의 권장안/차이를 함께 읽는다.
 
 ## 소유권과 코드
 
@@ -79,7 +81,9 @@ New 입력 이상은 해당 모델 ErrInvalidInput, Restore/zero 저장 상태�
 inactive parent·전이·시각·이름 오류는 의미가 있는 작은 sentinel로 구분하며 원문 값을 포함하지 않는다.
 이는 새 public code/status/message를 정의한 것이 아니다. [24번](24-error-contracts.md)의 경계 mapping을 따른다.
 
-다음은 [23번](23-reader-store-contracts.md)의 필요한 Store LoadByID/Insert/Update와 실제 creation Use Case다.
+설계 검토 후의 구현 후보는 [23번](23-reader-store-contracts.md)의 실제로 필요한 Store 메서드와 creation Use Case다.
+현재 다음 작업은 [Domain/Use Case/API 상세 설계](../../engineering/PRE_IMPLEMENTATION_DESIGN_REVIEW.md)이며,
+새 Store/command 코드 작성으로 자동 전환하지 않는다. 소비자 없는 Update도 선제 생성하지 않는다.
 현재 parent/owner·Scope Guard·tombstone·잠금 순서·멱등성은 같은 DB Tx에서 다시 확인해야 한다.
 이 모델의 Rename을 새 public endpoint로 자동 노출하거나 Snapshot을 화면 DTO로 직렬화하지 않는다.
 검증 증거는 [보고서](../../engineering/ACCOUNT_BOOK_MODEL_VERIFICATION.md)를 따른다.

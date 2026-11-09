@@ -8,6 +8,8 @@
 새 Store/멱등 creation/API 구현을 멈추고 [Domain·Use Case·API 설계안](PRE_IMPLEMENTATION_DESIGN_REVIEW.md)을
 먼저 검토한다. 아래 표는 기존 구현 사실이며 설계 확정/후속 코드 작성 승인이 아니다.
 기존 코드도 수정 후보와 대조하며 제품/DTO 변경은 context에서 먼저 확정한다.
+[Account/Book 상세 Domain 카드](../docs/design/account-book-domain.md)는 검토안 작성 단계까지 진행했으며
+parent 시각 조건·오류 결합·archive·값 호환성의 수정 후보와 남은 결정을 기록한다. 다음은 Use Case 상세 명세다.
 
 ## 읽기와 상태 구분
 
