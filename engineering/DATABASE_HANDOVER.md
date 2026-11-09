@@ -1,6 +1,7 @@
 # 기존 PostgreSQL 인계와 검증 계획
 
-상태: 운영 적용 전 계획. 이번 작업에서 DB에 연결하거나 DDL·purge를 실행하지 않았다.
+상태: 운영 적용 전 계획. 최초 작성은 DB 미접속이었고, 후속 로컬 읽기 전용 조사는
+[현재 E01/E02 기록](ENVIRONMENT_HANDOVER_REVIEW.md)에 구분했다. DDL·purge는 실행하지 않았다.
 [source inventory](CORE_PERSISTENCE_INVENTORY.md)와 JSON manifest는 코드 조사 결과다.
 
 ## Migration authority
@@ -87,3 +88,11 @@ public.integration_core_trading_migrations(V1~V10)와 Core global source(V1~V21)
 이 filename-only 장부는 Flyway checksum을 증명하지 않는다. SQL과 장부 INSERT의 commit 간격,
 다른 test schema의 history, source feature와 DDL 소유권 차이를 구분한다. 자동 재실행/baseline 없이
 실제 인계 DB history/catalog/데이터·authority·복구 증거를 확보한다.
+
+## E01/E02 환경 구분 후속
+
+[로컬 조사](ENVIRONMENT_HANDOVER_REVIEW.md)는 Core 설정 후보/integration의 서로 다른 snapshot이다.
+Core 후보의 TR 부재를 빈 전체 DB로 해석하거나 integration fixture를 실제 legacy DB로 대신하지 않는다.
+source 32개 legacy TR table과 Compute table 소유권·filename 장부·Core의 모든 TR writer 배제를
+[후속 절차](../docs/design/account-book-storage/environment-handover.md)로 연결했다. 기존 두 migration authority 후보는 유지하며,
+실제 target/history·소유권·backup/복구·최소 권한·설치/upgrade 리허설 전에는 baseline/도구/seed를 선택하지 않는다.

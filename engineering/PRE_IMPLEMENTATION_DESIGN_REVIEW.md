@@ -53,7 +53,10 @@ T01~T03은 [writer/Tx 상세](../docs/design/account-book-storage/transactions.m
 T04/T05는 [ID·값 상세](../docs/design/account-book-storage/identity-and-values.md)와
 [로컬 비교 기록](ACCOUNT_BOOK_MODEL_VERIFICATION.md#t04t05-값-표현의-로컬-비교-증거)에 연결했다.
 기존 allocator 순수 테스트 3개와 이름 13개·시간 8개·JSON 8개 표준 라이브러리 비교를 실제 DB/HTTP 검증과 구분했다.
-추가 제품 8개·기술 12개 계획은 미실행이며, 다음은 E01/E02 실제 환경·인계 증거다.
+추가 제품 8개·기술 12개 계획은 미실행이다. E01/E02는 [로컬 관측](ENVIRONMENT_HANDOVER_REVIEW.md)과
+[환경/중단 인계](../docs/design/account-book-storage/environment-handover.md)에 연결했다.
+로컬 Core 후보·integration을 read-only 조사했고 실제 배포 대상·authority·운영 중단/복구와 새 기술 계획 10개는 미검증이다.
+다음은 대상 확인과 수용 정책 채택/잔여 계약 리뷰다.
 실제 업무 구현은 시작하지 않는다.
 Core의 반올림 source를 확인해 이전 metadata truncate 제안을 수정 후보로 갱신했다. 실제 코드/SQL 변경은 없다.
 archive 목록/단건 차이·operation별 410 누락·삭제 replay/control 경로·ID 발급/lock 순서는 남은 검토 항목이다.
