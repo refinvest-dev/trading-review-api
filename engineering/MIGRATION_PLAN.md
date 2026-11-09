@@ -121,3 +121,11 @@ nonce/신원 결속·매 요청 재확인·service credential 교체·취소/제
 기존 synthetic transport fixture는 그대로이며 실제 Core authority를 구현한 것이 아니다.
 다음 Core 작업은 [구현 계획](CORE_AUTHORITY_IMPLEMENTATION_PLAN.md)의 계약 채택→issuer→권위 상태와
 snapshot→전용 HTTP chain→실제 철회/부하 검증 순서다. schema/운영 선택을 Go 실험 코드로 확정하지 않는다.
+
+## E01/E02 로컬 환경 조사 이후
+
+[관측 기록](ENVIRONMENT_HANDOVER_REVIEW.md)과 [환경별 인계 절차](../docs/design/account-book-storage/environment-handover.md)를 추가했다.
+로컬 Core 후보에는 TR table이 없고 integration에는 V1~V10 fixture와 Compute 소유 table이 섞여 있다.
+이것을 실제 target DB·baseline 승인·legacy inventory 완료로 확대하지 않는다. Core의 모든 TR writer 배제와
+Core 인증/중계 재시작, ACK 실패/TTL·Object/DEK·backup/복구·최소 권한·설치/upgrade 리허설은 후속이다.
+현재는 구현 전 설계 검토를 유지한다. 대상 확인과 정책/잔여 계약 정리를 먼저 진행하며 새 업무 코드·DDL은 작성/적용하지 않았다.

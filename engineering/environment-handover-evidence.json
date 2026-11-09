@@ -1,0 +1,890 @@
+{
+  "status": "OBSERVED_LOCAL_ONLY_NOT_HANDOVER_READY",
+  "revisions": {
+    "integration": "206ee74e9f6095fad0a0af1660b939a29f666887",
+    "go": "134cbce84864e38f30abf527cd8c2d6f24818441",
+    "context": "12e9387e4d99f074c62a92fa2a07031a4534fe25",
+    "core": "6a4f11ca1228a803c9b1eccf334eaa2220ee3551",
+    "compute": "113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963",
+    "web": "9354dfe321ee8543c10e0914249f06d6643ca6db"
+  },
+  "observations": {
+    "localCoreCandidate": {
+      "observedAt": "2026-11-09T16:16:57.326795+00:00",
+      "available": true,
+      "scope": "local configured candidate; not deployment target approval",
+      "readOnly": true,
+      "isolation": "repeatable read",
+      "serverVersionNum": "160004",
+      "isReplica": false,
+      "effectiveSchemas": [
+        "public"
+      ],
+      "configuredRoleSuperuser": true,
+      "publicTradingRelations": 0,
+      "allSchemaTradingRelations": [],
+      "publicFlywayHistory": false,
+      "historyRelationCounts": {
+        "public": 0,
+        "otherSchemas": 0
+      },
+      "allocatorRelationExists": false,
+      "stateCounts": {},
+      "valueAggregates": {},
+      "leaseAggregates": {},
+      "otherClientSessions": {
+        "total": 0,
+        "active": 0
+      }
+    },
+    "localIntegration": {
+      "observedAt": "2026-11-09T16:16:57.813622+00:00",
+      "available": true,
+      "scope": "local configured candidate; not deployment target approval",
+      "readOnly": true,
+      "isolation": "repeatable read",
+      "serverVersionNum": "160004",
+      "isReplica": false,
+      "effectiveSchemas": [
+        "public"
+      ],
+      "configuredRoleSuperuser": true,
+      "publicTradingRelations": 41,
+      "allSchemaTradingRelations": [
+        {
+          "is_public": false,
+          "count": 6636
+        },
+        {
+          "is_public": true,
+          "count": 41
+        }
+      ],
+      "publicFlywayHistory": false,
+      "historyRelationCounts": {
+        "public": 1,
+        "otherSchemas": 40
+      },
+      "allocatorRelationExists": false,
+      "stateCounts": {
+        "trading_accounts": [
+          {
+            "state": "ACTIVE",
+            "count": 68
+          }
+        ],
+        "trading_books": [
+          {
+            "state": "ACTIVE",
+            "count": 84
+          }
+        ],
+        "trading_import_sessions": [
+          {
+            "state": "ACCEPTED",
+            "count": 41
+          },
+          {
+            "state": "PROCESSING_FAILED",
+            "count": 54
+          },
+          {
+            "state": "REJECTED",
+            "count": 16
+          }
+        ],
+        "trading_normalization_runs": [
+          {
+            "state": "PUBLISHED",
+            "count": 41
+          },
+          {
+            "state": "TERMINAL_FAILURE",
+            "count": 70
+          }
+        ],
+        "trading_normalization_dispatches": [
+          {
+            "state": "PUBLISHED",
+            "count": 41
+          },
+          {
+            "state": "TERMINAL_FAILURE",
+            "count": 70
+          }
+        ],
+        "trading_normalization_ack_dispatches": [
+          {
+            "state": "ACKNOWLEDGED",
+            "count": 38
+          },
+          {
+            "state": "TERMINAL_FAILURE",
+            "count": 3
+          }
+        ],
+        "trading_normalization_result_staging": [],
+        "trading_deletion_requests": []
+      },
+      "valueAggregates": {
+        "trading_accounts": {
+          "count": 68,
+          "nonpositive_ids": 0,
+          "negative_versions": 0,
+          "negative_generations": 0,
+          "inverted_metadata": 0,
+          "invalid_name_lengths": 0,
+          "non_ascii_names": 0
+        },
+        "trading_books": {
+          "count": 84,
+          "nonpositive_ids": 0,
+          "negative_versions": 0,
+          "negative_generations": 0,
+          "inverted_metadata": 0,
+          "invalid_name_lengths": 0,
+          "non_ascii_names": 0,
+          "timezones": [
+            {
+              "name": "UTC",
+              "count": 84
+            }
+          ]
+        }
+      },
+      "leaseAggregates": {
+        "trading_normalization_dispatches": {
+          "nonnull": 0,
+          "unexpired": 0
+        },
+        "trading_normalization_ack_dispatches": {
+          "nonnull": 0,
+          "unexpired": 0
+        }
+      },
+      "otherClientSessions": {
+        "total": 0,
+        "active": 0
+      }
+    }
+  },
+  "source": {
+    "coreRevision": "6a4f11ca1228a803c9b1eccf334eaa2220ee3551",
+    "computeRevision": "113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963",
+    "sourceMigrations": [
+      {
+        "version": 1,
+        "file": "V1__trading_account_book.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V1__trading_account_book.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "ced9f8160799b588834e73415842c5d6b3d1d74bbfc121c6b19d0b643092c015",
+        "createdTables": [
+          "members",
+          "trading_accounts",
+          "trading_books",
+          "trading_idempotency",
+          "trading_deletion_requests",
+          "trading_deleted_resources"
+        ]
+      },
+      {
+        "version": 2,
+        "file": "V2__trading_import_artifacts.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V2__trading_import_artifacts.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "9202ab5addcc3b8a8ea3204fb6af21a11c0b840c35bd52451659d14be8a699a2",
+        "createdTables": [
+          "trading_import_sessions",
+          "trading_source_artifacts"
+        ]
+      },
+      {
+        "version": 3,
+        "file": "V3__trading_normalization_dispatch.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V3__trading_normalization_dispatch.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "1020bd92782cf38013a972f59e237cf121ff78bf5a6a999f74a7d30f11a068d4",
+        "createdTables": [
+          "trading_normalization_runs",
+          "trading_normalization_attempts",
+          "trading_normalization_dispatches",
+          "trading_normalization_audit",
+          "trading_artifact_read_grants"
+        ]
+      },
+      {
+        "version": 4,
+        "file": "V4__trading_normalization_input_identity.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V4__trading_normalization_input_identity.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "5c0e42c9ca7c08ed4ac761de64cc7fdc705e74de1881eb871fa45c9a5ec52341",
+        "createdTables": []
+      },
+      {
+        "version": 5,
+        "file": "V5__trading_normalization_publication.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V5__trading_normalization_publication.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "e4c99d6a5635ccf5cf502307d08beef656fc6bea9a118e4443af06ffadf0d439",
+        "createdTables": [
+          "trading_normalization_result_staging",
+          "trading_normalization_staged_items",
+          "trading_ledger_revisions",
+          "trading_source_evidence_snapshots",
+          "trading_records",
+          "trading_ledger_revision_records",
+          "trading_ledger_review_units",
+          "trading_ledger_allocations",
+          "trading_normalization_ack_dispatches"
+        ]
+      },
+      {
+        "version": 6,
+        "file": "V6__trading_result_delivery_policy.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V6__trading_result_delivery_policy.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "c6700c35ef309852d485234ab3d12ebfdd91dba4d360eb1521b275abfd71e856",
+        "createdTables": []
+      },
+      {
+        "version": 7,
+        "file": "V7__trading_result_stage_order.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V7__trading_result_stage_order.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "a170b913c7b1143156c681eb20a815178d3f90a2e1184f3a60641302a1a0e4fc",
+        "createdTables": []
+      },
+      {
+        "version": 8,
+        "file": "V8__trading_analytics_input_supplement.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V8__trading_analytics_input_supplement.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "ed10f4ae5e7703d526378bf273566f7aa3c56e8983688998218d0869d24895cd",
+        "createdTables": [
+          "trading_ledger_analytics_supplement"
+        ]
+      },
+      {
+        "version": 9,
+        "file": "V9__trading_normalization_result_pin.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V9__trading_normalization_result_pin.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "f51c34769504c70f0634930dfddcf2b32e1bb5add1432ecce751040c24059427",
+        "createdTables": []
+      },
+      {
+        "version": 10,
+        "file": "V10__trading_normalization_transition.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V10__trading_normalization_transition.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "2cb7fe845bf7ce415c1352adf5ea7249d78b4d49ca12c2038de7290ae6bc172b",
+        "createdTables": [
+          "trading_normalization_transition",
+          "trading_normalization_transition_audit"
+        ]
+      },
+      {
+        "version": 11,
+        "file": "V11__backtest_capacity_reservations.sql",
+        "path": "backtest/adapter/persistence/src/main/resources/db/migration/V11__backtest_capacity_reservations.sql",
+        "feature": "backtest",
+        "sha256GitBytes": "76d64207150a473e69a7c2df3ef282a554a4c139d78e811a450962f1999d552f",
+        "createdTables": [
+          "backtest_quotas",
+          "backtest_capacities",
+          "backtest_capacity_reservations"
+        ]
+      },
+      {
+        "version": 12,
+        "file": "V12__refresh_session_family_fence.sql",
+        "path": "auth/adapter/persistence/src/main/resources/db/migration/V12__refresh_session_family_fence.sql",
+        "feature": "auth",
+        "sha256GitBytes": "093efa65f8f772afa46c513785883e48ceb23dcb2b588dd6244bc4515ab8b538",
+        "createdTables": [
+          "refresh_session_family_locks"
+        ]
+      },
+      {
+        "version": 13,
+        "file": "V13__trading_deletion_checkpoints.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V13__trading_deletion_checkpoints.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "959dcda9b7d12f662e8aba1ef6875888a896046c01b694e66f33fd667a96d5ef",
+        "createdTables": [
+          "trading_deletion_checkpoints",
+          "trading_deletion_object_tasks",
+          "trading_deletion_worksets",
+          "trading_deletion_session_tasks",
+          "trading_deletion_runtime_tasks",
+          "trading_deletion_dispatch_tasks",
+          "trading_deletion_revision_tasks"
+        ]
+      },
+      {
+        "version": 14,
+        "file": "V14__trading_deletion_execution_leases.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V14__trading_deletion_execution_leases.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "8234af061b307184e67d283aa0c2fdf05824420304fab9d9dcf55fc2452463ae",
+        "createdTables": [
+          "trading_deletion_copy_tasks"
+        ]
+      },
+      {
+        "version": 15,
+        "file": "V15__trading_raw_retention_retry.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V15__trading_raw_retention_retry.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "e771382bc551ba9b325e4cb05a0e1acdd22c04c667f489a738f3a8631e867655",
+        "createdTables": []
+      },
+      {
+        "version": 16,
+        "file": "V16__trading_raw_policy_clocks.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V16__trading_raw_policy_clocks.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "764c480fffa54c04a3e17c5cff45d06793f2e9425e1f18c846483d10fa803e4e",
+        "createdTables": []
+      },
+      {
+        "version": 17,
+        "file": "V17__trading_deletion_count_snapshot.sql",
+        "path": "tradingreview/adapter/persistence/src/main/resources/db/migration/V17__trading_deletion_count_snapshot.sql",
+        "feature": "tradingreview",
+        "sha256GitBytes": "85623316f0f1e5a42180ebdf3127eac4481d972db822557423903b26de6da2be",
+        "createdTables": []
+      },
+      {
+        "version": 18,
+        "file": "V18__subscription_schema.sql",
+        "path": "subscription/adapter/persistence/src/main/resources/db/migration/V18__subscription_schema.sql",
+        "feature": "subscription",
+        "sha256GitBytes": "7948d7b538aad408e9c2c0a628edfd1ffa3e9445070cd304c3a208ee3ae6399a",
+        "createdTables": [
+          "subscriptions"
+        ]
+      },
+      {
+        "version": 19,
+        "file": "V19__authentication_schema.sql",
+        "path": "auth/adapter/persistence/src/main/resources/db/migration/V19__authentication_schema.sql",
+        "feature": "auth",
+        "sha256GitBytes": "0606f5d6e430b130591361b2b58beb9f384f0449c2d2e3d93fee3142477d77f4",
+        "createdTables": [
+          "social_identities",
+          "refresh_sessions"
+        ]
+      },
+      {
+        "version": 20,
+        "file": "V20__strategy_schema.sql",
+        "path": "strategy/adapter/persistence/src/main/resources/db/migration/V20__strategy_schema.sql",
+        "feature": "strategy",
+        "sha256GitBytes": "81eaf8e8d05494f8acbebe1df7268189641d051e271c94a6561d0eb7bd252168",
+        "createdTables": [
+          "strategies",
+          "strategy_versions",
+          "strategy_version_conditions"
+        ]
+      },
+      {
+        "version": 21,
+        "file": "V21__backtest_schema.sql",
+        "path": "backtest/adapter/persistence/src/main/resources/db/migration/V21__backtest_schema.sql",
+        "feature": "backtest",
+        "sha256GitBytes": "a01db65d274010564e2742d5629102f496c02cf29f127fec99d64c217a9c7b05",
+        "createdTables": [
+          "backtest_runs",
+          "backtest_results",
+          "backtest_compute_dispatches"
+        ]
+      }
+    ],
+    "coreTradingTableSources": {
+      "trading_accounts": "tradingreview/adapter/persistence/src/main/resources/db/migration/V1__trading_account_book.sql",
+      "trading_artifact_read_grants": "tradingreview/adapter/persistence/src/main/resources/db/migration/V3__trading_normalization_dispatch.sql",
+      "trading_books": "tradingreview/adapter/persistence/src/main/resources/db/migration/V1__trading_account_book.sql",
+      "trading_deleted_resources": "tradingreview/adapter/persistence/src/main/resources/db/migration/V1__trading_account_book.sql",
+      "trading_deletion_checkpoints": "tradingreview/adapter/persistence/src/main/resources/db/migration/V13__trading_deletion_checkpoints.sql",
+      "trading_deletion_copy_tasks": "tradingreview/adapter/persistence/src/main/resources/db/migration/V14__trading_deletion_execution_leases.sql",
+      "trading_deletion_dispatch_tasks": "tradingreview/adapter/persistence/src/main/resources/db/migration/V13__trading_deletion_checkpoints.sql",
+      "trading_deletion_object_tasks": "tradingreview/adapter/persistence/src/main/resources/db/migration/V13__trading_deletion_checkpoints.sql",
+      "trading_deletion_requests": "tradingreview/adapter/persistence/src/main/resources/db/migration/V1__trading_account_book.sql",
+      "trading_deletion_revision_tasks": "tradingreview/adapter/persistence/src/main/resources/db/migration/V13__trading_deletion_checkpoints.sql",
+      "trading_deletion_runtime_tasks": "tradingreview/adapter/persistence/src/main/resources/db/migration/V13__trading_deletion_checkpoints.sql",
+      "trading_deletion_session_tasks": "tradingreview/adapter/persistence/src/main/resources/db/migration/V13__trading_deletion_checkpoints.sql",
+      "trading_deletion_worksets": "tradingreview/adapter/persistence/src/main/resources/db/migration/V13__trading_deletion_checkpoints.sql",
+      "trading_idempotency": "tradingreview/adapter/persistence/src/main/resources/db/migration/V1__trading_account_book.sql",
+      "trading_import_sessions": "tradingreview/adapter/persistence/src/main/resources/db/migration/V2__trading_import_artifacts.sql",
+      "trading_ledger_allocations": "tradingreview/adapter/persistence/src/main/resources/db/migration/V5__trading_normalization_publication.sql",
+      "trading_ledger_analytics_supplement": "tradingreview/adapter/persistence/src/main/resources/db/migration/V8__trading_analytics_input_supplement.sql",
+      "trading_ledger_review_units": "tradingreview/adapter/persistence/src/main/resources/db/migration/V5__trading_normalization_publication.sql",
+      "trading_ledger_revision_records": "tradingreview/adapter/persistence/src/main/resources/db/migration/V5__trading_normalization_publication.sql",
+      "trading_ledger_revisions": "tradingreview/adapter/persistence/src/main/resources/db/migration/V5__trading_normalization_publication.sql",
+      "trading_normalization_ack_dispatches": "tradingreview/adapter/persistence/src/main/resources/db/migration/V5__trading_normalization_publication.sql",
+      "trading_normalization_attempts": "tradingreview/adapter/persistence/src/main/resources/db/migration/V3__trading_normalization_dispatch.sql",
+      "trading_normalization_audit": "tradingreview/adapter/persistence/src/main/resources/db/migration/V3__trading_normalization_dispatch.sql",
+      "trading_normalization_dispatches": "tradingreview/adapter/persistence/src/main/resources/db/migration/V3__trading_normalization_dispatch.sql",
+      "trading_normalization_result_staging": "tradingreview/adapter/persistence/src/main/resources/db/migration/V5__trading_normalization_publication.sql",
+      "trading_normalization_runs": "tradingreview/adapter/persistence/src/main/resources/db/migration/V3__trading_normalization_dispatch.sql",
+      "trading_normalization_staged_items": "tradingreview/adapter/persistence/src/main/resources/db/migration/V5__trading_normalization_publication.sql",
+      "trading_normalization_transition": "tradingreview/adapter/persistence/src/main/resources/db/migration/V10__trading_normalization_transition.sql",
+      "trading_normalization_transition_audit": "tradingreview/adapter/persistence/src/main/resources/db/migration/V10__trading_normalization_transition.sql",
+      "trading_records": "tradingreview/adapter/persistence/src/main/resources/db/migration/V5__trading_normalization_publication.sql",
+      "trading_source_artifacts": "tradingreview/adapter/persistence/src/main/resources/db/migration/V2__trading_import_artifacts.sql",
+      "trading_source_evidence_snapshots": "tradingreview/adapter/persistence/src/main/resources/db/migration/V5__trading_normalization_publication.sql"
+    },
+    "computeTradingTableSources": {
+      "trading_analytics_ack_receipts": "migrations/0016_create_trading_analytics_jobs.sql",
+      "trading_analytics_attempts": "migrations/0016_create_trading_analytics_jobs.sql",
+      "trading_analytics_cancellations": "migrations/0016_create_trading_analytics_jobs.sql",
+      "trading_analytics_grant_updates": "migrations/0016_create_trading_analytics_jobs.sql",
+      "trading_analytics_idempotency": "migrations/0016_create_trading_analytics_jobs.sql",
+      "trading_analytics_jobs": "migrations/0016_create_trading_analytics_jobs.sql",
+      "trading_analytics_payloads": "migrations/0016_create_trading_analytics_jobs.sql",
+      "trading_normalization_deletion_receipts": "migrations/0018_trading_normalization_runtime_deletion.sql",
+      "trading_normalization_deletions": "migrations/0018_trading_normalization_runtime_deletion.sql",
+      "trading_normalization_executions": "migrations/0018_trading_normalization_runtime_deletion.sql",
+      "trading_review_artifact_leases": "migrations/0010_create_trading_review_normalization_jobs.sql",
+      "trading_review_attempt_tokens": "migrations/0011_trading_review_grant_renewal.sql",
+      "trading_review_grant_revisions": "migrations/0011_trading_review_grant_renewal.sql",
+      "trading_review_grant_update_receipts": "migrations/0011_trading_review_grant_renewal.sql",
+      "trading_review_job_acknowledgements": "migrations/0010_create_trading_review_normalization_jobs.sql",
+      "trading_review_job_attempts": "migrations/0010_create_trading_review_normalization_jobs.sql",
+      "trading_review_job_cancellations": "migrations/0010_create_trading_review_normalization_jobs.sql",
+      "trading_review_job_idempotency": "migrations/0010_create_trading_review_normalization_jobs.sql",
+      "trading_review_jobs": "migrations/0010_create_trading_review_normalization_jobs.sql",
+      "trading_review_terminal_payloads": "migrations/0010_create_trading_review_normalization_jobs.sql"
+    },
+    "integration": {
+      "coreTradingPresent": [
+        "trading_accounts",
+        "trading_artifact_read_grants",
+        "trading_books",
+        "trading_deleted_resources",
+        "trading_deletion_requests",
+        "trading_idempotency",
+        "trading_import_sessions",
+        "trading_ledger_allocations",
+        "trading_ledger_analytics_supplement",
+        "trading_ledger_review_units",
+        "trading_ledger_revision_records",
+        "trading_ledger_revisions",
+        "trading_normalization_ack_dispatches",
+        "trading_normalization_attempts",
+        "trading_normalization_audit",
+        "trading_normalization_dispatches",
+        "trading_normalization_result_staging",
+        "trading_normalization_runs",
+        "trading_normalization_staged_items",
+        "trading_normalization_transition",
+        "trading_normalization_transition_audit",
+        "trading_records",
+        "trading_source_artifacts",
+        "trading_source_evidence_snapshots"
+      ],
+      "coreTradingMissing": [
+        "trading_deletion_checkpoints",
+        "trading_deletion_copy_tasks",
+        "trading_deletion_dispatch_tasks",
+        "trading_deletion_object_tasks",
+        "trading_deletion_revision_tasks",
+        "trading_deletion_runtime_tasks",
+        "trading_deletion_session_tasks",
+        "trading_deletion_worksets"
+      ],
+      "computeTradingPresent": [
+        "trading_analytics_ack_receipts",
+        "trading_analytics_attempts",
+        "trading_analytics_cancellations",
+        "trading_analytics_grant_updates",
+        "trading_analytics_idempotency",
+        "trading_analytics_jobs",
+        "trading_analytics_payloads",
+        "trading_review_artifact_leases",
+        "trading_review_attempt_tokens",
+        "trading_review_grant_revisions",
+        "trading_review_grant_update_receipts",
+        "trading_review_job_acknowledgements",
+        "trading_review_job_attempts",
+        "trading_review_job_cancellations",
+        "trading_review_job_idempotency",
+        "trading_review_jobs",
+        "trading_review_terminal_payloads"
+      ],
+      "computeTradingMissing": [
+        "trading_normalization_deletion_receipts",
+        "trading_normalization_deletions",
+        "trading_normalization_executions"
+      ],
+      "unclassifiedTrading": [],
+      "filenameLedger": [
+        "V1__trading_account_book.sql",
+        "V10__trading_normalization_transition.sql",
+        "V2__trading_import_artifacts.sql",
+        "V3__trading_normalization_dispatch.sql",
+        "V4__trading_normalization_input_identity.sql",
+        "V5__trading_normalization_publication.sql",
+        "V6__trading_result_delivery_policy.sql",
+        "V7__trading_result_stage_order.sql",
+        "V8__trading_analytics_input_supplement.sql",
+        "V9__trading_normalization_result_pin.sql"
+      ]
+    }
+  },
+  "integrationAdditional": {
+    "bookParentAnomalies": 0,
+    "idempotency": {
+      "count": 596,
+      "null_resource_id": 0
+    },
+    "normalizationTransition": [
+      {
+        "paused": false,
+        "count": 1
+      }
+    ],
+    "crossOwnerForeignKeys": [
+      {
+        "source": "trading_accounts",
+        "target": "members",
+        "on_delete": "a",
+        "validated": true
+      },
+      {
+        "source": "trading_deleted_resources",
+        "target": "members",
+        "on_delete": "a",
+        "validated": true
+      },
+      {
+        "source": "trading_deletion_requests",
+        "target": "members",
+        "on_delete": "a",
+        "validated": true
+      },
+      {
+        "source": "trading_idempotency",
+        "target": "members",
+        "on_delete": "a",
+        "validated": true
+      }
+    ],
+    "tradingTriggerCount": 12,
+    "accountBookColumns": [
+      {
+        "table_name": "trading_accounts",
+        "column_name": "id",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "character_maximum_length": null,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_accounts",
+        "column_name": "owner_member_id",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "character_maximum_length": null,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_accounts",
+        "column_name": "venue",
+        "data_type": "character varying",
+        "udt_name": "varchar",
+        "is_nullable": "NO",
+        "character_maximum_length": 20,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_accounts",
+        "column_name": "display_name",
+        "data_type": "character varying",
+        "udt_name": "varchar",
+        "is_nullable": "NO",
+        "character_maximum_length": 100,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_accounts",
+        "column_name": "status",
+        "data_type": "character varying",
+        "udt_name": "varchar",
+        "is_nullable": "NO",
+        "character_maximum_length": 30,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_accounts",
+        "column_name": "deletion_generation",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "character_maximum_length": null,
+        "datetime_precision": null,
+        "column_default": "0"
+      },
+      {
+        "table_name": "trading_accounts",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "character_maximum_length": null,
+        "datetime_precision": 6,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_accounts",
+        "column_name": "updated_at",
+        "data_type": "timestamp with time zone",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "character_maximum_length": null,
+        "datetime_precision": 6,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_accounts",
+        "column_name": "version",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "character_maximum_length": null,
+        "datetime_precision": null,
+        "column_default": "0"
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "id",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "character_maximum_length": null,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "account_id",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "character_maximum_length": null,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "owner_member_id",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "character_maximum_length": null,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "venue",
+        "data_type": "character varying",
+        "udt_name": "varchar",
+        "is_nullable": "NO",
+        "character_maximum_length": 20,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "display_name",
+        "data_type": "character varying",
+        "udt_name": "varchar",
+        "is_nullable": "NO",
+        "character_maximum_length": 100,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "product_family",
+        "data_type": "character varying",
+        "udt_name": "varchar",
+        "is_nullable": "NO",
+        "character_maximum_length": 30,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "position_mode",
+        "data_type": "character varying",
+        "udt_name": "varchar",
+        "is_nullable": "NO",
+        "character_maximum_length": 20,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "settlement_asset",
+        "data_type": "character varying",
+        "udt_name": "varchar",
+        "is_nullable": "NO",
+        "character_maximum_length": 10,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "review_timezone",
+        "data_type": "character varying",
+        "udt_name": "varchar",
+        "is_nullable": "NO",
+        "character_maximum_length": 100,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "status",
+        "data_type": "character varying",
+        "udt_name": "varchar",
+        "is_nullable": "NO",
+        "character_maximum_length": 30,
+        "datetime_precision": null,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "deletion_generation",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "character_maximum_length": null,
+        "datetime_precision": null,
+        "column_default": "0"
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "character_maximum_length": null,
+        "datetime_precision": 6,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "updated_at",
+        "data_type": "timestamp with time zone",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "character_maximum_length": null,
+        "datetime_precision": 6,
+        "column_default": null
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "version",
+        "data_type": "bigint",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "character_maximum_length": null,
+        "datetime_precision": null,
+        "column_default": "0"
+      },
+      {
+        "table_name": "trading_books",
+        "column_name": "latest_ledger_revision_id",
+        "data_type": "uuid",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "character_maximum_length": null,
+        "datetime_precision": null,
+        "column_default": null
+      }
+    ]
+  },
+  "method": {
+    "connection": "Core .env or integration .env.local, loopback only; no credential values committed",
+    "transaction": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; ROLLBACK",
+    "limits": {
+      "connectSeconds": 5,
+      "statementMilliseconds": 8000,
+      "lockMilliseconds": 1000,
+      "idleTransactionMilliseconds": 15000
+    },
+    "extracted": "catalog and allowlisted aggregate counts only",
+    "twoDatabaseSnapshotsAreAtomicTogether": false,
+    "historySourceHashIsFlywayChecksum": false
+  },
+  "notExecuted": [
+    "production/confirmed handover target audit",
+    "migration/baseline/repair/DDL/DML/seed",
+    "legacy ID high-water or outside-issued ID audit",
+    "driver/HTTP round-trip or strict Unicode ingress",
+    "Core service stop/start or deployed scheduling/route exclusion",
+    "Compute HTTP cancellation/ACK/purge or TTL audit",
+    "Object/DEK/grant/backup/WAL/restore verification",
+    "least-privilege Go runtime access test",
+    "load/SLO/E2E",
+    "new acceptance plans E01-01..05/E02-01..05"
+  ],
+  "priorContextPropagation": {
+    "status": "failure",
+    "run": "https://github.com/refinvest-dev/integration/actions/runs/42652098715",
+    "contextRevision": "12e9387e4d99f074c62a92fa2a07031a4534fe25",
+    "heads": {
+      "coreApi": "b685a2e33ea3149aeb6b3e4a4b42b7b65f27dd49",
+      "computeApi": "113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963",
+      "web": "9354dfe321ee8543c10e0914249f06d6643ca6db",
+      "integration": "206ee74e9f6095fad0a0af1660b939a29f666887"
+    },
+    "jobs": [
+      {
+        "name": "propagate",
+        "result": "success",
+        "failedSteps": []
+      },
+      {
+        "name": "candidate-sync / Verify Context/Core/Compute/Web snapshots",
+        "result": "failure",
+        "failedSteps": [
+          "Verify OpenAPI snapshots"
+        ]
+      },
+      {
+        "name": "candidate-smoke",
+        "result": "skipped",
+        "failedSteps": []
+      }
+    ]
+  },
+  "contextLinkFixLocalValidation": [
+    {
+      "command": "python -B -m unittest discover -s scripts -p test_markdown_links.py",
+      "exitCode": 0,
+      "result": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.058s\n\nOK"
+    },
+    {
+      "command": "python -B scripts/verify-trading-analytics-contract.py",
+      "exitCode": 0,
+      "result": "compute-api.yaml: YAML, refs, operation IDs, required/properties OK\ncore-api.yaml: YAML, refs, operation IDs, required/properties OK\ninput-identity-v1: JSON Schema OK\nresult-integrity-v1: JSON Schema OK\nAnalytics discriminator and disabled Finding schema OK\nThree typed Metric OpenAPI schemas OK\nAnalytics create 202, replay 200 (five states and current revision/attempt), conflict 409 schemas OK\nConfig, semantic input, both artifact OpenAPI roots OK\nSynthetic terminal payload OpenAPI root OK\nLocal Markdown links OK: 190 resolved"
+    },
+    {
+      "command": "python -B -m unittest discover -s scripts -p test_contract_impact_workflow.py",
+      "exitCode": 0,
+      "result": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.389s\n\nOK"
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 # Account·Book DB 인계·검증 계획
 
-상태: **적용 전 계획·실제 인계 DB 미검증**. 이번 변경은 source/문서 대조뿐이다.
-DB 접속·DDL/DML·migration/baseline·ID seed·purge·운영 중단/복구를 실행하지 않는다.
+상태: **적용 전 계획·확정 인계 DB 미검증**. 최초 작성은 source/문서 대조였으며,
+후속 [E01/E02 조사](environment-handover.md)에서 로컬 Core 후보/integration catalog·집계를 읽기 전용으로 확인했다.
+DDL/DML·migration/baseline·ID seed·purge·운영 중단/복구는 실행하지 않았다.
 [기존 인계 계획](../../../engineering/DATABASE_HANDOVER.md)과 [readiness 조사](../../../engineering/MIGRATION_READINESS_REVIEW.md)의
 역사적 증적을 현재 DB 조사로 재분류하지 않는다.
 
@@ -117,3 +118,11 @@ source 리뷰·Markdown CI는 대상 DB audit/접수·purge 경합·복구 리�
 
 제품 8개·기술 12개 계획은 미실행이다. 다음 E01/E02는 read-only history/catalog·기존 ID/작업·권한·backup/복구·Core 비활성화/인계 증거의 확인 범위를 구체화한다.
 문서 merge/CI는 운영 gate 통과·정책 채택·업무 구현 전환이 아니다.
+
+## E01/E02 로컬 관측 이후
+
+[환경별 상세](environment-handover.md)와 [관측 기록](../../../engineering/ENVIRONMENT_HANDOVER_REVIEW.md)에서
+Core 설정 후보의 TR table 부재와 integration의 V1~V10/삭제 table 8개 부재·Compute 소유 table 17개를 구분했다.
+이번 read-only 조사를 과거 작성 당시의 미실행 문구와 구분한다. 실제 target 지정·authority/baseline 채택·운영 인계는 남아 있다.
+ACK terminal failure 3건·Core retention/deletion 기본 활성과 spool 작업도 확인했다. 새 기술 계획 10개는 미실행이며,
+다음은 대상 정보와 정책 채택/잔여 계약·운영 증거를 확보하는 단계다. Store/HTTP 구현이나 DDL 적용은 시작하지 않았다.

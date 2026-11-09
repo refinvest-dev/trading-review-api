@@ -37,8 +37,8 @@ P는 context 초안의 제품 리뷰 ID, T/E는 이 문서의 로컬 기술/운�
 | T03 scope overlap | 기존 child request/checkpoint 보존·상위 차단 유지, 공통 purge는 멱등 | 우선 권장 | 요청시점 count/계획·scope 세대·original/remediation 상태/완료 증거 정의 |
 | T04 ID 발급 | 현 durable allocator를 첫 구현 후보로 유지하고 Tx 밖 발급·최종 claim, prefetch/block은 보류 | 우선 권장+증적 대기 | missing-row 초기화/권위 registry·seed/backup/장애·실제 SLO 검증 |
 | T05 metadata/값 | Core helper와 같은 microsecond 반올림 후 pin, 이름 원문/rune·고정 IANA catalog | 우선 권장 | 로컬 비교 기록 완료, DB/최초 strict ingress·실제 legacy/Compute 규칙 검증 대기 |
-| E01 migration | 기존 history read-only 보존을 원칙으로 authority/baseline 선택 | 증적 대기 | 실제 target history/catalog·전역 번호/권한/복구 조사 |
-| E02 실행 인계 | Core 중단→기존 작업 분류→리허설→Go 검증→인증 Core 중계 | 기존 방향+증적 대기 | 실제 pause·Run/ACK/TTL/control·key/object·복구 범위 증거 |
+| E01 migration | 기존 history read-only 보존을 원칙으로 authority/baseline 선택 | 로컬 관측 완료·대상 증적 대기 | 확정 target/history·authority/최소 권한/복구·설치/upgrade 리허설 |
+| E02 실행 인계 | Core 중단→기존 작업 분류→리허설→Go 검증→인증 Core 중계 | 기존 방향·운영 증적 대기 | 모든 TR writer 배제·실제 Run/ACK/TTL/control·key/object·복구 범위 |
 | 범위 밖 | 새 Archive/Rename/PATCH·generic UoW/CRUD·다중 DB·gRPC 병행 | 범위 밖 | 별도 실제 요구가 생길 때 검토 |
 
 ## T01: 보수적 fence를 출발점으로 삼음
@@ -106,7 +106,8 @@ catalog 이름 검증을 timezone 계산 rule/version 검증으로 확대하지 
 현재 자료만으로 실제 DB baseline/migration 도구·node seed·키 운영 수치·lease/deadline을 선택하지 않는다.
 그 대신 [인계 계획](account-book-storage/handover.md)의 실제 history/catalog/기존 작업/권한·backup/복구 증거가
 필요한 항목으로 분리한다. filename 장부·격리 fixture·문서 CI는 사용자 데이터 DB의 상태를 증명하지 않는다.
-조사는 read-only 계획부터 시작하며 이 작업에서 DB 접속/DDL/migration/seed·purge·secret 변경을 하지 않는다.
+최초 결정 리뷰는 DB 미접속이었다. 후속 E01/E02에서 로컬 Core 후보/integration을 읽기 전용으로 조사했다.
+실제 배포 대상 확인·authority 채택·DDL/migration/seed·purge·secret 변경은 수행하지 않았다.
 
 Core PR #124와 Go PR #25는 merge됐고, 이번 초안 수정 전 Core 문서 동기화는 32개 파일 PASS였다.
 이번 context 초안 변경은 다시 Core snapshot 전파 대상이며 전파 완료를 미리 주장하지 않는다.
@@ -126,9 +127,9 @@ Core legacy Trading Review를 껐다는 운영 증거는 문서 snapshot 동기�
 이 ID로 갱신한다. 일반 "다음 작업"은 현재 설계/계약 검토 작업의 계속이며 새 Store/HTTP 작성 승인이 아니다.
 Account/Book 첫 구현 범위가 정해져도 Import/Normalization/Analysis·삭제 전체가 설계/구현 완료된 것은 아니다.
 
-## 검증 범위
+## 최초 잔여 결정 리뷰의 검증 범위
 
-이번 실행은 기존 정본/source·문서 대조와 Markdown 링크/fence/공백/변경 범위·기존 OpenAPI 보존 검사다.
+최초 실행은 기존 정본/source·문서 대조와 Markdown 링크/fence/공백/변경 범위·기존 OpenAPI 보존 검사다.
 새 권장안에 대한 API/SQL/경합/Member authority/ID 부하·DB audit/E2E는 **미실행**이다.
 기존 CI 성공은 권장안의 동작/보안·성능/운영 채택 증거가 아니다.
 
@@ -159,3 +160,11 @@ Context의 10개 제품 계획으로 검증 범위를 좁혔다. T04/T05는 아�
 JSON decode가 손상 Unicode를 U+FFFD로 바꾸면 Domain 검증만으로 원문 손상을 검출할 수 없어 최초 Core parse와 내부 Go parse를 함께 검토한다.
 이름 scalar/rune·microsecond metadata·parent 비교 제거는 우선 권장안이며 제품 정책 채택이나 코드 수정이 아니다.
 제품 8개·기술 12개 계획과 실제 DB/HTTP·legacy/Compute 규칙·SLO는 미실행이다. 다음은 E01/E02 read-only 조사와 운영 인계 증거다.
+
+## E01/E02 로컬 조사와 남은 결정
+
+[환경 구분](account-book-storage/environment-handover.md)과 [관측 기록](../../engineering/ENVIRONMENT_HANDOVER_REVIEW.md)에
+Core 후보 TR table 부재, integration filename 장부/삭제 지원 table 부재·Compute 소유권과 ACK 실패를 기록했다.
+이제 read-only 조사가 전부 미실행인 상태는 아니다. 실제 target DB/schema·설치/upgrade·authority/baseline·
+최소 권한·backup/복구와 모든 Core TR writer 배제는 여전히 증거가 필요하다. 새 10개 기술 수용 계획은 미실행이다.
+다음은 대상 확인 및 수용 정책/잔여 계약 리뷰다. DB 대상 지정만으로 새 Store/Use Case/API 구현이나 migration 실행을 승인하지 않는다.
