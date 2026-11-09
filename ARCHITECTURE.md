@@ -30,6 +30,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Account/Book API 매핑](docs/design/account-book-api-mapping.md) | context 필드/중계 초안과 Go DTO/오류 mapper 책임·차이 |
 | [Account/Book 저장 설계](docs/design/account-book-storage/README.md) | 소비자 Port·version/pointer·metadata/ID·잠금/replay·인계/수용 계획 |
 | [Account/Book 결정 리뷰](docs/design/account-book-decisions.md) | 제품/기술 우선안·대안·채택 상태·환경 증적·다음 계약 작업 |
+| [Account/Book 계약 초안](docs/design/account-book-contract-draft.md) | ADR-075·9개 operation·정적 사례와 선행 전파 의존성 |
 | [Go 설계](docs/architecture/11-go-design.md) | package·interface·zero value·오류·context·goroutine·stream |
 | [작성 규칙](docs/architecture/21-coding-conventions.md) | New/Restore/validate·getter·전이·이벤트·계층별 공통화 |
 | [Package 기준](docs/architecture/22-package-organization.md) | 역할별 Port·구현별 Adapter·파일/패키지 분리 판단 |

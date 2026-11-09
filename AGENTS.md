@@ -34,6 +34,8 @@ Account/Book 상세 검토는 [Domain 카드](docs/design/account-book-domain.md
 기존 truncate 제안의 차이·purge 뒤 read replay/mutating control·V14 remediation 이력을 구분한다.
 [잔여 결정 리뷰](docs/design/account-book-decisions.md)에서 기존 확정·우선 권장·증적 대기를 구분한다.
 새 권장안은 같은 ID로 갱신하며 초안 PR merge/CI 성공을 정책 채택·구현 전환으로 해석하지 않는다.
+[9개 operation 계약 초안 연결](docs/design/account-book-contract-draft.md)에서 Context ADR-075·OpenAPI와
+정적 사례/semantic 계획·snapshot/mapping 선행 의존성을 확인한다. vendor extension은 verifier 구현이 아니다.
 `docs/design/`의 권장안은 context 정본/채택 정책과 구분하며 코드 구현 승인으로 확대하지 않는다.
 현재는 설계 검토 단계다. "다음 작업"만으로 새 Store/Use Case/API 코드 작성으로 자동 전환하지 않는다.
 구현 단계로의 명시적 전환과 확정한 범위에 따라 진행하며, 기존 코드/PR merge를 후속 명세 승인으로 확대하지 않는다.

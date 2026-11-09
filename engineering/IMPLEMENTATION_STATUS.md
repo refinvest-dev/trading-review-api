@@ -16,7 +16,9 @@ parent 시각 조건·오류 결합·archive·값 호환성의 수정 후보와 
 API/인증 profile·공개 필드/오류 채택과 snapshot 전파는 별도다.
 [저장/Tx·인계 설계](../docs/design/account-book-storage/README.md)를 작성했으며 정책/잠금/값/ID·환경 gate는
 남아 있다. [잔여 결정 리뷰](../docs/design/account-book-decisions.md)에 구체 우선안·대안과 상태를 기록했다.
-다음은 제품 계약 채택 범위와 OpenAPI draft/example을 구체화하는 검토이며 새 업무 구현 전환이 아니다.
+[9개 operation contract draft](../docs/design/account-book-contract-draft.md)에 Context ADR-075·OpenAPI/정적 checker와
+기존 public polling 연결을 구체화했다. runtime은 미연결이며 schema 검증과 semantic 실행 계획을 구분한다.
+다음은 후보 계약·예제의 정책/consumer·auth/저장 gate 리뷰이며 새 업무 구현 전환이 아니다.
 
 ## 읽기와 상태 구분
 
