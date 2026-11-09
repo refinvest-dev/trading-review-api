@@ -27,6 +27,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Use Case/API 경계안](docs/architecture/28-usecase-api-boundaries.md) | Command/Query/Result·req/res 책임과 설계 카드 형식 |
 | [Account/Book Domain 카드](docs/design/account-book-domain.md) | Aggregate·필드·행동·lifecycle·기존 코드 차이·권장안 |
 | [Account/Book Use Case 카드](docs/design/account-book-usecases/README.md) | 8개 C/Q·Result·Guard·멱등/Tx·오류/취소·수용 조건 |
+| [Account/Book API 매핑](docs/design/account-book-api-mapping.md) | context 필드/중계 초안과 Go DTO/오류 mapper 책임·차이 |
 | [Go 설계](docs/architecture/11-go-design.md) | package·interface·zero value·오류·context·goroutine·stream |
 | [작성 규칙](docs/architecture/21-coding-conventions.md) | New/Restore/validate·getter·전이·이벤트·계층별 공통화 |
 | [Package 기준](docs/architecture/22-package-organization.md) | 역할별 Port·구현별 Adapter·파일/패키지 분리 판단 |
