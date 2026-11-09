@@ -110,8 +110,9 @@ nullable scalar는 *T로 두 상태를 표현할 수 있지만, pointer nil 하�
 | 삭제 202 뒤 status 조회 필요 | public getTradingDeletionRequest의 내부 control query/전 owner 권한 후속 설계 |
 
 이 문서는 필드 매핑 검토안 작성까지다. context 초안의 승인/정본 wire 변경·Core snapshot 전파·HTTP/DB 검증은
-별도다. 다음은 Account/Book Store/Reader의 실제 소비자·Tx/잠금/멱등/삭제 control 저장 계약, metadata/ID 운영·
-DB 인계·Acceptance 계획을 상세화하는 단계다. 미확정 제품 정책은 그 설계와 연결해 context에서 결정한다.
+별도다. [Account/Book 저장/Tx·인계 검토안](account-book-storage/README.md)에 실제 소비자·잠금/멱등/삭제 control,
+metadata/ID 운영·DB 인계·수용 계획을 연결했다. 다음은 잔여 결정을 리뷰해 확정 범위를 정하는 단계다.
+미확정 제품 정책은 그 설계와 연결해 context에서 결정한다.
 
 ## 후속 검증 계획
 
