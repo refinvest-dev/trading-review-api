@@ -10,7 +10,8 @@ context ADR-072·제품 정본과 [Tx ADR-0001](../../adr/0001-transaction-bound
 2. 이 문서: 소비자별 저장 능력·모델/row·version/pointer·시각/ID.
 3. [Tx·잠금·replay](transactions.md): 같은 Tx, 삭제 control, 멱등/UNKNOWN 복구.
 4. [Root 이후 control·overlap/count](control-and-overlap.md): T02/T03 provenance/공통 carrier·membership/cleanup 범위와 수용 계획.
-5. [DB 인계·수용 계획](handover.md): 실제 적용 전 증적과 잔여 결정.
+5. [ID·metadata·Unicode·timezone](identity-and-values.md): T04/T05 source 대조·로컬 관측·미실행 검증.
+6. [DB 인계·수용 계획](handover.md): 실제 적용 전 증적과 잔여 결정.
 
 Reader/Store의 공통 명명은 [23번](../../architecture/23-reader-store-contracts.md)을 따른다.
 Query는 projection만 반환하고, command에서 Aggregate를 읽는 SELECT는 Store 책임이다.

@@ -102,3 +102,18 @@ Account/Book의 Domain→Use Case→API→저장 설계 검토안은 작성 단�
 새 carrier·legacy 관계·late Compute identity의 정리 범위를 구현하지 않은 과거 표본으로 대신 증명하지 않는다.
 같은 Account shared carrier의 초기화/retirement·부하와 실제 고정 target/locator 보존까지 확인해야 한다.
 source 리뷰·Markdown CI는 대상 DB audit/접수·purge 경합·복구 리허설이 아니다.
+
+## T04/T05 후속 인계 증거
+
+[ID·값 상세](identity-and-values.md)와 [측정 기록](../../../engineering/ACCOUNT_BOOK_MODEL_VERIFICATION.md#t04t05-값-표현의-로컬-비교-증거)을 함께 읽는다.
+표준 라이브러리 비교·기존 allocator 순수 테스트 3개는 실제 target DB/driver/HTTP 검증이 아니다.
+
+- authority registry에 Core의 다른 ID 발급·Go API/Worker·DB/schema/search_path·node를 포함한다. Trading Review Core 중단과 다른 Core generator 중단을 혼동하지 않는다.
+- 현재 allocator는 없는 node row를 자동 생성한다. 검증된 신규 namespace 초기화와 legacy/reserved state 복구를 분리해야 하며, missing-row fail-closed가 이미 구현됐다고 하지 않는다.
+- live MAX(id)만으로 seed를 정하지 않는다. node별 durable high-water·사용하지 않은 발급·backup/WAL/원 writer/clone 활성화 fence를 함께 확인한다. 기존 ID/FK는 재발급하지 않는다.
+- 실제 timestamp column precision/range·JDBC/pgx 왕복·최초/replay 응답을 확인한다. 로컬 8개 반올림 비교와 parent precision 반례는 DB 증거가 아니다.
+- 이름의 UTF-16/rune 경계·NUL·최초 Core/내부 Go strict Unicode parse를 검증한다. decode 뒤 UTF-8 검사만으로 손상 입력을 거절했다고 하지 않는다.
+- 실제 legacy timezone inventory와 projection/Restore/새 계산의 경로, Compute deployment tzdb/DST 규칙을 확인한다. 로컬 이름 집합 일치는 계산 규칙 호환성을 증명하지 않는다.
+
+제품 8개·기술 12개 계획은 미실행이다. 다음 E01/E02는 read-only history/catalog·기존 ID/작업·권한·backup/복구·Core 비활성화/인계 증거의 확인 범위를 구체화한다.
+문서 merge/CI는 운영 gate 통과·정책 채택·업무 구현 전환이 아니다.

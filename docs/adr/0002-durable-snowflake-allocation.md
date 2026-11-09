@@ -65,3 +65,14 @@ table 생성은 allocator가 하지 않는다. 검증된 schema/history와 권�
 
 이 gate 전에는 공개 생성 API/Worker를 활성화하지 않는다. [ADR-0001](0001-transaction-bound-capabilities.md),
 [DB 인계](../../engineering/DATABASE_HANDOVER.md), [검증 보고서](../../engineering/ACCOUNT_BOOK_MODEL_VERIFICATION.md)를 함께 읽는다.
+
+## T04 후속 source 확인: 초기화 gate와 현재 구현
+
+현재 `Next`는 없는 node row를 `(-1,0)`으로 `INSERT ... ON CONFLICT DO NOTHING`한 뒤 발급한다.
+missing table 오류와 missing node row 오류를 혼동하지 않는다. 위 운영 gate의 “검증된 신규 namespace에서만”은
+배포 전 요구사항이며 현재 코드가 registry/legacy 상태를 검사해 자동 강제하는 기능은 아니다.
+
+초기화/seed 권한과 정상 발급을 분리하고 legacy/reserved namespace의 missing/reset state는 fail-closed하는 방향을
+[T04 상세](../design/account-book-storage/identity-and-values.md)에서 검토한다. 현 코드의 INSERT를 유지한 채 권한만 조정하면
+안전성이 자동 증명되는 것도 아니다. 이 후속 검토는 ADR의 기존 per-ID 후보·Snowflake 형식이나 runtime 코드를 바꾸지 않는다.
+node별 고수위·사용하지 않은 발급 범위·backup/WAL·원 writer fence, 실제 SLO/장애 검증은 여전히 gate다.
