@@ -10,7 +10,8 @@ context의 채택 계약, Core/Go의 관측, 이번 권장안을 구분한다. �
 2. 이 문서: 공통 입력·Result·권한·멱등/Tx·오류/취소·미확정 사항.
 3. [Account 4개 카드](accounts.md): CreateAccount, GetAccount, ListAccounts, DeleteAccount.
 4. [Book 4개 카드](books.md): CreateBook, GetBook, ListBooks, DeleteBook.
-5. 다음 작업: public/internal API의 필드·status/error·nullable/header 매핑 표, 이후 실제 저장/잠금/인계 명세.
+5. [API 필드/adapter 매핑](../account-book-api-mapping.md)과 연결된 context DRAFT: public/internal 필드·status/error·nullable/header 검토안.
+6. 다음 작업: 실제 저장/Guard·잠금·멱등/삭제 control·ID/metadata·인계 명세. 위 카드/초안 작성은 정책 채택·구현 승인이 아니다.
 
 아래 path/status는 **현재 Web→Core public surface**다. Core→Go 내부 path/인증 req/res는 별도 설계 대상이다.
 ADR-074의 두 GET/인증 draft를 create/list/delete 내부 계약으로 확대하지 않는다. Rename/Archive·범용 Update·

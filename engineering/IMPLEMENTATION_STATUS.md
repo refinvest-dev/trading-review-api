@@ -11,7 +11,9 @@
 [Account/Book 상세 Domain 카드](../docs/design/account-book-domain.md)는 검토안 작성 단계까지 진행했으며
 parent 시각 조건·오류 결합·archive·값 호환성의 수정 후보와 남은 결정을 기록한다.
 [8개 Use Case 명세](../docs/design/account-book-usecases/README.md)는 검토안 작성까지 진행했다.
-실제 C/Q·Result·Store/HTTP 구현은 추가하지 않았다. 다음은 public/internal API 필드 매핑과 오류 선언 대조다.
+실제 C/Q·Result·Store/HTTP 구현은 추가하지 않았다.
+[API 매핑](../docs/design/account-book-api-mapping.md)과 context DRAFT에 필드/중계 검토안을 작성했다.
+API/인증 profile·공개 필드/오류 채택과 snapshot 전파는 별도다. 다음은 저장/Guard·잠금/ID·DB 인계 명세다.
 
 ## 읽기와 상태 구분
 
