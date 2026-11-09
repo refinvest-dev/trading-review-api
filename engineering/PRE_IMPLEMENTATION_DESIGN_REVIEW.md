@@ -49,7 +49,11 @@ C/Q·Result·Guard·멱등/Tx·오류/취소·수용 조건을 작성했다.
 profile/오류·저장 정합성·ID/인계 gate를 리뷰하는 단계다. P01/P02는 [API mapping의 소비자/계층 대조](../docs/design/account-book-api-mapping.md#p01p02-소비자-대조-적용할-계층과-mapper-의미)와 Context의 18개 미실행 수용 계획으로 구체화했다. P03/P04도 [오류·인증·수명 적용 지점](../docs/design/account-book-api-mapping.md#p03p04-오류인증실행-수명-적용-지점)과 Context의 20개 미실행 수용 계획으로 구체화했다.
 T01~T03은 [writer/Tx 상세](../docs/design/account-book-storage/transactions.md#t01-후속-source-대조와-writer-graph)와
 [Root 이후 control·overlap/count](../docs/design/account-book-storage/control-and-overlap.md)에 구체화했다.
-신규 18개 기술·10개 제품 수용 계획은 미실행이며, 다음은 T04/T05 ID/metadata와 E01/E02 실제 인계 증거다.
+신규 18개 기술·10개 제품 수용 계획은 미실행이다.
+T04/T05는 [ID·값 상세](../docs/design/account-book-storage/identity-and-values.md)와
+[로컬 비교 기록](ACCOUNT_BOOK_MODEL_VERIFICATION.md#t04t05-값-표현의-로컬-비교-증거)에 연결했다.
+기존 allocator 순수 테스트 3개와 이름 13개·시간 8개·JSON 8개 표준 라이브러리 비교를 실제 DB/HTTP 검증과 구분했다.
+추가 제품 8개·기술 12개 계획은 미실행이며, 다음은 E01/E02 실제 환경·인계 증거다.
 실제 업무 구현은 시작하지 않는다.
 Core의 반올림 source를 확인해 이전 metadata truncate 제안을 수정 후보로 갱신했다. 실제 코드/SQL 변경은 없다.
 archive 목록/단건 차이·operation별 410 누락·삭제 replay/control 경로·ID 발급/lock 순서는 남은 검토 항목이다.

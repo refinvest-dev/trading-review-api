@@ -35,8 +35,8 @@ P는 context 초안의 제품 리뷰 ID, T/E는 이 문서의 로컬 기술/운�
 | T01 Guard/lock | 공유 Account control carrier→Account→Book + scope 뒤 멱등, read-only replay 별도 | 우선 권장 | 전체 writer conflict graph·같은 Tx·실제 SQL 경합/성능 |
 | T02 삭제 control | parent provenance와 Root-independent 공유 carrier 우선안, mutation/read 분리 | 우선 권장 | 저장 위치/retention/legacy 누락·Root 소멸 후 fence·lease 검증 |
 | T03 scope overlap | 기존 child request/checkpoint 보존·상위 차단 유지, 공통 purge는 멱등 | 우선 권장 | 요청시점 count/계획·scope 세대·original/remediation 상태/완료 증거 정의 |
-| T04 ID 발급 | 현 durable allocator를 첫 구현 후보로 유지하고 Tx 밖 발급·최종 claim, prefetch/block은 보류 | 우선 권장+증적 대기 | 실제 latency/throughput·node registry·seed/backup/장애 검증 |
-| T05 metadata/값 | Core helper와 같은 microsecond 반올림 후 pin, 이름 원문/rune·고정 IANA catalog | 우선 권장 | DB 왕복·범위/carry·Unicode/JDK/Compute/legacy catalog 비교 |
+| T04 ID 발급 | 현 durable allocator를 첫 구현 후보로 유지하고 Tx 밖 발급·최종 claim, prefetch/block은 보류 | 우선 권장+증적 대기 | missing-row 초기화/권위 registry·seed/backup/장애·실제 SLO 검증 |
+| T05 metadata/값 | Core helper와 같은 microsecond 반올림 후 pin, 이름 원문/rune·고정 IANA catalog | 우선 권장 | 로컬 비교 기록 완료, DB/최초 strict ingress·실제 legacy/Compute 규칙 검증 대기 |
 | E01 migration | 기존 history read-only 보존을 원칙으로 authority/baseline 선택 | 증적 대기 | 실제 target history/catalog·전역 번호/권한/복구 조사 |
 | E02 실행 인계 | Core 중단→기존 작업 분류→리허설→Go 검증→인증 Core 중계 | 기존 방향+증적 대기 | 실제 pause·Run/ACK/TTL/control·key/object·복구 범위 증거 |
 | 범위 밖 | 새 Archive/Rename/PATCH·generic UoW/CRUD·다중 DB·gRPC 병행 | 범위 밖 | 별도 실제 요구가 생길 때 검토 |
@@ -148,4 +148,14 @@ key/전체 참여·부하를 검증할 대안이며 물리 table/DDL·runtime AP
 parent live count는 과거 child count와 합산하지 않고 Root가 사라져도 잔여 정리 범위를 보존한다.
 parent는 기존 child/검증된 remediation coverage를 의존하며 양쪽 완료 대기 순환·FAILED 원본 덮어쓰기를 만들지 않는다.
 [T01 writer graph](account-book-storage/transactions.md#t01-후속-source-대조와-writer-graph)와 18개 기술 계획·
-Context의 10개 제품 계획으로 검증 범위를 좁혔다. 다음은 T04/T05·E01/E02 증거다. 일반 다음 요청이 업무 구현 승인은 아니다.
+Context의 10개 제품 계획으로 검증 범위를 좁혔다. T04/T05는 아래 로컬 비교/후속 검토로 연결했고, 다음은 E01/E02 실제 환경 증거다. 일반 다음 요청이 업무 구현 승인은 아니다.
+
+## T04/T05 후속 source·값 비교
+
+[상세](account-book-storage/identity-and-values.md)와 [측정 기록](../../engineering/ACCOUNT_BOOK_MODEL_VERIFICATION.md#t04t05-값-표현의-로컬-비교-증거)에 발급 권위·missing node 자동 초기화와 seed/restore gate를 구분했다.
+현 per-ID 후보 유지와 Snowflake 확정을 구분하며 신규 namespace 초기화와 운영 중 missing/reset state의 fail-closed는 추가 설계/검증 대상이다.
+
+로컬 이름 13개·timestamp 8개·Go JSON 8개 비교, JDK/Go/로컬 Compute catalog 차이를 기록했다.
+JSON decode가 손상 Unicode를 U+FFFD로 바꾸면 Domain 검증만으로 원문 손상을 검출할 수 없어 최초 Core parse와 내부 Go parse를 함께 검토한다.
+이름 scalar/rune·microsecond metadata·parent 비교 제거는 우선 권장안이며 제품 정책 채택이나 코드 수정이 아니다.
+제품 8개·기술 12개 계획과 실제 DB/HTTP·legacy/Compute 규칙·SLO는 미실행이다. 다음은 E01/E02 read-only 조사와 운영 인계 증거다.
