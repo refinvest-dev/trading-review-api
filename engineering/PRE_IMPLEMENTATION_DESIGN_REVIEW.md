@@ -47,7 +47,9 @@ C/Q·Result·Guard·멱등/Tx·오류/취소·수용 조건을 작성했다.
 채택/증적 상태를 정리했다. [계약 초안 연결](../docs/design/account-book-contract-draft.md)에서 Context ADR-075와
 9개 operation OpenAPI·정적 예제/거부 사례·mapping 후보를 구체화했다. 다음은 그 후보의 정책/consumer·
 profile/오류·저장 정합성·ID/인계 gate를 리뷰하는 단계다. P01/P02는 [API mapping의 소비자/계층 대조](../docs/design/account-book-api-mapping.md#p01p02-소비자-대조-적용할-계층과-mapper-의미)와 Context의 18개 미실행 수용 계획으로 구체화했다. P03/P04도 [오류·인증·수명 적용 지점](../docs/design/account-book-api-mapping.md#p03p04-오류인증실행-수명-적용-지점)과 Context의 20개 미실행 수용 계획으로 구체화했다.
-다음은 T01~T03 fence/Tx·삭제 control/overlap과 T04/T05 ID/metadata·legacy 증거다.
+T01~T03은 [writer/Tx 상세](../docs/design/account-book-storage/transactions.md#t01-후속-source-대조와-writer-graph)와
+[Root 이후 control·overlap/count](../docs/design/account-book-storage/control-and-overlap.md)에 구체화했다.
+신규 18개 기술·10개 제품 수용 계획은 미실행이며, 다음은 T04/T05 ID/metadata와 E01/E02 실제 인계 증거다.
 실제 업무 구현은 시작하지 않는다.
 Core의 반올림 source를 확인해 이전 metadata truncate 제안을 수정 후보로 갱신했다. 실제 코드/SQL 변경은 없다.
 archive 목록/단건 차이·operation별 410 누락·삭제 replay/control 경로·ID 발급/lock 순서는 남은 검토 항목이다.

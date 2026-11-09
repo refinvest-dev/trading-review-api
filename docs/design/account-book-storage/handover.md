@@ -69,7 +69,7 @@ dual-write protocol은 요구하지 않는다. 중단 배포라도 durable 작�
 현재 문서 작업은 새 테스트를 만들거나 과거 fixture 성공을 위 표의 실행 증거로 주장하지 않는다.
 Go 포함 E2E 전 integration 계약 동기화 검사가 필수이며 production 데이터 DB를 테스트 초기화 대상으로 쓰지 않는다.
 
-## 이번 문서/snapshot 검증 범위
+## 최초 저장 설계 문서/snapshot 검증 이력
 
 이전 context PR #50과 Go PR #24는 merge됐다. 조사 시 Core main에는 새 API DRAFT가 없고 서비스 경계가
 불일치해 verify-context-doc-sync.ps1이 실패했다. 오래된 자동화 PR #122는 Context c7a051d76b95를 가리킨다.
@@ -93,3 +93,12 @@ Account/Book의 Domain→Use Case→API→저장 설계 검토안은 작성 단�
 [잔여 결정 리뷰](../account-book-decisions.md)에서 위 결정의 구체 우선안·대안·채택/증적 상태를 정리했다.
 다음은 그 리뷰를 제품 정본/ADR·schema 초안·example에 반영할 범위를 정하는 계약 검토다. 이 패키지 작성/PR merge만으로 구현에
 전환하지 않는다. 다른 Import/Normalization/Analysis Domain 설계 완료도 뜻하지 않는다.
+
+## T01~T03 수용 계획 보완
+
+[T01-L01~L08](transactions.md#실제-검증을-위한-t01-수용-계획)과
+[T02-C01~C05/T03-O01~O05](control-and-overlap.md#t02t03-수용-계획)는 위 저장-04~10/13의 구체 후속이다.
+모두 새 **미실행** 계획이다. actual PostgreSQL은 별도 connection·실제 lock 대기와 제어 barrier로 검사하고,
+새 carrier·legacy 관계·late Compute identity의 정리 범위를 구현하지 않은 과거 표본으로 대신 증명하지 않는다.
+같은 Account shared carrier의 초기화/retirement·부하와 실제 고정 target/locator 보존까지 확인해야 한다.
+source 리뷰·Markdown CI는 대상 DB audit/접수·purge 경합·복구 리허설이 아니다.

@@ -9,7 +9,8 @@ context ADR-072·제품 정본과 [Tx ADR-0001](../../adr/0001-transaction-bound
 1. [Domain](../account-book-domain.md) → [8개 Use Case](../account-book-usecases/README.md) → [API mapper](../account-book-api-mapping.md).
 2. 이 문서: 소비자별 저장 능력·모델/row·version/pointer·시각/ID.
 3. [Tx·잠금·replay](transactions.md): 같은 Tx, 삭제 control, 멱등/UNKNOWN 복구.
-4. [DB 인계·수용 계획](handover.md): 실제 적용 전 증적과 잔여 결정.
+4. [Root 이후 control·overlap/count](control-and-overlap.md): T02/T03 provenance/공통 carrier·membership/cleanup 범위와 수용 계획.
+5. [DB 인계·수용 계획](handover.md): 실제 적용 전 증적과 잔여 결정.
 
 Reader/Store의 공통 명명은 [23번](../../architecture/23-reader-store-contracts.md)을 따른다.
 Query는 projection만 반환하고, command에서 Aggregate를 읽는 SELECT는 Store 책임이다.
@@ -136,3 +137,12 @@ node/authority table·legacy high-water·다른 local generator·backup/restore�
 
 다음 구현 후보를 나열한 문서이며 여기의 port/예제를 파일로 생성하지 않는다. [Tx 문서](transactions.md)의
 전체 writer/삭제 control·UNKNOWN과 [인계 gate](handover.md)를 함께 리뷰한 뒤 범위를 확정한다.
+
+## T01~T03 source 후속 리뷰
+
+T01은 기존 scope 앞에 Root-independent 공유 Account control carrier를 두는 우선안과 writer graph·
+fresh snapshot claim SQL을 [transactions](transactions.md#t01-후속-source-대조와-writer-graph)에 구체화했다.
+T02/T03은 [control-and-overlap](control-and-overlap.md)에 Session 0개·Root 이후의 공통 관계/잠금,
+count/cleanup 범위·늦은 식별자·parent/child/remediation을 정리했다. 물리 carrier 선택·backfill/retirement와
+18개 새 기술 수용 계획은 미채택/미실행이며 기존 표본 fixture의 성공과 구분한다.
+다음은 T04/T05의 ID/metadata·E01/E02 운영 인계 증거를 좁히는 단계다. 업무/DDL은 생성하지 않는다.

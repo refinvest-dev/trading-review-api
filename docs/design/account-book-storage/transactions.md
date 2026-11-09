@@ -116,3 +116,83 @@ Raw-only는 Book 전체 Guard/generation 무효화가 아니다. 관련 raw/Run�
 같은 실제 Tx 교차 rollback·scope 수명은 기술 Runner 증거를 활용하되 실제 command SQL/모든 writer로 다시 검증한다.
 잠금 대기 관측을 사용해 삭제/생성·발행 순서를 제어하고, key 중복·다른 parent·count 중 create/purge·queue inversion·
 purge 뒤 control replay·UNKNOWN의 늦은 commit을 검증한다. 상세 수용 계획과 미실행은 [인계 문서](handover.md)에 기록한다.
+
+## T01 후속 source 대조와 writer graph
+
+상태: **구체 권장안·미채택·새 SQL 경합 미실행**. Core source `6a4f11ca1228a803c9b1eccf334eaa2220ee3551`,
+Go `00cc38ba5ce55f35a156858a59f03976a43db199`를 기준으로 한다. [제품 control/overlap 후보](https://github.com/refinvest-dev/context/blob/f16b48c4a0ff2521212465f1a382d464fad64d7c/docs/TRADING_REVIEW_DELETION_CONTROL_REVIEW_DRAFT.md)와
+[Root 이후 control·count](control-and-overlap.md)를 함께 읽는다. 기존 Account/Book 실험 성공을 새 carrier·전체 경로의
+검증으로 확대하지 않는다. 공통 Base Repository/UoW·workflow engine·업무/DDL은 생성하지 않는다.
+
+| 경로 | source 관측 / Go 권장 진입 | 필요한 충돌·같은 Tx 판정 |
+|---|---|---|
+| CreateAccount 신규 | 기존 Account 없음. 새 identity·Account/control carrier/mapping을 원자적 저장 | 기존 scope에 대한 순서와 별도 초기화 예외. 미commit 새 ID로 다른 경로가 먼저 scope를 사용하지 못함 |
+| CreateBook | Core Account lock 후 claim. Go 기존 scope는 공통 anchor→Account | 현재 parent owner/차단/상태→최종 key claim→Book/mapping |
+| 삭제 신규 | Core는 claim 후 Account/Book. Go 권장안은 공통 anchor→상위/대상 scope→key/request | scope snapshot·count/보존 범위·차단/세대·Analysis 계획·mapping 원자성 |
+| Normalization/Analysis admission·publication | 일부 Core publication은 Account→Book→Session을 잠금. 새 Go 전체 참여 필요 | scope→필요 하위 row→run/dispatch/staging/publication/ACK 생성의 정한 순서·최종 version/generation 검증 |
+| 실제 row purge·지연 workset capture·remediation | 기존 Core는 request/lease 중심. Go 공통 anchor로 진입해 control 권한 검증 | count 집합/공유 대상·관계를 바꾸는 모든 경로와 접수 Tx가 충돌. parent 차단 중 cleanup은 허용 |
+| purge queue claim | Go에서는 lease 선점만 짧은 Tx로 commit | 그 lock을 들고 scope로 올라가지 않음. capture/업무 단계는 새 Tx에서 anchor→scope→request/lease 재검증 |
+| 일반 Get/List·committed replay/status | owner-filtered projection/current Guard 또는 request control snapshot | write lock/새 claim 없음. replay miss가 이전 Tx rollback 증거는 아님 |
+| ACK 전송·순수 task checkpoint | 외부 ACK 전송은 Tx 밖, 자기 outbox/task lease CAS | 새 disposition 생성·공유 target 제거와 달리 무엇을 바꾸는지 분류. scope 변경 예외를 blanket 허용하지 않음 |
+
+초기 우선안은 **공유 Account control anchor→Account→필요 Book/Session/Artifact→최종 멱등/request·업무 row**다.
+anchor는 Root 수명과 독립된 공통 잠금 carrier 후보이며 [T02](control-and-overlap.md#t02-공통-control-anchor-우선안)에서
+존재·수명·대안을 정리한다. 같은 종류 여러 대상은 검증된 typed identity의 안정된 순서를 사용한다. artifact_role 등
+기존 순서와 FK/unique가 만드는 암묵 lock도 graph에 넣는다. 신규 Account의 초기화 예외를 기존 Account write의
+key-first 우회 근거로 사용하지 않는다. 모든 실제 경로가 합류하기 전에는 deadlock-free라고 부르지 않는다.
+
+같은 owner/op/key로 다른 유효 Account를 고르는 경우에는 요청 scope를 먼저 검증하고 key payload 불일치를
+처리한다. claim lock을 잡은 뒤 역사적 다른 Account의 scope lock으로 이동하지 않는다. 여러 Account가 실제 필요한
+작업은 대상 집합/잠금 순서를 먼저 정한다. 현재 범위에 없는 bulk command를 선제 추가하지 않는다.
+원격 authority/Compute/Storage를 들고 있거나 그 응답을 기다리는 동안 DB Tx/fence를 유지하지 않는다.
+
+## PostgreSQL snapshot과 멱등 claim의 두 문장
+
+READ COMMITTED에서는 문장마다 snapshot이 달라질 수 있다. `INSERT ... ON CONFLICT DO NOTHING`이
+다른 Tx의 충돌 때문에 insert하지 않았어도 같은 문장의 snapshot에서 그 row가 보인다고 가정할 수 없다.
+따라서 insert와 fallback SELECT를 하나의 CTE/UNION으로 합쳐 조회 miss를 rollback으로 판정하지 않는다.
+아래는 **기존 컬럼을 이용한 adapter SQL 설명 예**이며 Go Store/DDL/새 repository를 구현한 것이 아니다.
+
+```sql
+-- 공통 scope fence와 실제 business Tx 안에서 신규 claim을 시도한다.
+INSERT INTO trading_idempotency
+    (owner_member_id, operation_id, request_key, payload_fingerprint)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (owner_member_id, operation_id, request_key) DO NOTHING;
+
+-- insert하지 못했으면 별도 문장의 fresh snapshot으로 현재 값을 읽고 검증한다.
+SELECT payload_fingerprint, resource_id
+FROM trading_idempotency
+WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3
+FOR UPDATE;
+```
+
+재조회도 무제한 loop가 아니다. 실제 retention/delete 경합·incomplete mapping·취소/UNKNOWN·남은 예산을
+구분한다. nullable resource_id를 0으로 바꾸지 않고 committed 불완전 기록을 정상 replay로 반환하지 않는다.
+Core JdbcTradingIdempotencyStoreAdapter는 같은 형태의 두 문장을 쓰지만 getLong nullable 복원과 rollback/
+실행 수명의 Go 검증은 별도다. read-only deletion replay가 이 Claim을 호출해 새 row를 예약하는 것은 허용하지 않는다.
+
+count/plan의 여러 SQL이 일관되려면 그 사이 집합을 바꿀 모든 writer가 같은 fence를 잡아야 한다.
+격리 수준·단일 count query·대기 후 row 재검증만으로 누락 writer의 변경까지 막았다고 주장하지 않는다.
+루트 관계를 탐색한 뒤 fence를 기다렸다면 owner/parent·상태/세대를 다시 읽는다. query에서 발견하지 못한 row에
+FOR UPDATE가 새 row의 phantom 방지 장벽이 된다고 가정하지 않는다.
+
+## 실제 검증을 위한 T01 수용 계획
+
+아래는 **미실행 계획**이다. 고정 integration PostgreSQL에서 독립 connection과 `pg_blocking_pids`/제어 barrier로
+실제 대기를 관찰하고 commit 순서를 정한다. sleep만으로 경합을 증명하거나 운영 DB에 테스트 DDL을 적용하지 않는다.
+
+| ID | 경합/실패 | 기대 assertion |
+|---|---|---|
+| T01-L01 | CreateBook 먼저 / DeleteAccount 먼저 | 먼저 commit된 생성은 count/범위에 포함, 삭제 먼저면 새 Book/mapping/발행 없음 |
+| T01-L02 | Record/Analysis publication과 삭제 | 동일 fence·동일 Tx, 삭제 뒤 stale 결과/단독 pointer 공개 불가 |
+| T01-L03 | Record 삭제 반영 뒤 Analysis 계획 저장 실패 | 차단·generation·count/범위·request·멱등 mapping 모두 rollback |
+| T01-L04 | queue claim과 scope→queue 업무 경로 | claim Tx 종료 확인 후 업무 재진입·lease CAS, queue→scope 역순 보유 없음 |
+| T01-L05 | 같은 key·다른 Account/payload와 동시 요청 | 같은 요청은 한 identity, 다른 payload conflict; claim 뒤 다른 parent로 올라가는 lock 없음 |
+| T01-L06 | 충돌 insert 대기 뒤 fresh SELECT / 단일 CTE miss | 새 문장으로 결과 확인, NULL mapping·SELECT miss를 정상 replay/rollback 증거로 처리하지 않음 |
+| T01-L07 | 누락/종료/foreign scope와 callback 취소·panic | pool fallback·독립 commit 없음, 같은 실제 Tx·유한 cleanup·원인 보존 |
+| T01-L08 | commit 응답 유실과 이전 Tx의 늦은 commit | 같은 key/fingerprint·권위 uniqueness fence로 복구, 새 resource/key/SELECT miss에 의한 중복 생성 없음 |
+
+SQL의 snapshot/lock 전제는 PostgreSQL 17 공식 [READ COMMITTED](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED)와
+[명시 잠금](https://www.postgresql.org/docs/17/explicit-locking.html)을 확인했다. 실제 DB 버전/catalog·전체 writer가
+이 전제를 만족하는지는 별도 인계/경합 gate다. 이 문서에서 isolation upgrade·자동 DB retry를 새로 도입하지 않는다.
