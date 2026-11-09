@@ -18,8 +18,14 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 ```
 
 ## 문서 지도
+
+현재 새 업무 구현은 설계 검토 단계다. [전체 순서](engineering/PRE_IMPLEMENTATION_DESIGN_REVIEW.md)와
+[Account/Book Domain 카드](docs/design/account-book-domain.md)에서 정본·구현 사실·권장안을 구분한다.
+
 | 문서 | 내용 |
 |---|---|
+| [Use Case/API 경계안](docs/architecture/28-usecase-api-boundaries.md) | Command/Query/Result·req/res 책임과 설계 카드 형식 |
+| [Account/Book Domain 카드](docs/design/account-book-domain.md) | Aggregate·필드·행동·lifecycle·기존 코드 차이·권장안 |
 | [Go 설계](docs/architecture/11-go-design.md) | package·interface·zero value·오류·context·goroutine·stream |
 | [작성 규칙](docs/architecture/21-coding-conventions.md) | New/Restore/validate·getter·전이·이벤트·계층별 공통화 |
 | [Package 기준](docs/architecture/22-package-organization.md) | 역할별 Port·구현별 Adapter·파일/패키지 분리 판단 |

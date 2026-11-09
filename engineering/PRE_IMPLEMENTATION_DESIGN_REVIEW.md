@@ -33,6 +33,11 @@ Module과 Aggregate는 같은 경계가 아니다. Account와 Book은 별도 Agg
 
 ## Account/Book Domain 카드 초안
 
+[상세 Domain 카드](../docs/design/account-book-domain.md)에 필드 권위·New/Restore/행동·parent 전달·lifecycle·
+이름/zone/시각·오류·수정 후보와 후속 검증 계획을 정리했다. 아래는 최초 범위 요약이다.
+부모 createdAt 비교는 Go에만 있는 추가 조건으로 제거 검토를 권장하며, 현 parent 인자는 우선 유지하는 안이다.
+현재는 검토안 작성까지이며 제품 정책 확정/업무 구현 완료가 아니다. 다음 산출물은 8개 Use Case 상세 카드다.
+
 | 모델 | 의미·불변식 | 현재 구현과 검토 지점 |
 |---|---|---|
 | Account | 사용자가 선언한 venue account container. owner/venue 고정, 이름·lifecycle·generation·metadata/version 소유 | Go New/Restore/Rename/Snapshot 구현. Rename/Archive public 기능의 존재를 뜻하지 않음 |
