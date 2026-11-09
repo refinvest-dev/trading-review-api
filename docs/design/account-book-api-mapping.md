@@ -123,3 +123,55 @@ UNKNOWN·purge 뒤 control 조회. 기존 기술 CI 통과는 이 경로 전체�
 
 관련 내부 기준: [24 오류](../architecture/24-error-contracts.md), [25 값/NULL](../architecture/25-time-values-null.md),
 [28 입출력](../architecture/28-usecase-api-boundaries.md), [현재 구현](../../engineering/IMPLEMENTATION_STATUS.md).
+
+## P01/P02 소비자 대조: 적용할 계층과 mapper 의미
+
+[Context P01/P02 source·수용 리뷰](https://github.com/refinvest-dev/context/blob/d9f36bde8b0621e0f28dfab39386d8cc761f1880/docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN_DRAFT.md#p01p02의-현재-코드소비자-대조와-수용-계획)는 제품 후보의
+소유 문서다. P01-C01~C12와 P02-C01~C06은 실행하지 않은 계획이며 정본 Scenario ID가 아니다.
+Account의 archive Get/List·생성 replay·삭제는 현재 Core에서도 이미 허용된다. Book의 단건/목록/생성 replay/
+직접 삭제는 그와 다르며, Book Domain requestDeletion도 ACTIVE만 허용하므로 Service 조건만 바꿔서는 안 된다.
+Account 하위 Book cascade는 이미 ARCHIVED를 포함한다. 실제 제품 정책 채택 전 source를 변경하지 않는다.
+
+| Go 경계 | 필요한 검토·향후 명세 |
+|---|---|
+| Domain/access | Account/Book·parent의 archive와 삭제를 구분. ErrArchived→ErrUnavailable인 현 Book read 보류를 조용히 제거하지 않음 |
+| Query Reader | owner·current Guard와 같은 판정 snapshot. 목록 items/total의 상태 predicate·정렬 일치. 일반 읽기에 write lock을 추가하지 않음 |
+| Application/command | 신규 생성과 검증된 replay를 구분. archived parent 신규 생성 차단과 현재 scope 권한을 유지. 상태/error precedence는 P03/T01에 연결 |
+| 삭제 Workflow/Domain | 직접 Book 삭제와 상위 cascade의 상태 전이·fence·generation·request/checklist·Tx를 함께 대조. old child request를 재접수로 덮지 않음 |
+| Result/read projection | 이름은 저장 근거를 전달. latest pointer의 미조회·확인된 부재·유효 값 세 의미를 caller에게 전달. HTTP/pgx 타입을 Result에 넣지 않음 |
+| HTTP adapter | approved wire의 필드·null/omission을 변환. projection의 DisplayName/AccountID를 무조건 marshal하지 않고 tradingAccountId 등 wire 이름을 명시 |
+
+현재 Core Result/Go ownerquery에는 latest pointer가 없으며 Core row에 latestLedgerRevisionId가 있다는 사실만으로
+HTTP mapper가 이를 조회했다고 판단하지 않는다. 기존 public Book에는 displayName이 없고 9-operation draft의
+local allOf에만 optional로 제안돼 있다. Core 중계에서 그대로 public으로 출력하는 정책도 별도 채택 범위다.
+고정 Web source에는 전용 Trading Review consumer가 검색되지 않았지만 배포·외부 consumer의 부재/호환성 증거는 아니다.
+
+### 응답 encode에서만 세 상태를 표현하는 Go 예
+
+아래는 HTTP DTO 후보의 **표준 라이브러리 직렬화 예**다. 실제 Query/Result/Domain/HTTP handler를 만든 것이
+아니며 공통 nullable type이나 모든 DTO의 이중 pointer를 강제하지 않는다. 이 response encode 표현을
+request decode에 그대로 사용해 omitted/null 구분이 해결됐다고 주장하지 않는다.
+
+```go
+type latestResponse struct {
+    LatestRevisionID **string `json:"latestRevisionId,omitempty"`
+}
+
+unknown := latestResponse{} // 미조회: {}
+
+var noRevision *string
+knownNone := latestResponse{LatestRevisionID: &noRevision} // 확인된 부재: null
+
+id := "11111111-1111-4111-8111-111111111111" // 이미 검증·변환한 opaque Revision ID
+value := &id
+knownValue := latestResponse{LatestRevisionID: &value} // 유효 값: ID 문자열
+```
+
+adapter가 만든 값/pointer이며 Domain 내부 mutable pointer를 노출하지 않는다. 실제 read projection에는
+업무 의미의 조회 여부와 typed ID/부재를 표현하고, HTTP 경계에서 문자열·omission/null로 변환하는 방향이다.
+미지원 저장 ID·잘못된 빈 ID·다른 owner/Book의 pointer·미공개 staging은 unknown/null로 감추지 않고 오류로 처리한다.
+단일 `*string`+omitempty의 nil은 생략되므로 확인된 부재의 명시 null까지 표현했다고 볼 수 없다.
+
+이 예제의 세 JSON 출력만 별도 실행해 확인했다. 실제 DB의 latest 정확성·권한·경합·API/legacy consumer
+검증은 하지 않았다. Book page의 모든 item과 Create/Get/replay에 같은 의미를 적용할지는 채택/소비자 리뷰 대상이다.
+공개 필드의 required 변경이나 새 endpoint·범용 Option 타입·직렬화 라이브러리는 추가하지 않는다.

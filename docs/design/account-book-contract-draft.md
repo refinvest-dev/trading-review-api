@@ -1,8 +1,8 @@
 # Account/Book 9개 operation contract draft 연결
 
-상태: **계약 검토 초안·runtime 미연결**. [Context OpenAPI draft](https://github.com/refinvest-dev/context/blob/c733c37202fc9113db151e4778a769cc99fed5fc/openapi/drafts/trading-review-account-book.yaml),
-[ADR-075 DRAFT](https://github.com/refinvest-dev/context/blob/c733c37202fc9113db151e4778a769cc99fed5fc/docs/DECISIONS.md), [정책/범위 리뷰](https://github.com/refinvest-dev/context/blob/c733c37202fc9113db151e4778a769cc99fed5fc/docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN_DRAFT.md)가 제품 계약 후보의 소유 문서다.
-기준 context 후보 `c733c37202fc9113db151e4778a769cc99fed5fc`, Go `f5f86488bf5c075560a931ac688f45730b6718a9`. 기존 public/Compute·ADR-074 두 GET은 그대로다.
+상태: **계약 검토 초안·runtime 미연결**. [Context OpenAPI draft](https://github.com/refinvest-dev/context/blob/8a6b5823583623ec8619d6846761bc2dae4d960b/openapi/drafts/trading-review-account-book.yaml),
+[ADR-075 DRAFT](https://github.com/refinvest-dev/context/blob/8a6b5823583623ec8619d6846761bc2dae4d960b/docs/DECISIONS.md), [정책/범위 리뷰](https://github.com/refinvest-dev/context/blob/8a6b5823583623ec8619d6846761bc2dae4d960b/docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN_DRAFT.md)가 제품 계약 후보의 소유 문서다.
+기준 context 병합 revision `8a6b5823583623ec8619d6846761bc2dae4d960b`, Go `f5f86488bf5c075560a931ac688f45730b6718a9`. 기존 public/Compute·ADR-074 두 GET은 그대로다.
 
 ## 구체화한 범위
 
@@ -27,7 +27,7 @@ x-required-user-scope 등 vendor extension은 **Go verifier/handler의 구현이
 - integration의 49개 정책/실제 PowerShell gate 회귀·9개 publisher·2개 migration 도구 검사와 Core 문서
   snapshot 동기화는 서버 E2E·사용자 DB/migration의 실행 증거가 아니다.
 
-## 저장소 연결과 선행 의존성
+## 저장소 연결과 선행 의존성: 최초 반영 이력
 
 새 파일은 context가 소유하고 integration은 정확한 이름 하나의 Core 복제/정적 gate만 소유한다.
 기존 public/Compute·두 GET draft·Member authority draft의 내용은 보존했다. Go는 정본 snapshot 자동화가
@@ -58,3 +58,24 @@ Context impact job은 planner의 Unclassified 오류를 tee 파이프라인이 �
 
 참조: [API 매핑](account-book-api-mapping.md), [Use Cases](account-book-usecases/README.md),
 [저장/Tx 설계](account-book-storage/README.md), [현재 구현](../../engineering/IMPLEMENTATION_STATUS.md).
+
+
+## P01/P02 호환성 리뷰와 전파 복구 증거
+
+[API mapping의 source·계층별 검토](account-book-api-mapping.md#p01p02-소비자-대조-적용할-계층과-mapper-의미)와
+[Context 18개 수용 계획](https://github.com/refinvest-dev/context/blob/d9f36bde8b0621e0f28dfab39386d8cc761f1880/docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN_DRAFT.md#p01p02의-현재-코드소비자-대조와-수용-계획)에 현재 Core/Go/Web 사실과
+권장안의 차이를 좁혔다. Book Domain의 ACTIVE-only 삭제 전이·상위 cascade의 archive 허용 차이를 확인했다.
+Web 전용 consumer가 검색되지 않은 것은 배포/외부 consumer 호환성 증거가 아니다.
+Go의 omitted/null/value 예제는 실제 표준 라이브러리 encode 3개만 확인했으며 HTTP/SQL 검증이 아니다.
+
+최초 의존 PR #125/#55/#52와 후속 [Core #126](https://github.com/refinvest-dev/core-api/pull/126),
+[integration #56](https://github.com/refinvest-dev/integration/pull/56)은 병합됐다.
+integration main `206ee74e9f6095fad0a0af1660b939a29f666887`의
+[Contract sync](https://github.com/refinvest-dev/integration/actions/runs/42614818485)와
+[기존 API smoke/Web acceptance](https://github.com/refinvest-dev/integration/actions/runs/42614818294)는 성공했다.
+과거 고정 후보 green으로 main 성공을 대신한 것이 아니다.
+수정된 main의 [새 자동 전파](https://github.com/refinvest-dev/integration/actions/runs/42615093738)도
+propagate/candidate-sync/candidate-smoke 성공을 확인했다. [완료 collector](https://github.com/refinvest-dev/integration/actions/runs/42616075930)에서도 outcome=success/freshness=current와 실제 5개 checkout SHA·clean worktree를 확인했다. snapshot 변경이 없어 새 PR 생성/기존 PR 갱신 없이 main 조합을 검증했으며, 과거 bot PR #122가 최신으로 갱신됐다는 뜻은 아니다. 정본이 바뀌면 새 Context SHA로 재동기화·검증한다.
+
+이번 P01/P02 리뷰는 Context 문서 후보 변경이므로 merge 뒤 Core 문서 snapshot 전파가 다시 필요하다.
+이전 전파 성공을 이 새 후보의 동기화/정책 채택·Go 구현 증거로 재사용하지 않는다.
