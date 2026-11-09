@@ -17,7 +17,7 @@
 x-required-user-scope 등 vendor extension은 **Go verifier/handler의 구현이 아니다**. Go route를 mount하거나
 기존 read-only audience에 write를 허용하지 않는다. JWT 발급/철회/authority·키 운영/HTTP 연결은 남아 있다.
 
-## 실제 정적 검증과 미실행의 구분
+## 최초 계약 초안의 정적 검증과 미실행의 구분
 
 - Context checker: 9개 operation/refs, credential AND·scope/namespace/control·비활성 gate,
   91 request/response examples, 25 schema positive/negative 사례, 9개 위험 계약 변이 거절.
@@ -79,3 +79,27 @@ propagate/candidate-sync/candidate-smoke 성공을 확인했다. [완료 collect
 
 이번 P01/P02 리뷰는 Context 문서 후보 변경이므로 merge 뒤 Core 문서 snapshot 전파가 다시 필요하다.
 이전 전파 성공을 이 새 후보의 동기화/정책 채택·Go 구현 증거로 재사용하지 않는다.
+
+
+## P03/P04 오류·인증·수명 후속 리뷰
+
+[Context 후속 계약 후보](https://github.com/refinvest-dev/context/blob/977d16a13af86aca4974b5c57b84e1303730a75a/docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN_DRAFT.md#p03p04-오류인증수명-경계-리뷰)와
+[Go의 계층별 적용](account-book-api-mapping.md#p03p04-오류인증실행-수명-적용-지점)에 오류 원인→public 중계·
+안전한 메시지·trace와 Member/caller·deadline·취소 경계를 구체화했다. 20개 새 수용 계획은 미실행이다.
+ListAccounts의 404/410을 제거하고 CreateAccount replay의 404를 보완한 **미채택 내부 OpenAPI 후보**는
+[이 revision](https://github.com/refinvest-dev/context/blob/977d16a13af86aca4974b5c57b84e1303730a75a/openapi/drafts/trading-review-account-book.yaml)이며, 위 8a6b58 기준 최초 schema와 구분한다. 기존 public/Compute·두 GET·Member authority schema는 보존했다.
+후속 정적 checker는 9개 operation, 90개 request/response example, 25개 schema 사례와
+12개 위험 변이를 검사했다. 원래 초안의 응답 범위 불일치도 먼저 실패로 재현했다.
+
+기존 authority 실험은 old read-only profile에 한정된다. 새 쓰기 profile/철회 linearization·issuer/registry와
+P03 public 502/504·message/trace 중계를 채택·구현했다고 하지 않는다. request 취소와 생성 commit/삭제
+durable 접수·Worker 수명을 구분하며, 다음은 T01~T03의 fence/Tx·삭제 control/overlap·T04/T05의
+ID/metadata·실제 legacy 증거를 구체화한다. 새 Store/Use Case/HTTP 구현은 시작하지 않는다.
+
+
+직전 P01/P02의 Context #53은 `4e3bb1923af280a099a7a3dc0d105a7991d0a4e5`로 병합됐고,
+[자동 전파](https://github.com/refinvest-dev/integration/actions/runs/42618027879)와 [완료 collector](https://github.com/refinvest-dev/integration/actions/runs/42619033633)는 해당 후보 조합의 success/current를 기록했다.
+이 실행에서 [Core #122](https://github.com/refinvest-dev/core-api/pull/122)는
+`9edf0c51f02eee38c8faa4ea57fd98be2dc99fec`로 갱신됐다. 앞 절의 과거 head 주의와 구분하며,
+이번 P03/P04 후보까지 포함된 것으로 오인하지 않는다. 현재 Core PR 상태·head/base와 Context가 바뀌면
+그 새 조합으로 다시 확인해야 한다.

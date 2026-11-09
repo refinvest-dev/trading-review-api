@@ -175,3 +175,64 @@ adapter가 만든 값/pointer이며 Domain 내부 mutable pointer를 노출하�
 이 예제의 세 JSON 출력만 별도 실행해 확인했다. 실제 DB의 latest 정확성·권한·경합·API/legacy consumer
 검증은 하지 않았다. Book page의 모든 item과 Create/Get/replay에 같은 의미를 적용할지는 채택/소비자 리뷰 대상이다.
 공개 필드의 required 변경이나 새 endpoint·범용 Option 타입·직렬화 라이브러리는 추가하지 않는다.
+
+## P03/P04 오류·인증·실행 수명 적용 지점
+
+[Context 경계 리뷰](https://github.com/refinvest-dev/context/blob/977d16a13af86aca4974b5c57b84e1303730a75a/docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN_DRAFT.md#p03p04-오류인증수명-경계-리뷰)는 내부→public 오류·안전한 한국어 catalog·
+trace·operation별 응답·인증/timeout/취소 후보의 소유 문서다. 새 문구·502/504 공개 code·쓰기 profile을
+이 Go 문서에서 채택하지 않는다. P03-E01~E08/P04-A01~A12는 미실행 수용 계획이다.
+
+### 오류는 발생 경로와 commit 결과를 함께 분류
+
+| 단계/소유자 | 향후 구현에서 지킬 명세 |
+|---|---|
+| Domain | 입력/상태 의미의 error 반환. HTTP status·안전한 한국어 문구·SQL/토큰 없음. New의 입력 오류와 Restore의 저장 손상은 상위 경계에서 구분 |
+| persistence/Compute adapter | 알려진 port 의미로 변환. raw driver를 %w/errors.Join으로 공개 계약에 이어 붙이지 않음. write 0건/unique를 일괄 conflict로 축약하지 않음 |
+| Application/Tx bridge | errors.Is/As로 분류하되 발생 단계와 known abort/UNKNOWN/cleanup 상태 보존. cancel/deadline과 UNKNOWN이 함께 있으면 단일 Is 일치로 rollback 확정하지 않음 |
+| HTTP error mapper | 승인된 code/status/message·retryable/details·correlation만 구성. client disconnect로 전송 불가하면 강제 응답/새 499를 만들지 않음. 성공 header를 commit 전에 쓰지 않음 |
+| Core proxy | Go service/위임 인증·caller 불허와 사용자 Member 거절을 구분. HTML/redirect/unknown envelope·internal challenge를 그대로 public에 전달하지 않음 |
+
+Core의 broad IllegalArgumentException→400을 Go에서 모든 error→400으로 복제하지 않는다. 현재
+ownerquery.ErrUnavailable의 축약도 신규 command의 완성된 오류 분류로 사용하지 않는다.
+P03-R1의 Guard·matched replay·신규 state·claim 권장 순서를 T01의 실제 fence/Tx에 연결한다.
+Runner의 cleanup Context/UNKNOWN 복구는 [ADR-0001](../adr/0001-transaction-bound-capabilities.md),
+safe wrapping과 joined 원인은 [24번](../architecture/24-error-contracts.md)을 유지한다.
+공통 BaseException/Result[T] 오류 envelope·전역 거대 error enum·문자열 비교 분기는 추가하지 않는다.
+
+traceparent/tracestate는 검증된 요청 상관관계이며 actor/owner의 근거가 아니다. 오류 traceId는 승인된
+형식/상한의 correlation 값으로 명시 매핑한다. Core UUID를 W3C trace-id로 가장하거나 raw token/SQL/
+원문·subject/jti/hash를 error·로그·baggage에 복제하지 않는다. Web 공통 ApiError는 현재 traceId/retryable/
+details를 보존하지 않으므로 새 Go diagnostic UX가 이미 구현됐다고 하지 않는다.
+
+### 인증은 profile과 실제 호출 경로를 함께 검토
+
+기존 experiments/memberauthority의 Audience/Scope와 ReadAllowed는 두 GET 전용이다. 기존 실험은
+account-book:v1의 read/create/delete 검증자가 아니며 문자열 교체/범용 scope 허용만으로 production에
+연결하지 않는다. issuer·trusted key/caller registry·authority의 claim binding·route 허용을 함께 리뷰한다.
+Verified Principal은 inbound 검증 경로에서만 만들고 body ownerId나 public struct 생성만으로 신뢰를 증명하지 않는다.
+
+실제 callback은 Core proxy→Go gate→Core authority다. Core proxy는 Tx/lock·authority 처리 자원을 잡은 채
+Go를 기다리지 않고 authority는 Go를 재호출하지 않는다. Go의 외부 RPC도 DB Tx 밖에서 수행한다.
+작은 소비자 인터페이스/함수 주입은 허용하지만 임의 callback의 즉시 종료·cooperative cancellation을 Go Context가
+강제해 준다고 가정하지 않는다. 신뢰된 registry/clock getter도 유한·비차단/오류 안전성 계약이 필요하다.
+
+Member authority snapshot은 Go owner/삭제 Guard·DB commit과 다른 시점이다. 기존 제한된 read의
+철회 규칙을 write admission의 즉시 차단 증거로 사용하지 않는다. Member 차단 완료와 write commit 사이의
+의미·조율은 P04의 미확정 gate이며, Go가 임의로 Core Member table을 잠그거나 RPC를 Tx 안에 넣어 해결하지 않는다.
+
+### 요청·Tx cleanup·Worker 수명
+
+Account/Book 생성은 동기 metadata command다. 요청이 끝났다는 이유로 장기 Run을 만들거나
+context.Background()로 DB command를 방치하지 않는다. 확정 commit 뒤 응답이 유실되면 같은 owner/
+operation/key/body로 복구하고, 새 위임 jti/hop trace를 멱등 identity로 사용하지 않는다.
+DB callback의 capability를 goroutine/Worker로 넘기거나 종료된 Scope를 재사용하지 않는다.
+
+durable 삭제 202 뒤에는 요청 Context와 분리된 Worker의 프로세스/lease·영속 checkpoint 수명을 사용한다.
+request timeout·통신 timeout·attempt/전체 Run deadline·lease와 token expiry는 서로 다르다. 재시작이나
+새 HTTP retry로 업무 deadline을 연장하지 않는다. rollback cleanup만 Runner 규약의 독립 유한 Context로 수행한다.
+위임 토큰을 저장해 Worker가 authority를 반복 호출하는 설계를 만들지 않는다. 현재 9개 operation에 별도
+작업 cancel endpoint는 없으며, abort/삭제 status 조회를 새 cancel command로 취급하지 않는다.
+
+operation별 404/410 초안은 ListAccounts의 개별 resource 오류를 제거하고 CreateAccount replay의 missing
+target을 표현하도록 수정했다. public/Compute·기존 두 GET/Member authority OpenAPI는 그대로다.
+새 authority/키/권한·취소·commit 경합/HTTP 연결은 구현·검증하지 않았으며 [Context 사례](https://github.com/refinvest-dev/context/blob/977d16a13af86aca4974b5c57b84e1303730a75a/docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN_DRAFT.md#p03p04-수용-계획과-다음-순서)와 T01~T05에 연결한다.
