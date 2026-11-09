@@ -36,7 +36,10 @@ Module과 Aggregate는 같은 경계가 아니다. Account와 Book은 별도 Agg
 [상세 Domain 카드](../docs/design/account-book-domain.md)에 필드 권위·New/Restore/행동·parent 전달·lifecycle·
 이름/zone/시각·오류·수정 후보와 후속 검증 계획을 정리했다. 아래는 최초 범위 요약이다.
 부모 createdAt 비교는 Go에만 있는 추가 조건으로 제거 검토를 권장하며, 현 parent 인자는 우선 유지하는 안이다.
-현재는 검토안 작성까지이며 제품 정책 확정/업무 구현 완료가 아니다. 다음 산출물은 8개 Use Case 상세 카드다.
+현재는 검토안 작성까지이며 제품 정책 확정/업무 구현 완료가 아니다.
+[8개 Use Case 상세 카드](../docs/design/account-book-usecases/README.md)에 공통 기준과 Account/Book별
+C/Q·Result·Guard·멱등/Tx·오류/취소·수용 조건을 작성했다. 다음은 public/internal API 필드 매핑이다.
+archive 목록/단건 차이·operation별 410 누락·삭제 replay/control 경로·ID 발급/lock 순서는 남은 검토 항목이다.
 
 | 모델 | 의미·불변식 | 현재 구현과 검토 지점 |
 |---|---|---|

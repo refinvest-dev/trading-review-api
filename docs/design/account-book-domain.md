@@ -218,8 +218,9 @@ DB 전파가 필요한 이벤트가 생기면 private 합성과 committed Outbox
 | ID 발급 전략 | Snowflake는 확정, 발급 방식/운영 gate는 별도 검토 | allocator/runtime 연결 없음 |
 
 이 카드의 완료는 상세 Domain 검토안 작성이다. archive·공개 DTO·catalog/precision·ID 운영 gate가 해결됐다는
-의미가 아니다. 다음은 기존 8개 Account/Book Use Case의 Command/Query/Result·actor·현재 Guard·멱등·
-성공/실패·Tx/잠금·취소·수용 조건 카드다. 이후 public/internal API field mapping·저장/인계 검토로 이어간다.
+의미가 아니다. [기존 8개 Use Case 카드](account-book-usecases/README.md)에 Command/Query/Result·actor·
+현재 Guard·멱등·성공/실패·Tx/잠금·취소·수용 조건 검토안을 작성했다.
+이후 public/internal API field mapping·저장/인계 검토로 이어간다.
 제품/공개 계약 변경은 context에 먼저 제안하고, 확정 범위와 명시적 단계 전환 뒤에 구현한다.
 
 ## 설계 검증 계획
