@@ -42,6 +42,13 @@ x-required-user-scope 등 vendor extension은 **Go verifier/handler의 구현이
 고정 SHA 후보 CI의 성공과 기본 sibling-main CI의 실패/복구를 각각 보고한다. 후보 검사가 사람의 PR merge나
 전체 main 동기화·route 활성화·채택 상태를 대신하지 않는다.
 
+## Impact preview의 실패 전파 보완
+
+Context impact job은 planner의 Unclassified 오류를 tee 파이프라인이 숨겨 성공으로 표시하는 문제가 있었다.
+실제 로그와 합성 planner exit 23으로 재현하고 pipefail 및 shell block 회귀 2개를 Context PR에서 추가했다.
+새 profile/서버 구현이 아니라 CI 오류 전파 수정이며, 수정 뒤 드러난 선행 mapping 실패를 무시하지 않는다.
+정적 계약 CI와 기본 main snapshot drift·고정 SHA 후보 검사 결과를 각각 확인한다.
+
 ## 다음 단계
 
 [잔여 결정 리뷰](account-book-decisions.md)의 우선안을 이번 schema/사례와 대조해 제품 채택 범위를
