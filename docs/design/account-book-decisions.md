@@ -32,8 +32,8 @@ P는 context 초안의 제품 리뷰 ID, T/E는 이 문서의 로컬 기술/운�
 | P02 Book 응답 | displayName optional additive 제안, pointer는 known-none null/unknown 생략 | 우선 권장 | schema/consumer·저장 projection·nullable 검증 |
 | P03 오류/trace | 기존 envelope/code·안전 message catalog·중계 인증 분리·correlation | 우선 권장 | operation별 error/공개 문구·internal→public mapping/trace 증거 |
 | P04 내부 인증/status | 별도 통합 profile 후보, read/create/delete 구분·기존 삭제 status의 내부 GET | 우선 권장 | issuer/authority·키 운영·scope/route schema·Member lifecycle |
-| T01 Guard/lock | 초기 Account→Book의 보수적 fence + scope 뒤 멱등, read-only replay는 별도 | 우선 권장 | 전체 writer conflict graph·같은 Tx·실제 SQL 경합/성능 |
-| T02 삭제 control | 검증된 parent provenance를 Root 수명과 독립 보존, mutating control과 read 분리 | 우선 권장 | 저장 위치/retention/legacy 누락·Root 소멸 후 fence·lease 검증 |
+| T01 Guard/lock | 공유 Account control carrier→Account→Book + scope 뒤 멱등, read-only replay 별도 | 우선 권장 | 전체 writer conflict graph·같은 Tx·실제 SQL 경합/성능 |
+| T02 삭제 control | parent provenance와 Root-independent 공유 carrier 우선안, mutation/read 분리 | 우선 권장 | 저장 위치/retention/legacy 누락·Root 소멸 후 fence·lease 검증 |
 | T03 scope overlap | 기존 child request/checkpoint 보존·상위 차단 유지, 공통 purge는 멱등 | 우선 권장 | 요청시점 count/계획·scope 세대·original/remediation 상태/완료 증거 정의 |
 | T04 ID 발급 | 현 durable allocator를 첫 구현 후보로 유지하고 Tx 밖 발급·최종 claim, prefetch/block은 보류 | 우선 권장+증적 대기 | 실제 latency/throughput·node registry·seed/backup/장애 검증 |
 | T05 metadata/값 | Core helper와 같은 microsecond 반올림 후 pin, 이름 원문/rune·고정 IANA catalog | 우선 권장 | DB 왕복·범위/carry·Unicode/JDK/Compute/legacy catalog 비교 |
@@ -134,4 +134,18 @@ Account/Book 첫 구현 범위가 정해져도 Import/Normalization/Analysis·�
 
 참조: [Domain](account-book-domain.md), [Use Cases](account-book-usecases/README.md),
 [API mapping](account-book-api-mapping.md), [저장](account-book-storage/README.md),
-[Tx/삭제 control](account-book-storage/transactions.md), [현재 구현](../../engineering/IMPLEMENTATION_STATUS.md).
+[Tx/삭제 control](account-book-storage/transactions.md), [Root 이후 control·overlap](account-book-storage/control-and-overlap.md), [현재 구현](../../engineering/IMPLEMENTATION_STATUS.md).
+
+## T01~T03 후속: source로 좁힌 우선안
+
+기존 T01~T03의 방향을 폐기하거나 승인으로 바꾸지 않는다. Session task만으로 Session 0개 Book의 부모를
+항상 찾을 수 없고, Root 이후 control이 남으므로 provenance만으로 공통 mutex까지 해결되지는 않는다.
+[후속 설계](account-book-storage/control-and-overlap.md#t02-공통-control-anchor-우선안)는 호환되는 기존 control carrier
+재사용을 먼저 검토하고, 부족하면 최소 Account 공유 carrier를 분리하는 **row 우선안**이다. transaction advisory lock은
+key/전체 참여·부하를 검증할 대안이며 물리 table/DDL·runtime API는 아직 선택/생성하지 않았다.
+아래 scope row의 기존 잠금 순서 앞에 이 carrier를 두는 것이 새 구체 우선안이고, Go 기존 실험은 그 carrier를 검증하지 않았다.
+
+parent live count는 과거 child count와 합산하지 않고 Root가 사라져도 잔여 정리 범위를 보존한다.
+parent는 기존 child/검증된 remediation coverage를 의존하며 양쪽 완료 대기 순환·FAILED 원본 덮어쓰기를 만들지 않는다.
+[T01 writer graph](account-book-storage/transactions.md#t01-후속-source-대조와-writer-graph)와 18개 기술 계획·
+Context의 10개 제품 계획으로 검증 범위를 좁혔다. 다음은 T04/T05·E01/E02 증거다. 일반 다음 요청이 업무 구현 승인은 아니다.
