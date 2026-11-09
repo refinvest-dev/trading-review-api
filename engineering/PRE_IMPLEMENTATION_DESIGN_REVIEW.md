@@ -40,7 +40,10 @@ Module과 Aggregate는 같은 경계가 아니다. Account와 Book은 별도 Agg
 [8개 Use Case 상세 카드](../docs/design/account-book-usecases/README.md)에 공통 기준과 Account/Book별
 C/Q·Result·Guard·멱등/Tx·오류/취소·수용 조건을 작성했다.
 [API 필드/adapter 매핑](../docs/design/account-book-api-mapping.md)과 연결된 context DRAFT에 public req/res·
-새 내부 wire/권한·중계 오류 검토안을 작성했다. 다음은 저장/Guard·잠금·멱등/삭제 control·ID/metadata·인계 명세다.
+새 내부 wire/권한·중계 오류 검토안을 작성했다.
+[저장/Tx·인계 검토안](../docs/design/account-book-storage/README.md)에 실제 소비자 Port·Guard/잠금·
+멱등/삭제 control·ID/metadata·인계와 수용 계획을 연결했다. 다음은 남은 정책/기술 선택을 우선순위별로 리뷰하는 단계다.
+Core의 반올림 source를 확인해 이전 metadata truncate 제안을 수정 후보로 갱신했다. 실제 코드/SQL 변경은 없다.
 archive 목록/단건 차이·operation별 410 누락·삭제 replay/control 경로·ID 발급/lock 순서는 남은 검토 항목이다.
 
 | 모델 | 의미·불변식 | 현재 구현과 검토 지점 |

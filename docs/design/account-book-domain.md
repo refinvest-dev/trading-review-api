@@ -176,7 +176,7 @@ purge 뒤 Root row 부재/tombstone은 서로 다른 표현이다. 재시도는 
 | UTF-8/NUL | Go는 invalid UTF-8/NUL 거절. NUL은 현 PostgreSQL text 경로에 저장 불가 | 거절 방향 유지. wire 검증과 기존 input error mapping을 상세화하며 새 공개 오류 code는 발명하지 않음 |
 | IANA catalog | Core JDK 목록과 Go SDK 고정 598개 목록이 다를 수 있음 | 고정 catalog를 명시 관리하는 방향 유지. 기존 값·JDK/Compute 이름/alias의 실제 집합 대조 전 호환성 완료로 표시하지 않음 |
 | alias/계산 | 이름 검증과 DST/offset rule은 별개 | 원문 alias 보존. 이름 catalog가 Compute tzdb rule/version 검증을 대체하지 않음 |
-| metadata precision | 현재 Go nanos 보존, Core V1 TIMESTAMPTZ | 새 Account/Book metadata를 Application 경계에서 UTC/microsecond truncate 후 pin하는 안을 권장. 실제 target column·Core 응답 왕복 검증 후 확정 |
+| metadata precision | Go nanos 보존, Core V1 TIMESTAMPTZ·helper의 +500ns→microsecond 처리 확인 | [저장 검토안](account-book-storage/README.md)에서 이전 truncate 제안을 수정해 Core와 동일한 반올림 후 pin을 우선 권장. 실제 target/범위·응답 왕복 검증 후 확정 |
 | intra-object 순서 | Core/Go 모두 updatedAt>=createdAt | 유지. Go Time 비교는 Equal/Before/After, zero·범위 밖 값 거절 |
 | parent와 생성 시각 순서 | Go Book.New만 now>=parent.createdAt 요구. 정본/Core에 해당 조건 없음 | 후속 코드 수정 후보로 제거 권장. 다른 host clock skew를 owner/parent 위반으로 판단하지 않음 |
 

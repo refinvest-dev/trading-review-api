@@ -13,7 +13,9 @@ parent 시각 조건·오류 결합·archive·값 호환성의 수정 후보와 
 [8개 Use Case 명세](../docs/design/account-book-usecases/README.md)는 검토안 작성까지 진행했다.
 실제 C/Q·Result·Store/HTTP 구현은 추가하지 않았다.
 [API 매핑](../docs/design/account-book-api-mapping.md)과 context DRAFT에 필드/중계 검토안을 작성했다.
-API/인증 profile·공개 필드/오류 채택과 snapshot 전파는 별도다. 다음은 저장/Guard·잠금/ID·DB 인계 명세다.
+API/인증 profile·공개 필드/오류 채택과 snapshot 전파는 별도다.
+[저장/Tx·인계 설계](../docs/design/account-book-storage/README.md)를 작성했으며 정책/잠금/값/ID·환경 gate는
+남아 있다. 다음은 Account/Book 검토안의 잔여 결정을 리뷰해 범위를 확정하는 일이며 새 업무 구현 전환이 아니다.
 
 ## 읽기와 상태 구분
 
