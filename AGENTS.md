@@ -32,6 +32,8 @@ Account/Book 상세 검토는 [Domain 카드](docs/design/account-book-domain.md
 공개/내부 wire의 제안은 API 매핑이 연결하는 context DRAFT를 먼저 읽고, Go에서 독자적으로 채택하지 않는다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과
 기존 truncate 제안의 차이·purge 뒤 read replay/mutating control·V14 remediation 이력을 구분한다.
+[잔여 결정 리뷰](docs/design/account-book-decisions.md)에서 기존 확정·우선 권장·증적 대기를 구분한다.
+새 권장안은 같은 ID로 갱신하며 초안 PR merge/CI 성공을 정책 채택·구현 전환으로 해석하지 않는다.
 `docs/design/`의 권장안은 context 정본/채택 정책과 구분하며 코드 구현 승인으로 확대하지 않는다.
 현재는 설계 검토 단계다. "다음 작업"만으로 새 Store/Use Case/API 코드 작성으로 자동 전환하지 않는다.
 구현 단계로의 명시적 전환과 확정한 범위에 따라 진행하며, 기존 코드/PR merge를 후속 명세 승인으로 확대하지 않는다.
