@@ -15,7 +15,8 @@ parent 시각 조건·오류 결합·archive·값 호환성의 수정 후보와 
 [API 매핑](../docs/design/account-book-api-mapping.md)과 context DRAFT에 필드/중계 검토안을 작성했다.
 API/인증 profile·공개 필드/오류 채택과 snapshot 전파는 별도다.
 [저장/Tx·인계 설계](../docs/design/account-book-storage/README.md)를 작성했으며 정책/잠금/값/ID·환경 gate는
-남아 있다. 다음은 Account/Book 검토안의 잔여 결정을 리뷰해 범위를 확정하는 일이며 새 업무 구현 전환이 아니다.
+남아 있다. [잔여 결정 리뷰](../docs/design/account-book-decisions.md)에 구체 우선안·대안과 상태를 기록했다.
+다음은 제품 계약 채택 범위와 OpenAPI draft/example을 구체화하는 검토이며 새 업무 구현 전환이 아니다.
 
 ## 읽기와 상태 구분
 

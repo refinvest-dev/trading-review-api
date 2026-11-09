@@ -89,6 +89,7 @@ Go 포함 E2E 전 integration 계약 동기화 검사가 필수이며 production
 | 3 값/ID | metadata 반올림·catalog/Unicode 호환성·Snowflake 발급 방식/registry/seed·SLO | Domain/저장/ID ADR·리허설 |
 | 4 인계 | authority/baseline·기존 작업/keys·backup/rollback·Core 비활성화 | DB 인계 계획·실제 환경 증거 |
 
-Account/Book의 Domain→Use Case→API→저장 설계 검토안은 작성 단계까지 연결했다. 다음은 위 결정을
-우선순위별로 리뷰해 확정 범위·미해결 gate를 정리하는 일이다. 이 패키지 작성/PR merge만으로 구현에
+Account/Book의 Domain→Use Case→API→저장 설계 검토안은 작성 단계까지 연결했다.
+[잔여 결정 리뷰](../account-book-decisions.md)에서 위 결정의 구체 우선안·대안·채택/증적 상태를 정리했다.
+다음은 그 리뷰를 제품 정본/ADR·schema 초안·example에 반영할 범위를 정하는 계약 검토다. 이 패키지 작성/PR merge만으로 구현에
 전환하지 않는다. 다른 Import/Normalization/Analysis Domain 설계 완료도 뜻하지 않는다.
