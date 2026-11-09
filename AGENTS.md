@@ -27,7 +27,8 @@
 저장/Tx/Guard·오류/멱등성·Acceptance 기준을 정리하고 리뷰해 범위를 확정한다.
 [설계 재검토](engineering/PRE_IMPLEMENTATION_DESIGN_REVIEW.md)와
 [입출력 경계안](docs/architecture/28-usecase-api-boundaries.md)을 먼저 읽는다.
-Account/Book 상세 검토는 [Domain 카드](docs/design/account-book-domain.md)를 이어 읽는다.
+Account/Book 상세 검토는 [Domain 카드](docs/design/account-book-domain.md)와
+[8개 Use Case 카드](docs/design/account-book-usecases/README.md)를 이어 읽는다.
 `docs/design/`의 권장안은 context 정본/채택 정책과 구분하며 코드 구현 승인으로 확대하지 않는다.
 현재는 설계 검토 단계다. "다음 작업"만으로 새 Store/Use Case/API 코드 작성으로 자동 전환하지 않는다.
 구현 단계로의 명시적 전환과 확정한 범위에 따라 진행하며, 기존 코드/PR merge를 후속 명세 승인으로 확대하지 않는다.
