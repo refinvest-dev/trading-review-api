@@ -6,6 +6,10 @@ Account/Book fence를 일부 검증했다. 전체 production 경로의 최종 �
 
 ## 잠금 범위와 순서 후보
 
+아래는 scope 내부 순서다. public namespace fence와 Root-independent control carrier의 상대 순서는
+[후속 통합 IT-T01](../design/importing-decisions.md#it-t01--공통-잠금-우선안-정합화)을 따른다.
+새 우선안은 과거 실험의 검증 범위가 아니며 일반 Query·read-only replay에 일괄 쓰기 lock을 추가하지 않는다.
+
 1. owner와 불변 parent 관계를 조회해 scope를 찾되 접근 허용으로 확정하지 않는다.
 2. Account → Book → Session → Raw Artifact 순으로 필요한 상위/하위 scope를 확보하고 재검증한다.
 3. 같은 단계 여러 row는 안정된 ID 순서로 잠근다. artifact_role 등 기존 정렬과 충돌 여부를 검토한다.

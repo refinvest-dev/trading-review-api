@@ -43,6 +43,8 @@ static 사례와 authority/write 선행 gate·snapshot 의존을 읽는다. 이�
 UNKNOWN/grant key 보존·bounded result/ACK·삭제/종료 규칙과 28개 미실행 계획을 읽는다.
 [Import 저장 Port/SQL 계약안](docs/design/importing-persistence/README.md)에서 P01~P14 소비자 능력·typed receipt/오류·
 CAS/counter·request fence/parent lock·sealed stage/삭제 proof와 새 16개 미실행 계획을 읽는다.
+[Import 통합 판정표](docs/design/importing-decisions.md)와 [리뷰 기록](engineering/IMPORT_INTEGRATED_DESIGN_REVIEW.md)에서
+IT-T01~T08·IC 후보/환경 조건·계층별 불일치 수정·기존 계획 연결을 확인한다. namespace fence와 Guard 뒤 semantic claim은 다르다.
 Core snapshot 반영 후 최신 main sync/smoke도 확인했으며 제품 후보 채택·업무 구현·실제 인계는 별도다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과
 기존 truncate 제안의 차이·purge 뒤 read replay/mutating control·V14 remediation 이력을 구분한다.

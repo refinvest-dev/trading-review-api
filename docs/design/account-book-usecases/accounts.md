@@ -109,7 +109,8 @@ query의 request timeout은 조회만 끝내며 사용자 데이터/장기 작�
 ### 실행·원자성·replay
 
 1. actor/key/target을 확인하고 owner+deleteTradingAccount+key, fingerprint(accountId decimal)을 고정한다.
-2. Account와 영향을 받는 scope를 정해진 순서로 확보한다. 같은 owner의 기존 삭제 제어 경로를 정상 접근과 구분한다.
+2. committed read-only replay는 control 조회로 분리한다. 신규/mutating 경로는 같은 Tx에서 request fence→검증 carrier→
+   Account와 영향 scope 순서로 확보하고 현재 Guard/control 권한 뒤 semantic claim을 판정한다. 기존 삭제 제어 경로를 정상 접근과 구분한다.
    이미 차단됐다는 이유만으로 동일 key의 정상 삭제 replay까지 일괄 410 처리하지 않는다.
 3. 멱등 mapping·동일 scope/generation request를 확인한다. replay면 owner/target/scope가 일치하는 기존 request의
    현재 상태를 반환한다. generation/count/checklist를 다시 만들지 않고 COMPLETED/FAILED도 기존 terminal을 보존한다.

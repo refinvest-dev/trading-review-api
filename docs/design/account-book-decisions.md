@@ -32,7 +32,7 @@ P는 context 초안의 제품 리뷰 ID, T/E는 이 문서의 로컬 기술/운�
 | P02 Book 응답 | displayName optional additive 제안, pointer는 known-none null/unknown 생략 | 우선 권장 | schema/consumer·저장 projection·nullable 검증 |
 | P03 오류/trace | 기존 envelope/code·안전 message catalog·중계 인증 분리·correlation | 우선 권장 | operation별 error/공개 문구·internal→public mapping/trace 증거 |
 | P04 내부 인증/status | 별도 통합 profile 후보, read/create/delete 구분·기존 삭제 status의 내부 GET | 우선 권장 | issuer/authority·키 운영·scope/route schema·Member lifecycle |
-| T01 Guard/lock | 공유 Account control carrier→Account→Book + scope 뒤 멱등, read-only replay 별도 | 우선 권장 | 전체 writer conflict graph·같은 Tx·실제 SQL 경합/성능 |
+| T01 Guard/lock | public request fence→공유 Account control carrier→Account→Book, Guard 뒤 semantic claim·read-only replay 별도 | 우선 권장 | 전체 writer conflict graph·같은 Tx·실제 SQL 경합/성능 |
 | T02 삭제 control | parent provenance와 Root-independent 공유 carrier 우선안, mutation/read 분리 | 우선 권장 | 저장 위치/retention/legacy 누락·Root 소멸 후 fence·lease 검증 |
 | T03 scope overlap | 기존 child request/checkpoint 보존·상위 차단 유지, 공통 purge는 멱등 | 우선 권장 | 요청시점 count/계획·scope 세대·original/remediation 상태/완료 증거 정의 |
 | T04 ID 발급 | 현 durable allocator를 첫 구현 후보로 유지하고 Tx 밖 발급·최종 claim, prefetch/block은 보류 | 우선 권장+증적 대기 | missing-row 초기화/권위 registry·seed/backup/장애·실제 SLO 검증 |
@@ -45,11 +45,13 @@ P는 context 초안의 제품 리뷰 ID, T/E는 이 문서의 로컬 기술/운�
 
 대안은 모든 query/write의 배타 잠금, 초기 scope fence, shared parent/exclusive Book 최적화다.
 **권장안은 초기 scope fence**다. 일반 Get/List는 기존 단일 statement snapshot 원칙을 유지하고 FOR UPDATE를
-넣지 않는다. 새 write는 Account→Book→필요 하위 scope를 안정된 순서로 잡고 멱등/request/업무 row 순서를 정의한다.
+넣지 않는다. 새 public write는 [Import 통합 IT-T01](importing-decisions.md#it-t01--공통-잠금-우선안-정합화)의
+request fence→공유 carrier→Account→Book→필요 하위 scope 순서를 따른다. semantic claim 판정은 현재 Guard 뒤다.
+기존 scope 뒤 새 key claim 제안은 이 공통 우선안으로 대체하며 아직 실제 SQL/경합을 검증한 규칙은 아니다.
 서로 다른 Book도 같은 Account에서 직렬화되는 비용은 측정 대상으로 둔다. 정합성 증거 없이 lock mode를 최적화하지 않는다.
 
 읽기 전용 replay는 committed mapping/current 허용 결과의 조회다. 새 claim·상태 변경이 없으므로 일반 write의
-scope-first 규칙으로 Root 존재를 강제하지 않는다. miss는 미접수 증거가 아니며 새 write Tx에서 최종 uniqueness/
+쓰기 잠금 규칙으로 Root 존재를 강제하지 않는다. miss는 미접수 증거가 아니며 새 write Tx에서 최종 uniqueness/
 Guard를 확인한다. 이 예외를 mutating control·새 admission의 Guard 우회로 확대하지 않는다.
 Record/Analysis는 같은 실제 Tx에 binding한다. callback 결과는 commit 전 성공으로 노출하지 않고,
 UNKNOWN은 같은 key/fence로 복구한다. scope 수명/rollback은 기존 ADR-0001을 재정의하지 않는다.
@@ -139,12 +141,13 @@ Account/Book 첫 구현 범위가 정해져도 Import/Normalization/Analysis·�
 
 ## T01~T03 후속: source로 좁힌 우선안
 
-기존 T01~T03의 방향을 폐기하거나 승인으로 바꾸지 않는다. Session task만으로 Session 0개 Book의 부모를
+기존 T02/T03의 control·count 방향과 미채택 상태를 유지한다. T01의 request fence 상대 순서는 위 통합 우선안으로 정합화했다. Session task만으로 Session 0개 Book의 부모를
 항상 찾을 수 없고, Root 이후 control이 남으므로 provenance만으로 공통 mutex까지 해결되지는 않는다.
 [후속 설계](account-book-storage/control-and-overlap.md#t02-공통-control-anchor-우선안)는 호환되는 기존 control carrier
 재사용을 먼저 검토하고, 부족하면 최소 Account 공유 carrier를 분리하는 **row 우선안**이다. transaction advisory lock은
 key/전체 참여·부하를 검증할 대안이며 물리 table/DDL·runtime API는 아직 선택/생성하지 않았다.
-아래 scope row의 기존 잠금 순서 앞에 이 carrier를 두는 것이 새 구체 우선안이고, Go 기존 실험은 그 carrier를 검증하지 않았다.
+carrier는 scope row 앞에, public key가 필요한 경로의 namespace fence는 carrier 앞에 둔다.
+Go 기존 실험은 새 carrier·전체 공통 순서를 검증하지 않았다.
 
 parent live count는 과거 child count와 합산하지 않고 Root가 사라져도 잔여 정리 범위를 보존한다.
 parent는 기존 child/검증된 remediation coverage를 의존하며 양쪽 완료 대기 순환·FAILED 원본 덮어쓰기를 만들지 않는다.

@@ -7,16 +7,17 @@
 
 | 경로 | 우선 후보 순서 / 검증할 조건 |
 |---|---|
-| public command/control | service/위임 검증·읽기 preflight → public request namespace fence → Account→Book→Session→Artifact 안정 ID→Run→Dispatch→Stage/후속 row |
+| public command/control | service/위임 검증·읽기 preflight → public request namespace fence → 검증된 Root-independent Account control carrier → Account→Book→Session→Artifact 안정 ID→Run→Dispatch→Stage/후속 row |
 | 멱등 완료 | 이미 보유한 같은 claim row의 Complete. parent를 잡은 뒤 새로운 public key fence를 얻지 않음 |
-| Worker 업무 저장 | queue claim commit → 새 parent-first Tx → 필요한 Run/Dispatch/Stage/ACK. public request fence를 역으로 얻지 않음 |
+| Worker 업무 저장 | queue claim commit → 새 carrier/parent-first Tx → 필요한 Run/Dispatch/Stage/ACK. public request fence를 역으로 얻지 않음 |
 | queue/ACK-only claim | 대상 queue row만 SKIP LOCKED·commit. 그 Tx에서 parent를 기다리지 않음 |
 | grant 발급/consume | 현재 parent/source/Run/Dispatch와 grant row의 순서를 삭제 경로와 통일. stream/Object I/O는 commit 뒤 |
 | Artifact-only purge finish | 자기 row/version/claim·fresh clock만 사용하면 parent 역대기 없음. caller가 다른 잠금을 추가하면 전체 graph 재검증 |
 | 삭제/control/remediation | scope Guard·closure/count/checklist·Analysis/재처리 참여, control key/claim을 포함해 위 규칙과 일치 |
 | DBA transition/reconcile | 별도 pause/epoch·send drain·evidence 권한. 일반 command lock graph와 동시에 실행 가능한지 확인 |
 
-request fence-first는 **public key가 필요한 command의 기술 우선안**이다. 인증/권한 선행 조건을 우회하거나 namespace row 자체를 권한으로 쓰지 않는다.
+[통합 IT-T01](../importing-decisions.md#it-t01--공통-잠금-우선안-정합화)에 따라 request fence-first는 **public key가 필요한 command의 기술 우선안**이다.
+AcquireFence의 직렬화와 Guard 뒤 CompareClaim의 payload/replay 판정을 구분한다. carrier의 저장/수명은 T02 증적 대기이며 Root 소멸 뒤 생략하지 않는다. 인증/권한 선행 조건을 우회하거나 namespace row 자체를 권한으로 쓰지 않는다.
 같은 key/다른 parent 요청의 fingerprint와 저장된 참조를 판별하고 현재 owner/Guard를 잠금 아래 다시 검증한다.
 namespace-first와 parent-first를 같은 writer 집합에 임의 혼용하면 안 된다. 기존 scope 순서의 Account→Book→Session…와
 public key의 상대 순서를 함께 명시한 것이며, source 전체가 이미 이 순서를 지킨다고 주장하지 않는다.

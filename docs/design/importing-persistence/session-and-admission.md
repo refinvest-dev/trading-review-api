@@ -9,7 +9,7 @@
 | P01 Query | GetByID(owner, sessionID), ListByBookID(owner, bookID, page/size), GetQualityBySessionID | 현재 parent/data Guard와 exact Session publication View. bounded items/total 같은 snapshot |
 | P02 command | LoadByID(owner, sessionID) | Tx-bound parent-first 잠금·bounded Restore. forUpdate bool로 Query/command를 바꾸지 않음 |
 | P03 Create/Upload·일반 변경 | Insert(session), Update(proposed, expected) | 신규 ID/version 또는 기대 version/변경 whitelist·slot·관련 Artifact version·현재 Guard |
-| P04 command 멱등 | Claim(owner, operation, key, fingerprint), Complete(claim, resourceRef) | New/Completed/Incomplete를 명시. namespace·동등성·최초 resolve 결과 결속 |
+| P04 command 멱등 | AcquireFence(owner, operation, key), CompareClaim(fence, fingerprint), Complete(claim, resourceRef) | New/Completed/Incomplete를 명시. namespace·동등성·최초 resolve 결과 결속 |
 | P05 Validate/Retry | Admit(plan) | Session 전이·새 Run/Attempt/Dispatch·audit·mapping 원자 단위, AdmissionReceipt |
 
 application은 Command/Query→Result, inbound는 req/res DTO를 소유한다. Reader/Store가 HTTP Status나 Domain 자체를 외부 DTO로 반환하지 않는다.
@@ -63,7 +63,10 @@ raw-only 삭제/retention·terminal clock은 전용 lifecycle capability가 소�
 
 ## P04/P05 — 멱등성과 접수 원자성
 
-P04는 `(owner_member_id, operation_id, request_key)`의 unique fence와 원 fingerprint/resource_ref를 확인한다.
+P04 AcquireFence는 `(owner_member_id, operation_id, request_key)`의 직렬화만 확보한다.
+현재 operation의 Guard/control 권한을 확인한 뒤 CompareClaim이 원 fingerprint/resource_ref로 신규/replay/conflict를 판정한다.
+같은 business Tx의 미commit reservation/기존 row lock 등 구체 fence 전략은 FK/unique·오류 노출 순서와 함께 검증한다.
+source Claim API의 비교/예외까지 Guard 앞으로 그대로 옮기지 않는다.
 SQL NULL resource_id는 Incomplete다. `getLong`의 0/zero value로 Completed를 만들지 않는다. 충돌 대기 후 확인한 row가 미완료면
 저장 불변식/미확정 상태로 처리하고 새 resource를 발급하지 않는다. source의 nullable schema가 별도 장기 claim 프로토콜을 뜻하지는 않는다.
 Complete는 같은 claim/fingerprint·정당한 operation별 Session/Artifact/Deletion 참조에 조건부로 묶는다. duplicate 완료는 같은 참조인지 확인한다.

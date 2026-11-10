@@ -53,7 +53,10 @@ Core main CI를 확인했다. 이전 미병합 표기는 이력이며 현재 sna
 [저장 Port/SQL 계약안](../docs/design/importing-persistence/README.md)에 P01~P14 메서드·receipt/실패·CAS/counter/clock·
 정확 Query pointer·request fence/parent 잠금·stage sealing/삭제 scope proof·source 제약/index를 작성했다.
 8개 리뷰 항목·새 16개 수용 계획은 미실행이며 실제 SQL/EXPLAIN·경합/운영 인계 증거가 아니다.
-다음은 이 기술 우선안·source 차이의 통합 수용 리뷰와 Ledger/Analysis·교차 Workflow 상세화다.
+[Import 통합 판정](../docs/design/importing-decisions.md)·[리뷰 기록](IMPORT_INTEGRATED_DESIGN_REVIEW.md)에
+IT-T01~T08·IC/환경 조건과 IIR-R01~R07을 정리했다. Account/Book·Import의 공통 request fence→carrier→parent·
+Guard 뒤 semantic claim·safe wrapping 경계를 정합화했고 기존 계획을 재사용했다. SQL/경합·정책 채택은 별도다.
+다음은 LedgerRevision/Manifest/Evidence·membership/ReviewUnit·조회/발행 공개 계약 상세화다.
 업무 구현/실제 DB 인계는 수행하지 않았다.
 
 ## 읽기와 상태 구분

@@ -32,8 +32,9 @@ module.go/조립 bridge만 기술 scope를 bind하고 application은 작은 busi
 | commit UNKNOWN | receipt는 provisional. 원 key/권위 fence·영속 결과로 committed/abort/unresolved 복구 |
 
 `ConditionChanged`, `LeaseLost`, `IdentityConflict`, `CorruptStoredState` 등은 필요한 consumer의 의미 후보다.
-큰 공통 error enum/HTTP code로 고정하지 않는다. `errors.Is/As`와 `%w` wrapping으로 원인을 보존하되 driver/SQL 원문·payload는
-공개 메시지/log로 직렬화하지 않는다. Domain 입력 오류와 Restore/DB 손상, Store 오류와 API response DTO를 구분한다.
+큰 공통 error enum/HTTP code로 고정하지 않는다. adapter는 driver/SDK를 safe Port 의미로 변환한다.
+`errors.Is/As`와 `%w`는 안전한 내부 원인 분류에만 사용하고 raw driver를 public sentinel과 Join/Wrap해 모듈 경계로 넘기지 않는다.
+SQL/인자/토큰/원 payload는 제한된 기술 진단 경계에서 처리하며 공개 메시지/log로 직렬화하지 않는다. Domain 입력 오류와 Restore/DB 손상, Store 오류와 API response DTO를 구분한다.
 0 rows의 세부 원인을 증명하지 못하면 condition mismatch로 유지한다. 현재 권한 아래 필요 시 새 Tx에서 분류하며 추측한 404/409를 반환하지 않는다.
 
 ```go

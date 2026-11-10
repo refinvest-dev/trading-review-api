@@ -22,13 +22,15 @@ Tx 누락·종료 scope·foreign pool·중첩은 오류, pool fallback/비동기
 ## writer graph와 후보 순서
 
 기본 후보는 [15번](../../architecture/15-input-queue-guards.md)의 Account→Book→Session→Artifact(안정 ID 순서)→Run→Dispatch다.
-staging/ACK·idempotency/control row의 상대 순서는 전체 writer/unique fence와 함께 검증한다.
+전체 상대 순서는 [통합 IT-T01](../importing-decisions.md#it-t01--공통-잠금-우선안-정합화)을 따른다.
+public request fence→검증 carrier→위 parent 순서이며 semantic claim 판정은 현재 Guard 뒤다.
+key 없는 Worker는 carrier/parent부터 진입한다. staging/ACK/control row·전체 writer/unique fence는 별도 검증한다.
 잠금용 ID 정렬과 원 입력의 role/canonical/hash 순서를 섞지 않는다.
 초기에는 부모 scope를 직렬화하는 보수적 baseline을 검토하고, lock granularity 축소는 경합 증거 이후다.
 
 | 참여 경로 | 확인할 순서/조건 |
 |---|---|
-| Create/Upload/Validate/Retry | parent-first 검증·scope/멱등 row·Session/head/slot·현재 raw/입력 pin |
+| Create/Upload/Validate/Retry | request fence→검증 carrier/parent→현재 Guard·semantic claim·Session/head/slot·현재 raw/입력 pin |
 | publication·reject/fail | 동일 parent/Session fence·현재 Run/attempt/input/result pair·dispatch lease·staging |
 | raw expiry·explicit raw delete | raw 가용성/Session 실행 무효화와 Artifact lease/CAS의 역할 구분 |
 | Session/상위 삭제·Analysis 발행 | 같은 Guard와 모듈 Tx·closure/count/checklist·pointer·새 child writer 모두 참여 |
@@ -43,7 +45,8 @@ Artifact-only purge finish처럼 자기 row만 갱신하는 단계도 caller의 
 **source 차이**: Core Admission은 parent/Session 뒤 이전 Run lock, Publication은 parent/Session 뒤 Run/Dispatch/Stage를
 잠그고 Artifact를 나중에 읽는다. 기존 Go 후보와 다르다. 부모 lock이 직렬화하는 경로·별도 retention/cleanup/control을
 함께 확인하기 전에 deadlock/정합성 위반 또는 전체 안전을 단정하지 않는다.
-일반 command의 scope-first와 삭제 service의 idempotency-first 순서도 동일 graph에서 검토한다.
+Core source의 일반 command scope-first와 삭제 service idempotency-first는 관측 사실이다.
+Go 통합 우선안은 request fence와 semantic claim 판정을 분리하며 source의 순서를 혼용하지 않는다.
 
 ## 현재성·시각·조건부 저장
 
