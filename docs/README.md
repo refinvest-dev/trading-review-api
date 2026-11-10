@@ -56,3 +56,7 @@ source 리뷰 10건·새 수용 계획 28건은 미실행이며 실제 Worker �
 [Ledger Domain·모듈 계약](design/ledger-domain/README.md)은 불변 Aggregate/VO·bounded 내용 참조·New/Restore/Stamp·
 record membership/provenance·Manifest·ReviewUnit/Allocation·V2 보충 입력과 Query/Analysis/Workflow 경계를 다섯 문서로 나눈다.
 source 리뷰 10건·새 LGR-A01~16은 미실행이며 신규 ID/기존 UUID·createdAt/lineage·공개 query/evidence mapping은 후속 수용 조건이다.
+
+[Ledger Use Case/API 매핑](design/ledger-usecases/README.md)은 public Revision Query 2개·Analysis가 소비하는 Record 조회 4개·
+일반/복합 내부 발행 2개를 C/Q/Result·권한/snapshot·원자성/오류/수명 카드로 구체화한다.
+createdAt·mixed ID·lineage·완전 응답/정렬·evidence bundle의 LP01~05는 미채택이며 source 리뷰 10건·새 계획 20건은 미실행이다.
