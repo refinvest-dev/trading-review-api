@@ -1159,5 +1159,143 @@
       }
     ],
     "mainPropagationReverifiedAfterFixMerge": false
+  },
+  "mainCiRecovery": {
+    "observedAt": "2026-11-10T03:10:45.437745+00:00",
+    "status": "success",
+    "directMainRuns": [
+      {
+        "id": 42744412754,
+        "url": "https://github.com/refinvest-dev/integration/actions/runs/42744412754",
+        "name": "Contract sync",
+        "event": "push",
+        "head": "05980836db117bb3ec26e236698956e20a91ca07",
+        "attempt": 1,
+        "status": "completed",
+        "result": "success",
+        "jobs": [
+          {
+            "name": "Verify Context/Core/Compute/Web snapshots",
+            "result": "success",
+            "failedSteps": []
+          }
+        ]
+      },
+      {
+        "id": 42744412535,
+        "url": "https://github.com/refinvest-dev/integration/actions/runs/42744412535",
+        "name": "API smoke",
+        "event": "push",
+        "head": "05980836db117bb3ec26e236698956e20a91ca07",
+        "attempt": 1,
+        "status": "completed",
+        "result": "success",
+        "jobs": [
+          {
+            "name": "Core to Compute API smoke and Web browser acceptance",
+            "result": "success",
+            "failedSteps": []
+          },
+          {
+            "name": "trading-schema-regression",
+            "result": "skipped",
+            "failedSteps": []
+          }
+        ]
+      }
+    ],
+    "propagation": {
+      "id": 42746464051,
+      "url": "https://github.com/refinvest-dev/integration/actions/runs/42746464051",
+      "name": "Propagate Context snapshots",
+      "event": "workflow_dispatch",
+      "head": "05980836db117bb3ec26e236698956e20a91ca07",
+      "attempt": 1,
+      "status": "completed",
+      "result": "success",
+      "jobs": [
+        {
+          "name": "propagate",
+          "result": "success",
+          "failedSteps": []
+        },
+        {
+          "name": "candidate-sync / Verify Context/Core/Compute/Web snapshots",
+          "result": "success",
+          "failedSteps": []
+        },
+        {
+          "name": "candidate-smoke / Core to Compute API smoke and Web browser acceptance",
+          "result": "success",
+          "failedSteps": []
+        },
+        {
+          "name": "candidate-smoke / trading-schema-regression",
+          "result": "skipped",
+          "failedSteps": []
+        }
+      ]
+    },
+    "collector": {
+      "url": "https://github.com/refinvest-dev/integration/actions/runs/42747269328",
+      "outcome": "success",
+      "freshness": "current"
+    },
+    "revisions": {
+      "context": "8351e18e83c981d0199d14c74b165233ce82bd21",
+      "coreApi": "8a537fa03ecd4ff14f2348acb6ff5a2c0a6e63c2",
+      "computeApi": "113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963",
+      "web": "9354dfe321ee8543c10e0914249f06d6643ca6db",
+      "integration": "05980836db117bb3ec26e236698956e20a91ca07"
+    },
+    "artifactProofs": [
+      {
+        "runId": 42746464051,
+        "artifact": "contract-sync-compatibility-evidence-",
+        "sameFiveSHAs": true,
+        "allWorktreesClean": true
+      },
+      {
+        "runId": 42746464051,
+        "artifact": "api-smoke-and-web-acceptance-compatibility-evidence-",
+        "sameFiveSHAs": true,
+        "allWorktreesClean": true
+      },
+      {
+        "runId": 42744412754,
+        "artifact": "contract-sync-compatibility-evidence-",
+        "sameFiveSHAs": true,
+        "allWorktreesClean": true
+      },
+      {
+        "runId": 42744412535,
+        "artifact": "api-smoke-and-web-acceptance-compatibility-evidence-",
+        "sameFiveSHAs": true,
+        "allWorktreesClean": true
+      }
+    ],
+    "snapshotPRs": {},
+    "goBusinessE2E": false,
+    "localPreflight": [
+      {
+        "name": "main-contract-sync",
+        "outcome": "success",
+        "exitCode": 0
+      },
+      {
+        "name": "main-core-doc-sync",
+        "outcome": "success",
+        "exitCode": 0
+      }
+    ],
+    "recoveryOrder": [
+      "Core snapshot merge",
+      "integration PR default CI rerun",
+      "integration fix merge",
+      "new main propagation/collector validation"
+    ],
+    "historicalFailedPRRunAttempt": 1,
+    "deploymentTargetConfirmed": false,
+    "newDatabaseAuditOrMigrationPerformed": false
   }
 }
