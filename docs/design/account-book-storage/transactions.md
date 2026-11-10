@@ -17,26 +17,25 @@ rollback은 메모리 Aggregate를 되돌리지 않으므로 실패한 객체·c
 
 ## 잠금 순서 후보와 참여 행렬
 
+통합 우선안은 [IT-T01](../importing-decisions.md#it-t01--공통-잠금-우선안-정합화)이다.
+service/위임/operation 검증·읽기 preflight 뒤, public key가 있으면 같은 business Tx에서 namespace fence를 잡는다.
+그 뒤 검증된 공유 Account carrier→Account→Book→필요 Session/Artifact→Run/Dispatch/Stage/업무 row 순서다.
+AcquireFence는 직렬화만 하며 payload conflict/replay/신규 접수의 semantic claim 판정은 현재 Guard 뒤에 수행한다.
+
 | 경로 | scope/fence 후보 | 같은 Tx의 변경/판정 |
 |---|---|---|
-| CreateAccount | 기존 Account 없음; Member 권위 race는 별도 protocol gate | 멱등 uniqueness → Account Insert+mapping |
-| CreateBook | 현재 Account fence | parent 재검증 → 멱등 claim → Book Insert+mapping |
-| DeleteBook 신규 | parent Account → 대상 Book | lifecycle/current generation → 멱등·기존 scope request → count/plan·차단·Analysis·mapping |
-| DeleteAccount 신규 | 대상 Account → 하위 Book을 안정된 ID 순서 | 기존 삭제 overlap 확인·대상 고정 → 전체 차단/request/Analysis·mapping |
-| Publication/새 child/실제 purge | 같은 관계를 변경하는 해당 상위 scope | scope 뒤 Run/queue/result 등의 고정 순서·CAS |
-| 일반 Get/List | FOR UPDATE 없음 | owner/Guard/projection·items/total 같은 statement snapshot |
-| 삭제 replay/status | owner-filtered control snapshot | 기존 identity/상태 반환, 신규 scope 변경·generation 증가 없음 |
+| CreateAccount | request fence; 기존 Account/carrier 없음 | 새 Account/control carrier·mapping 원자 초기화·현재 Member 권위 race는 별도 gate |
+| CreateBook | request fence→검증 carrier→Account | parent 재검증→semantic claim→Book Insert+같은 mapping Complete |
+| DeleteBook/Account 신규 | request fence→공유 carrier→상위/대상 scope 안정 순서 | 현재 control/Guard→semantic claim·overlap/count/plan→차단·Analysis·mapping |
+| Publication/새 child/실제 purge | public key는 있으면 먼저, Worker는 carrier부터 | scope 뒤 mutable row/CAS. 나중에 새 public namespace fence를 얻지 않음 |
+| 일반 Get/List | FOR UPDATE 없음 | 현재 owner/data Guard·bounded items/total 같은 snapshot |
+| committed 삭제 replay/status | owner-filtered control snapshot | 새 fence/claim·세대 변경 없음, Root ACTIVE 요구 없음 |
 
-정상 write 후보는 Account→Book→하위 scope → 멱등/request 및 mutable 업무 row의 정해진 순서다.
-새 request row·원본/remediation·기존 tombstone·Worker queue의 세부 순서는 **전체 conflict graph 검증 전**이다.
-현재 Core CreateBook은 Account lock 후 claim, DeleteAccount/Book은 claim 후 lock이다. 그 차이만으로 실제
-deadlock이 재현됐다고 단정하지 않는다. Go 포팅 때 순서를 통일할지 경로별 안전성을 증명할지 결정한다.
-같은 namespace/key로 서로 다른 유효 parent를 고르는 경합도 고려한다. key를 Tx 앞에서 독립 commit해 예약하지 않는다.
-
-Account FOR UPDATE는 같은 Account의 서로 다른 Book도 직렬화한다. 초기 보수적 후보이며 shared parent/
-exclusive Book 최적화는 측정·경합 증거 뒤에 검토한다. FK 자동 lock·READ COMMITTED만으로 삭제 우선권을
-보장하지 않는다. 일반 조회에 일괄 배타 lock을 추가해 문제를 숨기지 않는다.
-queue는 짧은 claim Tx를 끝낸 뒤 업무 Tx에서 scope부터 다시 잡는다. SKIP LOCKED로 authoritative Guard를 건너뛰지 않는다.
+Core CreateBook은 Account lock 후 claim, DeleteAccount/Book은 claim 후 lock이다. 이 source 관측은 유지한다.
+새 Go 공통 우선안은 이 차이를 그대로 혼용하지 않는다. 같은 key/다른 parent·FK/unique·삭제/control까지 graph 검증이 필요하다.
+key/fingerprint를 앞선 독립 Tx에서 commit해 예약하지 않으며 최종 Guard 실패는 business claim과 함께 rollback한다.
+Account 배타 fence는 같은 Account의 다른 Book도 직렬화한다. 초기 보수적 후보이며 최적화/성능은 실측 뒤다.
+queue-only claim은 commit 후 새 scope Tx에서 재검증하고 SKIP LOCKED로 authoritative Guard를 건너뛰지 않는다.
 
 ## Request-time Count와 Checklist
 
@@ -127,22 +126,24 @@ Go `00cc38ba5ce55f35a156858a59f03976a43db199`를 기준으로 한다. [제품 co
 | 경로 | source 관측 / Go 권장 진입 | 필요한 충돌·같은 Tx 판정 |
 |---|---|---|
 | CreateAccount 신규 | 기존 Account 없음. 새 identity·Account/control carrier/mapping을 원자적 저장 | 기존 scope에 대한 순서와 별도 초기화 예외. 미commit 새 ID로 다른 경로가 먼저 scope를 사용하지 못함 |
-| CreateBook | Core Account lock 후 claim. Go 기존 scope는 공통 anchor→Account | 현재 parent owner/차단/상태→최종 key claim→Book/mapping |
-| 삭제 신규 | Core는 claim 후 Account/Book. Go 권장안은 공통 anchor→상위/대상 scope→key/request | scope snapshot·count/보존 범위·차단/세대·Analysis 계획·mapping 원자성 |
+| CreateBook | Core Account lock 후 claim. Go는 request fence→공통 anchor→Account | 현재 parent owner/차단/상태→semantic claim→Book/mapping |
+| 삭제 신규 | Core는 claim 후 Account/Book. Go는 request fence→공통 anchor→상위/대상 scope→semantic claim/request | scope snapshot·count/보존 범위·차단/세대·Analysis 계획·mapping 원자성 |
 | Normalization/Analysis admission·publication | 일부 Core publication은 Account→Book→Session을 잠금. 새 Go 전체 참여 필요 | scope→필요 하위 row→run/dispatch/staging/publication/ACK 생성의 정한 순서·최종 version/generation 검증 |
 | 실제 row purge·지연 workset capture·remediation | 기존 Core는 request/lease 중심. Go 공통 anchor로 진입해 control 권한 검증 | count 집합/공유 대상·관계를 바꾸는 모든 경로와 접수 Tx가 충돌. parent 차단 중 cleanup은 허용 |
 | purge queue claim | Go에서는 lease 선점만 짧은 Tx로 commit | 그 lock을 들고 scope로 올라가지 않음. capture/업무 단계는 새 Tx에서 anchor→scope→request/lease 재검증 |
 | 일반 Get/List·committed replay/status | owner-filtered projection/current Guard 또는 request control snapshot | write lock/새 claim 없음. replay miss가 이전 Tx rollback 증거는 아님 |
 | ACK 전송·순수 task checkpoint | 외부 ACK 전송은 Tx 밖, 자기 outbox/task lease CAS | 새 disposition 생성·공유 target 제거와 달리 무엇을 바꾸는지 분류. scope 변경 예외를 blanket 허용하지 않음 |
 
-초기 우선안은 **공유 Account control anchor→Account→필요 Book/Session/Artifact→최종 멱등/request·업무 row**다.
+통합 우선안은 **public request fence(해당 경로)→공유 Account control anchor→Account→필요 Book/Session/Artifact→업무 row**다.
+현재 Guard 뒤 semantic claim을 판정하고 이미 확보한 mapping을 Complete한다.
 anchor는 Root 수명과 독립된 공통 잠금 carrier 후보이며 [T02](control-and-overlap.md#t02-공통-control-anchor-우선안)에서
 존재·수명·대안을 정리한다. 같은 종류 여러 대상은 검증된 typed identity의 안정된 순서를 사용한다. artifact_role 등
-기존 순서와 FK/unique가 만드는 암묵 lock도 graph에 넣는다. 신규 Account의 초기화 예외를 기존 Account write의
-key-first 우회 근거로 사용하지 않는다. 모든 실제 경로가 합류하기 전에는 deadlock-free라고 부르지 않는다.
+기존 순서와 FK/unique가 만드는 암묵 lock도 graph에 넣는다. 신규 Account는 carrier 초기화 예외이며
+기존 scope에서는 검증된 carrier를 생략하거나 임의 lazy upsert하지 않는다. 모든 실제 경로가 합류하기 전에는 deadlock-free라고 부르지 않는다.
 
-같은 owner/op/key로 다른 유효 Account를 고르는 경우에는 요청 scope를 먼저 검증하고 key payload 불일치를
-처리한다. claim lock을 잡은 뒤 역사적 다른 Account의 scope lock으로 이동하지 않는다. 여러 Account가 실제 필요한
+같은 owner/op/key로 다른 유효 Account를 고르는 경우도 하나의 namespace fence에서 직렬화한다.
+해당 요청의 현재 Guard 뒤 payload/replay를 판정하고 여러 scope가 필요하면 검증된 전체 집합을 안정 정렬한다.
+한 parent를 잠근 채 정렬 밖의 역사적 다른 parent로 이동하지 않는다. 여러 Account가 실제 필요한
 작업은 대상 집합/잠금 순서를 먼저 정한다. 현재 범위에 없는 bulk command를 선제 추가하지 않는다.
 원격 authority/Compute/Storage를 들고 있거나 그 응답을 기다리는 동안 DB Tx/fence를 유지하지 않는다.
 
@@ -154,7 +155,7 @@ READ COMMITTED에서는 문장마다 snapshot이 달라질 수 있다. `INSERT .
 아래는 **기존 컬럼을 이용한 adapter SQL 설명 예**이며 Go Store/DDL/새 repository를 구현한 것이 아니다.
 
 ```sql
--- 공통 scope fence와 실제 business Tx 안에서 신규 claim을 시도한다.
+-- namespace fence의 검토용 row 전략. 같은 business Tx이며 semantic payload 판정은 현재 Guard 뒤다.
 INSERT INTO trading_idempotency
     (owner_member_id, operation_id, request_key, payload_fingerprint)
 VALUES ($1, $2, $3, $4)
@@ -188,7 +189,7 @@ FOR UPDATE가 새 row의 phantom 방지 장벽이 된다고 가정하지 않는�
 | T01-L02 | Record/Analysis publication과 삭제 | 동일 fence·동일 Tx, 삭제 뒤 stale 결과/단독 pointer 공개 불가 |
 | T01-L03 | Record 삭제 반영 뒤 Analysis 계획 저장 실패 | 차단·generation·count/범위·request·멱등 mapping 모두 rollback |
 | T01-L04 | queue claim과 scope→queue 업무 경로 | claim Tx 종료 확인 후 업무 재진입·lease CAS, queue→scope 역순 보유 없음 |
-| T01-L05 | 같은 key·다른 Account/payload와 동시 요청 | 같은 요청은 한 identity, 다른 payload conflict; claim 뒤 다른 parent로 올라가는 lock 없음 |
+| T01-L05 | 같은 key·다른 Account/payload와 동시 요청 | namespace fence→안정 parent 순서·Guard 뒤 payload 판정, 같은 요청 한 identity·다른 payload conflict |
 | T01-L06 | 충돌 insert 대기 뒤 fresh SELECT / 단일 CTE miss | 새 문장으로 결과 확인, NULL mapping·SELECT miss를 정상 replay/rollback 증거로 처리하지 않음 |
 | T01-L07 | 누락/종료/foreign scope와 callback 취소·panic | pool fallback·독립 commit 없음, 같은 실제 Tx·유한 cleanup·원인 보존 |
 | T01-L08 | commit 응답 유실과 이전 Tx의 늦은 commit | 같은 key/fingerprint·권위 uniqueness fence로 복구, 새 resource/key/SELECT miss에 의한 중복 생성 없음 |

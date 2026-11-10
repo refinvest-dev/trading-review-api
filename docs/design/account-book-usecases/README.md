@@ -98,8 +98,9 @@ canonical JSON·단순 문자열 join·Go struct 직렬화로 교체하지 않�
 키·actor·trace·clock·새 resource ID는 이 payload fingerprint에 넣지 않는다. owner/operation은 namespace다.
 키 형식·의미 입력 검증은 공유할 수 있지만 인가 오류/존재 정보의 노출 순서는 API 보안 설계로 확인한다.
 
-**DB 작업 권장 순서**: 필요한 Account→Book scope를 안정된 순서로 잠그고 재검증 → 동일 Tx의 멱등 row를
-claim/비교 → 신규 변경 또는 replay 확인 → mapping과 결과 저장 → commit. Account 생성은 parent scope가 없다.
+**DB 작업 권장 순서**: 인증/operation·읽기 preflight → 동일 business Tx의 request fence → 검증 carrier와
+Account→Book scope 안정 잠금·현재 Guard → semantic claim/비교 → 신규 변경 또는 replay 확인 → mapping/결과 저장 → commit.
+[통합 IT-T01](../importing-decisions.md#it-t01--공통-잠금-우선안-정합화)을 따른다. Account 생성은 기존 parent/carrier가 없어 새 carrier와 원자 초기화한다.
 이는 최종 SQL 채택이 아니라 [13번](../../architecture/13-locking-publication.md)을 확장하는 후보로, 기존 claim 순서를
 그대로 복사하지 않는다. 같은 namespace/key로 서로 다른 parent를 가리키는 요청도 각자의 scope와 payload를
 확인하고 하나만 성공/다른 요청은 conflict해야 한다. scope/멱등/삭제 request·worker·bulk writer 전체 lock graph 검증이 필요하다.

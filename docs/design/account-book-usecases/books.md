@@ -20,8 +20,9 @@
 ### 실행·원자성
 
 1. actor/key/입력을 검증하고 scope를 찾는다. parent 탐색 조회는 최종 권한/ACTIVE 증명이 아니다.
-2. Account scope lock 아래 parent owner/venue/status/tombstone을 재검증한다. Core의 현재 생성은 ARCHIVED parent도 거절한다.
-3. owner+createTradingBook+key와 fingerprint(accountId decimal, name 원문, productFamily.name, positionMode.name,
+2. 같은 business Tx에서 request fence를 먼저 확보한 뒤 검증 carrier/Account scope lock 아래 parent owner/venue/status/tombstone을 재검증한다.
+   fence 단계에서는 fingerprint conflict/replay를 노출하지 않는다. Core의 현재 생성은 ARCHIVED parent도 거절한다.
+3. 현재 Guard 확인 뒤 owner+createTradingBook+key와 fingerprint(accountId decimal, name 원문, productFamily.name, positionMode.name,
    settlementAsset.name, zone 원문)를 같은 Tx의 claim/비교에 사용한다. parent ID는 body가 아닌 path에서 온다.
 4. replay는 기존 Book owner/parent 관계와 현재 parent/Book 상태를 다시 확인한다. 현재 Core는 ACTIVE Book만 replay하며
    parent 삭제/보관도 성공으로 재활성화하지 않는다. 같은 key라도 다른 accountId/zone/name은 payload 충돌이다.
@@ -123,15 +124,16 @@ items와 total에 적용한다. page 범위 밖과 Book 0개여도 parent 오류
 ### 실행·원자성·replay
 
 1. actor/key/target을 검증하고 owner+deleteTradingBook+key, fingerprint(bookId decimal)을 고정한다.
-2. 초기 owner-filtered Book 관계를 탐색하되 접근 판정으로 확정하지 않는다. Account→Book scope 순서로 잠그고
-   parent/Book owner·관계·현재 상태/tombstone을 재검증한다. scope와 멱등 lock 전체 순서는 공통 후보를 검증한다.
+2. 초기 owner-filtered Book/control 관계 탐색은 최종 접근 판정이 아니다. committed read-only replay는 control 조회로 분리한다.
+   신규/mutating 경로는 같은 Tx에서 request fence→검증 carrier→Account→Book 순서로 잠그고
+   parent/Book 또는 정당한 control 권한을 재검증한 뒤 semantic claim을 판정한다.
 3. 같은 key는 검증된 owner/target/scope의 기존 삭제 request를 반환한다. 대상이 차단/물리 purge됐어도
    정당한 control replay를 normal resource 조회의 ACTIVE 조건으로 막지 않는다. 새 generation/체크리스트를 만들지 않는다.
 4. 신규 접수는 영향 Book subtree를 fence 아래 고정하고 Record 상태·generation/tombstone·request·count/checklist와
    Analysis 차단/취소 의도·mapping을 한 Tx에 저장한다. 정확한 target 고정에는 child 생성/발행/purge의 같은 fence 참여가 필요하다.
 5. commit 뒤 Result와 202로 접수 의미를 반환한다. Worker가 독립 lease/checkpoint로 외부 취소·purge/부재 검증을 재개한다.
 
-현재 Core는 claim을 먼저 하므로 Book purge 뒤에도 mapping으로 replay할 수 있다. 새 scope-first 후보도 **기존 삭제 request로
+현재 Core는 claim을 먼저 하므로 Book purge 뒤에도 mapping으로 replay할 수 있다. 통합 잠금 후보도 **기존 삭제 request로
 parent scope를 안전하게 해석하는 제어 경로**를 포함해야 한다. purge된 Book을 정상 Store.LoadByID로만 찾으면 그 경로가 막힌다.
 보존 mapping/request의 owner/target/parent provenance를 검증하는 저장 계약을 상세화하며 임의 client parent나 authority 우회를 쓰지 않는다.
 

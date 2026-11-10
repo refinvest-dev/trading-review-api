@@ -63,7 +63,7 @@ client/ID 추론으로 채우지 않는다. control carrier retirement는 진행
 
 ## T03: count와 coverage를 고정하는 짧은 Tx
 
-권장 흐름은 anchor/필요 scope 확보·재검증→신규 claim 판정→요청 시점 membership/count와 복구 가능한 cleanup 범위
+권장 흐름은 public request fence 확보(신규 public command만)→anchor/필요 scope 확보·재검증→semantic claim 판정→요청 시점 membership/count와 복구 가능한 cleanup 범위
 확정→차단/generation/tombstone/request·Analysis 취소/계획·mapping 저장→commit이다. 신규/완료 요청의 replay는
 별도이며 같은 실제 Runner Scope의 Record/Analysis capability를 bridge가 연결한다. callback 전후에 pgx.Tx를 넘기거나
 외부 Compute/Storage/authority를 호출하지 않는다. 실패하면 count·계획·차단까지 모두 rollback돼야 한다.
