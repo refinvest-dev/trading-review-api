@@ -59,7 +59,9 @@ Guard 뒤 semantic claim·safe wrapping 경계를 정합화했고 기존 계획�
 [Ledger Domain/모듈 계약](../docs/design/ledger-domain/README.md)에 Revision/VO·New/Restore/불변 발행·membership/근거·
 Manifest/ReviewUnit/Allocation·V2 supplement·Query/Analysis/Workflow 경계를 작성했다. source 리뷰 10건·새 16개 계획은 미실행이다.
 신규/legacy ID 저장·createdAt anchor/lineage·정확 public/evidence projection 등 source 차이는 별도 검토다.
-다음은 Ledger 조회/발행 Use Case·C/Q/Result·API req/res 매핑 카드와 Context/consumer 차이 검토다.
+[Ledger Use Case/API 매핑](../docs/design/ledger-usecases/README.md)에 LUC-01~08·C/Q/Result·public req/res·
+read/control/발행 경계와 source 차이 10건·새 20개 미실행 계획을 작성했다.
+LP01~05는 createdAt/ID/lineage/완전 응답·정렬/evidence page의 미채택 권장안이다. 다음은 Context 계약 리뷰와 consumer/호환성·전파 범위 구체화다.
 업무 구현/실제 DB 인계는 수행하지 않았다.
 
 ## 읽기와 상태 구분

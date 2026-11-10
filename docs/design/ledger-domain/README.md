@@ -51,3 +51,9 @@ Core [LedgerRevision](https://github.com/refinvest-dev/core-api/blob/d49a1d84b57
 별도 stage/현재성/원자 저장을 처리한다. 이 세 책임을 한 Domain constructor로 합치지 않는다.
 Core UUID 저장/원 JSON metadata·createdAt/lineage·Query surface와 Go typed 모델/신규 Snowflake의 차이는
 [별도 리뷰](review-and-acceptance.md)에 남긴다. 기존 source·golden vector는 새 Go 검증 완료가 아니다.
+
+## 후속 Use Case·API 매핑
+
+[Ledger LUC-01~08](../ledger-usecases/README.md)에 Query/내부 발행 소비자·C/Q/Result·권한/read snapshot·
+일반 Tx owner와 Workflow 참여·req/res 매핑과 LP01~05 미채택 후보를 연결했다.
+source 리뷰 10건·새 계획 20건은 미실행이며 이 Domain 카드/기존 기술 CI의 성공을 승계하지 않는다.
