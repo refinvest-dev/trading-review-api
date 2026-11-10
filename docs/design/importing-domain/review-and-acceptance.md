@@ -12,7 +12,7 @@ Core source는 검토 근거이며 Go로 기계적으로 복사할 요구사항�
 | IMP-R03 | Run Restore가 legacy null inputIdentity/deliveryPolicy를 허용, 결과 쌍 기본 V1 인자 존재 | 이력 복원과 신규/재실행 gate 분리. 누락 pin을 임의 현재 config/default로 채워 성공시키지 않음 |
 | IMP-R04 | Domain에 require/nullable 실패와 Application safe failure 변환·JDBC CAS가 섞임 | 예상 전이 오류는 error, Restore 저장 이상을 400으로 노출하지 않음. stale/부재/CAS miss를 같은 의미로 뭉개지 않음 |
 | IMP-R05 | upload는 promotion 후 DB 등록/cleanup, 요청 fingerprint에는 hash 외 size/type/dialect도 포함 | 같은 Tx처럼 이식하지 않음. artifact identity와 공개 요청 동등성·replay/orphan/UNKNOWN·slot 불변을 후속 카드에서 대조 |
-| IMP-R06 | upload는 filename을 nonblank basename으로 검사하지만 새 artifact 등록은 filename=null | 정본은 선택 metadata. mandatory filename 조건을 Go에 자동 이식하지 않고 보관할 때만 raw 수명·검증/삭제 규칙 적용 |
+| IMP-R06 | upload는 filename을 nonblank basename으로 검사하지만 새 artifact 등록은 filename=null | API 설명은 선택 metadata지만 OpenAPI는 필수인 차이를 [IUC-R01](../importing-usecases/review-and-acceptance.md)에서 추가 확인. Context 정합화 후 Go 필수성/보관 정책 결정 |
 | IMP-R07 | artifact size 50 MiB 고정, terminal raw expiry는 Domain 상수 초로 계산 | 공개 upload 상한과 runtime result limit 분리. 지원 policy별 순수 expiry 규칙, pin 없는 Restore에 기본 policy 금지 |
 | IMP-R08 | 명시 Retry factory가 instrument terms는 이전 pin을 쓰고 retry/delivery 설정은 현재 settings에서 가져옴 | 계산/결과 pin 유지, 새 Run에 허용할 policy 선택·감사/사용자 의미를 Use Case 리뷰에서 확정. 한 Run/job 내부 pin 변경과 구분 |
 | IMP-R09 | Run row 상태는 여러 runtime SQL에서 변경되며 job 실패 retry가 DISPATCH_PENDING을 다시 씀 | 정본 자동 retry 전이·counter/elapsed budget을 대조하고 Session active binding·lease/CAS·terminal 불변을 소비자별 명시 |
