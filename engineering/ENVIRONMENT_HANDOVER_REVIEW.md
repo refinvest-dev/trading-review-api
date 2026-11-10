@@ -135,12 +135,37 @@ integration의 Analytics 호출 한 곳에 -B가 없어 helper import가 bytecod
 이는 feature branch를 고정한 독립 검사이며 기존 main propagation/collector 결과를 덮어쓰지 않는다.
 trading-schema-regression은 선택 job으로 skipped였고 Go SHA/업무 E2E도 이 다섯 checkout의 검증 대상이 아니다.
 
-기본 sibling-main [Contract sync](https://github.com/refinvest-dev/integration/actions/runs/42665355409)와
-[API smoke](https://github.com/refinvest-dev/integration/actions/runs/42665355433)는 Core snapshot 미반영으로 실패했다.
+기본 sibling-main [Contract sync](https://github.com/refinvest-dev/integration/actions/runs/42665355409/attempts/1)와
+[API smoke](https://github.com/refinvest-dev/integration/actions/runs/42665355433/attempts/1)는 Core snapshot 미반영으로 실패했다.
 로그에서 snapshot 불일치를 확인했으며 고정 후보 green을 main green으로 표시하지 않는다.
 Linux Contract CI의 Test propagation policy and evidence binding step은 publisher 명령을 포함해 성공했다.
 로컬 publisher timeout은 별도 미완료 기록으로 유지한다.
 
-수정 merge 후 최신 integration main/Context 전체 SHA로 전파·collector를 새로 확인하고 Core snapshot의
-최신 head/base와 main 동기화를 이어 확인한다. 에이전트는 PR을 merge하지 않는다. 실제 target DB는 여전히 미확정이다.
+위 절은 복구 전 시점의 기록이다. 기본 PR 검사에는 Core main snapshot 반영이 먼저 필요하므로,
+반영 순서는 아래 최신 복구 기록으로 바로잡는다. 실제 target DB는 여전히 미확정이다.
 DB 인계 준비와 독립 설계 작업을 분리해 다음은 ImportSession/Artifact/NormalizationRun Domain 카드 검토로 이어갈 수 있다.
+
+
+## main CI 복구 완료
+
+검증 시점: 2026-11-10T03:10:45.437745+00:00. Core #122가 먼저 반영된 뒤 integration #57의 기본 PR 검사가 재실행돼 성공했고,
+integration #57도 반영됐다. 올바른 기본 검사 복구 순서는 **Core snapshot 반영 → integration PR CI 재실행 →
+integration 수정 반영 → 새 main 전파/collector 확인**이다. 이전 integration 우선 안내를 정정한다.
+
+| 검증 | 실제 main 결과 |
+|---|---|
+| 기본 Contract sync | [success](https://github.com/refinvest-dev/integration/actions/runs/42744412754) |
+| 기본 Core→Compute/Web smoke | [success](https://github.com/refinvest-dev/integration/actions/runs/42744412535) |
+| 최신 main/Context 고정 전파 | [success](https://github.com/refinvest-dev/integration/actions/runs/42746464051) |
+| 완료 collector | [success/current](https://github.com/refinvest-dev/integration/actions/runs/42747269328) |
+| artifact | 위 기본 검사 2개와 전파 검사 2개의 compatibility JSON에서 동일한 다섯 SHA·모든 worktree clean |
+| 로컬 계약/문서 | verify-contract-sync.ps1 -IncludeWeb 성공, Core verify-context-doc-sync.ps1 성공(34 files) |
+
+이번 main 조합은 Context `8351e18e83c981d0199d14c74b165233ce82bd21`, Core `8a537fa03ecd4ff14f2348acb6ff5a2c0a6e63c2`, Compute `113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963`, Web `9354dfe321ee8543c10e0914249f06d6643ca6db`,
+integration `05980836db117bb3ec26e236698956e20a91ca07`다. 정본 snapshot이 이미 반영돼 새 snapshot PR 유무는 JSON 증거의 snapshotPRs로 확인한다.
+이 성공은 옛 collector failure를 변경한 결과가 아니라 새 main 조합으로 검증한 결과다.
+선택적인 trading-schema-regression job은 skipped였고 Go 서비스 SHA/업무 E2E는 기존 다섯 checkout 검증 범위에 포함되지 않는다.
+
+로컬 preflight는 서비스 기동·사용자 DB 변경 없이 수행했으며 기존 환경 파일/사용자 변경을 보존했다.
+원래 DB 관측·실제 target 미확정·migration authority/권한·키/Object·복구·제품/기술 수용 계획의 미검증 상태는 유지한다.
+계약 동기화 실패를 이유로 독립 설계를 중단할 필요는 해소됐고 다음 작업은 ImportSession/Artifact/NormalizationRun Domain 카드다.

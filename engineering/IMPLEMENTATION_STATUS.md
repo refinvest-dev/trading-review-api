@@ -34,6 +34,13 @@ API/인증 profile·공개 필드/오류 채택과 snapshot 전파는 별도다.
 DB 대상·authority 확인은 운영 적용의 조건이다. 독립적인 Domain 설계나 계약 리뷰까지 막는 조건은 아니다.
 대상 지정만으로 업무 구현을 시작하지 않으며, 명시한 구현 범위의 전환과 제품/기술 수용 기준을 함께 확인한다.
 
+## main 계약·smoke 복구 확인
+
+Core #122와 integration #57이 반영된 main 조합에서 기본 Contract sync/API smoke와 새 전파·collector의
+success/current 및 다섯 checkout의 clean 상태를 확인했다. [최신 복구 기록](ENVIRONMENT_HANDOVER_REVIEW.md#main-ci-복구-완료)을 읽는다.
+과거 실패/후보 검증 기록을 현재 main 실패로 해석하지 않는다. Go 업무 E2E·실제 DB 인계/정책 채택은 여전히 별도다.
+다음 독립 설계는 ImportSession·Artifact·NormalizationRun Domain 카드다.
+
 ## 읽기와 상태 구분
 
 1. context의 채택 ADR/제품·OpenAPI 정본을 확인한다. ADR-071/073/074/075의 DRAFT를 runtime 계약으로 쓰지 않는다.
