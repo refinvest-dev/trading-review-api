@@ -34,3 +34,8 @@ identity/replay/응답/오류와 후속 internal wire·저장/실행 gate를 연
 
 [Import 내부 HTTP 후보](design/importing-http-contract-draft.md)는 9개 operation·별도 audience/scope·DTO/오류와
 정적 예제/거부·미실행 semantic 계획·authority 확장/쓰기/전파 gate를 연결한다. runtime API mount는 추가하지 않았다.
+
+[Import 저장/Tx 검토](design/importing-storage/README.md)는 일반 Update와 Admission/Publication의 원자 계약·
+Reader projection/command Load·lock/clock/UNKNOWN·Object/Stage/ACK·기존 ID/NULL/인계를 다섯 문서로 나눈다.
+10개 source 리뷰와 새 24개 수용 계획은 미실행이다. [전파 기록](../engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md)은
+이전 Context/main success와 최신 Context/Core candidate success·미병합 snapshot을 구분한다. Worker 실행 상세화는 후속이다.

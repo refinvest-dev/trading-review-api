@@ -70,3 +70,12 @@ Go Context snapshot 체계를 새로 구축하거나 수동으로 Core snapshot�
 다음은 선행 분류/문서 snapshot 반영·CI 재확인, authority/profile·공통 control/쓰기 선형화·public mapping의 채택 리뷰,
 실제 소비자의 저장/Tx·전체 writer/lock/count/closure/read snapshot·Worker 실행 명세다.
 승인한 범위와 수용 조건을 명시해 구현 단계로 전환하기 전 새 Store/API/Worker를 만들지 않는다.
+
+## 후속 관측과 저장 상세화
+
+위 선행 의존의 반영 상태는 [2026-11-10 전파 기록](../../engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md)을 따른다.
+Core #127·integration #58·Context #59·Go #38은 merge됐고 preview가 복구됐다. 최신 Context/Core #128 후보의
+sync/smoke와 collector는 성공했으나 관측 시 #128은 미병합이다. 이전 main 성공의 실제 Context SHA와 구분한다.
+[저장/Tx 상세 검토](importing-storage/README.md)에 실제 소비자 Port·일반 Update/Admission/Publication·
+전체 lock/시각·Object adoption/UNKNOWN·Stage/ACK·legacy 인계를 작성했다. Worker 실행 카드·실제 SQL와
+authority/정책/운영 수용은 후속이며 static 성공/문서 merge로 새 업무 코드를 시작하지 않는다.

@@ -198,5 +198,9 @@ raw-only/Session 삭제의 C/Q/Result·API 매핑·Guard·오류/취소·멱등/
 응답/coverage·오류의 ADR-076/IC-P01~P06 권장안과 실제 consumer·새 제품 계획 24개를 연결했다.
 [내부 HTTP 초안](../docs/design/importing-http-contract-draft.md)에 9개 operation·별도 profile·DTO/오류와 정적 사례를 연결했다.
 authority의 read-only wire 확장·쓰기 선형화·선행 snapshot/분류와 정책 채택은 미해결이며
-실제 소비자의 저장/Tx·Worker 실행 상세화·업무 구현은 후속이다.
+[저장/Tx 검토](../docs/design/importing-storage/README.md)에 소비자 Reader/Store·일반 Update/Admission/Publication·
+writer/lock graph·시각/UNKNOWN·Object/Stage/ACK·ID/legacy 인계를 다섯 문서로 작성했다.
+10개 source 리뷰와 새 IST-A01~24는 미실행이다. [전파 기록](IMPORT_CONTRACT_PROPAGATION_REVIEW.md)의 candidate 검증을
+최신 main 완료로 확대하지 않는다. 다음은 Worker 실행별 lease/counter/budget·checkpoint/취소/폐기 카드와
+실제 SQL/제약/조회 계획·authority/정책/인계 gate 리뷰다. 업무 구현 전환은 별도다.
 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.

@@ -26,6 +26,8 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 |---|---|
 | [Import Domain 카드](docs/design/importing-domain/README.md) | Session 소속 Artifact/Run·입력 pin·수명·source 차이 |
 | [Import Use Case·API](docs/design/importing-usecases/README.md) | 9개 C/Q/Result·stream/접수/조회/삭제·DTO 매핑·정본 차이 |
+| [Import 저장/Tx 검토](docs/design/importing-storage/README.md) | 소비자 Reader/Store·Admission/Publication·잠금/UNKNOWN·Object/ACK·ID/인계 |
+| [Import 전파 기록](engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md) | 이전 main/최신 candidate artifact·Core snapshot 리뷰·적용 범위 |
 | [Use Case/API 경계안](docs/architecture/28-usecase-api-boundaries.md) | Command/Query/Result·req/res 책임과 설계 카드 형식 |
 | [Account/Book Domain 카드](docs/design/account-book-domain.md) | Aggregate·필드·행동·lifecycle·기존 코드 차이·권장안 |
 | [Account/Book Use Case 카드](docs/design/account-book-usecases/README.md) | 8개 C/Q·Result·Guard·멱등/Tx·오류/취소·수용 조건 |
