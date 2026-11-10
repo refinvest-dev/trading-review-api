@@ -47,3 +47,8 @@ source 리뷰 10건·새 수용 계획 28건은 미실행이며 실제 Worker �
 [Import 저장 Port/SQL 계약안](design/importing-persistence/README.md)은 P01~P14의 메서드/입출력·원자 단위와
 일반 Update/Admission·claim/UNKNOWN/grant·Stage/Publication/ACK·counter/시계·전체 잠금/제약을 구체화한다.
 22개 Core source target·8개 리뷰 항목·새 16개 미실행 계획을 연결하며 SQL은 검토용이고 DB에 실행하지 않았다.
+
+[Import 통합 판정표](design/importing-decisions.md)는 Domain/Use Case/HTTP·저장/Worker/Port의 기술 우선안·
+미채택 제품 후보·환경 증적 대기를 구분한다. [리뷰 기록](../engineering/IMPORT_INTEGRATED_DESIGN_REVIEW.md)에
+공통 잠금·fence와 semantic claim·carrier·오류 경계의 정합화와 기존 미실행 계획 연결을 기록했다.
+다음 설계 범위는 LedgerRevision/Manifest/Evidence·membership/ReviewUnit과 조회/발행 공개 계약이다.
