@@ -113,3 +113,34 @@ Context 측 검사기 수정·회귀 테스트 3개·Analytics PR CI와 checker 
 로컬 원본 checker 실패를 재현했고 수정 후 Analytics 전체 검사/로컬 링크 190개·회귀 3개·impact workflow 테스트 2개를 통과했다.
 이는 실패한 기존 run의 성공 전환이나 새 candidate smoke 완료를 뜻하지 않는다. 사람이 Context 수정 PR을 merge한 뒤
 그 새 전체 Context SHA로 자동 전파·collector와 Core #122의 최신 head/base/evidence를 확인한다. 오래된 실패 run을 같은 핀으로 재실행해 고쳤다고 하지 않는다.
+
+## Context #57 merge 이후 전파·준비 상태
+
+Context #57은 `8351e18e83c981d0199d14c74b165233ce82bd21`, Go #32는 `58d3eff9f5d7680c0893578dbc17c582700d9250`로 merge됐다.
+[새 자동 전파](https://github.com/refinvest-dev/integration/actions/runs/42660049897)의 propagate/contract/smoke는 성공했지만 두 artifact 모두 Context worktree=dirty였다.
+[완료 collector](https://github.com/refinvest-dev/integration/actions/runs/42661297980)는 freshness=current/outcome=failure를 기록했다.
+SHA는 manifest와 일치했으며 Core #122 head `b685a2e33ea3149aeb6b3e4a4b42b7b65f27dd49`도 일치했다. workflow 성공을 collector 성공으로 바꾸지 않는다.
+
+integration의 Analytics 호출 한 곳에 -B가 없어 helper import가 bytecode를 쓰는 동작을 실제 PowerShell block으로
+격리 재현했다. 수정 전 성공/실패 두 경로 모두 파일 manifest가 달라졌고 수정 후 두 경로가 무변경·실패 전파를 통과했다.
+[integration 수정 PR](https://github.com/refinvest-dev/integration/pull/57)은 이 호출과 회귀 2개만 바꾼다. ignore 추가/collector의 clean 기준 완화는 하지 않는다.
+추가 evidence 테스트 28개·workflow 테스트 3개도 통과했다. 로컬 publisher 검사는 90초 timeout으로 미완료다.
+
+로컬 Context main과 Core main의 preflight는 draft/문서 snapshot 미반영으로 실패해 E2E를 시작하지 않았다.
+이것은 새 candidate 검사와 별개다. 기존 DB 관측은 앞 절의 시점 그대로이며 이번에 DB/설정을 다시 조사하거나 변경하지 않았다.
+
+수정 integration SHA `767ce47ae75f8c5abbd053785e22a534f4f08cbe`를 고정한
+[계약 검사](https://github.com/refinvest-dev/integration/actions/runs/42665501034)와 [기존 Core/Compute/Web smoke](https://github.com/refinvest-dev/integration/actions/runs/42665938519)는 성공했다.
+두 compatibility artifact에서 동일한 다섯 checkout SHA·모든 worktree=clean·verification/validation success를 확인했다.
+이는 feature branch를 고정한 독립 검사이며 기존 main propagation/collector 결과를 덮어쓰지 않는다.
+trading-schema-regression은 선택 job으로 skipped였고 Go SHA/업무 E2E도 이 다섯 checkout의 검증 대상이 아니다.
+
+기본 sibling-main [Contract sync](https://github.com/refinvest-dev/integration/actions/runs/42665355409)와
+[API smoke](https://github.com/refinvest-dev/integration/actions/runs/42665355433)는 Core snapshot 미반영으로 실패했다.
+로그에서 snapshot 불일치를 확인했으며 고정 후보 green을 main green으로 표시하지 않는다.
+Linux Contract CI의 Test propagation policy and evidence binding step은 publisher 명령을 포함해 성공했다.
+로컬 publisher timeout은 별도 미완료 기록으로 유지한다.
+
+수정 merge 후 최신 integration main/Context 전체 SHA로 전파·collector를 새로 확인하고 Core snapshot의
+최신 head/base와 main 동기화를 이어 확인한다. 에이전트는 PR을 merge하지 않는다. 실제 target DB는 여전히 미확정이다.
+DB 인계 준비와 독립 설계 작업을 분리해 다음은 ImportSession/Artifact/NormalizationRun Domain 카드 검토로 이어갈 수 있다.

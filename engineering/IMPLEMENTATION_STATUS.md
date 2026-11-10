@@ -20,9 +20,23 @@ API/인증 profile·공개 필드/오류 채택과 snapshot 전파는 별도다.
 기존 public polling 연결을 구체화했다. runtime은 미연결이며 schema 검증과 semantic 실행 계획을 구분한다.
 다음은 후보 계약·예제의 정책/consumer·auth/저장 gate 리뷰이며 새 업무 구현 전환이 아니다.
 
+## Account/Book 검토의 현재 판정
+
+| 구분 | 확인한 상태 | 다음 조건 |
+|---|---|---|
+| 설계 산출물 | Domain·8개 Use Case·API 매핑·저장/Tx·P01~P04/T01~T05/E01~E02 리뷰 작성 | 제품/wire 초안과 기술 우선안의 채택은 별도 기록 |
+| 실행한 증거 | 기존 기술 기반/순수 테스트·정적 schema/예제·로컬 ID/값 비교·두 DB read-only 조사 | 실행 범위를 넘어 새 Guard/Store/HTTP·운영 인계를 검증했다고 하지 않음 |
+| 계약 전파 | 현재 후보와 main 상태는 [인계 기록](ENVIRONMENT_HANDOVER_REVIEW.md)의 SHA별 결과로 확인 | clean artifact/collector·Core snapshot merge와 main 동기화를 구분 |
+| 미실행 계획 | 각 리뷰의 새 제품·기술 수용 계획은 미실행 | 실제 소비자/SQL/인증·삭제/복구·E2E 검증 필요 |
+| DB 경로 | 로컬 Core 후보 TR 부재·integration fixture 상태 관측, 확정 target 미지정 | 기존 공유 DB의 TR 신규 설치 / 별도 legacy upgrade / integration 리허설을 구분 |
+| 다음 독립 설계 | ImportSession·Artifact·NormalizationRun Domain 카드 | Context 정본·Core/Compute source 대조 후 Use Case/API 상세화. 코드 구현 전환 아님 |
+
+DB 대상·authority 확인은 운영 적용의 조건이다. 독립적인 Domain 설계나 계약 리뷰까지 막는 조건은 아니다.
+대상 지정만으로 업무 구현을 시작하지 않으며, 명시한 구현 범위의 전환과 제품/기술 수용 기준을 함께 확인한다.
+
 ## 읽기와 상태 구분
 
-1. context의 채택 ADR/제품·OpenAPI 정본을 확인한다. ADR-071/073/074의 DRAFT를 runtime 계약으로 쓰지 않는다.
+1. context의 채택 ADR/제품·OpenAPI 정본을 확인한다. ADR-071/073/074/075의 DRAFT를 runtime 계약으로 쓰지 않는다.
 2. Go의 [ADR-0001](../docs/adr/0001-transaction-bound-capabilities.md)과 [ARCHITECTURE](../ARCHITECTURE.md)를 읽는다.
 3. 작업별 [21](../docs/architecture/21-coding-conventions.md)·[23](../docs/architecture/23-reader-store-contracts.md)·
    [24](../docs/architecture/24-error-contracts.md)·[25](../docs/architecture/25-time-values-null.md)·
@@ -90,7 +104,7 @@ source 링크와 표를 확인한다. code/정본 snapshot 자동 동기화가 �
 
 2026-11-08의 [준비도 검토](MIGRATION_READINESS_REVIEW.md)에서 Go build/vet·선별 단위 검증과
 읽기 전용 integration catalog를 재확인했다. 격리된 업무 구현은 착수 가능하지만 계약 전파 실패,
-공개 인증/연결·실제 DB 인계 gate는 남아 있다. 해당 보고서의 조사 SHA와 미실행 범위를 함께 읽는다.
+공개 인증/연결·실제 DB 인계 gate는 남아 있다. 해당 보고서의 조사 SHA와 미실행 범위를 함께 읽는다. 당시 격리 구현 착수 가능 평가는 현재 설계 단계의 명시적인 구현 전환을 대체하지 않는다.
 
 ## .env 로딩 구현 이후
 
