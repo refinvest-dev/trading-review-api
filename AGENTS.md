@@ -50,7 +50,9 @@ ReviewUnit/Allocation·V2 supplement와 Analysis/Workflow 경계·10개 source �
 신규 Snowflake와 legacy UUID 저장·createdAt/lineage·public Query/evidence shape 차이를 누락값 보정으로 해결하지 않는다.
 [Ledger 8개 Use Case/능력 카드](docs/design/ledger-usecases/README.md)에서 public Query 2개·모듈 조회 4개·내부 발행 2개의
 C/Q/Result·현재 Guard/read snapshot·Tx owner/참여자·API 매핑·LP01~05 미채택 후보와 새 20개 미실행 계획을 읽는다.
-LP 후보는 Context 후속 리뷰 전 현재 API/물리 저장 정책으로 채택하지 않는다.
+[Ledger Context 계약 연결](docs/design/ledger-contract-review.md)에서 ADR-077·같은 LP01~05의 의미/대안·consumer·LR-G01~08과
+14개 미실행 계획·snapshot/복구 순서를 읽는다. 초안 반영은 LP 채택·Ledger ingress/DDL·업무 구현 전환이 아니다.
+다음은 Analysis Domain·selection/Evidence·Lifecycle 소유권 상세 검토다.
 Core snapshot 반영 후 최신 main sync/smoke도 확인했으며 제품 후보 채택·업무 구현·실제 인계는 별도다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과
 기존 truncate 제안의 차이·purge 뒤 read replay/mutating control·V14 remediation 이력을 구분한다.

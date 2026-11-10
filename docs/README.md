@@ -60,3 +60,6 @@ source 리뷰 10건·새 LGR-A01~16은 미실행이며 신규 ID/기존 UUID·cr
 [Ledger Use Case/API 매핑](design/ledger-usecases/README.md)은 public Revision Query 2개·Analysis가 소비하는 Record 조회 4개·
 일반/복합 내부 발행 2개를 C/Q/Result·권한/snapshot·원자성/오류/수명 카드로 구체화한다.
 createdAt·mixed ID·lineage·완전 응답/정렬·evidence bundle의 LP01~05는 미채택이며 source 리뷰 10건·새 계획 20건은 미실행이다.
+
+[Ledger Context 계약 리뷰 연결](design/ledger-contract-review.md)은 ADR-077 DRAFT·LP01~05 의미/대안·consumer/호환성·
+LR-G01~08·14개 미실행 계획과 snapshot·단일 writer/복구 순서를 연결한다. 현재 API/DDL은 유지하며 다음은 Analysis Domain 상세 검토다.

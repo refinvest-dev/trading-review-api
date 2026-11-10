@@ -217,6 +217,8 @@ ReviewUnit/Allocation/V2 supplement와 Record 공개 Facade·Analysis/Workflow·
 후속 정책/consumer/물리 검토이며 기존 값 추정으로 해결하지 않는다.
 [Ledger LUC-01~08 카드](../docs/design/ledger-usecases/README.md)에 public Query 2개·모듈 Query 4개·내부 발행 2개의
 C/Q/Result·API 매핑·read/Tx·오류/수명과 LP01~05 후보를 작성했다. source 리뷰 10건·새 LUC-A01~20은 미실행이다.
-다음은 LP01~05의 Context 후보 리뷰·실제 consumer/호환성·채택/전파 조건을 구체화하는 단계다.
+[Context 계약 연결](../docs/design/ledger-contract-review.md)에 ADR-077 DRAFT·같은 LP01~05의 의미/대안·source consumer/호환성·
+LR-G01~08·새 14개 미실행 계획과 전파/복구 순서를 작성했다. 후보는 여전히 미채택이며 현재 API/DDL을 바꾸지 않는다.
+다음은 Analysis Domain·Run/Metric/Finding/Evidence·selection identity·Lifecycle와 Ledger 소비 경계의 상세 검토다.
 authority/정책/운영 인계·업무 구현 전환은 별도다.
 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.

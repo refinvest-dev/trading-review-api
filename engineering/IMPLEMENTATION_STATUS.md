@@ -61,7 +61,9 @@ Manifest/ReviewUnit/Allocation·V2 supplement·Query/Analysis/Workflow 경계를
 신규/legacy ID 저장·createdAt anchor/lineage·정확 public/evidence projection 등 source 차이는 별도 검토다.
 [Ledger Use Case/API 매핑](../docs/design/ledger-usecases/README.md)에 LUC-01~08·C/Q/Result·public req/res·
 read/control/발행 경계와 source 차이 10건·새 20개 미실행 계획을 작성했다.
-LP01~05는 createdAt/ID/lineage/완전 응답·정렬/evidence page의 미채택 권장안이다. 다음은 Context 계약 리뷰와 consumer/호환성·전파 범위 구체화다.
+LP01~05는 createdAt/ID/lineage/완전 응답·정렬/evidence page의 미채택 권장안이다.
+[Context ADR-077 연결](../docs/design/ledger-contract-review.md)에 의미/대안·consumer·LR-G01~08·새 14개 미실행 계획·전파/복구를 구체화했다.
+현재 schema/ID migration·새 Ledger ingress 채택은 아니며 다음은 Analysis Domain·selection/Evidence·Lifecycle 경계 상세 검토다.
 업무 구현/실제 DB 인계는 수행하지 않았다.
 
 ## 읽기와 상태 구분
