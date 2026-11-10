@@ -40,7 +40,8 @@ Core #122와 integration #57이 반영된 main 조합에서 기본 Contract sync
 success/current 및 다섯 checkout의 clean 상태를 확인했다. [최신 복구 기록](ENVIRONMENT_HANDOVER_REVIEW.md#main-ci-복구-완료)을 읽는다.
 과거 실패/후보 검증 기록을 현재 main 실패로 해석하지 않는다. Go 업무 E2E·실제 DB 인계/정책 채택은 여전히 별도다.
 Import Domain과 [9개 Use Case/API 매핑](../docs/design/importing-usecases/README.md)을 작성했다.
-12개 리뷰 항목·새 24개 미실행 수용 계획을 정리했으며 다음은 정본 차이 계약 리뷰·저장/실행 상세화다.
+12개 리뷰 항목·새 24개 미실행 수용 계획을 정리했다. [Context 계약 후보 연결](../docs/design/importing-contract-review.md)에
+ADR-076 미채택 권장안·consumer/새 제품 계획 24개와 적용 gate를 연결했다. 다음은 내부 wire/profile·schema draft와 저장/실행 상세화다.
 
 ## 읽기와 상태 구분
 

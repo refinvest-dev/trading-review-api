@@ -194,5 +194,7 @@ Account/Book의 미채택 계약을 승인된 전제로 가져오거나 새 Stor
 [Import 9개 Use Case](../docs/design/importing-usecases/README.md)에 Create/Upload/Validate/Retry·조회/quality·
 raw-only/Session 삭제의 C/Q/Result·API 매핑·Guard·오류/취소·멱등/Tx/외부 I/O 경계를 작성했다.
 12개 source/정본 차이 리뷰와 새 24개 미실행 계획은 [별도 표](../docs/design/importing-usecases/review-and-acceptance.md)를 따른다.
-filename 필수성·VersionSet 선택·fingerprint·응답 조립/coverage/오류 등은 미해결 계약 리뷰다.
-다음은 Context 차이 정리와 실제 소비자의 저장/Tx·Worker 실행 상세화이며 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.
+[Context 계약 후보 연결](../docs/design/importing-contract-review.md)에 filename·VersionSet 선택·fingerprint/replay·
+응답/coverage·오류의 ADR-076/IC-P01~P06 권장안과 실제 consumer·새 제품 계획 24개를 연결했다.
+여전히 미채택이며 내부 Import wire/profile·schema draft와 실제 소비자의 저장/Tx·Worker 실행 상세화가 후속이다.
+Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.

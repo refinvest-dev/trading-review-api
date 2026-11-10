@@ -33,7 +33,9 @@ Account/Book 상세 검토는 [Domain 카드](docs/design/account-book-domain.md
 ImportSession/Artifact/NormalizationRun은 [Domain 카드](docs/design/importing-domain/README.md)에서
 Session 소속·독립 Run 상태·입력 pin/수명·source 수정 후보를 읽는다. 이어서
 [Import 9개 Use Case·API 매핑](docs/design/importing-usecases/README.md)에서 C/Q/Result·stream·접수/조회·삭제
-경계와 정본 차이·미실행 계획을 읽는다. 내부 Import wire/저장 상세화와 업무 구현은 후속이다.
+경계와 정본 차이·미실행 계획을 읽는다. [계약 후보 연결](docs/design/importing-contract-review.md)에서
+Context ADR-076·IC-P01~P06의 미채택 권장안·consumer 영향·적용 gate를 확인한다.
+내부 Import wire/저장 상세화와 업무 구현은 후속이다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과
 기존 truncate 제안의 차이·purge 뒤 read replay/mutating control·V14 remediation 이력을 구분한다.
 [잔여 결정 리뷰](docs/design/account-book-decisions.md)에서 기존 확정·우선 권장·증적 대기를 구분한다.
