@@ -45,6 +45,9 @@ UNKNOWN/grant key 보존·bounded result/ACK·삭제/종료 규칙과 28개 미�
 CAS/counter·request fence/parent lock·sealed stage/삭제 proof와 새 16개 미실행 계획을 읽는다.
 [Import 통합 판정표](docs/design/importing-decisions.md)와 [리뷰 기록](engineering/IMPORT_INTEGRATED_DESIGN_REVIEW.md)에서
 IT-T01~T08·IC 후보/환경 조건·계층별 불일치 수정·기존 계획 연결을 확인한다. namespace fence와 Guard 뒤 semantic claim은 다르다.
+[Ledger Domain/모듈 계약](docs/design/ledger-domain/README.md)에서 불변 Revision·Manifest·record membership/근거·
+ReviewUnit/Allocation·V2 supplement와 Analysis/Workflow 경계·10개 source 리뷰·16개 미실행 계획을 읽는다.
+신규 Snowflake와 legacy UUID 저장·createdAt/lineage·public Query/evidence shape 차이를 누락값 보정으로 해결하지 않는다.
 Core snapshot 반영 후 최신 main sync/smoke도 확인했으며 제품 후보 채택·업무 구현·실제 인계는 별도다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과
 기존 truncate 제안의 차이·purge 뒤 read replay/mutating control·V14 remediation 이력을 구분한다.

@@ -56,4 +56,6 @@ Context/Core/Compute/Web/integration의 실제 SHA가 [기존 main 재검증](IM
 실제 SQL/EXPLAIN·새 carrier/Stage schema·grant/삭제 경합·UNKNOWN fault injection·authority/profile·운영 ID/DB 인계·
 신규 Go 업무 E2E는 미실행이다. 이 리뷰는 제품 초안 채택·Store/HTTP/Worker 업무 구현 전환을 승인하는 기록이 아니다.
 
-다음은 LedgerRevision/Manifest/Evidence·membership/ReviewUnit의 Domain 카드와 조회/발행 공개 계약이다.
+후속 [Ledger Domain/모듈 계약](../docs/design/ledger-domain/README.md)에 해당 경계를 작성했다.
+10개 source 리뷰·LGR-A01~16은 미실행이며 이번 통합 리뷰의 성공 증거로 승계하지 않는다.
+다음은 Ledger 조회/발행 Use Case·C/Q/Result·API req/res 매핑과 source/정본 차이 검토다.
