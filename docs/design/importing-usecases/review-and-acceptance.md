@@ -21,7 +21,8 @@
 | IUC-R11 | raw-only는 보존된 Revision/Analysis 유지, Session 삭제는 종속 immutable closure. 고정 count/기존 모듈 service만으로 교차 정합성 미증명 | TradingRecord 권위+Workflow 단일 Tx·Analysis 차단/체크포인트·요청 count/완료 proof를 저장/Workflow 카드로 상세화 |
 | IUC-R12 | Core 현재 writer는 참고 source이며 목표 중계/Go dispatch는 미연결 | Core TR writer 중단 후 Go 단일 쓰기·같은 DB의 TR 전용 소유권 인계. 기존 smoke/문서 CI를 Go 업무 E2E로 주장하지 않음 |
 
-현재 Context 충돌이 있는 항목은 기존 규칙과 후보를 함께 기록했다. 수정은 다음 Context 계약 리뷰에서 수행한다.
+현재 Context 충돌/누락은 [ADR-076 후보 연결](../importing-contract-review.md)에 정책/대안·consumer와 함께 구체화했다.
+후보는 미채택이며 기존 OpenAPI/규칙을 자동 수정한 것이 아니다.
 계약 PR과 snapshot 전파·Go 구현 승인을 서로 다른 단계로 유지하며 이 문서만으로 Core/Compute/Web을 수정하지 않는다.
 
 ## source 근거
@@ -76,8 +77,8 @@ Worker 실행/byte canonical hash oracle·V2 supplement의 검증은 [기존 Dom
 
 ## 다음 작업
 
-1. Context 정본 차이 IUC-R01/R02/R04/R07/R10의 public/내부 wire·필드/오류·replay 의미를 구체 계약 리뷰로 정리한다.
-   영향 있는 consumer·snapshot 분류/전파 필요성도 그때 확인한다. draft merge는 채택과 다르다.
+1. [계약 후보 연결](../importing-contract-review.md)의 IC-P01~P06을 리뷰하고 내부 Import wire/profile·OpenAPI draft·정적 예제를 상세화한다.
+   실제 consumer·legacy mapping·schema/정본 적용·snapshot 전파와 정책 채택은 별도다.
 2. 이 9개 실제 소비자의 Reader/Store·admission/publication·멱등 mapping·Object cleanup 능력을 골라
    Tx-bound binding·SQL lock graph·unique fence/UNKNOWN·count/closure·read snapshot·ID/값 인계를 상세화한다.
 3. durable dispatch/grant/poll/result/publication/ACK의 Worker C/Q·lease/counter/budget·bounded stream 실행 카드를 별도 작성한다.
