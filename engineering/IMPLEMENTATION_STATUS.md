@@ -29,7 +29,7 @@ API/인증 profile·공개 필드/오류 채택과 snapshot 전파는 별도다.
 | 계약 전파 | 현재 후보와 main 상태는 [인계 기록](ENVIRONMENT_HANDOVER_REVIEW.md)의 SHA별 결과로 확인 | clean artifact/collector·Core snapshot merge와 main 동기화를 구분 |
 | 미실행 계획 | 각 리뷰의 새 제품·기술 수용 계획은 미실행 | 실제 소비자/SQL/인증·삭제/복구·E2E 검증 필요 |
 | DB 경로 | 로컬 Core 후보 TR 부재·integration fixture 상태 관측, 확정 target 미지정 | 기존 공유 DB의 TR 신규 설치 / 별도 legacy upgrade / integration 리허설을 구분 |
-| Import Domain 설계 | [Session/Artifact/Run 카드](../docs/design/importing-domain/README.md)·source 대조 작성 | [9개 Use Case/API](../docs/design/importing-usecases/README.md) 및 [저장/Tx](../docs/design/importing-storage/README.md) 작성·Worker 실행 상세화 후속, 코드 구현 전환 아님 |
+| Import Domain 설계 | [Session/Artifact/Run 카드](../docs/design/importing-domain/README.md)·source 대조 작성 | [9개 Use Case/API](../docs/design/importing-usecases/README.md) 및 [저장/Tx](../docs/design/importing-storage/README.md)·[Worker 실행](../docs/design/normalization-worker/README.md) 작성·실제 Port/SQL/수용 후속, 코드 구현 전환 아님 |
 
 DB 대상·authority 확인은 운영 적용의 조건이다. 독립적인 Domain 설계나 계약 리뷰까지 막는 조건은 아니다.
 대상 지정만으로 업무 구현을 시작하지 않으며, 명시한 구현 범위의 전환과 제품/기술 수용 기준을 함께 확인한다.
@@ -47,8 +47,11 @@ ADR-076 미채택 권장안·consumer/새 제품 계획 24개와 적용 gate를 
 [저장/Tx 상세 검토](../docs/design/importing-storage/README.md)에 소비자 능력·일반 Update/Admission/Publication·
 잠금/시각/UNKNOWN·Object/Stage/ACK·ID/legacy 인계와 source 차이 10건·새 24개 미실행 수용 계획을 작성했다.
 [Import 전파 최신 기록](IMPORT_CONTRACT_PROPAGATION_REVIEW.md)에서 snapshot/분류 반영과 이전 Context/main·최신 candidate
-검증의 실제 SHA를 구분한다. Core #128은 관측 시 미병합이며 최신 main sync 완료가 아니다.
-다음은 Worker 실행 카드·실제 SQL/전체 writer graph·authority/인계 조건 리뷰다. 업무 구현/실제 DB 인계는 수행하지 않았다.
+검증의 실제 SHA를 구분한다. 후속 관측에서 Core #128·Go #39가 merge됐고 최신 main SHA 고정 sync/smoke·clean artifact와
+Core main CI를 확인했다. 이전 미병합 표기는 이력이며 현재 snapshot 선행 조건은 해소됐다.
+[Worker 실행 명세](../docs/design/normalization-worker/README.md)에 W01~W10·source 리뷰 10건·새 28개 미실행 계획을 작성했다.
+다음은 실제 Port/receipt·SQL/CAS/counter·전체 writer graph와 authority/정책/인계 수용 리뷰다.
+업무 구현/실제 DB 인계는 수행하지 않았다.
 
 ## 읽기와 상태 구분
 

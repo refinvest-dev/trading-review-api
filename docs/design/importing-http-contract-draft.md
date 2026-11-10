@@ -79,3 +79,7 @@ sync/smoke와 collector는 성공했으나 관측 시 #128은 미병합이다. �
 [저장/Tx 상세 검토](importing-storage/README.md)에 실제 소비자 Port·일반 Update/Admission/Publication·
 전체 lock/시각·Object adoption/UNKNOWN·Stage/ACK·legacy 인계를 작성했다. Worker 실행 카드·실제 SQL와
 authority/정책/운영 수용은 후속이며 static 성공/문서 merge로 새 업무 코드를 시작하지 않는다.
+
+[최신 main 재검증](../../engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md#main-반영-후-재검증-완료)에서는
+Core #128·Go #39 merge 후 main SHA 고정 sync/smoke 성공을 확인했다. 위 미병합 표기는 이전 관측이다.
+[Worker 실행 명세](normalization-worker/README.md)도 상세화했으며 실제 Port/SQL·authority/정책 수용·업무 구현은 후속이다.

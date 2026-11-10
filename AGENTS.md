@@ -39,7 +39,9 @@ Context ADR-076·IC-P01~P06의 미채택 권장안·consumer 영향·적용 gate
 static 사례와 authority/write 선행 gate·snapshot 의존을 읽는다. 이어서 [Import 저장/Tx 검토](docs/design/importing-storage/README.md)의
 소비자 Port·일반 Update/Admission/Publication·전체 lock graph·Object/Stage/ACK·legacy 인계와 24개 미실행 계획을 읽는다.
 [최신 전파 기록](engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md)은 이전 main과 최신 candidate의 SHA/증거를 구분한다.
-제품 후보는 계속 미채택이며 Worker 실행 상세화·업무 구현은 후속이다.
+[Normalization Worker 실행 명세](docs/design/normalization-worker/README.md)에서 10개 실행 단계·독립 counter/시계·
+UNKNOWN/grant key 보존·bounded result/ACK·삭제/종료 규칙과 28개 미실행 계획을 읽는다.
+Core snapshot 반영 후 최신 main sync/smoke도 확인했으며 제품 후보 채택·업무 구현·실제 인계는 별도다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과
 기존 truncate 제안의 차이·purge 뒤 read replay/mutating control·V14 remediation 이력을 구분한다.
 [잔여 결정 리뷰](docs/design/account-book-decisions.md)에서 기존 확정·우선 권장·증적 대기를 구분한다.
