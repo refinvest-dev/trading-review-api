@@ -23,3 +23,8 @@ adapter/Tx bridge의 첫 구현이다. [검증 기록](../engineering/ACCOUNT_BO
 
 [ImportSession·Artifact·NormalizationRun 카드](design/importing-domain/README.md)는 소유권·상태·입력 pin·
 raw/실행 수명과 Core/Compute source 차이·미실행 수용 계획을 정리한다. 현재 runtime 구현과 제품 정책 채택은 구분한다.
+
+## Import Use Case·API 상세화
+
+[9개 카드와 API 매핑](design/importing-usecases/README.md)은 C/Q/Result·stream 소유권·durable 접수와 현재 조회·
+raw-only/Session 삭제·오류/멱등/Tx와 source 차이를 연결한다. 새 24개 계획은 미실행이며 내부 wire/저장·업무 구현은 후속이다.

@@ -29,7 +29,7 @@ API/인증 profile·공개 필드/오류 채택과 snapshot 전파는 별도다.
 | 계약 전파 | 현재 후보와 main 상태는 [인계 기록](ENVIRONMENT_HANDOVER_REVIEW.md)의 SHA별 결과로 확인 | clean artifact/collector·Core snapshot merge와 main 동기화를 구분 |
 | 미실행 계획 | 각 리뷰의 새 제품·기술 수용 계획은 미실행 | 실제 소비자/SQL/인증·삭제/복구·E2E 검증 필요 |
 | DB 경로 | 로컬 Core 후보 TR 부재·integration fixture 상태 관측, 확정 target 미지정 | 기존 공유 DB의 TR 신규 설치 / 별도 legacy upgrade / integration 리허설을 구분 |
-| Import Domain 설계 | [Session/Artifact/Run 카드](../docs/design/importing-domain/README.md)·source 대조 작성 | Use Case/C/Q/Result·API/저장 상세화, 코드 구현 전환 아님 |
+| Import Domain 설계 | [Session/Artifact/Run 카드](../docs/design/importing-domain/README.md)·source 대조 작성 | [9개 Use Case/API](../docs/design/importing-usecases/README.md) 작성·정본 차이/저장 상세화 후속, 코드 구현 전환 아님 |
 
 DB 대상·authority 확인은 운영 적용의 조건이다. 독립적인 Domain 설계나 계약 리뷰까지 막는 조건은 아니다.
 대상 지정만으로 업무 구현을 시작하지 않으며, 명시한 구현 범위의 전환과 제품/기술 수용 기준을 함께 확인한다.
@@ -39,7 +39,8 @@ DB 대상·authority 확인은 운영 적용의 조건이다. 독립적인 Domai
 Core #122와 integration #57이 반영된 main 조합에서 기본 Contract sync/API smoke와 새 전파·collector의
 success/current 및 다섯 checkout의 clean 상태를 확인했다. [최신 복구 기록](ENVIRONMENT_HANDOVER_REVIEW.md#main-ci-복구-완료)을 읽는다.
 과거 실패/후보 검증 기록을 현재 main 실패로 해석하지 않는다. Go 업무 E2E·실제 DB 인계/정책 채택은 여전히 별도다.
-Import Domain 카드는 [별도 설계](../docs/design/importing-domain/README.md)에 작성했다. 다음은 Use Case/API 상세화다.
+Import Domain과 [9개 Use Case/API 매핑](../docs/design/importing-usecases/README.md)을 작성했다.
+12개 리뷰 항목·새 24개 미실행 수용 계획을 정리했으며 다음은 정본 차이 계약 리뷰·저장/실행 상세화다.
 
 ## 읽기와 상태 구분
 
