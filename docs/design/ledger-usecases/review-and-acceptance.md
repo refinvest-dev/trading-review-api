@@ -54,5 +54,6 @@ LGR-A·IPC/NWR의 Domain/저장/ACK 계획을 중복 성공으로 세지 않는�
 
 ## 다음 작업
 
-LP01~LP05를 Context 계약 리뷰 후보에 연결해 의미/대안·consumer/호환성·채택/전파 순서를 구체화한다.
-새 active OpenAPI·ingress profile·ID migration을 문서 리뷰만으로 활성화하지 않는다. 그 뒤 Analysis Domain/Use Case와 교차 Workflow 상세 설계로 이어간다.
+[Context 계약 연결](../ledger-contract-review.md)에 ADR-077 DRAFT·같은 LP01~05의 의미/대안·consumer/호환성·
+채택/전파 gate·새 14개 미실행 계획을 구체화했다. LUC/LGR와 중복 성공으로 세지 않는다.
+새 active OpenAPI·ingress profile·ID migration을 활성화하지 않는다. 다음은 Analysis Domain·selection/Evidence·Lifecycle 경계이며 이후 Use Case/Workflow로 이어간다.
