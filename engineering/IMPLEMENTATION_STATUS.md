@@ -56,7 +56,10 @@ Core main CI를 확인했다. 이전 미병합 표기는 이력이며 현재 sna
 [Import 통합 판정](../docs/design/importing-decisions.md)·[리뷰 기록](IMPORT_INTEGRATED_DESIGN_REVIEW.md)에
 IT-T01~T08·IC/환경 조건과 IIR-R01~R07을 정리했다. Account/Book·Import의 공통 request fence→carrier→parent·
 Guard 뒤 semantic claim·safe wrapping 경계를 정합화했고 기존 계획을 재사용했다. SQL/경합·정책 채택은 별도다.
-다음은 LedgerRevision/Manifest/Evidence·membership/ReviewUnit·조회/발행 공개 계약 상세화다.
+[Ledger Domain/모듈 계약](../docs/design/ledger-domain/README.md)에 Revision/VO·New/Restore/불변 발행·membership/근거·
+Manifest/ReviewUnit/Allocation·V2 supplement·Query/Analysis/Workflow 경계를 작성했다. source 리뷰 10건·새 16개 계획은 미실행이다.
+신규/legacy ID 저장·createdAt anchor/lineage·정확 public/evidence projection 등 source 차이는 별도 검토다.
+다음은 Ledger 조회/발행 Use Case·C/Q/Result·API req/res 매핑 카드와 Context/consumer 차이 검토다.
 업무 구현/실제 DB 인계는 수행하지 않았다.
 
 ## 읽기와 상태 구분

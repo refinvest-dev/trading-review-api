@@ -211,5 +211,9 @@ sealed exact stage checkpoint·scope-bound 삭제 proof·원 create/update inten
 [Import 통합 판정표](../docs/design/importing-decisions.md)와 [리뷰 기록](IMPORT_INTEGRATED_DESIGN_REVIEW.md)에
 IT-T01~T08·제품/환경 잔여 조건·7개 리뷰 항목을 작성했다. request fence→carrier→parent와 Guard 뒤 semantic claim을
 Account/Book·Import에 정합화하고 raw driver wrapping 경계를 명확히 했다. 기존 계획을 연결하며 새 테스트 목록을 복제하지 않았다.
-다음은 LedgerRevision/Manifest/Evidence·membership/ReviewUnit·조회/발행 공개 계약이다. authority/정책/운영 인계·업무 구현 전환은 별도다.
+[Ledger Domain/모듈 계약 카드](../docs/design/ledger-domain/README.md)에 bounded immutable Revision·Manifest·membership/근거·
+ReviewUnit/Allocation/V2 supplement와 Record 공개 Facade·Analysis/Workflow·public Query 응답 경계를 작성했다.
+10개 source 리뷰·새 LGR-A01~16은 미실행이다. 신규 Snowflake/legacy UUID의 물리 저장·createdAt/lineage·응답 완전성/증거 page는
+후속 정책/consumer/물리 검토이며 기존 값 추정으로 해결하지 않는다. 다음은 Ledger 조회/발행 Use Case·C/Q/Result·API 매핑 카드다.
+authority/정책/운영 인계·업무 구현 전환은 별도다.
 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.

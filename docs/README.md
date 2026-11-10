@@ -52,3 +52,7 @@ source 리뷰 10건·새 수용 계획 28건은 미실행이며 실제 Worker �
 미채택 제품 후보·환경 증적 대기를 구분한다. [리뷰 기록](../engineering/IMPORT_INTEGRATED_DESIGN_REVIEW.md)에
 공통 잠금·fence와 semantic claim·carrier·오류 경계의 정합화와 기존 미실행 계획 연결을 기록했다.
 다음 설계 범위는 LedgerRevision/Manifest/Evidence·membership/ReviewUnit과 조회/발행 공개 계약이다.
+
+[Ledger Domain·모듈 계약](design/ledger-domain/README.md)은 불변 Aggregate/VO·bounded 내용 참조·New/Restore/Stamp·
+record membership/provenance·Manifest·ReviewUnit/Allocation·V2 보충 입력과 Query/Analysis/Workflow 경계를 다섯 문서로 나눈다.
+source 리뷰 10건·새 LGR-A01~16은 미실행이며 신규 ID/기존 UUID·createdAt/lineage·공개 query/evidence mapping은 후속 수용 조건이다.

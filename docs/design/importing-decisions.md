@@ -118,4 +118,6 @@ Core V10 pause/epoch/evidence의 DBA 경로와 자동 runtime resolver는 별도
 
 Import의 Domain/Use Case/API/저장/Worker/Port 상세 카드와 통합 판정표는 작성했다. 위 증적 대기는 업무 구현 전 필요한 조건이며
 독립적인 다음 Domain 설계까지 막지 않는다. 다음은 **LedgerRevision·Manifest·Evidence·Membership/ReviewUnit·조회/발행 공개 계약**을
-상세화하고 그 뒤 Analysis와 교차 Workflow를 연결하는 단계다. 기존 미실행 계획을 늘려 복제하기보다 실제 수용 범위에 연결한다.
+상세화하는 범위다. [Ledger 카드](ledger-domain/README.md)에 Domain·모듈 공개 경계를 작성했고 10개 source 리뷰와
+LGR-A01~16 미실행 계획을 연결했다. 다음은 Ledger의 operation별 조회/발행 Use Case·C/Q/Result·API 매핑과 source/정본 차이 검토이며
+그 뒤 Analysis·교차 Workflow로 이어간다. 기존 미실행 계획과 새 경계의 검증을 구분한다.
