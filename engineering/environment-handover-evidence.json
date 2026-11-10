@@ -886,5 +886,278 @@
       "exitCode": 0,
       "result": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.389s\n\nOK"
     }
-  ]
+  ],
+  "contractVerificationFollowup": {
+    "contextRevision": "8351e18e83c981d0199d14c74b165233ce82bd21",
+    "goReviewBaseline": "58d3eff9f5d7680c0893578dbc17c582700d9250",
+    "automaticPropagation": {
+      "run": "https://github.com/refinvest-dev/integration/actions/runs/42660049897",
+      "id": 42660049897,
+      "status": "completed",
+      "result": "success",
+      "jobs": [
+        {
+          "name": "propagate",
+          "status": "completed",
+          "result": "success",
+          "failed": []
+        },
+        {
+          "name": "candidate-sync / Verify Context/Core/Compute/Web snapshots",
+          "status": "completed",
+          "result": "success",
+          "failed": []
+        },
+        {
+          "name": "candidate-smoke / Core to Compute API smoke and Web browser acceptance",
+          "status": "completed",
+          "result": "success",
+          "failed": []
+        },
+        {
+          "name": "candidate-smoke / trading-schema-regression",
+          "status": "completed",
+          "result": "skipped",
+          "failed": []
+        }
+      ],
+      "revisions": {
+        "context": "8351e18e83c981d0199d14c74b165233ce82bd21",
+        "coreApi": "b685a2e33ea3149aeb6b3e4a4b42b7b65f27dd49",
+        "computeApi": "113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963",
+        "web": "9354dfe321ee8543c10e0914249f06d6643ca6db",
+        "integration": "206ee74e9f6095fad0a0af1660b939a29f666887"
+      },
+      "artifactChecks": [
+        {
+          "artifact": "contract-sync-compatibility-evidence-",
+          "verification": "success",
+          "validation": "success"
+        },
+        {
+          "artifact": "api-smoke-and-web-acceptance-compatibility-evidence-",
+          "verification": "success",
+          "validation": "success"
+        }
+      ],
+      "dirtyWorktrees": [
+        {
+          "artifact": "contract-sync-compatibility-evidence-",
+          "repository": "context",
+          "worktree": "dirty"
+        },
+        {
+          "artifact": "api-smoke-and-web-acceptance-compatibility-evidence-",
+          "repository": "context",
+          "worktree": "dirty"
+        }
+      ],
+      "collector": "https://github.com/refinvest-dev/integration/actions/runs/42661297980",
+      "collectorOutcome": "failure",
+      "freshnessAtCollection": "current",
+      "snapshotPRs": {
+        "coreApi": {
+          "number": 122,
+          "head": "b685a2e33ea3149aeb6b3e4a4b42b7b65f27dd49",
+          "base": "6a4f11ca1228a803c9b1eccf334eaa2220ee3551"
+        }
+      },
+      "corePR": {
+        "url": "https://github.com/refinvest-dev/core-api/pull/122",
+        "head": "b685a2e33ea3149aeb6b3e4a4b42b7b65f27dd49",
+        "base": "6a4f11ca1228a803c9b1eccf334eaa2220ee3551",
+        "merged": false,
+        "matchesEvidenceHead": true
+      }
+    },
+    "localMainPreflight": [
+      {
+        "name": "local-main-contract-sync",
+        "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify-contract-sync.ps1 -IncludeWeb",
+        "exitCode": 1,
+        "outcome": "failure",
+        "mismatches": [
+          "Contract is out of sync: C:\\develop\\refinvest\\integration\\scripts\\..\\..\\api\\refinvest\\openapi\\drafts\\trading-review-acc",
+          "+         throw \"Contract is out of sync: $Replica`nSource: $Source\"",
+          "+ FullyQualifiedErrorId : Contract is out of sync: C:\\develop\\refinvest\\integration\\scripts\\..\\..\\api\\refinvest\\op"
+        ],
+        "e2eStarted": false
+      },
+      {
+        "name": "core-main-doc-sync",
+        "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify-context-doc-sync.ps1 -ContextPath C:\\develop\\refinvest\\context",
+        "exitCode": 1,
+        "outcome": "failure",
+        "mismatches": [
+          "content mismatch: docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN_DRAFT.md -> docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN",
+          "missing Core snapshot: docs/TRADING_REVIEW_ACCOUNT_BOOK_VALUE_REVIEW_DRAFT.md",
+          "missing Core snapshot: docs/TRADING_REVIEW_DELETION_CONTROL_REVIEW_DRAFT.md"
+        ],
+        "e2eStarted": false
+      }
+    ],
+    "integrationFix": {
+      "url": "https://github.com/refinvest-dev/integration/pull/57",
+      "head": "767ce47ae75f8c5abbd053785e22a534f4f08cbe",
+      "scope": [
+        "scripts/verify-contract-sync.ps1",
+        "scripts/test_contract_checker_invocation.py"
+      ]
+    },
+    "localRegression": {
+      "unfixedActualInvocation": "2 regression tests failed from created checker_helper.pyc on success and failure paths",
+      "fixedActualInvocation": "2 regression tests PASS; file manifests unchanged; failure propagated",
+      "userFilesPreserved": true
+    },
+    "focusedTests": [
+      {
+        "command": "python -B -m unittest discover -s scripts -p test_contract_evidence.py",
+        "outcome": "success",
+        "result": "............................\n----------------------------------------------------------------------\nRan 28 tests in 0.156s\n\nOK"
+      },
+      {
+        "command": "python -B -m unittest discover -s scripts -p test_contract_workflows.py",
+        "outcome": "success",
+        "result": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.060s\n\nOK"
+      }
+    ],
+    "localPublisherLimitation": {
+      "command": "python -B -m unittest discover -s scripts -p test_publish_contract_sync.py",
+      "outcome": "timed_out",
+      "timeoutSeconds": 90,
+      "successClaimed": false
+    },
+    "fixedCandidates": {
+      "contract-sync.yml": {
+        "run": "https://github.com/refinvest-dev/integration/actions/runs/42665501034",
+        "id": 42665501034,
+        "revisions": {
+          "context": "8351e18e83c981d0199d14c74b165233ce82bd21",
+          "coreApi": "b685a2e33ea3149aeb6b3e4a4b42b7b65f27dd49",
+          "computeApi": "113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963",
+          "web": "9354dfe321ee8543c10e0914249f06d6643ca6db",
+          "integration": "767ce47ae75f8c5abbd053785e22a534f4f08cbe"
+        },
+        "allFiveWorktreesClean": true,
+        "verification": {
+          "name": "snapshot-sync",
+          "outcome": "success"
+        },
+        "validation": {
+          "outcome": "success",
+          "errors": []
+        }
+      },
+      "api-smoke.yml": {
+        "run": "https://github.com/refinvest-dev/integration/actions/runs/42665938519",
+        "id": 42665938519,
+        "revisions": {
+          "context": "8351e18e83c981d0199d14c74b165233ce82bd21",
+          "coreApi": "b685a2e33ea3149aeb6b3e4a4b42b7b65f27dd49",
+          "computeApi": "113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963",
+          "web": "9354dfe321ee8543c10e0914249f06d6643ca6db",
+          "integration": "767ce47ae75f8c5abbd053785e22a534f4f08cbe"
+        },
+        "allFiveWorktreesClean": true,
+        "verification": {
+          "name": "api-smoke-and-web-acceptance",
+          "outcome": "success"
+        },
+        "validation": {
+          "outcome": "success",
+          "errors": []
+        }
+      }
+    },
+    "deploymentTargetConfirmed": false,
+    "newDatabaseAuditPerformed": false,
+    "goBusinessE2EPerformed": false,
+    "currentPRsAtReview": {
+      "integration": {
+        "url": "https://github.com/refinvest-dev/integration/pull/57",
+        "head": "767ce47ae75f8c5abbd053785e22a534f4f08cbe",
+        "base": "206ee74e9f6095fad0a0af1660b939a29f666887",
+        "merged": false
+      },
+      "core-api": {
+        "url": "https://github.com/refinvest-dev/core-api/pull/122",
+        "head": "b685a2e33ea3149aeb6b3e4a4b42b7b65f27dd49",
+        "base": "6a4f11ca1228a803c9b1eccf334eaa2220ee3551",
+        "merged": false
+      }
+    },
+    "nativeCI": [
+      {
+        "id": 42665355433,
+        "url": "https://github.com/refinvest-dev/integration/actions/runs/42665355433",
+        "name": "API smoke",
+        "status": "completed",
+        "result": "failure",
+        "jobs": [
+          {
+            "name": "Core to Compute API smoke and Web browser acceptance",
+            "result": "failure",
+            "failed": [
+              "Run isolated API smoke and Web browser acceptance"
+            ],
+            "tests": []
+          },
+          {
+            "name": "trading-schema-regression",
+            "result": "skipped",
+            "failed": [],
+            "tests": []
+          }
+        ]
+      },
+      {
+        "id": 42665355409,
+        "url": "https://github.com/refinvest-dev/integration/actions/runs/42665355409",
+        "name": "Contract sync",
+        "status": "completed",
+        "result": "failure",
+        "jobs": [
+          {
+            "name": "Verify Context/Core/Compute/Web snapshots",
+            "result": "failure",
+            "failed": [
+              "Verify OpenAPI snapshots",
+              "Verify Core document snapshots"
+            ],
+            "tests": [
+              {
+                "name": "Test propagation policy and evidence binding",
+                "result": "success"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "nativeFailureClassifications": [
+      {
+        "url": "https://github.com/refinvest-dev/integration/actions/runs/42665355433",
+        "name": "API smoke",
+        "result": "failure",
+        "classification": "sibling-main-snapshot-drift",
+        "safeFailureExcerpts": [
+          "\u001b[31;1m\u001b[0m\u001b[36;1m\u001b[36;1m  42 | \u001b[0m         \u001b[36;1mthrow \"Contract is out of sync: $Replica`nSource: $Source\"\u001b[0m",
+          "\u001b[31;1m\u001b[0m\u001b[36;1m\u001b[36;1m\u001b[0m\u001b[36;1m\u001b[0m\u001b[36;1m\u001b[31;1m\u001b[31;1m\u001b[36;1m     | \u001b[31;1mContract is out of sync:\u001b[0m"
+        ]
+      },
+      {
+        "url": "https://github.com/refinvest-dev/integration/actions/runs/42665355409",
+        "name": "Contract sync",
+        "result": "failure",
+        "classification": "sibling-main-snapshot-drift",
+        "safeFailureExcerpts": [
+          "\u001b[31;1m\u001b[0m\u001b[36;1m\u001b[36;1m  42 | \u001b[0m         \u001b[36;1mthrow \"Contract is out of sync: $Replica`nSource: $Source\"\u001b[0m",
+          "\u001b[31;1m\u001b[0m\u001b[36;1m\u001b[36;1m\u001b[0m\u001b[36;1m\u001b[0m\u001b[36;1m\u001b[31;1m\u001b[31;1m\u001b[36;1m     | \u001b[31;1mContract is out of sync:\u001b[0m",
+          "\u001b[31;1m\u001b[0m\u001b[36;1m\u001b[36;1m\u001b[0m\u001b[36;1m\u001b[0m\u001b[36;1m\u001b[31;1m\u001b[31;1m\u001b[36;1m     | \u001b[31;1mContext document snapshot verification failed: - content mismatch:\u001b[0m",
+          "\u001b[31;1m\u001b[0m\u001b[36;1m\u001b[36;1m\u001b[0m\u001b[36;1m\u001b[0m\u001b[36;1m\u001b[31;1m\u001b[31;1m\u001b[36;1m\u001b[31;1m\u001b[36;1m\u001b[31;1m\u001b[36;1m\u001b[31;1m\u001b[36;1m\u001b[31;1m\u001b[36;1m     | \u001b[31;1mmissing Core snapshot:\u001b[0m"
+        ]
+      }
+    ],
+    "mainPropagationReverifiedAfterFixMerge": false
+  }
 }

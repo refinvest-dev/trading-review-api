@@ -160,3 +160,25 @@ Application/adapter가 담당한다. HTTP status/header/ErrorResponse는 Use Cas
 - [Go ownerquery](../internal/modules/tradingrecord/contract/ownerquery/query.go),
   [모델 검증/구현](ACCOUNT_BOOK_MODEL_VERIFICATION.md),
   [현재 구현](IMPLEMENTATION_STATUS.md), [기존 설계 진입점](../ARCHITECTURE.md)
+
+## Account/Book 검토 결과의 적용 경계
+
+Account/Book 설계 산출물은 작성됐지만 다음 세 판단은 각각 확인한다.
+
+| 판단 | 필요한 확인 | 단독으로 충분하지 않은 것 |
+|---|---|---|
+| 제품/계약 채택 | Context P01~P04·ADR-074/075, 이름/metadata/zone 후보의 채택 범위와 기존 consumer 의미 | 문서 merge·정적 예제 CI |
+| 업무 구현 전환 | 명시한 첫 업무 범위·Domain/Use Case/API·오류/Guard/Tx·수용 기준과 구현 전환 | 일반 다음 요청·DB 대상 지정 |
+| DB/운영 적용 | 실제 target/schema·authority/history·ID/권한·Core writer 중단·backup/복구/작업 인계 | 로컬 metadata 관측·Core 후보 smoke·Go 기술 readiness |
+
+[현재 인계 기록](ENVIRONMENT_HANDOVER_REVIEW.md)의 고정 후보/main 검증과 원래 DB 관측의 시점을 구분한다.
+snapshot/collector는 기존 Core/Compute/Web harness 증거이며 Go 업무 E2E가 아니다.
+실제 DB target 미확정은 운영 적용의 gate다. 독립 설계 작업까지 전체 중단할 이유로 확대하지 않는다.
+
+대상 경로는 [E01/E02 표](../docs/design/account-book-storage/environment-handover.md#e01-먼저-대상과-이력을-구분)를 따른다.
+현재 Core 설정 후보는 TR 미설치인 공유 DB 후보이며 전체 DB가 비었다는 뜻이 아니다. legacy 대상이 따로 있으면
+그 환경의 실제 inventory를 확보한다. integration은 격리 리허설용이며 인계 데이터의 대체가 아니다.
+
+다음 독립 설계는 ImportSession·Artifact·NormalizationRun Domain 카드다. Session 소속 Run의 독립 상태,
+upload/원본 근거·정규화 input pin·durable dispatch/ACK·Raw-only 수명을 정본과 source에 대조한다.
+Account/Book의 미채택 계약을 승인된 전제로 가져오거나 새 Store/Worker/HTTP 구현을 시작하지 않는다.
