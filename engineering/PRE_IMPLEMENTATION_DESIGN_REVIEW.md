@@ -179,6 +179,17 @@ snapshot/collector는 기존 Core/Compute/Web harness 증거이며 Go 업무 E2E
 현재 Core 설정 후보는 TR 미설치인 공유 DB 후보이며 전체 DB가 비었다는 뜻이 아니다. legacy 대상이 따로 있으면
 그 환경의 실제 inventory를 확보한다. integration은 격리 리허설용이며 인계 데이터의 대체가 아니다.
 
-다음 독립 설계는 ImportSession·Artifact·NormalizationRun Domain 카드다. Session 소속 Run의 독립 상태,
+[Import Domain 카드](../docs/design/importing-domain/README.md)에 ImportSession·Artifact·NormalizationRun의
+소유권·전이·pin/수명과 source 수정 후보를 작성했다. Session 소속 Run의 독립 상태,
 upload/원본 근거·정규화 input pin·durable dispatch/ACK·Raw-only 수명을 정본과 source에 대조한다.
 Account/Book의 미채택 계약을 승인된 전제로 가져오거나 새 Store/Worker/HTTP 구현을 시작하지 않는다.
+
+
+## Import Domain 카드 이후
+
+[Session/Artifact](../docs/design/importing-domain/session-and-artifacts.md)·
+[Run/identity](../docs/design/importing-domain/normalization-run.md)·
+[source 차이/수용 계획](../docs/design/importing-domain/review-and-acceptance.md)을 연결했다.
+10개 source 리뷰 항목과 새 20개 미실행 계획을 정리했으며 Go importing 모델·Store/Use Case·HTTP/Worker는 추가하지 않았다.
+다음은 Create/Upload/Validate/Retry·조회/quality·raw 삭제의 Command/Query/Result·API req/res·현재 Guard·
+오류/취소·멱등성/Tx/외부 작업 경계를 정리하는 Use Case 카드다. Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.

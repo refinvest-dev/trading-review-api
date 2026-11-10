@@ -17,3 +17,9 @@ context snapshot 동기화 대상에 포함하지 않는다.
 [Account/Book 조회](architecture/17-account-book-owner-queries.md)는 실제 module.go/정책/Use Case/
 adapter/Tx bridge의 첫 구현이다. [검증 기록](../engineering/ACCOUNT_BOOK_OWNER_QUERY_VERIFICATION.md)과
 [catalog profile](../engineering/account-book-schema-profile.json)을 함께 읽는다.
+
+
+## 구현 전 Domain 설계
+
+[ImportSession·Artifact·NormalizationRun 카드](design/importing-domain/README.md)는 소유권·상태·입력 pin·
+raw/실행 수명과 Core/Compute source 차이·미실행 수용 계획을 정리한다. 현재 runtime 구현과 제품 정책 채택은 구분한다.

@@ -30,6 +30,8 @@
 Account/Book 상세 검토는 [Domain 카드](docs/design/account-book-domain.md)와
 [8개 Use Case 카드](docs/design/account-book-usecases/README.md)·[API 매핑](docs/design/account-book-api-mapping.md)을 이어 읽는다.
 공개/내부 wire의 제안은 API 매핑이 연결하는 context DRAFT를 먼저 읽고, Go에서 독자적으로 채택하지 않는다.
+ImportSession/Artifact/NormalizationRun은 [Domain 카드](docs/design/importing-domain/README.md)에서
+Session 소속·독립 Run 상태·입력 pin/수명·source 수정 후보를 읽는다. 새 Use Case/API/업무 구현은 후속이다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과
 기존 truncate 제안의 차이·purge 뒤 read replay/mutating control·V14 remediation 이력을 구분한다.
 [잔여 결정 리뷰](docs/design/account-book-decisions.md)에서 기존 확정·우선 권장·증적 대기를 구분한다.
