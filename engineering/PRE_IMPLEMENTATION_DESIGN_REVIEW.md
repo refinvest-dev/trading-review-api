@@ -204,5 +204,9 @@ writer/lock graph·시각/UNKNOWN·Object/Stage/ACK·ID/legacy 인계를 다섯 
 W01~W10·source 대조 10건·NWR-A01~28 미실행 계획을 작성했다. create UNKNOWN·grant update의 durable identity와
 독립 counter/clock·result transport/stage·ACK·runtime 부재/종료를 상세화했다.
 [전파 기록](IMPORT_CONTRACT_PROPAGATION_REVIEW.md)의 최신 절에는 snapshot merge 후 실제 main sync/smoke도 확인했다.
-다음은 실제 Port/receipt·SQL/CAS/제약/Index·counter/시계와 전체 writer graph·authority/정책/인계 수용 리뷰다. 업무 구현 전환은 별도다.
+[저장 Port/SQL 계약](../docs/design/importing-persistence/README.md)에 P01~P14의 실제 소비자 메서드·반환/오류·
+Tx 단위·CAS/counter/clock과 source index/제약·request fence/전체 lock graph를 작성했다.
+sealed exact stage checkpoint·scope-bound 삭제 proof·원 create/update intent의 물리 저장/인계는 후속 검증이다.
+8개 source 리뷰·새 IPC-A01~16은 미실행이며 SQL/EXPLAIN을 실행하지 않았다. 다음은 기술 우선안의 통합 수용/잔여 조건
+리뷰와 Ledger/Analysis·Workflow 상세화다. authority/정책/운영 인계·업무 구현 전환은 별도다.
 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.

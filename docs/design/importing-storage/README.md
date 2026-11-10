@@ -108,3 +108,9 @@ foreign/absent 404·owned tombstone 410과 장애/Restore 손상을 구분한다
 source 리뷰 10건·새 28개 계획은 미실행이며 실제 Port/SQL/운영 수용은 남아 있다.
 [전파 기록의 최신 절](../../../engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md#main-반영-후-재검증-완료)은
 Core #128 merge 후 실제 main sync/smoke·clean SHA 증거를 기록한다. 이전 candidate 결과와 구분한다.
+
+## 후속 Port·SQL 상세 계약
+
+[Import 저장 Port/SQL](../importing-persistence/README.md)은 저장 경계의 원칙을 P01~P14의 메서드·receipt/오류·
+Tx/CAS/counter·source 제약/index·전체 lock graph로 연결한다. 새 IPC-A01~16은 미실행이며
+SQL/DDL 실행·운영 채택·Go 업무 구현은 아니다. 기술 우선안/물리 검증·인계의 후속 조건을 구분한다.

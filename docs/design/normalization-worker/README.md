@@ -85,3 +85,9 @@ trace correlation만 안전하게 연결한다. raw token·signed URL·거래 pa
 
 근거: [Scheduler](https://github.com/refinvest-dev/core-api/blob/d49a1d84b57d0fdb6d6c73cf48cf7057c0187ef1/tradingreview/adapter/compute/src/main/kotlin/com/refinvest/core/tradingreview/adapter/compute/TradingNormalizationDispatchScheduler.kt)·[Dispatch](https://github.com/refinvest-dev/core-api/blob/d49a1d84b57d0fdb6d6c73cf48cf7057c0187ef1/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/normalization/dispatch/DispatchTradingNormalizationService.kt)·[Poll](https://github.com/refinvest-dev/core-api/blob/d49a1d84b57d0fdb6d6c73cf48cf7057c0187ef1/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/normalization/poll/PollTradingNormalizationService.kt)·[Runtime](https://github.com/refinvest-dev/core-api/blob/d49a1d84b57d0fdb6d6c73cf48cf7057c0187ef1/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/JdbcTradingNormalizationRuntimeAdapter.kt)·
 [Result processor](https://github.com/refinvest-dev/core-api/blob/d49a1d84b57d0fdb6d6c73cf48cf7057c0187ef1/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/TradingNormalizationResultProcessor.kt)·[ACK](https://github.com/refinvest-dev/core-api/blob/d49a1d84b57d0fdb6d6c73cf48cf7057c0187ef1/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/TradingNormalizationAcknowledgementService.kt)·[Compute Worker](https://github.com/refinvest-dev/compute-api/blob/113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963/src/refinvest/application/normalization_worker.py).
+
+## 후속 Port·SQL 상세 계약
+
+[Import 저장 Port/SQL](../importing-persistence/README.md)은 Worker 실행의 원칙을 P01~P14의 메서드·receipt/오류·
+Tx/CAS/counter·source 제약/index·전체 lock graph로 연결한다. 새 IPC-A01~16은 미실행이며
+SQL/DDL 실행·운영 채택·Go 업무 구현은 아니다. 기술 우선안/물리 검증·인계의 후속 조건을 구분한다.
