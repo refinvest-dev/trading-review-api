@@ -68,8 +68,8 @@ Context 후보를 이 Go 문서에 복사하거나 Core snapshot을 수작업으
 
 ## 다음 설계 순서
 
-1. IC-P01~P06의 정책/consumer·legacy identity·오류 의미를 리뷰하고 Import 내부 HTTP 계약·auth/operation profile·
-   OpenAPI draft와 정적 수용/거부 예제를 구체화한다. ADR-074/075 초안을 자동 확대하지 않는다.
+1. [내부 HTTP 초안](importing-http-contract-draft.md)의 9개 operation/profile·정적 예제를 기준으로
+   정책/consumer·legacy identity·public 오류 mapping과 authority/control/쓰기 선행 gate를 리뷰한다. ADR-074/075를 자동 채택하지 않는다.
 2. 실제 9개 소비자 Reader/Store·admission/publication·Object cleanup·idempotency/control과
    Tx binding·전체 lock graph/closure/count/read snapshot·ID/값 인계를 상세화한다.
 3. Worker dispatch/grant/poll/result/publication/ACK의 입력·lease/counter/budget·stream/checkpoint 명세를 작성한다.
