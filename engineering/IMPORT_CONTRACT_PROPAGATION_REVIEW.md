@@ -3,6 +3,8 @@
 상태: **2026-11-10 관측 기록**. 현재 main·후보 검증과 Go 구현 전 설계를 구분한다.
 계약/제품 정본은 Context다. 이 문서는 실행/리뷰 증적이며 Go 업무 HTTP/Worker·실제 DB 인계 완료가 아니다.
 
+최신 반영 상태는 [main 반영 후 재검증](#main-반영-후-재검증-완료)을 따른다. 아래 후보/미병합 표기는 이전 관측 이력이다.
+
 ## 반영된 선행 변경
 
 | 변경 | merge 기준 | 확인 |
@@ -72,3 +74,32 @@ Admission/Publication·Tx/lock·Object adoption/UNKNOWN·Stage/ACK·ID/legacy �
 이번 관측에서 실제 사용자 DB 조사/DDL·migration/backfill·운영 cutover·새 Go 업무 코드는 수행하지 않았다.
 ADR-074/075/076은 여전히 미채택 DRAFT이며 authority Import profile/쓰기 차단 선형화·public mapping·
 전체 writer/lock/count/closure·실제 target/history 수용은 별도다. 문서 merge나 static/CI 성공으로 채택하지 않는다.
+
+## main 반영 후 재검증 완료
+
+2026-11-10 후속 관측에서 [Core #128](https://github.com/refinvest-dev/core-api/pull/128)은
+`d49a1d84b57d0fdb6d6c73cf48cf7057c0187ef1`, [Go #39](https://github.com/refinvest-dev/trading-review-api/pull/39)는
+`9e27749007466509b6d07959b8040bfe30f0bf1c`로 merge됐다. 현재 로컬도 해당 origin/main과 일치하며 후보 checkout으로 대체하지 않았다.
+
+| 저장소 | 실제 main 고정 SHA |
+|---|---|
+| context | `7c7d6fbee0334e599bd72189a2f65c492e4064f3` |
+| core | `d49a1d84b57d0fdb6d6c73cf48cf7057c0187ef1` |
+| compute | `113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963` |
+| web | `9354dfe321ee8543c10e0914249f06d6643ca6db` |
+| integration | `ec40a12614a5a9f35cffaa57280c6512b93f371a` |
+
+다섯 main SHA를 inputs로 고정해 integration main의 workflow_dispatch를 새로 실행했다.
+
+- [Contract sync](https://github.com/refinvest-dev/integration/actions/runs/42791663289): success. compatibility artifact의 verification/validation success·실제 다섯 SHA 일치·available/clean 확인.
+- [API smoke](https://github.com/refinvest-dev/integration/actions/runs/42791667177): success. compatibility artifact의 verification/validation success·실제 다섯 SHA 일치·available/clean 확인.
+
+[Core main CI](https://github.com/refinvest-dev/core-api/actions/runs/42790769908)도 success다. 로컬 실행은
+`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-contract-sync.ps1 -IncludeWeb`와 Core의
+`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-context-doc-sync.ps1 -ContextPath <context checkout>`를 통과했다.
+후자는 현재 Windows PowerShell에서 기본 경로 평가 오류가 있어 ContextPath를 명시한 실제 성공 결과다.
+문서 snapshot 39개를 확인했으며 기본 경로 문제를 수정하거나 실패를 성공으로 표시하지 않았다.
+
+따라서 이전의 Core snapshot 선행 조건은 이 SHA 조합에서 해소됐다. Context 초안 채택·authority 쓰기·실제 Go 업무 HTTP/Worker·
+운영 데이터 인계는 별개다. Worker 실행 검토는 후속 설계이며
+이 main smoke를 새 Go Worker E2E로 해석하지 않는다.
