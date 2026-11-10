@@ -200,7 +200,9 @@ raw-only/Session 삭제의 C/Q/Result·API 매핑·Guard·오류/취소·멱등/
 authority의 read-only wire 확장·쓰기 선형화·선행 snapshot/분류와 정책 채택은 미해결이며
 [저장/Tx 검토](../docs/design/importing-storage/README.md)에 소비자 Reader/Store·일반 Update/Admission/Publication·
 writer/lock graph·시각/UNKNOWN·Object/Stage/ACK·ID/legacy 인계를 다섯 문서로 작성했다.
-10개 source 리뷰와 새 IST-A01~24는 미실행이다. [전파 기록](IMPORT_CONTRACT_PROPAGATION_REVIEW.md)의 candidate 검증을
-최신 main 완료로 확대하지 않는다. 다음은 Worker 실행별 lease/counter/budget·checkpoint/취소/폐기 카드와
-실제 SQL/제약/조회 계획·authority/정책/인계 gate 리뷰다. 업무 구현 전환은 별도다.
+10개 source 리뷰와 새 IST-A01~24는 미실행이다. [Worker 실행 명세](../docs/design/normalization-worker/README.md)에
+W01~W10·source 대조 10건·NWR-A01~28 미실행 계획을 작성했다. create UNKNOWN·grant update의 durable identity와
+독립 counter/clock·result transport/stage·ACK·runtime 부재/종료를 상세화했다.
+[전파 기록](IMPORT_CONTRACT_PROPAGATION_REVIEW.md)의 최신 절에는 snapshot merge 후 실제 main sync/smoke도 확인했다.
+다음은 실제 Port/receipt·SQL/CAS/제약/Index·counter/시계와 전체 writer graph·authority/정책/인계 수용 리뷰다. 업무 구현 전환은 별도다.
 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.

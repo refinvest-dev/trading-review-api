@@ -38,4 +38,8 @@ identity/replay/응답/오류와 후속 internal wire·저장/실행 gate를 연
 [Import 저장/Tx 검토](design/importing-storage/README.md)는 일반 Update와 Admission/Publication의 원자 계약·
 Reader projection/command Load·lock/clock/UNKNOWN·Object/Stage/ACK·기존 ID/NULL/인계를 다섯 문서로 나눈다.
 10개 source 리뷰와 새 24개 수용 계획은 미실행이다. [전파 기록](../engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md)은
-이전 Context/main success와 최신 Context/Core candidate success·미병합 snapshot을 구분한다. Worker 실행 상세화는 후속이다.
+이전 Context/main·최신 candidate와 snapshot 반영 후의 최신 main sync/smoke 증거를 구분한다.
+
+[Normalization Worker 실행 명세](design/normalization-worker/README.md)는 10개 단계의 입력/짧은 Tx/외부 작업/CAS·
+독립 counter/시계·UNKNOWN/grant update key 보존·수신/발행/ACK·삭제/drain을 다섯 문서로 상세화한다.
+source 리뷰 10건·새 수용 계획 28건은 미실행이며 실제 Worker 업무 binding은 추가하지 않는다.

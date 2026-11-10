@@ -100,3 +100,11 @@ foreign/absent 404·owned tombstone 410과 장애/Restore 손상을 구분한다
 
 근거: [Core Store](https://github.com/refinvest-dev/core-api/blob/c5dc6dec95eadc02f6e407b0e70fcee2c583c336/tradingreview/port/src/main/kotlin/com/refinvest/core/tradingreview/port/outbound/persistence/importsession/TradingImportSessionStore.kt), [Snapshot 복원](https://github.com/refinvest-dev/core-api/blob/c5dc6dec95eadc02f6e407b0e70fcee2c583c336/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/TradingImportSessionSnapshots.kt), [Admission](https://github.com/refinvest-dev/core-api/blob/c5dc6dec95eadc02f6e407b0e70fcee2c583c336/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/JdbcTradingNormalizationAdmissionAdapter.kt),
 [Publication Reader](https://github.com/refinvest-dev/core-api/blob/c5dc6dec95eadc02f6e407b0e70fcee2c583c336/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/JdbcTradingLedgerPublicationReader.kt), [일반 Update write plan](https://github.com/refinvest-dev/core-api/blob/c5dc6dec95eadc02f6e407b0e70fcee2c583c336/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/TradingImportSessionWritePlan.kt).
+
+## 후속 Worker 실행 명세
+
+[Normalization Worker 카드](../normalization-worker/README.md)에 10개 실행 단계의 claim/외부 작업/CAS·
+생성 UNKNOWN·grant update·독립 counter/clock·bounded 수신/검증·publication/ACK·cleanup/drain을 연결했다.
+source 리뷰 10건·새 28개 계획은 미실행이며 실제 Port/SQL/운영 수용은 남아 있다.
+[전파 기록의 최신 절](../../../engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md#main-반영-후-재검증-완료)은
+Core #128 merge 후 실제 main sync/smoke·clean SHA 증거를 기록한다. 이전 candidate 결과와 구분한다.
