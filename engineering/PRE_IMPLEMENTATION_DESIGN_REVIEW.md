@@ -233,7 +233,10 @@ req/res·typed Metric/nullable classification/selection·오류/수명과 검증
 동일 실제 Tx/공통 잠금·UNKNOWN·현재 Guard/read snapshot·lifecycle와 source 10건/새 미실행 24개 계획을 구체화했다.
 [Analysis Worker 명세](../docs/design/analysis-worker/README.md)에 AW01~11·202/200/create UNKNOWN·
 두 grant mode/최초 receipt·counter/clock·bounded 수신/발행/ACK·Analytics remote absence gate·drain/join을 작성했다.
-source 리뷰 10건·새 AWR-A01~28은 미실행이다. 다음은 Analysis 저장 Port/SQL 상세 계약이다.
+source 리뷰 10건·새 AWR-A01~28은 미실행이다.
+[Analysis Port/SQL](../docs/design/analysis-persistence/README.md)에 APC-P01~15·receipt/오류·조건부 저장·
+실제 source 제약/잠금·공유 자원/현재 권위와 source 8건·새 APC-A01~16 미실행 계획을 구체화했다.
+다음은 Analysis 통합 판정이다. SQL은 candidate shape이며 DB에서 실행하지 않았다.
 이 문서 검토로 업무 구현 단계에 자동 전환하지 않는다.
 authority/정책/운영 인계·업무 구현 전환은 별도다.
 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.

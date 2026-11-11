@@ -77,4 +77,6 @@ AR-G01~08·16개 미실행 계획과 snapshot/복구 순서를 연결한다. [An
 sealed stage/발행/ACK·current Guard/snapshot·source 10건과 새 24개 미실행 계획을 여섯 문서로 구체화한다.
 [Analysis Worker 실행 명세](design/analysis-worker/README.md)는 AW01~11·create 202/200·최초 grant receipt/현재 status·
 유한 보관 창의 UNKNOWN·단계별 budget·result/ACK·실제 부재/종료와 source 10건/새 28개 미실행 계획을 구체화한다.
-다음은 Analysis 저장 Port/SQL 상세 계약이며 후보 채택/업무 구현은 별도다.
+[Analysis 저장 Port/SQL](design/analysis-persistence/README.md)에 APC-P01~15·입출력/오류·request/논리 fence·
+epoch/version·stage/발행/ACK/control·cross-module FK/private source·제약/index 후보를 다섯 문서로 작성했다.
+source 대조 8건·새 APC-A01~16은 미실행이며 다음은 Analysis 통합 판정이다. 후보 채택/업무 구현은 별도다.
