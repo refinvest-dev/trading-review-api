@@ -55,5 +55,9 @@ admission 당시 V2 거부와 구분해 승인된 Run failure/운영 이상으�
 
 Compute capacity 503은 이미 접수된 Run의 Worker backoff/recovery 문제다. 원 브라우저 요청을 Compute acceptance까지 잡거나
 이미 commit된 접수를 미접수 503으로 되돌리지 않는다. 실제 route gate/DB unavailable처럼 접수 전 실패와 구분한다.
-새 hard deadline/무기한 retry를 만들지 않고 승인된 retry/delivery policy·expiry·현재 Guard를 따른다.
+입력 준비의 retry/backoff·Go lease·실행/cleanup budget은 아직 미확정이며 Worker 구현 전 명세 gate다.
+Compute의 24h retry cutoff는 Compute Job 생성부터의 계약이므로 Job이 아직 없는 PENDING 준비에 적용되지 않는다.
+이를 Run.createdAt 기준으로 복사하거나 Worker 재시작으로 준비 수명을 무제한 연장하지 않는다.
+필요한 예산/실패·취소/재접수 의미를 별도 정책으로 확정하며 외부 동작 변화는 Context에서 먼저 채택한다.
+새 hard deadline/무기한 retry를 만들지 않고 채택한 실행 정책·expiry·현재 Guard를 적용한다.
 이 단계의 input binding은 Run 생성 시점과 분리되므로 New/Restore/저장 검증에서 pending/준비 완료를 구분해야 한다.
