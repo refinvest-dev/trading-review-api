@@ -133,17 +133,18 @@ credential·실행 산출물·local evidence를 섞지 않는다. 명시적 경�
 ## 4. 검증과 PR
 
 PR 본문은 `.github/pull_request_template.md`를 사용한다. 필수 항목은
-`## Summary`, `## Changes`, `## Validation`, `## Impact`, `## Related Links`다.
-모든 항목 제목은 영어 H2, 본문은 한국어로 작성하며 전문 용어·식별자는 원문을 유지한다.
-필요하면 Migration Plan/Rollback/Evidence/Review Notes 등을 같은 형식으로 추가한다.
-실행한 검증과 미실행을 구분하고, 세부 기준은 AGENTS.md의 PR 본문 형식을 따른다.
+`## Summary`, `## Changes`뿐이다. 모든 항목 제목은 영어 H2, 본문은 한국어로 작성하며 전문 용어·식별자는 원문을 유지한다.
+Validation/Impact/Related Links/Migration Plan/Rollback/Evidence/Review Notes 등은 이번 변경의
+검토·적용에 필요한 내용이 있을 때만 추가한다. 같은 설명을 반복하거나 해당 없음으로 채우지 않는다.
+검증 결과를 기재할 때 실행·실패·미실행을 구분한다. 중요한 실패·검증 공백·호환성·선행 의존·복구 정보는 생략하지 않는다.
+세부 기준은 AGENTS.md의 PR 본문 형식을 따른다.
 
 커밋 전에 scope·제목·staged diff·민감정보·임시 산출물을 확인하고 diff 공백 검사를 수행한다.
 문서 변경은 링크/코드 블록/정본 충돌을 확인한다. 코드가 생기면 format/vet/unit과 변경에 필요한
 실제 PostgreSQL/아키텍처 검사를 실행한다. 미실행·실패는 명확히 기록한다.
 
-PR 제목도 커밋 형식을 사용한다. 본문에는 문제·결과·검증 및 관련 ADR/Use Case 또는 로컬
-engineering 문서를 연결한다. Core/Go/Compute 계약 변경이면 관련 context와 상대 구현 PR을
+PR 제목도 커밋 형식을 사용한다. 본문에는 문제·결과·핵심 변경을 적고 검증·관련 문서는
+리뷰에 필요한 경우 해당 설명에 연결한다. Core/Go/Compute 계약 변경이면 관련 context와 상대 구현 PR을
 연결한다. Go 포함 E2E는 integration 동기화 검사 후 실행한다.
 커밋 목록과 전체 diff를 검토하고 실제 구축된 필수 CI가 통과한 후 사람이 merge한다.
 현재 Go 제품 서버는 미구축이다. transaction-spike CI는 실제 run 결과를 확인하며,
