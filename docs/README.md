@@ -75,4 +75,6 @@ AR-G01~08·16개 미실행 계획과 snapshot/복구 순서를 연결한다. [An
 오류/수명과 정적 검증 한계를 작성했다.
 [Analysis 저장/Tx 설계](design/analysis-storage/README.md)는 Reader/Store·접수/입력 채택·parent-first Tx/CAS/UNKNOWN·
 sealed stage/발행/ACK·current Guard/snapshot·source 10건과 새 24개 미실행 계획을 여섯 문서로 구체화한다.
-다음은 Analysis Worker 실행 명세이며 후보 채택/업무 구현은 별도다.
+[Analysis Worker 실행 명세](design/analysis-worker/README.md)는 AW01~11·create 202/200·최초 grant receipt/현재 status·
+유한 보관 창의 UNKNOWN·단계별 budget·result/ACK·실제 부재/종료와 source 10건/새 28개 미실행 계획을 구체화한다.
+다음은 Analysis 저장 Port/SQL 상세 계약이며 후보 채택/업무 구현은 별도다.

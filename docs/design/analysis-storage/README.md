@@ -90,3 +90,10 @@ source/config/version·고정된 input binding·결과/COMPLETED·Book pointer·
 그 변경은 BindOnce/Publication/lifecycle 전용 원자 능력이다. JPA save/upsert·전체 graph cascade를 포팅하지 않는다.
 expectedVersion n의 성공은 n+1이며 callback receipt는 commit 전 provisional이다. version overflow·영향 row 0·부분 DML 오류는
 [Tx 문서](transactions-and-locks.md)의 분류/rollback을 따른다. 실패한 Tx의 mutable Root/capability는 재사용하지 않는다.
+
+
+## 후속 Worker 실행 명세
+
+[Analysis Worker](../analysis-worker/README.md)에 AW01~11·원 create/update intent/receipt·counter/clock·
+유한 보관 창의 UNKNOWN·수신/발행/ACK·Analytics remote absence gate·drain/join을 상세화했다.
+source 10건·새 28개 수용 계획은 미실행이다. 저장 설계의 후보 원자성/물리 검증·제품 정책 gate는 그대로 남는다.

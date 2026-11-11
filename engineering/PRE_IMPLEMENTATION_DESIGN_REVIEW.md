@@ -231,6 +231,9 @@ AR-G01~08·새 16개 미실행 계획과 전파/복구 순서를 작성했다. �
 req/res·typed Metric/nullable classification/selection·오류/수명과 검증 한계를 연결했다.
 [Analysis 저장/Tx](../docs/design/analysis-storage/README.md)에 접수/입력 채택·Run Store/전용 publication·
 동일 실제 Tx/공통 잠금·UNKNOWN·현재 Guard/read snapshot·lifecycle와 source 10건/새 미실행 24개 계획을 구체화했다.
-다음은 Analysis Worker 실행 명세다. 이 문서 검토로 업무 구현 단계에 자동 전환하지 않는다.
+[Analysis Worker 명세](../docs/design/analysis-worker/README.md)에 AW01~11·202/200/create UNKNOWN·
+두 grant mode/최초 receipt·counter/clock·bounded 수신/발행/ACK·Analytics remote absence gate·drain/join을 작성했다.
+source 리뷰 10건·새 AWR-A01~28은 미실행이다. 다음은 Analysis 저장 Port/SQL 상세 계약이다.
+이 문서 검토로 업무 구현 단계에 자동 전환하지 않는다.
 authority/정책/운영 인계·업무 구현 전환은 별도다.
 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.
