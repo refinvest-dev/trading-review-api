@@ -63,3 +63,6 @@ createdAt·mixed ID·lineage·완전 응답/정렬·evidence bundle의 LP01~05�
 
 [Ledger Context 계약 리뷰 연결](design/ledger-contract-review.md)은 ADR-077 DRAFT·LP01~05 의미/대안·consumer/호환성·
 LR-G01~08·14개 미실행 계획과 snapshot·단일 writer/복구 순서를 연결한다. 현재 API/DDL은 유지하며 다음은 Analysis Domain 상세 검토다.
+
+[Analysis Domain·모듈 경계](design/analysis-domain/README.md)는 Run/Config·입력 pin·불변 결과/Metric/Finding·selection/근거·
+Record/Workflow·Lifecycle와 Go 모델링을 구체화한다. source 차이 12건을 기록했고 새 AND-A01~18은 미실행이며 다음은 Analysis Use Case/API 카드다.
