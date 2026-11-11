@@ -69,3 +69,6 @@ Record/Workflow·Lifecycle와 Go 모델링을 구체화한다. source 차이 12�
 
 [Analysis Use Case/API 매핑](design/analysis-usecases/README.md)은 10개 카드·C/Q/Result·req/res·Guard/read/발행 Tx와
 durable 접수 뒤 입력 준비/once-only binding을 구체화한다. AP01~06은 미채택 후보이며 새 AUC-A01~22는 미실행이다.
+
+[Analysis Context 계약 리뷰 연결](design/analysis-contract-review.md)은 ADR-078 DRAFT·AP01~06의 의미/대안·consumer/legacy·
+AR-G01~08·16개 미실행 계획과 snapshot/복구 순서를 연결한다. 다음은 versioned read/내부 HTTP OpenAPI 초안이며 후보 채택/업무 구현은 별도다.
