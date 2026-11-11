@@ -86,8 +86,8 @@ Snapshot/getter의 slice/map/byte를 복사하며 typed nil·부분 입력 bindi
 
 신규 저장은 명시 Insert 의도이나 **실제 접수는 AdmissionWriter가 Run Insert+Dispatch+mapping을 한 Tx로 수행**한다.
 Run.Insert만 호출하는 public 생성 경로를 추가하지 않는다. 일반 Update는 progress/승인한 실행 전이 등 필요한 mutable 필드에 한정한다.
-source/config/version·고정된 input binding·결과/COMPLETED·Book pointer·ACK decision을 범용 Update로 우회하지 않는다.
-그 변경은 BindOnce/Publication/lifecycle 전용 원자 능력이다. JPA save/upsert·전체 graph cascade를 포팅하지 않는다.
+source/config/version·고정된 input binding·terminal FAILED/COMPLETED·logical claim·Book pointer·ACK decision을 범용 Update로 우회하지 않는다.
+그 변경은 BindOnce/FinishFailure/Publication/lifecycle 전용 원자 능력이다. terminal failure도 Run·Dispatch·필요 logical claim/cleanup을 함께 저장한다. JPA save/upsert·전체 graph cascade를 포팅하지 않는다.
 expectedVersion n의 성공은 n+1이며 callback receipt는 commit 전 provisional이다. version overflow·영향 row 0·부분 DML 오류는
 [Tx 문서](transactions-and-locks.md)의 분류/rollback을 따른다. 실패한 Tx의 mutable Root/capability는 재사용하지 않는다.
 

@@ -7,7 +7,7 @@
 
 | 능력 | 주요 입력 | 반환/원자 변경 |
 |---|---|---|
-| APC-P08 ClaimNext/RenewClaim/ReleaseClaim | 검증된 단계·bounded limit·worker instance, 기존 nonce/epoch | WorkClaim/found 또는 갱신 receipt. queue만 잠근 짧은 Tx |
+| APC-P08 ClaimNext/RenewClaim/ReleaseClaim | 검증된 단계·bounded limit·worker instance, 기존 nonce/epoch | WorkClaim/found 또는 갱신 receipt. ClaimNext는 queue-only 짧은 Tx; renew/release는 아래 parent 참여 조건을 구분 |
 | APC-P09 PrepareCreate/RecordCreateOutcome/ReconcileCreate | Run/claim·complete input ref·원 key/fingerprint/body ref·검증한 effect proof | 고정 create intent, exact job binding/known reject/unresolved receipt |
 | APC-P10 PrepareGrantUpdate/RecordGrantReceipt/ReconcileGrantUpdate | current job/claim·mode/expected remote identity·두 grant·key/body·최초 응답 | 원 action의 effect receipt/해소 상태. 최신 job 상태와 별개 |
 | APC-P11 RecordStatusObservation/ScheduleNext/FinishFailure | 원 poll intent·검증 status/정책별 plan·현재 claim/Run | 승인 상태/pins·nextDue·독립 counter/failure·Run/Dispatch의 원자 receipt |

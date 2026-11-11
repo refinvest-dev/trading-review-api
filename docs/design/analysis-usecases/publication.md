@@ -21,8 +21,8 @@
 4. strict schema·정확한 세 Metric/6 section·counts·metricHash·Outcome 충돌·membership/relation/source closure를 검증한다.
    고정 stage를 seal→동일 incarnation의 section/evidence/digest manifest/resultHash 독립 검증→MarkVerified한다.
    수정 가능한 stage·VALIDATED flag·Compute count 선언만으로 발행하지 않는다. 검증 중 외부 Storage/Compute 호출은 DB Tx 밖이다.
-5. 최종 Tx는 현재 owner/Guard→원 Run/attempt/claim·verified stage incarnation·input/config/version/pair/source proof를 비교한다.
-   AnalysisResult descriptor·immutable sections/selection index·Run COMPLETED·선택한 Book pointer·PERSISTED ACK Outbox를 함께 commit한다.
+5. 최종 Tx는 공통 parent→현재 owner/Guard→필요 logical claim fence→원 Run/attempt/claim·verified stage incarnation·input/config/version/pair/source proof를 비교한다.
+   AnalysisResult descriptor·immutable sections/selection index·Run COMPLETED·Dispatch 완료·logical success binding·선택한 Book pointer·PERSISTED ACK Outbox를 함께 commit한다.
    Book pointer는 Record 공개 참여 계약이 소유한다. Analysis SQL이 Record 테이블을 직접 갱신하지 않는다.
 6. commit 뒤 같은 ACK identity를 전송한다. 전송 실패는 ACK만 재시도하고 result 재발행/새 Run을 만들지 않는다.
 
