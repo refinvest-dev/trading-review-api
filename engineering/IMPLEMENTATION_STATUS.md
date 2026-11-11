@@ -67,7 +67,10 @@ LP01~05는 createdAt/ID/lineage/완전 응답·정렬/evidence page의 미채택
 [Analysis Domain 카드](../docs/design/analysis-domain/README.md)에 bounded Run·Config/source/input pin·불변 결과/Metric/Finding·
 internal/public role·selection/Record batch·Lifecycle/복합 공개와 Go 모델링을 작성했다.
 source 차이 12건을 기록했고 새 18개 수용 계획은 미실행이며 public 취소·logical/source key·Metric/근거 매핑을 후속 계약 조건으로 분리했다.
-다음은 Analysis Use Case·C/Q/Result·API req/res 카드다. Core snapshot #129는 조사 시 open/CI 성공으로 최신 sync/E2E 완료는 별도다.
+[Analysis Use Case/API 카드](../docs/design/analysis-usecases/README.md)에 public 8개·내부 일반/복합 발행 2개를 작성했다.
+V2 proof 뒤 짧은 PENDING/Dispatch 접수·Worker 입력 준비/once-only binding으로 Domain 우선안을 보완했다.
+source 차이 12건·AP01~06 후보와 새 22개 미실행 계획을 연결했다. 다음은 Context 계약/consumer·채택/전파 리뷰다.
+Core snapshot #129는 조사 시 open/CI 성공으로 최신 sync/E2E 완료는 별도다.
 업무 구현/실제 DB 인계는 수행하지 않았다.
 
 ## 읽기와 상태 구분
