@@ -90,3 +90,10 @@ MISSING_CAPABILITY/INSUFFICIENT_SAMPLE/NOT_APPLICABLE·실제 0·Finding=[]는 �
 unexpected Compute CANCELLED의 접근 가능한 public Run terminal projection은 AP05 gate다. 새 enum/임의 FAILED 매핑을 만들지 않는다.
 Worker는 원 브라우저 JWT/context를 저장하지 않는다. durable owner/source와 검증한 service/control 권한·현재 Member/data Guard를 사용한다.
 Worker authority의 실제 profile/쓰기 선형화는 후속 gate이며 owner 문자열·과거 DTO 자체가 권한은 아니다.
+
+
+## 후속 저장 Port·SQL 상세화
+
+[Analysis 저장 Port/SQL](../analysis-persistence/README.md)에 AW01~11의 소비자 메서드/receipt·CAS·
+request/논리 fence·claim epoch/row version·stage/공개/ACK/control·FK/index 후보와 source 8건을 연결했다.
+새 APC-A01~16·SQL/EXPLAIN/DB 실행은 미실행이며 위 Worker의 28개 계획·Analytics absence/정책 gate는 유지한다.

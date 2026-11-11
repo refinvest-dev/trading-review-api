@@ -63,6 +63,7 @@ lease 경합/메모리/부하/장애·실제 Worker 종료·Analytics runtime �
 private 최종 판단/ACK 창·unexpected CANCELLED·pre-job 예산·Worker authority/쓰기 선형화는 별도 Context/운영 gate다.
 수용 전 새 public enum·disposition·Analytics deletion route·hard deadline을 활성화하지 않는다.
 
-다음은 Analysis 저장 Port/SQL 상세 계약이다. 이번 AW01~11의 소비자 메서드·typed receipt/error·조건부 저장,
-원 logical/source key·실제 FK/unique lock graph·row/index·create/update/ACK control 저장과 mixed ID/legacy 인계를 구체화한다.
+[Analysis 저장 Port/SQL 상세 계약](../analysis-persistence/README.md)에 AW01~11의 소비자 메서드·typed receipt/error·
+조건부 저장·원 logical/source key·FK/unique lock graph·row/index·create/update/ACK control과 mixed ID/legacy 검토를 연결했다.
+source 8건·새 APC-A01~16은 미실행이며 다음은 Analysis 통합 판정이다.
 새 stage가 필요하다는 이유로 빈 패키지/범용 repository나 운영 DDL을 먼저 만들지 않는다. 명시 업무 구현 전환은 별도다.
