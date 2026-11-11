@@ -228,6 +228,9 @@ read/Tx/Guard·durable 접수 뒤 once-only input binding을 작성했다. sourc
 [Analysis Context 연결](../docs/design/analysis-contract-review.md)에 ADR-078 DRAFT·같은 AP01~06의 의미/대안·consumer/legacy·
 AR-G01~08·새 16개 미실행 계획과 전파/복구 순서를 작성했다. 후보는 미채택이며 current API/DDL을 바꾸지 않는다.
 [Analysis HTTP 초안](../docs/design/analysis-http-contract-draft.md)에 public read 9개·내부 10개·service AND 서명 위임·
-req/res·typed Metric/nullable classification/selection·오류/수명과 검증 한계를 연결했다. 다음은 Analysis 저장/Tx 설계다.
+req/res·typed Metric/nullable classification/selection·오류/수명과 검증 한계를 연결했다.
+[Analysis 저장/Tx](../docs/design/analysis-storage/README.md)에 접수/입력 채택·Run Store/전용 publication·
+동일 실제 Tx/공통 잠금·UNKNOWN·현재 Guard/read snapshot·lifecycle와 source 10건/새 미실행 24개 계획을 구체화했다.
+다음은 Analysis Worker 실행 명세다. 이 문서 검토로 업무 구현 단계에 자동 전환하지 않는다.
 authority/정책/운영 인계·업무 구현 전환은 별도다.
 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.

@@ -72,4 +72,7 @@ durable 접수 뒤 입력 준비/once-only binding을 구체화한다. AP01~06�
 
 [Analysis Context 계약 리뷰 연결](design/analysis-contract-review.md)은 ADR-078 DRAFT·AP01~06의 의미/대안·consumer/legacy·
 AR-G01~08·16개 미실행 계획과 snapshot/복구 순서를 연결한다. [Analysis HTTP 초안 연결](design/analysis-http-contract-draft.md)에 versioned read/내부 19개 operation·service/위임·typed projection/selection·
-오류/수명과 정적 검증 한계를 작성했다. 다음은 Analysis 저장/Tx 설계이며 후보 채택/업무 구현은 별도다.
+오류/수명과 정적 검증 한계를 작성했다.
+[Analysis 저장/Tx 설계](design/analysis-storage/README.md)는 Reader/Store·접수/입력 채택·parent-first Tx/CAS/UNKNOWN·
+sealed stage/발행/ACK·current Guard/snapshot·source 10건과 새 24개 미실행 계획을 여섯 문서로 구체화한다.
+다음은 Analysis Worker 실행 명세이며 후보 채택/업무 구현은 별도다.
