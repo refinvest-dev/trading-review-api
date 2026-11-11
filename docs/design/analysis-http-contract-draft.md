@@ -92,3 +92,11 @@ Go는 위 고정 Context 링크를 읽으며 snapshot/revision 자동 동기화 
 Core 기존 TradingReview writer/Worker 중단·같은 PostgreSQL의 TR만 인계·실제 ID/checkpoint/복구는 운영 적용의 별도 gate다.
 초안 PR merge도 profile/code·신규 view 활성화와 다르다. 후속은 이 초안의 consumer 리뷰와 Analysis 저장/Tx 설계다.
 새 Store/HTTP/Worker/DDL은 명시 구현 전환 후 확정 범위에서 진행한다.
+
+
+## 후속 저장·트랜잭션 설계
+
+[Analysis 저장 설계](analysis-storage/README.md)에 소비자 Reader/Store·durable 접수/입력 pair 고정·Tx/lock/CAS·
+UNKNOWN·sealed stage/일반·복합 공개/ACK·현재 Guard/read snapshot과 source 대조·미실행 계획을 연결했다.
+위 선행 PR 상태와 후보 sync는 당시 기록이다. 저장 설계 조사에서는 Core #130·integration #60·Context #63·Go #50의 merge를 확인했지만,
+그 사실만으로 새 Go 업무 E2E·최신 main 동기화·정책 채택을 완료한 것은 아니다. 다음은 Analysis Worker 실행 명세다.
