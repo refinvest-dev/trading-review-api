@@ -69,7 +69,9 @@ internal/public role·selection/Record batch·Lifecycle/복합 공개와 Go 모�
 source 차이 12건을 기록했고 새 18개 수용 계획은 미실행이며 public 취소·logical/source key·Metric/근거 매핑을 후속 계약 조건으로 분리했다.
 [Analysis Use Case/API 카드](../docs/design/analysis-usecases/README.md)에 public 8개·내부 일반/복합 발행 2개를 작성했다.
 V2 proof 뒤 짧은 PENDING/Dispatch 접수·Worker 입력 준비/once-only binding으로 Domain 우선안을 보완했다.
-source 차이 12건·AP01~06 후보와 새 22개 미실행 계획을 연결했다. 다음은 Context 계약/consumer·채택/전파 리뷰다.
+source 차이 12건·AP01~06 후보와 새 22개 미실행 계획을 연결했다.
+[Context ADR-078 연결](../docs/design/analysis-contract-review.md)에 같은 후보의 의미/대안·consumer/legacy·AR-G01~08·새 16개 미실행 계획과 전파/복구를 정리했다.
+후보는 미채택이며 다음은 Analysis versioned read·내부 HTTP OpenAPI 초안/정적 검증 기준이다.
 Core snapshot #129는 조사 시 open/CI 성공으로 최신 sync/E2E 완료는 별도다.
 업무 구현/실제 DB 인계는 수행하지 않았다.
 

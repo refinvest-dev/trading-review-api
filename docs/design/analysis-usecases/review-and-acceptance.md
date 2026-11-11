@@ -67,7 +67,8 @@ AUC-A01~22는 **미실행**이며 새 업무 테스트/fixture를 만들거나 �
 
 ## 다음 단계
 
-AP01~06을 Context 계약 리뷰 후보로 옮겨 정확한 의미·대안·consumer/legacy·채택/전파 범위를 구체화한다.
-이번 카드의 Go 내부 입력 준비 보완과 제품 정책/새 public schema 채택은 다르다.
+[Context ADR-078 연결](../analysis-contract-review.md)에 AP01~06의 의미/대안·consumer/legacy·AR-G01~08·
+새 16개 미실행 계획과 채택/전파·복구 순서를 구체화했다. source 검토/정적 CI를 정책/실행 수용으로 승계하지 않는다.
+다음은 versioned read·내부 HTTP OpenAPI 초안과 정적 검증 기준이다. Go 내부 입력 준비 보완과 제품/새 schema 채택은 다르다.
 이후 Analysis 저장/Tx·Worker 실행/실제 protocol·교차 Workflow 명세로 이어간다.
 Core snapshot/실제 DB·ID/checkpoint·부하/장애·명시 구현 전환은 별도 gate다.

@@ -225,6 +225,8 @@ source 차이 12건을 기록했고 새 AND-A01~18은 미실행이다. public Ru
 Core snapshot #129·실제 인계는 별도 gate다.
 [Analysis AUC-01~10](../docs/design/analysis-usecases/README.md)에 public 8개·내부 발행 2개의 C/Q/Result·req/res·
 read/Tx/Guard·durable 접수 뒤 once-only input binding을 작성했다. source 차이 12건·새 22개 수용 계획은 기록/미실행으로 구분한다.
-AP01~06은 미채택이며 다음은 Context 의미/대안·consumer/legacy·채택/전파 리뷰다.
+[Analysis Context 연결](../docs/design/analysis-contract-review.md)에 ADR-078 DRAFT·같은 AP01~06의 의미/대안·consumer/legacy·
+AR-G01~08·새 16개 미실행 계획과 전파/복구 순서를 작성했다. 후보는 미채택이며 current API/DDL을 바꾸지 않는다.
+다음은 Analysis versioned read·내부 HTTP OpenAPI 초안과 정적 검증 기준이다.
 authority/정책/운영 인계·업무 구현 전환은 별도다.
 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.

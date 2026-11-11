@@ -91,3 +91,8 @@ Core Member 차단과 Go commit의 선형화는 별도 미확정이다. Go의 DB
 우선 Run list 정렬 createdAt DESC + opaque ID binary ASC, bounded read/serialization·단일 응답 snapshot을 제안한다.
 새 cursor/size cap·GET 413은 별도 계약 변경이다. retained Go result는 Compute TTL과 독립적으로 조회하고 실제 Go lifecycle로 접근을 판단한다.
 이 후보에는 새 token/header/TTL·status/code/수치 채택이 없으며 실제 authority/HTTP·consumer/proxy·SQL/부하/운영 gate가 필요하다.
+
+## Context 후속 리뷰 연결
+
+[ADR-078 연결](../analysis-contract-review.md)에 같은 AP01~06의 제품 의미/대안·consumer/legacy·수용/전파를 구체화했다.
+원 effective pin·failed 재접수/fence·typed read/7role/classification·direct evidence page는 미채택 후보이며 현재 schema/hash를 대체하지 않는다.

@@ -57,7 +57,9 @@ C/Q/Result·현재 Guard/read snapshot·Tx owner/참여자·API 매핑·LP01~05 
 source 차이 12건을 기록했고 새 18개 수용 계획은 미실행이며 Run 취소 projection·logical/source key·public Metric/근거 매핑은 후속 Context 조건이다.
 [Analysis Use Case/API 카드](docs/design/analysis-usecases/README.md)에서 public 8개·내부 발행 2개의 C/Q/Result·
 req/res·Guard/Tx·read snapshot·입력 준비/once-only binding을 읽는다. source 차이 12건·새 22개 계획은 검토 기록/미실행 계획으로 구분한다.
-AP01~06은 Context 후속 후보이며 다음은 의미/대안·consumer/legacy·채택/전파 리뷰다. 현재 ingress/DDL·업무 구현을 승인하지 않는다.
+[Analysis Context 계약 연결](docs/design/analysis-contract-review.md)에서 ADR-078·같은 AP01~06의 의미/대안·consumer/legacy·
+AR-G01~08·16개 미실행 계획·snapshot/복구 순서를 읽는다. 후보는 계속 미채택이며 current wire/ingress/DDL·업무 구현 전환이 아니다.
+다음은 Analysis versioned read·내부 HTTP OpenAPI 초안과 정적 검증 기준 구체화다.
 [이전 Import pin의 sync/smoke 증적](engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md)은 해당 SHA 기준이다.
 현재 Context ADR-077의 Core snapshot #129는 조사 시 미병합·CI 성공이며 최신 sync/E2E·제품 후보 채택·실제 인계는 별도다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과
