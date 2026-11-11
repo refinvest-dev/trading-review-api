@@ -59,7 +59,8 @@ source 차이 12건을 기록했고 새 18개 수용 계획은 미실행이며 R
 req/res·Guard/Tx·read snapshot·입력 준비/once-only binding을 읽는다. source 차이 12건·새 22개 계획은 검토 기록/미실행 계획으로 구분한다.
 [Analysis Context 계약 연결](docs/design/analysis-contract-review.md)에서 ADR-078·같은 AP01~06의 의미/대안·consumer/legacy·
 AR-G01~08·16개 미실행 계획·snapshot/복구 순서를 읽는다. 후보는 계속 미채택이며 current wire/ingress/DDL·업무 구현 전환이 아니다.
-다음은 Analysis versioned read·내부 HTTP OpenAPI 초안과 정적 검증 기준 구체화다.
+[Analysis HTTP 초안 연결](docs/design/analysis-http-contract-draft.md)에서 public read 9개·내부 10개·별도 service/위임 profile·
+req/res·selection·오류/수명·정적 예제/변이와 미실행 수용 gate를 읽는다. 다음은 Analysis 저장/Tx 설계다.
 [이전 Import pin의 sync/smoke 증적](engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md)은 해당 SHA 기준이다.
 현재 Context ADR-077의 Core snapshot #129는 조사 시 미병합·CI 성공이며 최신 sync/E2E·제품 후보 채택·실제 인계는 별도다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과
