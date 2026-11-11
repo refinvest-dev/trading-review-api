@@ -66,12 +66,17 @@ Go는 계산 공식/모집단·finding threshold를 재실행하지 않고 pinne
 Run/artifact/dispatch를 만들기 전에 거절한다. V2 zero-unit은 zero supplement rows일 수 있다. count만으로 V1/V2를 판단하지 않는다.
 두 immutable artifact는 content/manifest roots·원 IDs·allocated fee/PnL·stable time 근거를 보존하며 raw/snapshot으로 누락 값을 추정하지 않는다.
 
-Go 우선 검토 흐름은 source eligibility→두 artifact 준비/검증(Tx 밖)→현재 Guard/멱등 admission Tx에서 Run+Dispatch와
-전체 pin 확정→commit 뒤 Compute create다. 준비 전 Run/logical job ID를 예약할 수 있으나 생성 시도는 durable admission이 아니다.
-known replay는 원 source/config/policy pin과 request 의미를 비교한다. 새로 준비한 artifact ID를 기존 요청에 덮거나
-서로 다른 inputHash를 같은 Run에 재bind하지 않는다. 경합으로 미채택된 artifact는 채택 여부를 확인한 cleanup으로 정리한다.
-준비 실패/삭제/UNKNOWN에서 adoption 확인 없는 Object 삭제를 금지한다. 상세 UC/오류/복구 순서는 다음 설계에서 확정한다.
-대안인 PENDING 접수 후 once-only input binding은 미준비 checkpoint·완료/복구 불변식을 별도 명세한 경우에만 비교한다.
+[후속 AUC-01](../analysis-usecases/admission.md)의 우선안은 bounded source eligibility proof→현재 Guard/멱등 admission Tx에서
+Run PENDING/QUEUED+PrepareInput Dispatch와 source/config/version/policy pin commit→Worker가 Tx 밖 두 artifact 준비→
+현재 claim/Guard 아래 두 artifact descriptors·inputIdentity/inputHash의 once-only binding→Compute create다.
+대량 입력 준비를 HTTP request timeout과 분리하기 위해 기존 Artifact 선준비 우선안을 보완했다. 새 public stage/status는 추가하지 않는다.
+PENDING의 preparation pending은 input binding absent를 명시적으로 허용한다. preparation 실패의 FAILED도 absent일 수 있다.
+RUNNING/결과 공개 전에는 완전한 두 입력 binding이 필수이며 한 artifact만 있거나 빈/default hash로 준비 완료를 표시하지 않는다.
+New/Restore/저장은 이 checkpoint와 binding의 조합을 검증하고 기존 bound Run을 미준비로 해석해 재bind하지 않는다.
+V2 proof 부재는 계속 Run/artifact/dispatch 이전에 거절한다. zero-unit V2와 legacy 부재를 구분한다.
+known replay는 원 source/config/policy/publish pin을 복구하며 준비를 새로 시작하지 않는다. failed logical key의 새 접수는 AP01 후속 정책이다.
+공유/미채택 artifact와 bind commit UNKNOWN은 adoption·원 intent/fence/receipt를 확인한 뒤 cleanup한다.
+grant locator/expiry는 semantic pin 밖이며 queued 교체/retry의 exact 요청 규칙을 따른다.
 
 ## 시계·generation·attempt
 
