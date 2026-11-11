@@ -219,6 +219,9 @@ ReviewUnit/Allocation/V2 supplement와 Record 공개 Facade·Analysis/Workflow·
 C/Q/Result·API 매핑·read/Tx·오류/수명과 LP01~05 후보를 작성했다. source 리뷰 10건·새 LUC-A01~20은 미실행이다.
 [Context 계약 연결](../docs/design/ledger-contract-review.md)에 ADR-077 DRAFT·같은 LP01~05의 의미/대안·source consumer/호환성·
 LR-G01~08·새 14개 미실행 계획과 전파/복구 순서를 작성했다. 후보는 여전히 미채택이며 현재 API/DDL을 바꾸지 않는다.
-다음은 Analysis Domain·Run/Metric/Finding/Evidence·selection identity·Lifecycle와 Ledger 소비 경계의 상세 검토다.
+[Analysis Domain 카드](../docs/design/analysis-domain/README.md)에 Run/Config·source/input pin·불변 Result/Metric/Finding·
+selection identity/근거·Record/Workflow·Lifecycle와 Go 생성/복원/오류를 작성했다.
+source 차이 12건을 기록했고 새 AND-A01~18은 미실행이다. public Run 취소 projection·logical/source key·Metric/근거 매핑과
+Core snapshot #129·실제 인계는 별도 gate다. 다음은 Analysis Use Case·C/Q/Result·API req/res 카드다.
 authority/정책/운영 인계·업무 구현 전환은 별도다.
 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.

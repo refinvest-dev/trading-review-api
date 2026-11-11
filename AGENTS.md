@@ -52,8 +52,12 @@ ReviewUnit/Allocation·V2 supplement와 Analysis/Workflow 경계·10개 source �
 C/Q/Result·현재 Guard/read snapshot·Tx owner/참여자·API 매핑·LP01~05 미채택 후보와 새 20개 미실행 계획을 읽는다.
 [Ledger Context 계약 연결](docs/design/ledger-contract-review.md)에서 ADR-077·같은 LP01~05의 의미/대안·consumer·LR-G01~08과
 14개 미실행 계획·snapshot/복구 순서를 읽는다. 초안 반영은 LP 채택·Ledger ingress/DDL·업무 구현 전환이 아니다.
-다음은 Analysis Domain·selection/Evidence·Lifecycle 소유권 상세 검토다.
-Core snapshot 반영 후 최신 main sync/smoke도 확인했으며 제품 후보 채택·업무 구현·실제 인계는 별도다.
+[Analysis Domain 카드](docs/design/analysis-domain/README.md)에서 bounded Run·Config/source/input pin·불변 결과/Metric/Finding·
+7종 internal membership과 public 차이·selection/Record batch·삭제/복합 공개·Go New/Restore/validate를 읽는다.
+source 차이 12건을 기록했고 새 18개 수용 계획은 미실행이며 Run 취소 projection·logical/source key·public Metric/근거 매핑은 후속 Context 조건이다.
+다음은 Analysis Use Case·C/Q/Result·API req/res 카드다. 현재 ingress/DDL·업무 구현을 승인하지 않는다.
+[이전 Import pin의 sync/smoke 증적](engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md)은 해당 SHA 기준이다.
+현재 Context ADR-077의 Core snapshot #129는 조사 시 미병합·CI 성공이며 최신 sync/E2E·제품 후보 채택·실제 인계는 별도다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과
 기존 truncate 제안의 차이·purge 뒤 read replay/mutating control·V14 remediation 이력을 구분한다.
 [잔여 결정 리뷰](docs/design/account-book-decisions.md)에서 기존 확정·우선 권장·증적 대기를 구분한다.

@@ -60,7 +60,8 @@ ADR-073 TTL/판단 창·ADR-074~076 위임 profile는 아직 별도 DRAFT다.
 
 ## 다음 설계
 
-Analysis Domain의 AnalysisRun·Metric/Finding/Evidence·selection identity·상태/불변식·Ledger 소비 경계와
-Lifecycle 소유권을 기존 Core/Compute에 대조해 구체화한다. 이어서 Use Case·C/Q/Result·API DTO/저장·Workflow로 연결한다.
+[Analysis Domain 카드](analysis-domain/README.md)에 AnalysisRun·Config/source/input pin·불변 결과/Metric/Finding/Evidence·
+selection identity·상태/불변식·Ledger 소비·Lifecycle와 Go 모델링을 기존 source에 대조해 구체화했다.
+source 차이 12건을 기록했고 새 18개 수용 계획은 미실행이다. 다음은 Analysis Use Case·C/Q/Result·API DTO 카드이며 이후 저장/Workflow로 연결한다.
 Ledger ingress wire·LP 채택·실제 이관 검증은 남은 gate이며 독립적인 설계 진행을 정책 승인으로 확대하지 않는다.
 새 business code 작성은 명시 구현 전환과 확정 범위 이후다.
