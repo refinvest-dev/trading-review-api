@@ -79,7 +79,9 @@ req/res·인증·오류/수명·원정본 projection을 구체화했다. 199 예
 create/grant UNKNOWN·최초 receipt/현재 status·독립 budget·수신/ACK·Analytics absence/종료와 source 10건을 작성했다.
 새 AWR-A01~28은 미실행이다. [Analysis Port/SQL](../docs/design/analysis-persistence/README.md)에 APC-P01~15·
 입출력/오류·request/논리 fence·epoch/row version·stage/원자 공개/ACK/control·FK/index와 source 8건을 작성했다.
-새 APC-A01~16·실제 SQL/EXPLAIN/DB 수용은 미실행이다. 다음은 Analysis 통합 판정이며 업무 코드/DDL은 추가하지 않았다.
+새 APC-A01~16·실제 SQL/EXPLAIN/DB 수용은 미실행이다. [Analysis 통합 판정](../docs/design/analysis-decisions.md)·
+[리뷰 기록](ANALYSIS_INTEGRATED_DESIGN_REVIEW.md)에 AT-T01~09·불일치/생략 수정·기존 계획 연결과 제품/증적 gate를 정리했다.
+다음은 Workflow 삭제·복합 재처리 상세 설계이며 업무 코드/DDL은 추가하지 않았다.
 Core snapshot #129는 조사 시 open/CI 성공으로 최신 sync/E2E 완료는 별도다.
 업무 구현/실제 DB 인계는 수행하지 않았다.
 

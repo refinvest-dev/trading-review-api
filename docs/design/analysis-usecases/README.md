@@ -33,7 +33,8 @@ ctx는 취소/deadline/trace 수명이다. cookie/JWT·http.Request·pgx.Tx·Dom
 Result는 성공 의미·값·admission/publication receipt이며 HTTP status/header나 오류를 담지 않는다.
 정상 Query가 Compute poll/Artifact 생성/grant 갱신/새 Run 접수를 수행하지 않는다.
 service 인증 AND 서명 사용자 위임·현재 Member authority·Account/Book owner/Guard가 필요하다.
-Analysis ingress audience/path/scope registry는 아직 없다. ADR-074~076 profile를 자동 확대하지 않는다.
+채택·운영 구현된 Analysis ingress audience/path/scope registry는 아직 없다. 후속 [Analysis HTTP DRAFT](../analysis-http-contract-draft.md)는
+별도 profile 후보를 정의하지만 미채택이며 ADR-074~076 profile를 자동 확대하지 않는다.
 Worker는 사용자 JWT 대신 durable owner/source/pins·현재 Guard와 claim/attempt fence를 확인한다.
 
 foreign/absent는 존재를 숨기고 owned 삭제/미공개 상태·dependency/저장 이상은 구분한다.

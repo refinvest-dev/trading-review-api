@@ -19,7 +19,8 @@
 2. 독립 검증된 V2 publication proof/불변 input availability를 확인한다. proof 없는 V1/legacy는 현재 422 ANALYTICS_INPUT_UNAVAILABLE이며
    Run/artifact/dispatch를 만들지 않는다. zero-unit V2는 유효할 수 있다. request 내에서 대형 manifest 전체를 다시 계산하는 것을 요구하지 않으며
    bounded eligibility proof를 제공할 수 없는 legacy는 인계 gate다. count=0을 supplement 부재로 단정하지 않는다.
-3. 원 request identity/known key mapping을 조회하고 최초 resolved config/version/publish 의도를 복구한다.
+3. 원 request identity/known key mapping을 preflight로 조회하고 최초 resolved config/version/publish 의도를 복구한다.
+   이 읽기나 존재하는 receipt만으로 최종 Replay/Existing·payload conflict를 응답하지 않는다. 4번 동일 Tx current Guard 뒤 semantic 비교로 판정한다.
    replay에서 오늘 current를 다시 선택해 fingerprint를 바꾸지 않는다. 새 접수만 exact availability·V1 Config 전체 형식을 확인한다.
 4. 동일 실제 Tx의 소비자 능력으로 namespace fence→검증된 Account control carrier→Account/Book/필요 parent lock→현재 Guard→semantic claim을 수행한다.
    기존 Import의 lock graph와 전 write 참여를 검토하며 fence 선점과 Guard 뒤 payload 비교를 혼동하지 않는다.

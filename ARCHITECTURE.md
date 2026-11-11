@@ -27,6 +27,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Import Domain 카드](docs/design/importing-domain/README.md) | Session 소속 Artifact/Run·입력 pin·수명·source 차이 |
 | [Import Use Case·API](docs/design/importing-usecases/README.md) | 9개 C/Q/Result·stream/접수/조회/삭제·DTO 매핑·정본 차이 |
 | [Import 저장/Tx 검토](docs/design/importing-storage/README.md) | 소비자 Reader/Store·Admission/Publication·잠금/UNKNOWN·Object/ACK·ID/인계 |
+| [Analysis 통합 판정](docs/design/analysis-decisions.md)·[리뷰](engineering/ANALYSIS_INTEGRATED_DESIGN_REVIEW.md) | AT-T01~09·문서 불일치 수정·기존 계획/제품 후보/물리·운영 gate |
 | [Analysis 저장 Port/SQL](docs/design/analysis-persistence/README.md) | APC-P01~15·receipt/CAS·snapshot·claim/intent·stage/ACK/control·FK/index·미실행 수용 |
 | [Analysis Worker 명세](docs/design/analysis-worker/README.md) | AW01~11·원 key/receipt·grant/retry·수신/ACK·runtime 부재·drain/join |
 | [Analysis 저장·Tx 설계](docs/design/analysis-storage/README.md) | Reader/Store·접수/입력 채택·lock/UNKNOWN·stage/발행/ACK·snapshot/근거 |

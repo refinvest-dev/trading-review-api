@@ -84,3 +84,10 @@ Analysis SQL은 자기 데이터만 소유한다. Record Guard/Revision/근거·
 제품 정본은 Context [Persistence](https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_REVIEW_PERSISTENCE.md), [Job protocol](https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_ANALYTICS_JOB_PROTOCOL.md),
 [Input identity](https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_ANALYTICS_INPUT_IDENTITY.md), [Delivery](https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_ANALYTICS_RESULT_DELIVERY.md),
 [Lifecycle](https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_DATA_LIFECYCLE.md)다. AP01의 exact logical/source/request projection·실패 새 접수 정책은 계속 미채택이다.
+
+
+## 후속 통합 판정
+
+[Analysis 통합 판정](../analysis-decisions.md)·[리뷰 기록](../../../engineering/ANALYSIS_INTEGRATED_DESIGN_REVIEW.md)에
+AT-T01~09·Domain/Use Case/저장 요약의 보완·기존 계획 연결·제품/증적 gate를 정리했다.
+APC 후보·SQL/EXPLAIN·16개 수용 계획은 미실행이며 다음은 Workflow 삭제·복합 재처리 상세 설계다.

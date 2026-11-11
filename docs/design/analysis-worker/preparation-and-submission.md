@@ -14,7 +14,10 @@
 queue row를 잡은 채 parent를 역으로 기다리지 않는다. claim 성공이 Compute 호출 허가나 불변 input proof는 아니다.
 동일 process 이름으로 재기동해도 이전 lease를 소유하지 않는다. 시간 경과·새 claim은 원 Compute token/key를 교체하는 근거가 아니다.
 모듈 binding은 같은 실제 Tx에서 조립하고 parent/Run/Dispatch·필요 source/control 순서는 저장 설계의 graph를 유지한다.
-stale Worker의 결과 저장은 version/nonce/현재 lease와 원 단계 identity CAS가 거절해야 한다.
+stale Worker의 결과 저장은 원 claim epoch/nonce·intent와 현재 Run/Dispatch version/lease를 함께 검증해 거절해야 한다.
+renewal로 row version이 진전할 수 있으므로 외부 작업 시작 때의 version을 완료 CAS에 그대로 재사용하지 않는다.
+logical claim이 필요한 완료 경로는 그것을 대상 Run보다 먼저 획득한다. [P08 상세](../analysis-persistence/dispatch-and-recovery.md)의
+current row reload·phase/operation 결속을 따르며 version 검사를 통째로 생략하지 않는다.
 
 ## AW02 입력 준비·채택
 

@@ -79,4 +79,6 @@ sealed stage/발행/ACK·current Guard/snapshot·source 10건과 새 24개 미�
 유한 보관 창의 UNKNOWN·단계별 budget·result/ACK·실제 부재/종료와 source 10건/새 28개 미실행 계획을 구체화한다.
 [Analysis 저장 Port/SQL](design/analysis-persistence/README.md)에 APC-P01~15·입출력/오류·request/논리 fence·
 epoch/version·stage/발행/ACK/control·cross-module FK/private source·제약/index 후보를 다섯 문서로 작성했다.
-source 대조 8건·새 APC-A01~16은 미실행이며 다음은 Analysis 통합 판정이다. 후보 채택/업무 구현은 별도다.
+source 대조 8건·새 APC-A01~16은 미실행이다. [Analysis 통합 판정](design/analysis-decisions.md)·
+[리뷰 기록](../engineering/ANALYSIS_INTEGRATED_DESIGN_REVIEW.md)에 AT-T01~09·계층별 요약 수정·기존 계획/제품/증적 gate를 연결했다.
+다음은 Workflow 삭제·복합 재처리 상세 설계다. 후보 채택/업무 구현은 별도다.

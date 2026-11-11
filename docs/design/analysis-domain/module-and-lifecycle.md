@@ -20,12 +20,16 @@ bootstrap은 Record→Analysis→Workflow 순서로 연결하며 모듈 중첩 i
 
 | 소비 능력 | 필요한 책임 | 모델/원자성 |
 |---|---|---|
-| RunStore | command의 scoped LoadByID·신규 Insert·expectedVersion/attempt 조건부 Update | Root만 bounded 로드. command용 로드도 Store 책임 |
+| RunStore | command의 scoped LoadByID·일반 mutable 상태의 expectedVersion/attempt 조건부 Update | Root만 bounded 로드. command용 로드도 Store 책임 |
 | AnalysisReader | Run status/Review/Metric·selection page·complete immutable item read | 전용 read DTO. result/parent/Guard와 items/total의 일관된 snapshot |
 | PublicationStore | verified stage→result/membership/index·Run 완료·모듈 ACK Outbox의 원자 변경 | Tx 필수·pool fallback/자체 commit 없음 |
 | Dispatch/Artifact intent·ACK store | 원 create/update identity·claim checkpoint·adoption/cleanup·disposition 재전송 | 작은 소비자 Port. 하나의 BaseRepository/Save로 통합하지 않음 |
 | Lifecycle capability | 현재 실행 차단/취소·result purge·실제 부재 checkpoint | Record Guard를 접근 최종 근거로 사용 |
 
+신규 Insert는 AdmissionWriter의 Run+Dispatch+mapping 원자 단위에 포함하며 standalone 생성 능력으로 공개하지 않는다.
+BindOnce·FinishFailure·Publication이 입력 채택·terminal FAILED/COMPLETED·관련 claim/후속 의도를 저장한다.
+일반 RunStore.Update가 이 원자 경계를 우회하지 않는다. 상세는 [APC-P04~07](../analysis-persistence/queries-and-admission.md)·
+[P11](../analysis-persistence/dispatch-and-recovery.md)·[P13](../analysis-persistence/stage-publication-and-lifecycle.md)을 따른다.
 metric/status/명세 variant별 독립 SaveAll/CRUD를 미리 만들지 않는다. Run COMPLETED와 세 Metric/완전 evidence는 같은 publication 단위다.
 변경 가능한 Root CAS와 append-only immutable rows를 구분한다. 저장 경계는 New/Restore 구조 검증과 관계 제약을 함께 적용한다.
 거대한 result 전체를 Domain snapshot으로 만든 뒤 한 INSERT하는 방식보다 bounded stage/고정 checkpoint를 사용한다.

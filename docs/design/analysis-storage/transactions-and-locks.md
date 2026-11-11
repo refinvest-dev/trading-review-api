@@ -53,7 +53,7 @@ Analysis-only 최적화가 Record lifecycle/pointer와 다른 parent 순서로 �
 | 경로 | 참여/금지 조건 |
 |---|---|
 | public 접수/replay | fence 선점 후 current Guard, 그 뒤 CompareClaim/논리 동등성. key 선점만으로 Replay 응답 금지 |
-| input bind/실행/일반 발행 | carrier/parent→현재 Guard→Run/claim·source/pin→Dispatch/Stage. public key 없는 Worker는 나중에 namespace fence를 잡지 않음 |
+| input bind/실행/일반 발행 | carrier/parent→현재 Guard·source/pin→필요 logical claim fence→AnalysisRun→Dispatch/Stage. logical fence를 Run 뒤 추가하지 않으며 public key 없는 Worker는 나중에 namespace fence를 잡지 않음 |
 | composite R2/A2 | Workflow가 필요한 source/target 집합을 먼저 정렬·같은 parent 선점. private source 권위와 두 stage/current pair 확인 |
 | 삭제 요청/count 고정 | 같은 parent를 모든 child 생성/발행 writer가 배타 선점한 뒤 scope closure/count/checklist를 정확히 저장 |
 | queue/ACK/cleanup | queue-only claim commit 후 parent-first 별도 Tx. queue lock을 가진 채 parent를 역으로 기다리지 않음 |
