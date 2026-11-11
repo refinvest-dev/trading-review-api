@@ -70,8 +70,8 @@ source의 existing tests·정적 checker·기술 기반 CI와 구분하며 겹�
 
 ## 다음 단계와 남은 결정
 
-다음은 Analysis public/내부 Use Case·Command/Query/Result·API req/res 카드를 operation별로 작성하는 단계다.
-admission 두 artifact 준비/원 replay·logical/source binding, 4상태 Run의 취소 projection,
-internal/public Metric/selection/reference mapping과 nullable/error·issuer/profile를 Context 후보로 분리한다.
+[AUC-01~10](../analysis-usecases/README.md)에 public 8개·내부 발행 2개의 C/Q/Result·req/res·read/Tx와
+PENDING/Dispatch 접수 뒤 Worker 준비·once-only input binding을 작성했다. source 차이 12건·새 22개 계획은 기록/미실행으로 구분한다.
+AP01~06은 logical/source/publish pin·Review 전역 통계·typed Metric/hash·selection·취소/오류·issuer/profile의 Context 후속 후보이며 미채택이다.
 이 문서는 그 후보를 채택하거나 active schema를 수정하지 않는다. 이후 저장/Tx·Worker와 교차 Workflow를 구체화한다.
 실제 DB/ID/checkpoint·snapshot·부하/장애 수용·명시 구현 전환 없이 업무 코드를 시작하지 않는다.

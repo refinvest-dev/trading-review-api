@@ -66,3 +66,6 @@ LR-G01~08·14개 미실행 계획과 snapshot·단일 writer/복구 순서를 �
 
 [Analysis Domain·모듈 경계](design/analysis-domain/README.md)는 Run/Config·입력 pin·불변 결과/Metric/Finding·selection/근거·
 Record/Workflow·Lifecycle와 Go 모델링을 구체화한다. source 차이 12건을 기록했고 새 AND-A01~18은 미실행이며 다음은 Analysis Use Case/API 카드다.
+
+[Analysis Use Case/API 매핑](design/analysis-usecases/README.md)은 10개 카드·C/Q/Result·req/res·Guard/read/발행 Tx와
+durable 접수 뒤 입력 준비/once-only binding을 구체화한다. AP01~06은 미채택 후보이며 새 AUC-A01~22는 미실행이다.

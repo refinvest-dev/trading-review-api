@@ -46,3 +46,9 @@ ReviewUnit/Allocation/canonical record/source snapshot은 TradingRecord 소유�
 조사 시 미병합·CI 성공이었다. 기존 Core main snapshot은 그 이전 pin이다. 이번 작업은 Go Markdown만 변경하며
 최신 main 계약 sync·새 Go Analysis E2E 완료를 주장하지 않는다. E2E 전 snapshot/계약 sync gate는 유지한다.
 정본 채택·내부 ingress/profile·실제 DB/체크포인트 인계와 명시 구현 전환은 별도다.
+
+## 후속 Use Case·입력 준비 보완
+
+[Analysis AUC-01~10](../analysis-usecases/README.md)에 public 8개·내부 발행 2개의 C/Q/Result·API 매핑·AP01~06 후보와
+새 22개 미실행 계획을 연결했다. 대량 Artifact 준비를 HTTP 접수에 묶지 않도록 Run PENDING/Dispatch commit 뒤 Worker 준비·
+Compute create 전 once-only input binding으로 우선안을 보완했다. V2 proof는 계속 Run/artifact/dispatch 이전이다.

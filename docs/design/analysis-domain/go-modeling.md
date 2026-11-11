@@ -10,12 +10,15 @@
 |---|---|---|
 | NewRun | Application이 준 typed ID·owner/source/config/version/policy pin·시각 | 순수 구조/상호 일관성, 최초 PENDING·결과/terminal failure 없음. DB/clock/registry 호출 없음 |
 | RestoreRun | lossless typed persisted snapshot | 현존 status/필수 pin·완료/failure 형식·내부 version 검증, 새 ID/default/event 생성 없음 |
+| BindPreparedInput | Worker가 준비/검증한 두 artifact descriptors·input identity/hash·원 preparation binding | 원 source/현재 준비 binding·두 입력 구조의 once-only 고정. current Guard/claim/expectedVersion CAS는 Application/Store가 함께 강제. partial/빈 hash·다른 incarnation 재bind 금지 |
 | MarkRunning | 확인한 원 Compute acceptance/현재 attempt binding·시각 | 정확한 기존 identity·유효 전이. stale acceptance가 current attempt를 덮지 않음 |
 | Complete | 독립 검증·최종 Tx 참여의 bounded result facts | 결과 binding/허용 상태·완료 시각·단일 성공. Root 메서드만으로 relation closure/SQL 원자성 증명 못함 |
 | Fail | 승인 safe failure·현재 실행 binding·시각 | terminal/cause 분류 유지·기존 성공 덮기 없음. Metric unavailable은 입력이 아님 |
 | Snapshot/저장 | 값/깊은 copy·typed lossless shape | validate 재확인·zero/invalid 상태 거절. public DTO/SQL row 직접 반환 금지 |
 
 private validate는 New/Restore·저장/업무 전이 경계에서 호출한다. 구조 검증과 외부 권위 검증은 다르다.
+[AUC-01 입력 준비](../analysis-usecases/admission.md)에 따라 PENDING의 preparation pending과 준비 실패 FAILED는 input binding absent가 가능하다.
+RUNNING/공개 전에는 두 입력/hash가 완전해야 하고, checkpoint 없이 absent를 유효한 준비 상태로 복원하거나 빈 hash를 채우지 않는다.
 owner/Guard·V2 proof·현재 attempt CAS·exact version availability·hash oracle 검증은 Application/consumer Port/Adapter에서 함께 수행한다.
 `New`가 성공했다는 이유로 DB에서 authority 확인을 생략하지 않는다. expectedVersion=0/행 0건을 무조건 conflict로 단정하지 않는다.
 
