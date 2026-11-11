@@ -67,7 +67,9 @@ req/res·selection·오류/수명·정적 예제/변이와 미실행 수용 gate
 current status/최초 receipt·bounded result/ACK·Analytics 실제 부재 gate·종료/join과 새 28개 미실행 계획을 읽는다.
 [Analysis 저장 Port/SQL](docs/design/analysis-persistence/README.md)에서 APC-P01~15·typed receipt/오류·
 request fence/논리 claim·epoch/row version·stage/publication/ACK/control·FK/index 후보와 source 8건/새 16개 미실행 계획을 읽는다.
-다음은 Analysis 통합 판정이다. 제품 후보 채택·업무 코드 구현 전환은 별도다.
+[Analysis 통합 판정](docs/design/analysis-decisions.md)·[리뷰 기록](engineering/ANALYSIS_INTEGRATED_DESIGN_REVIEW.md)에서
+AT-T01~09·계층별 요약 수정·기존 수용 계획 연결·제품 미채택/기술 우선안/증적 대기를 읽는다.
+다음은 Workflow 삭제·복합 재처리의 Domain/Use Case 상세 설계다. 제품 후보 채택·업무 코드 구현 전환은 별도다.
 [이전 Import pin의 sync/smoke 증적](engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md)은 해당 SHA 기준이다.
 현재 Context ADR-077의 Core snapshot #129는 조사 시 미병합·CI 성공이며 최신 sync/E2E·제품 후보 채택·실제 인계는 별도다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과

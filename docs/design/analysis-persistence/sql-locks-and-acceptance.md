@@ -105,5 +105,6 @@ bounded page도 count/offset·fan-out/JSON aggregation·잠금 대기 비용이 
 
 이번은 문서/source 검토다. 16개 계획·SQL/DDL/EXPLAIN·실제 DB/부하/E2E·새 Analytics runtime 계약 검증은 미실행이다.
 기존 AST/AWR/AND/AUC/AR·canonical TR-ACC ID와 실제 수용 fixture를 구현 시 연결한다.
-다음은 Analysis Domain→Use Case→HTTP→저장/Worker/Port의 통합 판정이다. 제품 미채택과 Go 기술 우선안·물리/운영 증적 대기를 구분하고
-모순/남은 gate·기존 계획 연결을 정리한 뒤 Workflow 상세 설계와 명시 업무 구현 범위를 검토한다.
+후속 [Analysis 통합 판정](../analysis-decisions.md)·[리뷰 기록](../../../engineering/ANALYSIS_INTEGRATED_DESIGN_REVIEW.md)에서
+Domain→Use Case→HTTP→저장/Worker/Port의 문서 불일치/생략을 보완하고 AT-T01~09·기존 계획/제품/증적 gate를 연결했다.
+다음은 Workflow 삭제·복합 재처리 상세 설계이며 명시 업무 구현 범위와 정책 채택은 별도로 검토한다.
