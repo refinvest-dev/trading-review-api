@@ -58,7 +58,8 @@ auth/HTTP/Storage/Compute 통합·새 Go Analysis E2E·운영 인계는 실행�
 기존 기술 기반/Context 정적 검사·다른 SHA의 integration sync/smoke는 해당 범위의 과거 증거다.
 문서/CI merge가 AP01~06 채택·새 ingress/view/profile 활성화·업무 구현 전환을 의미하지 않는다.
 
-다음은 Analysis Worker 실행 명세다. preparation/create UNKNOWN·grant revision·Go lease/Compute attempt·서로 다른 시계/예산·
-result/ACK·종료/cleanup checkpoint를 단계별로 상세화한다. 이어 소비자별 저장 Port/SQL·전체 FK/unique graph와 물리 인계 검증으로 연결한다.
+[Analysis Worker 실행 명세](../analysis-worker/README.md)에 preparation/create UNKNOWN·grant revision/최초 receipt·
+Go lease/Compute attempt·서로 다른 시계/예산·result/ACK·종료/cleanup checkpoint와 Analytics remote absence gate를 구체화했다.
+후속은 소비자별 저장 Port/SQL·전체 FK/unique graph와 물리 인계 검증이다.
 authority/write 선형화·실패 Run 새 접수·현재 POST 오류 중계·unexpected Compute CANCELLED public mapping·
 private R2/A2 최종 결정/ACK 창·원 logical/source/hash projection은 Context gate로 남긴다.

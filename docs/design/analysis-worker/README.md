@@ -1,0 +1,92 @@
+# Analysis Worker 실행 명세
+
+상태: **구현 전 설계 후보**. 현재 Go Worker는 standby이며 이 문서의 업무 tick/Port·HTTP/SQL·설정값을 구현하지 않는다.
+[Domain](../analysis-domain/README.md) → [Use Case](../analysis-usecases/README.md) →
+[HTTP 초안](../analysis-http-contract-draft.md) → [저장/Tx](../analysis-storage/README.md) 이후 실행 단계다.
+AP01~06·ADR-071/073~078 DRAFT의 채택이나 업무 구현 전환을 의미하지 않는다.
+
+## 문서 지도와 기준
+
+| 문서 | 실행 단계 |
+|---|---|
+| 이 문서 | 전체 AW01~11·identity/counter/clock·Go 소비자 경계 |
+| [준비·제출](preparation-and-submission.md) | AW01~03 claim·두 입력·create/UNKNOWN |
+| [poll·grant·재시도](polling-grants-and-retries.md) | AW04~06 status·update receipt·Compute attempt/terminal |
+| [결과·발행](results-and-publication.md) | AW07~08 descriptor/단일 payload·sealed stage·일반/복합 공개 |
+| [ACK·정리·종료](ack-cleanup-and-shutdown.md) | AW09~11 outbox·실제 부재·drain/join |
+| [source·수용 계획](review-and-acceptance.md) | AWR-R01~10·AWR-A01~28 미실행 계획·후속 gate |
+
+조사 기준: Go `983195ee433cab5eaf681729714990a8d2fc5061`, Context `d6eb79cb7b4308b21e2787c3387955476f29a78c`, Core `3eb596eda23c94ec883ade2b34f694988d364b6a`, Compute `113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963`, integration `171834cce4e42ed2fe6e3960d3849f8a37522c1c`.
+선행 [Go #51](https://github.com/refinvest-dev/trading-review-api/pull/51)의 merge를 확인했다.
+Core snapshot #131은 조사 시 open이다. 새 main 계약 sync/E2E를 실행하거나 이전 성공을 새 Analysis 업무 검증으로 승계하지 않는다.
+
+정본은 Context [Job protocol](https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_ANALYTICS_JOB_PROTOCOL.md),
+[Input identity](https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_ANALYTICS_INPUT_IDENTITY.md), [Result integrity](https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_ANALYTICS_RESULT_INTEGRITY.md),
+[Delivery](https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_ANALYTICS_RESULT_DELIVERY.md), [Lifecycle](https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_DATA_LIFECYCLE.md),
+[Persistence](https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_REVIEW_PERSISTENCE.md)다. 기존 wire의 core* 이름·원 hash/enum은 유지한다.
+Normalization Worker의 계층/조립 원칙은 참고하되 create replay·grant/retry·runtime 삭제 계약을 그대로 복사하지 않는다.
+
+## 실행 단계와 저장 checkpoint
+
+| 단계 | 입력·결정 | 영속 결과 |
+|---|---|---|
+| AW01 claim | due dispatch/preparation·finite Go lease | claim owner/token/version·원 Run/intent 식별 |
+| AW02 prepare/bind | 현재 source 권위·bounded export·두 Artifact 검증 | once-only pair/identity/hash·adoption receipt |
+| AW03 submit/reconcile | 고정 create key/stable fingerprint·실제 응답 종류 | 원 job binding/receipt 또는 known reject/UNKNOWN |
+| AW04 poll | 현재 job/Run/pins·검증한 status 관측 | current attempt/revision·nextDue·원 cutoff·terminal 관측 |
+| AW05 grant action | queued replacement 또는 committed failure retry | 고정 update key/body·최초 receipt·해소 상태 |
+| AW06 retry/terminal | 단계별 budget·정본 failure/Metric 상태 구분 | retry due 또는 승인 terminal·안전한 운영 이상 |
+| AW07 receive/verify | 정확 descriptor/bytes·bounded sealed stage | transport/내용 검증 receipt·원 incarnation |
+| AW08 publish | current Guard/claim·일반 또는 prepared 경로 | 결과/Run/pointer·disposition/ACK 원자 commit |
+| AW09 ACK | commit된 고정 outbox | 같은 ACK delivery/expiry·incident checkpoint |
+| AW10 cleanup/control | 삭제/실패/미채택 자원의 정당한 제어 권한 | 취소 관측·실제 부재/미확인 component checkpoint |
+| AW11 shutdown | admission 중단·단계별 제한 drain/join | lease/UNKNOWN/자원 책임의 재시작 가능한 상태 |
+
+단계 번호는 독립 scheduler/11개 interface를 강제하지 않는다. Analysis application이 판단하고 inbound Worker adapter는
+tick·동시성 상한·종료 신호를 변환한다. platform은 기술 transport/DB/설정만 소유한다.
+queue-only claim Tx를 commit한 뒤 새 parent-first Tx에서 검증한다. 외부 I/O·대기·JSON parser를 business Tx 안에 넣지 않는다.
+Tx-bound capability는 callback 안에서만 쓰고 단계 사이에는 작은 immutable receipt/reference만 전달한다.
+
+## identity·counter·시계
+
+| 값 | 의미와 규칙 |
+|---|---|
+| AnalysisRunID/dispatch/create key | 한 durable 접수/원 외부 생성 의도. transport replay로 새 Run/key를 만들지 않음 |
+| preparation incarnation/input binding | 미채택 후보·현재 준비 권한과 once-only semantic pair. 서로 다른 축 |
+| Go claim nonce/version/expiry | Go 단계의 저장 권한. 재선점 시 교체하며 Compute attempt를 증가시키지 않음 |
+| Compute attempt/token | 계산 attempt. committed retryable failure 뒤 승인 START_RETRY_ATTEMPT만 증가 |
+| Compute leaseGeneration | Compute 실행 소유권. heartbeat/reclaim과 Go dispatch lease를 혼용하지 않음 |
+| grantRevision/update key/fingerprint | 하나의 grant 변경과 그 최초 receipt. 요청 전체의 locator/expiry도 fingerprint에 포함 |
+| submit/poll failure·download/ACK/cleanup counter | 단계별 budget. 정상 poll·SDK 재전송·Compute attempt를 같은 count로 합치지 않음 |
+| HTTP timeout/Worker operation deadline | 한 호출/단계 자원 한도. durable 작업 취소나 Run hard deadline이 아님 |
+| retryCutoffAt | Compute job 생성+PT24H. preparation/접수 시각·updatedAt·Go 재기동으로 재설정하지 않음 |
+| grant expiry | 각 원격 접근 권한. semantic Artifact/hash는 불변이고 create replay로 기존 grant가 바뀌지 않음 |
+| payload expiresAt/ACK receipt TTL | 결과/ACK의 제한 수명. retained Go 결과의 접근 TTL과 다름 |
+| spool/orphan·삭제 수명 | 각 자원/정책 원 anchor. lease 만료나 새 scan으로 시작 시각을 계속 연장하지 않음 |
+
+정본 ANALYTICS_RETRY_V1은 최초 포함 최대 3 attempt·Compute 생성부터 24h·1s/2s/4s backoff와 최대 250ms jitter다.
+이는 기존 계약이며 미채택 Go preparation/503-before-create/cleanup 예산을 대신하지 않는다.
+Compute lease PT60S·heartbeat 최대 PT20S 간격도 Compute 계약이다. Go 단계별 lease/renew/timeout 수치는 아직 확정하지 않는다.
+정책/clock 경계는 저장 문서의 post-lock 기준을 따르고 token/hash에 들어간 원 시각을 반올림하지 않는다.
+process 안의 단조 timer와 DB/JSON에 저장한 UTC anchor를 구분한다. 재기동 뒤 elapsed를 새 timer 시작부터 다시 세지 않는다.
+
+## Go 소비자·상태 경계
+
+```go
+// 설명용 application/inbound 경계 단편. 실제 선언/compile 검증이 아니다.
+type ReconcileCommand struct { Limit int }
+type ReconcileResult struct { Handled int }
+type Reconcile func(context.Context, ReconcileCommand) (ReconcileResult, error)
+```
+
+Limit는 검증한 양수 상한이며 무제한 claim을 뜻하는 0 sentinel로 사용하지 않는다.
+Handled는 처리한 단계 수이며 완료 Run 수나 전체 batch 성공을 뜻하지 않는다. 실패 항목은 자기 durable checkpoint/error로 구분한다.
+작은 소비자 interface/함수를 사용하고 BaseWorker·generic Result·모든 Use Case interface를 강제하지 않는다.
+HTTP req/res·pgx.Tx·module root·장기 stream/SDK handle은 Command/Result에 넣지 않는다.
+도메인은 lease timer/SDK를 모르고 application이 typed 오류·원 receipt로 순서를 결정한다.
+
+Go Run 4상태·Compute job 5상태·attempt retry·Metric availability·private preparation·ACK/cleanup은 별도 축이다.
+MISSING_CAPABILITY/INSUFFICIENT_SAMPLE/NOT_APPLICABLE·실제 0·Finding=[]는 정상 완료 Metric 표현이며 job 실패로 바꾸지 않는다.
+unexpected Compute CANCELLED의 접근 가능한 public Run terminal projection은 AP05 gate다. 새 enum/임의 FAILED 매핑을 만들지 않는다.
+Worker는 원 브라우저 JWT/context를 저장하지 않는다. durable owner/source와 검증한 service/control 권한·현재 Member/data Guard를 사용한다.
+Worker authority의 실제 profile/쓰기 선형화는 후속 gate이며 owner 문자열·과거 DTO 자체가 권한은 아니다.
