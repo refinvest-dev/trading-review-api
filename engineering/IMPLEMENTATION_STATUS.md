@@ -71,7 +71,9 @@ source 차이 12건을 기록했고 새 18개 수용 계획은 미실행이며 p
 V2 proof 뒤 짧은 PENDING/Dispatch 접수·Worker 입력 준비/once-only binding으로 Domain 우선안을 보완했다.
 source 차이 12건·AP01~06 후보와 새 22개 미실행 계획을 연결했다.
 [Context ADR-078 연결](../docs/design/analysis-contract-review.md)에 같은 후보의 의미/대안·consumer/legacy·AR-G01~08·새 16개 미실행 계획과 전파/복구를 정리했다.
-후보는 미채택이며 다음은 Analysis versioned read·내부 HTTP OpenAPI 초안/정적 검증 기준이다.
+후보는 미채택이다. [Analysis HTTP 연결](../docs/design/analysis-http-contract-draft.md)에 versioned read 9개·내부 10개와
+req/res·인증·오류/수명·원정본 projection을 구체화했다. 199 예제·60 위험 변이는 정적 검사이며 16개 제품 계획은 미실행이다.
+다음은 Analysis 저장/Tx 설계이며 업무 코드/DDL은 추가하지 않았다.
 Core snapshot #129는 조사 시 open/CI 성공으로 최신 sync/E2E 완료는 별도다.
 업무 구현/실제 DB 인계는 수행하지 않았다.
 

@@ -227,6 +227,7 @@ Core snapshot #129·실제 인계는 별도 gate다.
 read/Tx/Guard·durable 접수 뒤 once-only input binding을 작성했다. source 차이 12건·새 22개 수용 계획은 기록/미실행으로 구분한다.
 [Analysis Context 연결](../docs/design/analysis-contract-review.md)에 ADR-078 DRAFT·같은 AP01~06의 의미/대안·consumer/legacy·
 AR-G01~08·새 16개 미실행 계획과 전파/복구 순서를 작성했다. 후보는 미채택이며 current API/DDL을 바꾸지 않는다.
-다음은 Analysis versioned read·내부 HTTP OpenAPI 초안과 정적 검증 기준이다.
+[Analysis HTTP 초안](../docs/design/analysis-http-contract-draft.md)에 public read 9개·내부 10개·service AND 서명 위임·
+req/res·typed Metric/nullable classification/selection·오류/수명과 검증 한계를 연결했다. 다음은 Analysis 저장/Tx 설계다.
 authority/정책/운영 인계·업무 구현 전환은 별도다.
 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.

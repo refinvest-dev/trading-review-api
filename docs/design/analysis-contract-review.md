@@ -57,6 +57,7 @@ Core snapshot #129는 조사 시 미병합이며 candidate plan에는 미전파 
 Context main 이후 snapshot 자동화/최신 PR diff·CI를 다시 확인하고 E2E 전 sync gate를 유지한다.
 Go는 고정 Context 링크로 추적하며 snapshot 체계가 이미 구축됐다고 주장하지 않는다.
 
-다음은 Analysis versioned read·내부 HTTP OpenAPI 초안의 operation/req/res·profile/오류·정적 검증 기준 구체화다.
-신규 YAML을 만들 때 integration 분류를 먼저 준비하고 정책/legacy 수용 전 활성화하지 않는다.
+[후속 HTTP 초안 연결](analysis-http-contract-draft.md)에 operation/req/res·별도 service/위임 profile·오류·정적 검증 한계를 구체화했다.
+integration #59로 exact pair 분류/gate를 준비했으며 해당 main 반영 전 Context preview를 우회하지 않는다.
+후보 정책/legacy/authority 수용 전 새 view/profile/code를 활성화하지 않는다.
 이후 저장/Tx·Worker·Workflow와 실제 DB/ID/checkpoint·단일 writer/복구 검증을 이어간다. 명시 구현 전환은 별도다.
