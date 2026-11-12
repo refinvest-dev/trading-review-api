@@ -12,6 +12,7 @@
 | [삭제](deletion.md) | request-time count/checklist·Guard·actual absence·retry/재시작·Root 이후 control |
 | [복합 재처리](reprocessing.md) | source/target·private R2→A2·최종 공개·취소/UNKNOWN·ACK/수명 |
 | [Use Case·참여 capability](usecases.md) | WUC-01~12 C/Q/Result·Tx owner·오류·현재 public API와 내부 wire 공백 |
+| [Context 계약 후보 연결](../workflow-contract-review.md) | WP01~04·outputs/실패 receipt/retry/child·WR gate·미채택 상태 |
 | [source·수용·잔여 조건](review-and-acceptance.md) | WFR-R01~12·Context/기존 구현 차이·기존 계획 연결·WF-G01~08 |
 
 Workflow는 **상위 Application**이다. 자체 Aggregate·독립 진행 상태·상태 테이블·Workflow Engine을 소유하지 않는다.

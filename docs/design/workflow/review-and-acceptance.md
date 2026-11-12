@@ -100,3 +100,9 @@ TR-ACC-REPROCESS-012/013의 comparable trend/전체 기간 series는 기존 Anal
 [compute-analytics]: https://github.com/refinvest-dev/compute-api/blob/113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963/src/refinvest/persistence/postgres/trading_analytics_jobs.py
 [compute-normalization]: https://github.com/refinvest-dev/compute-api/blob/113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963/src/refinvest/persistence/postgres/trading_review_jobs.py
 [go-status]: https://github.com/refinvest-dev/trading-review-api/blob/8067fbf4bfd2fa2cbda96371c330dd0350820e83/engineering/IMPLEMENTATION_STATUS.md
+
+## 후속 계약 후보 상태
+
+[Context ADR-079 연결](../workflow-contract-review.md)에서 WP01~04·WR-G01~08과 14개 미실행 assertion을 구체화했다.
+WF-G01/02는 후보 작성/연결까지 진행했으며 미채택·미구현이다. 앞의 원 조사 SHA/source 표와 WFR 이력은 유지한다.
+WF-G03~08의 private 저장/전체 graph·Ledger-only latest·수명·Analytics 부재/control·ingress/운영은 닫히지 않았다.

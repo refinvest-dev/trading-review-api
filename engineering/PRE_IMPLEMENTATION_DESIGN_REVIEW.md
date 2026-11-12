@@ -245,3 +245,9 @@ AT-T01~09·계층별 불일치/생략 수정·기존 수용 계획/제품/증적
 이 문서 검토로 업무 구현 단계에 자동 전환하지 않는다.
 authority/정책/운영 인계·업무 구현 전환은 별도다.
 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.
+
+[Workflow Context 후보 연결](../docs/design/workflow-contract-review.md)과
+[리뷰 기록](WORKFLOW_CONTRACT_REVIEW.md)에 ADR-079/WP01~04·WUC 영향·WR-G01~08을 연결했다.
+명시 outputs·동기 410/422+durable 실패·원 receipt replay/명시 retry·accepted Session 보존/child는 미채택이다.
+WF-G01/02는 후보 작성까지 진행했고 나머지 정책/물리/수명/실제 부재·authority/운영 gate도 열려 있다.
+다음은 Workflow 저장/Tx·실행 단계/소비자 Port 상세 검토다. 새 업무 Store/HTTP/Worker·migration은 추가하지 않았다.

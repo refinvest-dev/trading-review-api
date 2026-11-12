@@ -171,3 +171,9 @@ source 링크와 표를 확인한다. code/정본 snapshot 자동 동기화가 �
 [27번 모델](../docs/architecture/27-account-book-models.md), [ADR-0002](../docs/adr/0002-durable-snowflake-allocation.md),
 [검증 기록](ACCOUNT_BOOK_MODEL_VERIFICATION.md)을 확인한다. actual Store/Guard·멱등 접수와 기존 ID seed/
 metadata migration·운영 node 배정은 남아 있다. 이 기반을 공개 생성/기존 DB 인계 완료로 표시하지 않는다.
+
+[Workflow Context 후보 연결](../docs/design/workflow-contract-review.md)과
+[리뷰 기록](WORKFLOW_CONTRACT_REVIEW.md)에 ADR-079/WP01~04·WUC 영향·WR-G01~08을 연결했다.
+명시 outputs·동기 410/422+durable 실패·원 receipt replay/명시 retry·accepted Session 보존/child는 미채택이다.
+WF-G01/02는 후보 작성까지 진행했고 나머지 정책/물리/수명/실제 부재·authority/운영 gate도 열려 있다.
+다음은 Workflow 저장/Tx·실행 단계/소비자 Port 상세 검토다. 새 업무 Store/HTTP/Worker·migration은 추가하지 않았다.

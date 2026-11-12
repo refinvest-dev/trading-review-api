@@ -115,3 +115,9 @@ Context ADR-073의 제한된 발행 판단 창 A/새 custody B는 **미채택**�
 이번에 선택하지 않는다. terminal payload 최대 PT24H·기존 orphan 상한을 임의 연장하거나 Compute 만료 후 무기한 보관해 공개하지 않는다.
 R2 대기 중 A2 지연/재시작·commit UNKNOWN·ACK receipt expiry를 처리할 채택 정책과 실측 없이는 G04/WF-G05가 열린다.
 단일 Tx 구조를 상세화한 사실은 복합 runtime의 성공 가능성·수명 정책 채택 증거가 아니다.
+
+## 후속 Context 후보 연결
+
+[ADR-079/WP01~04](../workflow-contract-review.md)에 위 WF-G01/02의 우선안·대안과 consumer gate를 연결했다.
+현재 동기 410/422와 durable FAILED/receipt를 함께 저장하는 안·명시 outputs/retry parent·별도 child profile도
+미채택이며 active wire/hash·ordinary Session 상태를 바꾸지 않는다. WF-G03~08은 별도 조건으로 유지한다.
