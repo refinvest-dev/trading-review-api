@@ -1,5 +1,8 @@
 # 삭제와 복합 재처리
 
+[Workflow 상세 설계](../design/workflow/README.md)에서 모듈 소유 Domain·삭제/재처리·C/Q/Result/참여 Tx와
+기존 수용 계획·미채택 정책/구현 전 조건을 읽는다. 아래는 경계 요약이며 runtime 완료가 아니다.
+
 TradingRecord는 Scope Guard/Generation/Tombstone과 DeletionRequest/checklist를 소유한다.
 Analysis cleanup 진행은 접근 허용의 권위가 아니다. Workflow는 각 모듈 checkpoint로 재개한다.
 

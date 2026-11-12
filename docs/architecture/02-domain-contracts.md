@@ -1,5 +1,8 @@
 # 도메인과 공개 계약
 
+상세 삭제/재처리 모델·참여 Use Case는 [Workflow 설계](../design/workflow/README.md)를 따른다.
+상위 Workflow는 모듈 상태를 조율하며 별도 Aggregate/진행 상태를 소유하지 않는다.
+
 ## Aggregate와 모듈 책임
 
 | 소유 모듈 | 소유 모델·규칙 |

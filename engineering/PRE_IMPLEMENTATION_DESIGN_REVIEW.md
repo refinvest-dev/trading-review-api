@@ -238,7 +238,10 @@ source 리뷰 10건·새 AWR-A01~28은 미실행이다.
 실제 source 제약/잠금·공유 자원/현재 권위와 source 8건·새 APC-A01~16 미실행 계획을 구체화했다.
 [Analysis 통합 판정](../docs/design/analysis-decisions.md)·[리뷰 기록](ANALYSIS_INTEGRATED_DESIGN_REVIEW.md)에
 AT-T01~09·계층별 불일치/생략 수정·기존 수용 계획/제품/증적 gate를 연결했다.
-다음은 Workflow 삭제·복합 재처리 상세 설계다. SQL은 candidate shape이며 DB에서 실행하지 않았다.
+[Workflow Domain/Use Case 상세 설계](../docs/design/workflow/README.md)에 Record 두 Aggregate·Analysis checkpoint,
+삭제 count/closure·actual absence/control·private R2/A2와 WUC-01~12의 C/Q/Result·Tx owner를 작성했다.
+[리뷰](WORKFLOW_DOMAIN_USECASE_REVIEW.md)는 WFR-R01~12·기존 계획과 WF-G01~08의 미채택/증적 대기를 구분한다.
+다음은 Context 후보 연결·Workflow 저장/Tx·실행 단계/Port 상세 검토다. SQL은 candidate shape이며 DB에서 실행하지 않았다.
 이 문서 검토로 업무 구현 단계에 자동 전환하지 않는다.
 authority/정책/운영 인계·업무 구현 전환은 별도다.
 Account/Book 미채택 계약이나 새 retry 정책을 승인하지 않는다.

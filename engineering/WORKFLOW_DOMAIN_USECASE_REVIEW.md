@@ -46,6 +46,8 @@ ADR-073/private 수명·AP01~06/ADR-078·삭제 control DRAFT는 계속 미채�
 상세 문서 최초 검사에서 전체 Markdown 162개·상대 링크 1002개, 신규 문서의 상대 링크
 42개·anchor 1개·고정 source commit/path 24개와 fence/공백·문서 7개 범위 검사를 통과했다.
 기존 사용자 수정/untracked와 환경 파일을 변경 대상으로 넣지 않았다. 고정 source 경로 확인은 semantic 실행 증거가 아니다.
+진입점 연결 후 최종 검사는 전체 Markdown 162개·상대 링크 1013개, 변경 문서 상대 링크 283개·anchor 9개·고정 source 29개를 통과했다.
+변경은 Markdown 13개로 한정했고 다른 다섯 저장소의 branch/status가 조사 때와 같음을 재확인했다.
 원격 CI는 이 PR의 정확 head/run으로 별도 확인하며 기존 build/vet/race/PostgreSQL 검사는 기존 기술/실험 범위다.
 
 canonical TR-ACC 및 기존 T02/T03·DCTRL·LUC/AND/AUC/AST/AWR/APC·RACK-DRAFT 계획을 연결했으며
