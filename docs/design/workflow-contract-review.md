@@ -8,10 +8,10 @@
 
 | 정본 후보 | 검토할 의미 |
 |---|---|
-| [접수·산출물](https://github.com/refinvest-dev/context/pull/64EFIXTRADING_REVIEW_WORKFLOW_CONTRACT_DRAFT.md) | WP01 명시 outputs/full binding, WP02 동기 오류와 durable FAILED/receipt |
-| [identity·child](https://github.com/refinvest-dev/context/pull/64EFIXTRADING_REVIEW_REPROCESSING_IDENTITY_DRAFT.md) | WP03 원 receipt replay·명시 retry, WP04 accepted Session 보존·별도 child profile |
-| [consumer·수용·전파](https://github.com/refinvest-dev/context/pull/64EFIXTRADING_REVIEW_WORKFLOW_CONTRACT_ACCEPTANCE_DRAFT.md) | WR-G01~08·고정 source/현재 차이·14개 미실행 assertion·활성화/중단 |
-| [ADR-079](https://github.com/refinvest-dev/context/pull/64EFIXDECISIONS.md#adr-079--trading-review-workflow-reprocessing-contract-candidate-draft) | 미채택 상태·별도 정책/물리/운영 조건 |
+| [접수·산출물](https://github.com/refinvest-dev/context/blob/c5e0ba6ac3a8b1c6c0eed204a009383cc3fe8c3b/docs/TRADING_REVIEW_WORKFLOW_CONTRACT_DRAFT.md) | WP01 명시 outputs/full binding, WP02 동기 오류와 durable FAILED/receipt |
+| [identity·child](https://github.com/refinvest-dev/context/blob/c5e0ba6ac3a8b1c6c0eed204a009383cc3fe8c3b/docs/TRADING_REVIEW_REPROCESSING_IDENTITY_DRAFT.md) | WP03 원 receipt replay·명시 retry, WP04 accepted Session 보존·별도 child profile |
+| [consumer·수용·전파](https://github.com/refinvest-dev/context/blob/c5e0ba6ac3a8b1c6c0eed204a009383cc3fe8c3b/docs/TRADING_REVIEW_WORKFLOW_CONTRACT_ACCEPTANCE_DRAFT.md) | WR-G01~08·고정 source/현재 차이·14개 미실행 assertion·활성화/중단 |
+| [ADR-079](https://github.com/refinvest-dev/context/blob/c5e0ba6ac3a8b1c6c0eed204a009383cc3fe8c3b/docs/DECISIONS.md#adr-079--trading-review-workflow-reprocessing-contract-candidate-draft) | 미채택 상태·별도 정책/물리/운영 조건 |
 
 Context는 제품 의미·정확 schema/hash/version·consumer/adoption, Go는 Domain·C/Q/Result·작은 소비자 capability·
 Tx/Store/Reader·물리 모델과 실제 수용을 소유한다. WP 번호는 Go Aggregate/API operation이 아니다.
