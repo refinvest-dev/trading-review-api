@@ -81,7 +81,10 @@ create/grant UNKNOWN·최초 receipt/현재 status·독립 budget·수신/ACK·A
 입출력/오류·request/논리 fence·epoch/row version·stage/원자 공개/ACK/control·FK/index와 source 8건을 작성했다.
 새 APC-A01~16·실제 SQL/EXPLAIN/DB 수용은 미실행이다. [Analysis 통합 판정](../docs/design/analysis-decisions.md)·
 [리뷰 기록](ANALYSIS_INTEGRATED_DESIGN_REVIEW.md)에 AT-T01~09·불일치/생략 수정·기존 계획 연결과 제품/증적 gate를 정리했다.
-다음은 Workflow 삭제·복합 재처리 상세 설계이며 업무 코드/DDL은 추가하지 않았다.
+[Workflow 상세 설계](../docs/design/workflow/README.md)에 모듈 소유 Domain·삭제/복합 재처리·WUC-01~12의
+C/Q/Result·참여 capability/Tx owner·현재 public 매핑을 작성했다. [리뷰](WORKFLOW_DOMAIN_USECASE_REVIEW.md)의
+WFR-R01~12·기존 수용 계획·WF-G01~08은 source 대조/미실행 조건이며 Workflow runtime/SQL 구현 증거가 아니다.
+다음은 Context 후보 연결·Workflow 저장/Tx·실행 단계/Port 상세 검토다. 업무 코드/DDL은 추가하지 않았다.
 Core snapshot #129는 조사 시 open/CI 성공으로 최신 sync/E2E 완료는 별도다.
 업무 구현/실제 DB 인계는 수행하지 않았다.
 

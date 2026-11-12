@@ -1,0 +1,33 @@
+# Workflow 삭제·복합 재처리 상세 설계
+
+상태: **구현 전 Domain/Use Case 검토안**. 새 Go 업무 코드·Store/HTTP/Worker·DDL을 추가하지 않는다.
+제품 정본/후보 채택은 Context, Go 계층·조립·저장 설계는 이 저장소가 소유한다.
+기존 [Analysis 통합 판정](../analysis-decisions.md)의 AT-T01~09와 AIR-R09를 입력으로 한다.
+
+## 읽는 순서
+
+| 문서 | 확인할 내용 |
+|---|---|
+| [상태와 Domain](domain-and-ownership.md) | Record DeletionRequest/ReprocessingRun·Analysis checkpoint, 순수 불변식·영속 원자 경계 |
+| [삭제](deletion.md) | request-time count/checklist·Guard·actual absence·retry/재시작·Root 이후 control |
+| [복합 재처리](reprocessing.md) | source/target·private R2→A2·최종 공개·취소/UNKNOWN·ACK/수명 |
+| [Use Case·참여 capability](usecases.md) | WUC-01~12 C/Q/Result·Tx owner·오류·현재 public API와 내부 wire 공백 |
+| [source·수용·잔여 조건](review-and-acceptance.md) | WFR-R01~12·Context/기존 구현 차이·기존 계획 연결·WF-G01~08 |
+
+Workflow는 **상위 Application**이다. 자체 Aggregate·독립 진행 상태·상태 테이블·Workflow Engine을 소유하지 않는다.
+재개 판단은 Record가 소유한 요청/Run·Dispatch·receipt와 Analysis가 소유한 실행/준비/정리 checkpoint에서 얻는다.
+두 모듈의 상태를 별도 workflow.status에 복사하거나 모듈 table에 직접 SQL을 실행하지 않는다.
+
+독립 Go API/Worker·내부 tradingrecord+analysis·Python Compute 계산·기존 PostgreSQL의 TR 소유권 인계·
+Core TR writer 중단·초기 Core→Go/향후 Gateway HTTP/JSON은 유지한다. 이중 쓰기 운영을 추가하지 않는다.
+Record Guard/Generation/Tombstone가 최종 권위며 Analysis는 Record 공개 contract만 소비한다. Record는 Analysis를 import하지 않는다.
+
+## 이번 산출물의 의미
+
+- 기존 결정: Raw-only 보존, R2/A2 비공개 준비·단일 Tx 공개, disposition/ACK Outbox 원자성, 외부 I/O는 Tx 밖.
+- Go 기술 우선안: 작은 Tx-bound 참여 능력, exact immutable receipt와 checkpoint, Account 범위 control carrier 재사용 검토.
+- 미채택/증적 대기: AP01~06/ADR-078·ADR-073·삭제 control DRAFT, child identity/출력 선택·private source 물리 모델,
+  Analytics actual absence·최종 pointer 경합·authority와 실제 인계. 문서 merge·CI 성공은 이를 닫지 않는다.
+
+고정 source와 실제 검사/미실행 구분은 [리뷰](review-and-acceptance.md)를 따른다.
+이 문서는 후속 Workflow 저장/Tx·Worker·Port/SQL 설계의 입력이며 해당 구현/수용을 완료했다고 주장하지 않는다.
