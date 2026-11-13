@@ -85,4 +85,7 @@ source 대조 8건·새 APC-A01~16은 미실행이다. [Analysis 통합 판정](
 WUC-01~12·ADR-079/WP01~04를 작성했다. [삭제 저장/Tx·checkpoint](design/workflow-deletion-storage/README.md)와
 [리뷰 기록](../engineering/WORKFLOW_DELETION_STORAGE_REVIEW.md)은 WUC-01~04·원자 접수·count/closure/workset·
 control graph/증거·remediation과 source 12건·기존 수용 계획을 연결한다. 실제 SQL/semantic 수용은 미실행이다.
-다음은 복합 재처리 저장/Tx·실행 단계다. 후보 채택/업무 구현은 별도다.
+[재처리 저장/Tx·실행 단계](design/workflow-reprocessing-storage/README.md)와
+[리뷰 기록](../engineering/WORKFLOW_REPROCESSING_STORAGE_REVIEW.md)에 WUC-05/08~12·admission/실패 receipt·
+child/BindOnce·stable private source·최종 pair/UNKNOWN/ACK·source 12건/기존 수용 연결을 구체화했다.
+다음은 삭제/재처리 소비자 Port/SQL 후보·전체 통합 리뷰다. 후보 채택/업무 구현은 별도다.

@@ -27,6 +27,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Import Domain 카드](docs/design/importing-domain/README.md) | Session 소속 Artifact/Run·입력 pin·수명·source 차이 |
 | [Import Use Case·API](docs/design/importing-usecases/README.md) | 9개 C/Q/Result·stream/접수/조회/삭제·DTO 매핑·정본 차이 |
 | [Import 저장/Tx 검토](docs/design/importing-storage/README.md) | 소비자 Reader/Store·Admission/Publication·잠금/UNKNOWN·Object/ACK·ID/인계 |
+| [재처리 저장/Tx·실행 단계](docs/design/workflow-reprocessing-storage/README.md)·[리뷰](engineering/WORKFLOW_REPROCESSING_STORAGE_REVIEW.md) | WUC-05/08~12·child/private source·실패 receipt/최종 pair·lease/UNKNOWN/ACK·기존 수용 |
 | [삭제 저장/Tx·checkpoint](docs/design/workflow-deletion-storage/README.md)·[리뷰](engineering/WORKFLOW_DELETION_STORAGE_REVIEW.md) | WUC-01~04·count/closure·같은 Tx/잠금 후보·실제 부재·control/remediation·source/미실행 |
 | [Workflow Context 후보 연결](docs/design/workflow-contract-review.md)·[기록](engineering/WORKFLOW_CONTRACT_REVIEW.md) | ADR-079/WP01~04·WUC별 영향·WR/WF gate·현재 wire/미실행 구분 |
 | [Workflow Domain/Use Case](docs/design/workflow/README.md)·[리뷰](engineering/WORKFLOW_DOMAIN_USECASE_REVIEW.md) | 모듈 소유 삭제/재처리 상태·WUC-01~12·count/actual absence·private pair/UNKNOWN·WF-G01~08 |

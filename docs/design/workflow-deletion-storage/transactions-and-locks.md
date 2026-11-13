@@ -46,6 +46,8 @@ DB callback 내 goroutine 병렬 작업·외부 I/O·원격 권위 조회를 하
 모든 단계가 모든 row를 잠그라는 뜻은 아니다. admission의 부모 차단과 durable 영향 intent만으로 충분한 경로는 전체 child Root를 로드하지 않는다.
 graph는 앞선 Record→Analysis 상대 순서를 보존하고 DeletionRequest를 execution row 뒤/자기 workset 앞에 두는 **추가 후보**다.
 실제 FK/unique/trigger·일괄 purge/cascade·ReprocessingRun/control rank와의 교차는 후속 전체 graph 검증 대상이다.
+[재처리 Tx 상세](../workflow-reprocessing-storage/transactions-and-publication.md)에 logical fence 뒤/AnalysisRun 앞의
+ReprocessingRun rank 확장 후보를 연결했다. 이 상대 순서도 실제 전체 SQL/경합 검증은 미실행이다.
 부족한 row를 뒤늦게 앞 rank에서 잠그지 않는다. 필요 집합을 미리 확정하고 불충분하면 현재 Tx를 끝낸 뒤 올바른 순서로 다시 계획한다.
 published immutable Revision을 editable Aggregate로 잠그거나 stable lock 정렬을 원 hash/selection 순서로 재사용하지 않는다.
 
