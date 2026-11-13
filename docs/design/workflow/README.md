@@ -43,4 +43,5 @@ WUC-05/08~12·child/private source·원자 공개/실패·UNKNOWN/수명을 상�
 [Workflow Port/SQL](../workflow-persistence/README.md)·[통합 판정](../workflow-decisions.md)에
 WFP-P01~19·WT-T01~08·기존 수용/제품/증적 gate를 연결했다.
 [Workflow HTTP/DTO 후보](../workflow-http-dto-review.md)에 기존 삭제 profile·새 재처리 후보와 C/Q/Result·원 receipt/authority를 연결했다.
-다음은 integration exact 분류/gate 준비와 public/internal OpenAPI 초안·정적 schema/변이 검사다.
+후속 [OpenAPI 후보 연결](../workflow-openapi-review.md)에 Context public/internal 8개 operation·정적 schema/예제/변이를 연결했다.
+다음은 consumer/legacy·receipt/profile과 잔여 gate 통합 리뷰이며 정책 채택/업무 구현 전환은 별도다.

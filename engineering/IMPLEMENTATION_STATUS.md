@@ -186,5 +186,7 @@ parent/child lease·최종 공개/실패/UNKNOWN/ACK 수명을 상세화했다. 
 source 10건을 작성했다. [통합 판정](../docs/design/workflow-decisions.md)·[리뷰 기록](WORKFLOW_PERSISTENCE_INTEGRATED_REVIEW.md)에
 WT-T01~08/WIR-R01~08·기존 계획/제품/증적 gate를 연결했다. SQL/semantic 수용은 미실행이다.
 [Workflow HTTP/DTO 후보 연결](../docs/design/workflow-http-dto-review.md)·[리뷰 기록](WORKFLOW_HTTP_DTO_REVIEW.md)에
-Context registry/field/receipt/authority 후보와 Go C/Q/Result·mapper 경계를 고정 연결했다. 새 OpenAPI/schema·runtime은 추가하지 않았다.
-다음은 integration exact 분류/gate 준비와 public/internal OpenAPI 초안·정적 예제/위험 변이 검사다. 제품 채택/구현 전환은 별도다.
+Context registry/field/receipt/authority 후보와 Go C/Q/Result·mapper 경계를 고정 연결했다.
+후속 [Workflow OpenAPI 후보](../docs/design/workflow-openapi-review.md)·[기록](WORKFLOW_OPENAPI_REVIEW.md)은 Context 4+4 operation·정적 schema/예제/변이를
+고정 연결한다. Go는 문서만 변경하며 새 업무 DTO/Use Case/HTTP/Worker·SQL을 구현하지 않는다.
+다음은 consumer/legacy·receipt/profile·WF/WR 잔여 gate의 통합 리뷰다. 정적 성공과 제품 채택/구현 전환은 별도다.
