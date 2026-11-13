@@ -179,4 +179,7 @@ WF-G01/02는 후보 작성까지 진행했고 나머지 정책/물리/수명/실
 [삭제 저장/Tx·checkpoint](../docs/design/workflow-deletion-storage/README.md)와
 [리뷰 기록](WORKFLOW_DELETION_STORAGE_REVIEW.md)에 WUC-01~04·원자 접수/count/closure·실행 proof·control/remediation을 상세화했다.
 source 12건·기존 계획 연결이며 실제 SQL/semantic 수용은 미실행이다.
-다음은 복합 재처리 저장/Tx·실행 단계와 이후 Port/SQL·통합 리뷰다. 새 업무 Store/HTTP/Worker·migration은 추가하지 않았다.
+[재처리 저장/Tx·실행 단계](../docs/design/workflow-reprocessing-storage/README.md)와
+[리뷰 기록](WORKFLOW_REPROCESSING_STORAGE_REVIEW.md)에 WUC-05/08~12·원 실패 receipt·child/BindOnce·stable private source·
+parent/child lease·최종 공개/실패/UNKNOWN/ACK 수명을 상세화했다. source 12건/기존 계획 연결이며 SQL/semantic 수용은 미실행이다.
+다음은 삭제/재처리 소비자 Port/SQL 후보·전체 통합 리뷰다. 새 업무 Store/HTTP/Worker·migration은 추가하지 않았다.

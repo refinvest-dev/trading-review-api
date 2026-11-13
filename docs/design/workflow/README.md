@@ -38,4 +38,6 @@ Record Guard/Generation/Tombstone가 최종 권위며 Analysis는 Record 공개 
 
 [삭제 저장/Tx·checkpoint](../workflow-deletion-storage/README.md)에 WUC-01~04의 모듈별 저장 능력·count/closure/workset·
 접수/완료 원자성·control rank 후보·component proof·Root 이후/overlap/remediation과 source 12건을 연결했다.
-새 SQL/실행 증거는 아니며 다음은 복합 재처리 저장/Tx·실행 단계, 이후 소비자 Port/SQL·전체 통합 리뷰다.
+새 SQL/실행 증거는 아니다. 후속 [재처리 저장/Tx·실행 단계](../workflow-reprocessing-storage/README.md)에
+WUC-05/08~12·child/private source·원자 공개/실패·UNKNOWN/수명을 상세화했다.
+다음은 삭제/재처리 소비자 Port/SQL 후보·전체 통합 리뷰다.

@@ -60,4 +60,6 @@ Root에 전체 object/record/evidence 목록을 적재하지 않고 bounded ref/
 기존 REQUESTED→CANCELLING_JOBS→PURGING_PRIMARY→PURGING_OBJECTS→COMPLETED와 nonterminal→FAILED를 유지한다.
 실행 item/checkpoint는 내부 상세이며 public 상태/새 endpoint를 추가하지 않는다. component 증거가 상태 전이를 정당화하고, 상태 자체는 증거가 아니다.
 Raw-only는 retained Ledger/Analysis를 보존한다. Normalization ABSENT와 Analytics 미확인 계약을 동일 처리하지 않는다.
-후속은 복합 재처리 저장/Tx·실행 단계, 이후 소비자 Port/SQL·전체 통합 리뷰다. 문서/CI 완료는 업무 구현 전환이 아니다.
+후속 [재처리 저장/Tx·실행 단계](../workflow-reprocessing-storage/README.md)에 parent/child·private 공개/실패·
+수명과 ReprocessingRun/control rank 확장 후보를 연결했다. 다음은 소비자 Port/SQL·전체 통합 리뷰다.
+문서/CI 완료는 업무 구현 전환이 아니다.

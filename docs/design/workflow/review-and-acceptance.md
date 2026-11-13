@@ -76,7 +76,9 @@ TR-ACC-REPROCESS-012/013의 comparable trend/전체 기간 series는 기존 Anal
 [Context 후보 연결](../workflow-contract-review.md)에 ADR-079/WP01~04를,
 [삭제 저장/Tx·checkpoint](../workflow-deletion-storage/README.md)에 WUC-01~04·고정 inventory·실행/증거·control/remediation을 상세화했다.
 source 12건·기존 계획 연결이며 실제 SQL/semantic 수용은 미실행이다.
-다음은 복합 재처리 저장/Tx·실행 단계와 이후 소비자 Port/SQL·전체 통합 리뷰다.
+[재처리 저장/Tx·실행 단계](../workflow-reprocessing-storage/README.md)에 WUC-05/08~12·child/private source·
+최종 공개/실패·UNKNOWN/ACK와 source 12건/기존 계획을 연결했다. SQL/semantic 실행은 미완료다.
+다음은 삭제/재처리 소비자 Port/SQL 후보·전체 통합 리뷰다.
 독립 기술 검토와 정책 채택을 구분하며, 일반 후속 요청만으로 업무 Store/HTTP/Worker·migration 구현을 시작하지 않는다.
 
 [boundary]: https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_REVIEW_SERVICE_BOUNDARY.md
