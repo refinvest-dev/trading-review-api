@@ -59,8 +59,10 @@ HTTP Publish·worker/remediation·Member delete endpoint를 추가하지 않는�
 
 ## 수용과 다음 범위
 
-WF/WR-G01·07의 request/response/relay 의미를 구체화했으나 machine schema/decoder·실제 issuer/authority·consumer 호환성은 미검증이다.
+최초 HTTP/DTO 문서 단계는 request/response/relay 의미를 구체화한 범위다. 후속 [OpenAPI 후보](workflow-openapi-review.md)는 정적 shape를 검사하며
+실제 decoder·issuer/authority·consumer 호환성은 계속 미검증이다.
 WR-DRAFT-01~14·TR-ACC·기존 WUC/WT/WFP 계획을 재사용하고 새로운 semantic 테스트 목록을 중복 생성하지 않는다.
 Context/Go 문서 검사는 API schema·JWT·SQL/UNKNOWN·child/Finding/private/actual absence·운영 인계 성공이 아니다.
-다음은 integration의 신규 파일 exact 분류/gate 준비와 public/internal OpenAPI 초안·정적 예제/위험 변이 검사다.
+후속 [OpenAPI 후보 연결](workflow-openapi-review.md)과 [기록](../../engineering/WORKFLOW_OPENAPI_REVIEW.md)에서 exact 분류 선행·
+Context public/internal 초안·정적 사례와 Go 경계를 확인한다. 다음은 consumer/legacy·receipt/profile·잔여 gate 통합 리뷰다.
 구현 전환·ADR-079/073/AP/LP/삭제 control 채택은 별도다.

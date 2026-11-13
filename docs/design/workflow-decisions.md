@@ -103,4 +103,5 @@ Core TR writer 중단·TR만 동일 DB 인계를 유지한다. 원 ID/hash/정�
 
 이번은 설계 정합성 완료 범위이며 전체 제품 채택/구현 준비 완료 선언이 아니다.
 [Workflow HTTP/DTO 후보](workflow-http-dto-review.md)에 기존 삭제 registry·재처리 request/response/receipt/권위 후보를 연결했다.
-다음은 integration exact 분류/gate 준비와 public/internal OpenAPI 초안·정적 schema/변이 검사다.
+후속 [OpenAPI 후보 연결](workflow-openapi-review.md)은 Context 8개 operation의 정적 shape·원 receipt/권위·private projection을 연결한다.
+다음은 consumer/legacy·receipt/profile·잔여 gate 통합 리뷰다. WT-T01~08·WF/WR gate의 의미/실행 수용은 닫지 않는다.
