@@ -101,4 +101,6 @@ Core TR writer 중단·TR만 동일 DB 인계를 유지한다. 원 ID/hash/정�
 3. 명시한 구현 범위 안에서 기존 Acceptance/기술 계획을 실제 SQL/HTTP·경합/UNKNOWN·부하 fixture로 검증한다.
 4. 최신 snapshot/consumer·DB 이력/단일 writer/backup 복구·운영 증거로 적용을 판정한다.
 
-이번은 설계 정합성 완료 범위이며 전체 제품 채택/구현 준비 완료 선언이 아니다. 다음은 Workflow HTTP/DTO 후보와 잔여 결정 리뷰다.
+이번은 설계 정합성 완료 범위이며 전체 제품 채택/구현 준비 완료 선언이 아니다.
+[Workflow HTTP/DTO 후보](workflow-http-dto-review.md)에 기존 삭제 registry·재처리 request/response/receipt/권위 후보를 연결했다.
+다음은 integration exact 분류/gate 준비와 public/internal OpenAPI 초안·정적 schema/변이 검사다.

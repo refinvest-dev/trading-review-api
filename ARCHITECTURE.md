@@ -27,6 +27,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Import Domain 카드](docs/design/importing-domain/README.md) | Session 소속 Artifact/Run·입력 pin·수명·source 차이 |
 | [Import Use Case·API](docs/design/importing-usecases/README.md) | 9개 C/Q/Result·stream/접수/조회/삭제·DTO 매핑·정본 차이 |
 | [Import 저장/Tx 검토](docs/design/importing-storage/README.md) | 소비자 Reader/Store·Admission/Publication·잠금/UNKNOWN·Object/ACK·ID/인계 |
+| [Workflow HTTP/DTO 후보](docs/design/workflow-http-dto-review.md)·[리뷰](engineering/WORKFLOW_HTTP_DTO_REVIEW.md) | 기존 삭제 profile·재처리 registry/DTO·C/Q/Result·원 receipt/권위·schema 전 단계 |
 | [Workflow Port/SQL](docs/design/workflow-persistence/README.md) | WFP-P01~19·typed receipt/오류·SQL/제약/전체 writer·기존 수용 |
 | [Workflow 통합 판정](docs/design/workflow-decisions.md)·[리뷰](engineering/WORKFLOW_PERSISTENCE_INTEGRATED_REVIEW.md) | WT-T01~08·WIR-R01~08·decision/ACK·late control·제품/증적 gate |
 | [재처리 저장/Tx·실행 단계](docs/design/workflow-reprocessing-storage/README.md)·[리뷰](engineering/WORKFLOW_REPROCESSING_STORAGE_REVIEW.md) | WUC-05/08~12·child/private source·실패 receipt/최종 pair·lease/UNKNOWN/ACK·기존 수용 |

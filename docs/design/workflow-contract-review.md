@@ -93,3 +93,10 @@ Context WR-DRAFT-01~14는 output/실패 receipt·retry/child 차이를 확인할
 Context 후보 이후 snapshot/정확 revision·consumer를 전파하며 Go snapshot 체계 구축을 주장하지 않는다.
 E2E는 integration sync 선행이다. 다음은 Workflow 저장/Tx·checkpoint/실행 단계·소비자 Port 상세 검토이며
 채택·명시한 업무 구현 범위 전환 없이 새 Store/HTTP/Worker·migration을 만들지 않는다.
+
+
+## HTTP/DTO 문서 후보 연결
+
+[Workflow HTTP/DTO 리뷰](workflow-http-dto-review.md)에 기존 삭제 5개 profile 재사용·재처리 4개 registry/DTO·
+outputs/retry parent/기록 실패 Run 연결·원 receipt와 현재 trace·C/Q/Result/중계/권위의 후속 문서 후보를 연결했다.
+새 OpenAPI/schema/HTTP 구현 증거는 아니며 WR/WF gate와 미채택 상태는 유지한다.
