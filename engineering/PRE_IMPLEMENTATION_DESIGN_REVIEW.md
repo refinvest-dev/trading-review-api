@@ -259,4 +259,6 @@ parent/child lease·최종 공개/실패/UNKNOWN/ACK 수명을 상세화했다. 
 [Workflow Port/SQL](../docs/design/workflow-persistence/README.md)에 WFP-P01~19·receipt/오류·조건부 SQL/제약/전체 writer와
 source 10건을 작성했다. [통합 판정](../docs/design/workflow-decisions.md)·[리뷰 기록](WORKFLOW_PERSISTENCE_INTEGRATED_REVIEW.md)에
 WT-T01~08/WIR-R01~08·기존 계획/제품/증적 gate를 연결했다. SQL/semantic 수용은 미실행이다.
-다음은 Workflow HTTP/DTO 후보와 잔여 결정 리뷰다. 새 업무 Store/HTTP/Worker·migration은 추가하지 않았다.
+[Workflow HTTP/DTO 후보 연결](../docs/design/workflow-http-dto-review.md)·[리뷰 기록](WORKFLOW_HTTP_DTO_REVIEW.md)에
+Context registry/field/receipt/authority 후보와 Go C/Q/Result·mapper 경계를 고정 연결했다. 새 OpenAPI/schema·runtime은 추가하지 않았다.
+다음은 integration exact 분류/gate 준비와 public/internal OpenAPI 초안·정적 예제/위험 변이 검사다. 제품 채택/구현 전환은 별도다.

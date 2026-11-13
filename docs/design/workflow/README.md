@@ -42,4 +42,5 @@ Record Guard/Generation/Tombstone가 최종 권위며 Analysis는 Record 공개 
 WUC-05/08~12·child/private source·원자 공개/실패·UNKNOWN/수명을 상세화했다.
 [Workflow Port/SQL](../workflow-persistence/README.md)·[통합 판정](../workflow-decisions.md)에
 WFP-P01~19·WT-T01~08·기존 수용/제품/증적 gate를 연결했다.
-다음은 Workflow HTTP/DTO 후보와 잔여 결정 리뷰다.
+[Workflow HTTP/DTO 후보](../workflow-http-dto-review.md)에 기존 삭제 profile·새 재처리 후보와 C/Q/Result·원 receipt/authority를 연결했다.
+다음은 integration exact 분류/gate 준비와 public/internal OpenAPI 초안·정적 schema/변이 검사다.

@@ -91,4 +91,6 @@ child/BindOnce·stable private source·최종 pair/UNKNOWN/ACK·source 12건/기
 [Workflow Port/SQL](design/workflow-persistence/README.md)에 WFP-P01~19·receipt/오류·조건부 SQL/제약·전체 writer와
 source 10건/기존 수용 계획을 연결했다. [통합 판정](design/workflow-decisions.md)·
 [리뷰 기록](../engineering/WORKFLOW_PERSISTENCE_INTEGRATED_REVIEW.md)은 WT-T01~08/WIR-R01~08·문서 보완과 제품/증적 gate를 구분한다.
-다음은 Workflow HTTP/DTO 후보와 잔여 결정 리뷰다. 후보 채택/업무 구현은 별도다.
+[Workflow HTTP/DTO 후보 연결](design/workflow-http-dto-review.md)·[리뷰](../engineering/WORKFLOW_HTTP_DTO_REVIEW.md)에
+Context의 기존 삭제 registry 재사용·재처리 4개 후보/selector/retry/error Run 연결·C/Q/Result/권위/중계 조건을 고정 연결했다.
+다음은 integration 분류/gate 준비와 public/internal OpenAPI 초안·정적 예제/변이 검사다. 후보 채택/업무 구현은 별도다.
