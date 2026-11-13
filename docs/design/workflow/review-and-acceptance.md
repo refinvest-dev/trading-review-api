@@ -78,7 +78,9 @@ TR-ACC-REPROCESS-012/013의 comparable trend/전체 기간 series는 기존 Anal
 source 12건·기존 계획 연결이며 실제 SQL/semantic 수용은 미실행이다.
 [재처리 저장/Tx·실행 단계](../workflow-reprocessing-storage/README.md)에 WUC-05/08~12·child/private source·
 최종 공개/실패·UNKNOWN/ACK와 source 12건/기존 계획을 연결했다. SQL/semantic 실행은 미완료다.
-다음은 삭제/재처리 소비자 Port/SQL 후보·전체 통합 리뷰다.
+[Workflow Port/SQL](../workflow-persistence/README.md)·[통합 판정](../workflow-decisions.md)에
+WFP-P01~19·source 10건·WT-T01~08·기존 계획/잔여 gate를 연결했다. 실제 SQL/semantic 수용은 미실행이다.
+다음은 Workflow HTTP/DTO 후보와 잔여 결정 리뷰다.
 독립 기술 검토와 정책 채택을 구분하며, 일반 후속 요청만으로 업무 Store/HTTP/Worker·migration 구현을 시작하지 않는다.
 
 [boundary]: https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_REVIEW_SERVICE_BOUNDARY.md

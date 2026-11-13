@@ -88,4 +88,7 @@ control graph/증거·remediation과 source 12건·기존 수용 계획을 연�
 [재처리 저장/Tx·실행 단계](design/workflow-reprocessing-storage/README.md)와
 [리뷰 기록](../engineering/WORKFLOW_REPROCESSING_STORAGE_REVIEW.md)에 WUC-05/08~12·admission/실패 receipt·
 child/BindOnce·stable private source·최종 pair/UNKNOWN/ACK·source 12건/기존 수용 연결을 구체화했다.
-다음은 삭제/재처리 소비자 Port/SQL 후보·전체 통합 리뷰다. 후보 채택/업무 구현은 별도다.
+[Workflow Port/SQL](design/workflow-persistence/README.md)에 WFP-P01~19·receipt/오류·조건부 SQL/제약·전체 writer와
+source 10건/기존 수용 계획을 연결했다. [통합 판정](design/workflow-decisions.md)·
+[리뷰 기록](../engineering/WORKFLOW_PERSISTENCE_INTEGRATED_REVIEW.md)은 WT-T01~08/WIR-R01~08·문서 보완과 제품/증적 gate를 구분한다.
+다음은 Workflow HTTP/DTO 후보와 잔여 결정 리뷰다. 후보 채택/업무 구현은 별도다.

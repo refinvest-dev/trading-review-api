@@ -57,4 +57,6 @@ Restore가 current registry/default·새 ID/event를 만들거나 미확인 line
 이는 내부 checkpoint 순서이며 새 public status enum이 아니다. 기존 parent PENDING/VALIDATING_INPUT/RUNNING/COMPLETED/FAILED/CANCELLED를 유지한다.
 Ledger-only는 A2를 만들지 않고 Analysis-only는 R2를 만들지 않는다. outputs를 정하는 현재 wire 공백은 WP01에서 먼저 채택해야 한다.
 WUC-06/07은 순수 조회이며 claim/입력 생성/latest 전환을 하지 않는다. private child ID/결과 링크를 public completed child로 노출하지 않는다.
-후속은 소비자 Port/SQL 후보·전체 통합 리뷰다. 문서·기술 CI 성공을 업무 구현/제품 정책/운영 인계 완료로 해석하지 않는다.
+후속 [Workflow Port/SQL](../workflow-persistence/README.md)·[통합 판정](../workflow-decisions.md)에
+소비자 메서드/receipt·제약/전체 graph·기존 계획과 제품/증적 gate를 연결했다. 다음은 Workflow HTTP/DTO 후보/잔여 결정 리뷰다.
+문서·기술 CI 성공을 업무 구현/제품 정책/운영 인계 완료로 해석하지 않는다.

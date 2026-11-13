@@ -40,4 +40,6 @@ Record Guard/Generation/Tombstone가 최종 권위며 Analysis는 Record 공개 
 접수/완료 원자성·control rank 후보·component proof·Root 이후/overlap/remediation과 source 12건을 연결했다.
 새 SQL/실행 증거는 아니다. 후속 [재처리 저장/Tx·실행 단계](../workflow-reprocessing-storage/README.md)에
 WUC-05/08~12·child/private source·원자 공개/실패·UNKNOWN/수명을 상세화했다.
-다음은 삭제/재처리 소비자 Port/SQL 후보·전체 통합 리뷰다.
+[Workflow Port/SQL](../workflow-persistence/README.md)·[통합 판정](../workflow-decisions.md)에
+WFP-P01~19·WT-T01~08·기존 수용/제품/증적 gate를 연결했다.
+다음은 Workflow HTTP/DTO 후보와 잔여 결정 리뷰다.

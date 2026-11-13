@@ -94,7 +94,9 @@ final Tx에서 큰 stage를 다시 읽어 검증/재parse/복사하지 않는 im
 그러나 private/public FK·stable ID/ordinal·참조/unique·최종 constraint 확인 때문에 대량 이동이 필요하면 그 비용을 측정해야 한다.
 short Tx라고 선언하는 것으로 해결되지 않는다. 기존 공개 query가 private rows를 필터 없이 볼 수 있는 모델도 허용하지 않는다.
 
-Existing은 원 parent/업무 attempt/child IDs·source/target/policy·stage/result binding·lineage·decision/Outbox가 정확히 일치할 때만 원 receipt를 반환한다.
+Existing은 원 parent/업무 attempt/child IDs·source/target/policy·stage/result binding·lineage·publication decision/ACK binding이 정확히 일치할 때만 원 receipt를 반환한다.
+변하는 ACK delivery 상태/재시도·현재 queue row 존재 자체는 불변 publication 내용이 아니다.
+[WFP-P17/19](../workflow-persistence/child-and-publication.md)의 원 decision proof 보존과 unresolved 복구 조건을 따른다.
 같은 hash·child 하나의 public 상태만으로 전체 성공을 판정하지 않는다. 나중의 정상 latest 변경은 과거 publication receipt를 수정하지 않는다.
 복구 시 현재 pointer가 과거 target과 다르다는 이유만으로 과거 commit을 실패로 보거나 pointer를 되감지 않는다.
 commit UNKNOWN은 원 logical/fence/decision receipt·두 모듈의 영속 결과/Run/outbox로 조정하고, 해소 전에 실패/새 retry·orphan purge를 확정하지 않는다.
