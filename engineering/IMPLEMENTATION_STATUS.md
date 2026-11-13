@@ -182,4 +182,7 @@ source 12건·기존 계획 연결이며 실제 SQL/semantic 수용은 미실행
 [재처리 저장/Tx·실행 단계](../docs/design/workflow-reprocessing-storage/README.md)와
 [리뷰 기록](WORKFLOW_REPROCESSING_STORAGE_REVIEW.md)에 WUC-05/08~12·원 실패 receipt·child/BindOnce·stable private source·
 parent/child lease·최종 공개/실패/UNKNOWN/ACK 수명을 상세화했다. source 12건/기존 계획 연결이며 SQL/semantic 수용은 미실행이다.
-다음은 삭제/재처리 소비자 Port/SQL 후보·전체 통합 리뷰다. 새 업무 Store/HTTP/Worker·migration은 추가하지 않았다.
+[Workflow Port/SQL](../docs/design/workflow-persistence/README.md)에 WFP-P01~19·receipt/오류·조건부 SQL/제약/전체 writer와
+source 10건을 작성했다. [통합 판정](../docs/design/workflow-decisions.md)·[리뷰 기록](WORKFLOW_PERSISTENCE_INTEGRATED_REVIEW.md)에
+WT-T01~08/WIR-R01~08·기존 계획/제품/증적 gate를 연결했다. SQL/semantic 수용은 미실행이다.
+다음은 Workflow HTTP/DTO 후보와 잔여 결정 리뷰다. 새 업무 Store/HTTP/Worker·migration은 추가하지 않았다.

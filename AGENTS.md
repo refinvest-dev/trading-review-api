@@ -82,7 +82,11 @@ Workflow 자체 Aggregate/진행 테이블/engine은 없다. 후보는 미채택
 [복합 재처리 저장/Tx·실행 단계](docs/design/workflow-reprocessing-storage/README.md)에서 WUC-05/08~12·
 원 admission/실패 receipt·child/BindOnce·stable private R2/A2·독립 lease/준비 receipt·최종 공개/UNKNOWN/ACK 수명을 읽는다.
 [리뷰 기록](engineering/WORKFLOW_REPROCESSING_STORAGE_REVIEW.md)은 source 12건·기존 수용 연결과 미실행을 구분한다.
-다음은 삭제/재처리 소비자 Port/SQL 후보·전체 통합 리뷰다. 제품 후보 채택/구현 전환은 별도다.
+[Workflow 소비자 Port/SQL](docs/design/workflow-persistence/README.md)에서 WFP-P01~19·typed receipt/오류·
+원 admission/증거/child/최종 공개·조건부 SQL/제약/전체 writer 후보와 source 10건·기존 계획 연결을 읽는다.
+[Workflow 통합 판정](docs/design/workflow-decisions.md)·[리뷰 기록](engineering/WORKFLOW_PERSISTENCE_INTEGRATED_REVIEW.md)의
+WT-T01~08·WIR-R01~08·문서 보완/제품 미채택/증적 대기를 확인한다.
+다음은 Workflow HTTP/DTO 후보와 잔여 결정 리뷰다. 제품 후보 채택/구현 전환은 별도다.
 [이전 Import pin의 sync/smoke 증적](engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md)은 해당 SHA 기준이다.
 현재 Context ADR-077의 Core snapshot #129는 조사 시 미병합·CI 성공이며 최신 sync/E2E·제품 후보 채택·실제 인계는 별도다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과
