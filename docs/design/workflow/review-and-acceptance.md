@@ -73,7 +73,10 @@ TR-ACC-REPROCESS-012/013의 comparable trend/전체 기간 series는 기존 Anal
 | WF-G07 ingress/authority·consumer | Context Core→Go Workflow wire/operation·위임/Worker authority·Member deletion/쓰기 선형화·공개 오류/상태/progress/difference projection, AP01~06와 기존 consumer 호환성 | 미채택/미연결. 기존 ingress DRAFT 성공은 별개 |
 | WF-G08 운영/인계·수용 | 명시한 구현 전환·기존 수용 계획의 실제 fixture/SQL/HTTP·전체 graph/장애/부하·latest snapshot, ID/원 receipt/hash/lineage/count·DB history/backup 복구·Core TR 단일 writer 전환 증거 | 새 업무 검증/운영 인계 미실행 |
 
-다음 작업은 위 정책/child·private source 조건의 Context 연결과 Workflow 저장/Tx·실행 단계·소비자 Port 상세 검토다.
+[Context 후보 연결](../workflow-contract-review.md)에 ADR-079/WP01~04를,
+[삭제 저장/Tx·checkpoint](../workflow-deletion-storage/README.md)에 WUC-01~04·고정 inventory·실행/증거·control/remediation을 상세화했다.
+source 12건·기존 계획 연결이며 실제 SQL/semantic 수용은 미실행이다.
+다음은 복합 재처리 저장/Tx·실행 단계와 이후 소비자 Port/SQL·전체 통합 리뷰다.
 독립 기술 검토와 정책 채택을 구분하며, 일반 후속 요청만으로 업무 Store/HTTP/Worker·migration 구현을 시작하지 않는다.
 
 [boundary]: https://github.com/refinvest-dev/context/blob/d6eb79cb7b4308b21e2787c3387955476f29a78c/docs/TRADING_REVIEW_SERVICE_BOUNDARY.md
