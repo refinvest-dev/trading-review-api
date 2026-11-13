@@ -71,6 +71,9 @@ Complete는 current claim·고정 checklist·각 모듈의 full coverage·미해
 | late write/create·coverage 불명 | unresolved 유지·차단/경보. 새로운 정상 dispatch·가짜 absent/완료 금지 |
 | budget/SLA 소진 | 원 요청 FAILED·safe partial failure·접근 차단/잔여 계획 유지. 새 remediation은 별도 |
 
+늦은 job ID/effect 관측은 [WFP-P07](../workflow-persistence/deletion-execution-and-control.md)의 fresh control 담당자가
+원 intent/coverage·현재 권한으로 검증해 수용한다. old claim으로 정상 상태를 변경하거나 관측을 버리고 absence를 확정하지 않는다.
+
 claim/poll/HTTP retry·업무 실패·remediation attempt는 다른 counter다. 원 requestedAt/정책·SLA를 재시작/renew/parent 대기로 초기화하지 않는다.
 Core의 batch 20/plan 10·5분 lease·고정 backoff 수치는 관측 source이며 Go 설정으로 복사 채택하지 않는다. live purge 24h 정본은 유지한다.
 실행 정책·수치/예산·Retry-After와 상한은 후속 Worker/Port 설계 gate다. 구체 의미 없이 무한 retry/즉시 terminal 실패를 만들지 않는다.
