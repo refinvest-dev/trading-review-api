@@ -93,7 +93,8 @@ Context 정적 검사는 8개 operation·예제 검증 152회·schema 사례 177
 정적 결과와 Go의 기존 기술 CI를 새 Workflow 구현·hash/JWT/HTTP/DB/경합/UNKNOWN·Compute child/actual absence 수용으로 해석하지 않는다.
 구체 검증·미실행과 전파 상태는 [기록](../../engineering/WORKFLOW_OPENAPI_REVIEW.md)을 따른다.
 
-다음은 consumer/legacy mapping·receipt/오류/profile 채택 조건과 WF/WR 잔여 gate의 통합 리뷰다.
+후속 [consumer 통합 판정](workflow-consumer-review.md)에 실제 source·legacy/원 receipt·불명 pin·Web 중계·parent/child projection을 연결했다.
+다음은 identity/full binding·원 admission receipt·불명 source profile 상세화다.
 WUC/WT/WFP·WR-DRAFT-01~14·TR-ACC를 재사용하며 새 semantic 계획을 중복 만들거나 통과 처리하지 않는다.
 ADR-079/073/AP/LP/삭제 control DRAFT·Member 선형화·private source 물리/수명·Analytics 실제 부재·단일 writer/DB 인계는 계속 열린 조건이다.
 일반적인 다음 작업 요청은 Go 업무 구현 전환 승인이 아니다.
