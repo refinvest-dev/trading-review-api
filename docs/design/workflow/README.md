@@ -32,3 +32,10 @@ Record Guard/Generation/Tombstone가 최종 권위며 Analysis는 Record 공개 
 
 고정 source와 실제 검사/미실행 구분은 [리뷰](review-and-acceptance.md)를 따른다.
 이 문서는 후속 Workflow 저장/Tx·Worker·Port/SQL 설계의 입력이며 해당 구현/수용을 완료했다고 주장하지 않는다.
+
+
+## 후속 삭제 저장 상세화
+
+[삭제 저장/Tx·checkpoint](../workflow-deletion-storage/README.md)에 WUC-01~04의 모듈별 저장 능력·count/closure/workset·
+접수/완료 원자성·control rank 후보·component proof·Root 이후/overlap/remediation과 source 12건을 연결했다.
+새 SQL/실행 증거는 아니며 다음은 복합 재처리 저장/Tx·실행 단계, 이후 소비자 Port/SQL·전체 통합 리뷰다.

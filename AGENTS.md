@@ -76,7 +76,10 @@ AT-T01~09·계층별 요약 수정·기존 수용 계획 연결·제품 미채�
 [Context 계약 후보 연결](docs/design/workflow-contract-review.md)에서 ADR-079/WP01~04의 outputs·동기 실패/Run·
 replay/retry·accepted Session 보존/child와 WR-G01~08·14개 미실행 assertion을 읽는다.
 Workflow 자체 Aggregate/진행 테이블/engine은 없다. 후보는 미채택이며 WF-G01/02도 열려 있다.
-다음은 저장/Tx·실행 단계/소비자 Port 상세 검토이며 구현 전환은 별도다.
+[삭제 저장/Tx·checkpoint](docs/design/workflow-deletion-storage/README.md)에서 WUC-01~04·count/closure/workset·
+원자 접수/진행·control rank 후보·component proof·Root 이후/remediation과 source 12건·기존 수용 계획 연결을 읽는다.
+[리뷰 기록](engineering/WORKFLOW_DELETION_STORAGE_REVIEW.md)은 최신 main CI/전파 상태와 미실행을 구분한다.
+다음은 복합 재처리 저장/Tx·실행 단계이며 이후 소비자 Port/SQL·통합 리뷰다. 구현 전환은 별도다.
 [이전 Import pin의 sync/smoke 증적](engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md)은 해당 SHA 기준이다.
 현재 Context ADR-077의 Core snapshot #129는 조사 시 미병합·CI 성공이며 최신 sync/E2E·제품 후보 채택·실제 인계는 별도다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과

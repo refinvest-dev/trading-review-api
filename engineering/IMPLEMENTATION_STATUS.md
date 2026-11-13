@@ -176,4 +176,7 @@ metadata migration·운영 node 배정은 남아 있다. 이 기반을 공개 �
 [리뷰 기록](WORKFLOW_CONTRACT_REVIEW.md)에 ADR-079/WP01~04·WUC 영향·WR-G01~08을 연결했다.
 명시 outputs·동기 410/422+durable 실패·원 receipt replay/명시 retry·accepted Session 보존/child는 미채택이다.
 WF-G01/02는 후보 작성까지 진행했고 나머지 정책/물리/수명/실제 부재·authority/운영 gate도 열려 있다.
-다음은 Workflow 저장/Tx·실행 단계/소비자 Port 상세 검토다. 새 업무 Store/HTTP/Worker·migration은 추가하지 않았다.
+[삭제 저장/Tx·checkpoint](../docs/design/workflow-deletion-storage/README.md)와
+[리뷰 기록](WORKFLOW_DELETION_STORAGE_REVIEW.md)에 WUC-01~04·원자 접수/count/closure·실행 proof·control/remediation을 상세화했다.
+source 12건·기존 계획 연결이며 실제 SQL/semantic 수용은 미실행이다.
+다음은 복합 재처리 저장/Tx·실행 단계와 이후 Port/SQL·통합 리뷰다. 새 업무 Store/HTTP/Worker·migration은 추가하지 않았다.

@@ -81,4 +81,8 @@ sealed stage/발행/ACK·current Guard/snapshot·source 10건과 새 24개 미�
 epoch/version·stage/발행/ACK/control·cross-module FK/private source·제약/index 후보를 다섯 문서로 작성했다.
 source 대조 8건·새 APC-A01~16은 미실행이다. [Analysis 통합 판정](design/analysis-decisions.md)·
 [리뷰 기록](../engineering/ANALYSIS_INTEGRATED_DESIGN_REVIEW.md)에 AT-T01~09·계층별 요약 수정·기존 계획/제품/증적 gate를 연결했다.
-다음은 Workflow 삭제·복합 재처리 상세 설계다. 후보 채택/업무 구현은 별도다.
+후속 [Workflow Domain/Use Case](design/workflow/README.md)·[Context 후보 연결](design/workflow-contract-review.md)에
+WUC-01~12·ADR-079/WP01~04를 작성했다. [삭제 저장/Tx·checkpoint](design/workflow-deletion-storage/README.md)와
+[리뷰 기록](../engineering/WORKFLOW_DELETION_STORAGE_REVIEW.md)은 WUC-01~04·원자 접수·count/closure/workset·
+control graph/증거·remediation과 source 12건·기존 수용 계획을 연결한다. 실제 SQL/semantic 수용은 미실행이다.
+다음은 복합 재처리 저장/Tx·실행 단계다. 후보 채택/업무 구현은 별도다.
