@@ -27,6 +27,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Import Domain 카드](docs/design/importing-domain/README.md) | Session 소속 Artifact/Run·입력 pin·수명·source 차이 |
 | [Import Use Case·API](docs/design/importing-usecases/README.md) | 9개 C/Q/Result·stream/접수/조회/삭제·DTO 매핑·정본 차이 |
 | [Import 저장/Tx 검토](docs/design/importing-storage/README.md) | 소비자 Reader/Store·Admission/Publication·잠금/UNKNOWN·Object/ACK·ID/인계 |
+| [Workflow consumer 통합 판정](docs/design/workflow-consumer-review.md)·[기록](engineering/WORKFLOW_CONSUMER_REVIEW.md) | 선언/실제 source·원 receipt/불명 pin·Web 오류/abort·parent/child projection·제품/실행 gate |
 | [Workflow OpenAPI 후보](docs/design/workflow-openapi-review.md)·[기록](engineering/WORKFLOW_OPENAPI_REVIEW.md) | Context 4+4 operation·정적 schema/예제/변이·명시 Run/실패 receipt·consumer/legacy/미채택 gate |
 | [Workflow HTTP/DTO 후보](docs/design/workflow-http-dto-review.md)·[리뷰](engineering/WORKFLOW_HTTP_DTO_REVIEW.md) | 기존 삭제 profile·재처리 registry/DTO·C/Q/Result·원 receipt/권위·schema 전 단계 |
 | [Workflow Port/SQL](docs/design/workflow-persistence/README.md) | WFP-P01~19·typed receipt/오류·SQL/제약/전체 writer·기존 수용 |

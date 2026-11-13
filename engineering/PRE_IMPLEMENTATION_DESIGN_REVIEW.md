@@ -263,4 +263,6 @@ WT-T01~08/WIR-R01~08·기존 계획/제품/증적 gate를 연결했다. SQL/sema
 Context registry/field/receipt/authority 후보와 Go C/Q/Result·mapper 경계를 고정 연결했다.
 후속 [Workflow OpenAPI 후보](../docs/design/workflow-openapi-review.md)·[기록](WORKFLOW_OPENAPI_REVIEW.md)은 Context 4+4 operation·정적 schema/예제/변이를
 고정 연결한다. Go는 문서만 변경하며 새 업무 DTO/Use Case/HTTP/Worker·SQL을 구현하지 않는다.
-다음은 consumer/legacy·receipt/profile·WF/WR 잔여 gate의 통합 리뷰다. 정적 성공과 제품 채택/구현 전환은 별도다.
+후속 [consumer 통합 판정](../docs/design/workflow-consumer-review.md)·[기록](WORKFLOW_CONSUMER_REVIEW.md)은 선언/실제 source·legacy/원 receipt·
+불명 pin·Web 중계/abort·child projection과 WR/WF 잔여 gate를 연결한다. 새 업무 코드/schema/hash/vector/SQL은 추가하지 않는다.
+다음은 identity/full binding·원 receipt/profile 상세화다. 정적/문서 성공과 제품 채택/구현 전환은 별도다.

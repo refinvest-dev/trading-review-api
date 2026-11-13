@@ -95,4 +95,6 @@ source 10건/기존 수용 계획을 연결했다. [통합 판정](design/workfl
 Context의 기존 삭제 registry 재사용·재처리 4개 후보/selector/retry/error Run 연결·C/Q/Result/권위/중계 조건을 고정 연결했다.
 후속 [Workflow OpenAPI 후보](design/workflow-openapi-review.md)·[기록](../engineering/WORKFLOW_OPENAPI_REVIEW.md)은 Context public/internal 8개
 operation·정적 schema/예제/변이와 Go mapper/원 receipt·private projection을 연결한다.
-다음은 consumer/legacy·receipt/profile·잔여 gate 통합 리뷰다. 후보 채택/업무 구현은 별도다.
+후속 [Workflow consumer 통합 판정](design/workflow-consumer-review.md)·[기록](../engineering/WORKFLOW_CONSUMER_REVIEW.md)은 source/선언과 실제 소비자·
+legacy/원 receipt·불명 pin·Web 오류/abort·child별 projection을 연결한다. 다음은 identity/full binding·원 receipt/profile 상세화다.
+후보 채택/업무 구현은 별도다.
