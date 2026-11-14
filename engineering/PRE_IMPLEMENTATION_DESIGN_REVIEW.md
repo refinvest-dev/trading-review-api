@@ -1,5 +1,10 @@
 # Trading Review 구현 전 설계 재검토
 
+> **2026-11-15 정책 채택:** [ADR-080 연결](../docs/design/workflow-policy-decisions.md)·[기록](WORKFLOW_POLICY_ADOPTION_REVIEW.md)이 ①~④ 원칙의 현재 상태다.
+> 아래 과거 미채택 기록은 당시 증적이며 새 채택을 취소하지 않는다. exact API/오류·receipt 수명/삭제·멱등성/profile/legacy는 관련 구현 전 문서 설계에서 확정한다.
+> 구체 물리 model/SQL·Port/함수는 의미·Tx/오류 경계 안에서 상세 설계·구현 검증으로 구체화한다. 업무 구현/활성화·운영 인계는 별도다.
+
+
 상태: **설계 검토 단계·새 업무 코드 구현 중단**. 기존 구현은 참고/검증 자료이며 앞으로의 기능 명세를
 자동으로 확정하지 않는다. 이번 변경은 Markdown뿐이며 source/DDL/OpenAPI·실행 환경을 바꾸지 않는다.
 
