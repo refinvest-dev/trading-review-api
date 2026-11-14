@@ -200,3 +200,9 @@ Context registry/field/receipt/authority 후보와 Go C/Q/Result·mapper 경계�
 same-key request binding과 cross-key execution 동등성·reason/audit·retry parent 자격을 나누고 ① Config/legacy 권고 범위를 명확히 했다.
 ①/②는 미채택이며 새 hash/vector/schema·Store/Use Case/SQL/Worker/HTTP를 구현하지 않았다.
 후속은 정확 채택 범위 확인과 ③ 원 admission receipt, 이후 ④ source pin 논의다. 문서/CI 성공을 의미 수용이나 정책 채택으로 보지 않는다.
+
+
+후속 [③ receipt 검토](../docs/design/workflow-receipt-policy-review.md)·[기록](WORKFLOW_RECEIPT_POLICY_REVIEW.md)은
+원 admission decision·현재 Run View/trace와 request별 수렴 audit·commit/응답 유실/UNKNOWN·TTL/삭제/legacy를 연결한다.
+①~③은 미채택이며 새 receipt schema/hash/vector·Store/Use Case/SQL/HTTP/Worker 구현은 추가하지 않았다.
+후속은 정확 채택 범위 확인과 ④ 불명 source pin 거절/기록 논의다. 기존 기술 CI와 새 업무 의미 수용을 구분한다.
