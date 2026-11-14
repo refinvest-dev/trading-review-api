@@ -87,3 +87,11 @@ attempt/version overflow·불일치 lineage·cycle/self-parent는 거절하고 �
 원202 뒤FAILED와 기록410/422를 현재FAILED만으로 구분하지 않는다. 동일FAILED의 원 admission 종류 계승도 미채택 권장이다.
 commit 확인 전 임시 outcome 노출·post-commit projection 실패의 새 Dispatch/rollback·UNKNOWN SELECT miss 추정을 금지한다.
 exact 저장 모델·retention/삭제·④ 불명 pin/receipt·실제 수용은 여전히 후속이며 새 schema/hash·SQL/업무 코드는 추가하지 않는다.
+
+
+## 불명 source pin의 분류/거절 후속
+
+[④ source pin](../workflow-source-pin-policy-review.md)은 정상 legacy 부족과 기술 장애/손상·원 receipt UNKNOWN을 구분한다.
+지원 source 제한과 별도 versioned No-Run 영속 거절은 미채택 후보이며 위 WP02의 기존 pin 확정 FAILED Run·현재422를 바꾸지 않는다.
+불명 pin/logical key를 만들거나 RunID nil/0으로 기존 Result를 통과시키지 않는다. 원 request fence/현재 Guard·판정 evidence/Tx가 필요하다.
+No-Run 수명/삭제·복구 후 새 key의 정상 logical 수렴·schema/consumer·실제 경합/운영은 열린 조건이다. 새 Store/SQL/업무 코드는 추가하지 않는다.

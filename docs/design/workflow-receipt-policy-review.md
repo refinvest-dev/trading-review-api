@@ -85,3 +85,11 @@ Context의 검토 사례를 기존 WUC-05/WFP-P03/P11/P12·WR-G01/02/07/08/WR-DR
 원202/현재FAILED·기록410/422·cross-key request audit·부모 key 불변·commit/응답 유실/UNKNOWN·Guard/삭제/TTL/NULL의 실제 수용은 미실행이다.
 새 semantic ID·schema/hash/vector·DDL/SQL·runtime을 추가하지 않았다. 기존 기술 Tx/문서 CI는 새 receipt 업무 수용이 아니다.
 후속은 ①~③의 정확 채택 범위 확인과 ④ 정상 legacy source의 pin 불명 거절/기록 계약 논의다.
+
+
+## 후속 ④ source pin
+
+[④ 검토](workflow-source-pin-policy-review.md)는 정상 legacy 형식의 필요 pin 부족·일시 장애/손상·원 receipt/commit 불명을 구분한다.
+지원 source 제한과 별도 versioned No-Run 거절을 제안하며 기존422·Run/완전 pin 모델은 유지한다.
+원202/기록실패를 새 거절에 재결속하지 않는다. 복구 후 새 key·No-Run이 retry parent가 아님·독립 수명/삭제 조건을 연결한다.
+①~④는 미채택이며 통합 채택/보류/수정 결정표와 variant/consumer·수명/운영 수용이 후속이다.
