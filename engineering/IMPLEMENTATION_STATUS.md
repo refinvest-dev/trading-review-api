@@ -1,5 +1,10 @@
 # Trading Review Go 현재 구현 상태
 
+> **2026-11-15 정책 채택:** [ADR-080 연결](../docs/design/workflow-policy-decisions.md)·[기록](WORKFLOW_POLICY_ADOPTION_REVIEW.md)이 ①~④ 원칙의 현재 상태다.
+> 아래 과거 미채택 기록은 당시 증적이며 새 채택을 취소하지 않는다. exact API/오류·receipt 수명/삭제·멱등성/profile/legacy는 관련 구현 전 문서 설계에서 확정한다.
+> 구체 물리 model/SQL·Port/함수는 의미·Tx/오류 경계 안에서 상세 설계·구현 검증으로 구체화한다. 업무 구현/활성화·운영 인계는 별도다.
+
+
 상태: **현재 구현의 진입점**. 이 문서는 제품 정본이나 검증 보고서를 대체하지 않는다.
 코드 변경 시 이 표와 해당 증적을 함께 갱신한다. 원격 merge/배포 여부는 PR·배포 기록으로 별도 확인한다.
 

@@ -45,7 +45,6 @@ WFP-P01~19·WT-T01~08·기존 수용/제품/증적 gate를 연결했다.
 [Workflow HTTP/DTO 후보](../workflow-http-dto-review.md)에 기존 삭제 profile·새 재처리 후보와 C/Q/Result·원 receipt/authority를 연결했다.
 후속 [OpenAPI 후보 연결](../workflow-openapi-review.md)에 Context public/internal 8개 operation·정적 schema/예제/변이를 연결했다.
 후속 [consumer 통합 판정](../workflow-consumer-review.md)은 실제 source·legacy/receipt·불명 pin·Web 중계/child projection과 잔여 gate를 연결한다.
-최신 [①~④ 통합 결정표](../workflow-policy-decisions.md)·[기록](../../../engineering/WORKFLOW_POLICY_DECISIONS_REVIEW.md)을 먼저 읽는다.
-개별 identity/hash·binding·receipt·source pin 연결은 통합 표에 보존하며 채택 권고/보완/보류·적용 조건을 구분한다.
-①~④는 미채택이다. No-Run의 request intent/facts·variant/수명·실패 수렴 의미를 함께 결정하고 필요한 계약/consumer·전파/수용 계획으로 진행한다.
-새 schema/hash/SQL·업무 구현 전환은 별도다.
+최신 [ADR-080 채택 정책](../workflow-policy-decisions.md)·[기록](../../../engineering/WORKFLOW_POLICY_ADOPTION_REVIEW.md)을 먼저 읽는다.
+①~④ 원칙은 채택됐다. exact req/res·오류 code·receipt 수명/삭제/key 재사용·profile/legacy는 관련 업무 구현 전에 문서로 확정한다.
+내부 물리 model/Port/함수는 확정 의미 안에서 상세 설계와 구현 검증으로 구체화하며 업무 구현/활성화는 별도다.

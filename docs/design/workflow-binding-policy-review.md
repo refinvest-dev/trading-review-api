@@ -1,5 +1,12 @@
 # Workflow request/execution binding 논의 연결
 
+> **2026-11-15 채택 후속:** [현재 채택 정책](workflow-policy-decisions.md)·[기록](../../engineering/WORKFLOW_POLICY_ADOPTION_REVIEW.md)이 우선한다.
+> 아래는 채택 전 검토/당시 source·미확정 상세다. 과거 미채택 표기로 이번 명시 채택을 취소하지 않는다.
+> exact 계약·수명/삭제·profile/legacy는 관련 구현 전 문서 설계로 확정하며 새 업무 구현/활성화는 별도다.
+
+## 채택 전 검토와 남은 상세
+
+
 상태: **② 미채택 후보 연결**, Context [PR](https://github.com/refinvest-dev/context/pull/69) `e5267d1512ba24484d8e48763553cd445422e3ce` 기준.
 [제품 후보](https://github.com/refinvest-dev/context/blob/e5267d1512ba24484d8e48763553cd445422e3ce/docs/TRADING_REVIEW_REPROCESSING_BINDING_POLICY_DRAFT.md)와
 [① 권고 범위](https://github.com/refinvest-dev/context/blob/e5267d1512ba24484d8e48763553cd445422e3ce/docs/TRADING_REVIEW_REPROCESSING_IDENTITY_POLICY_DRAFT.md)를 읽는다.

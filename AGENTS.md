@@ -94,7 +94,7 @@ Context의 public/internal 8개 operation·정적 사례·C/Q/Result/receipt·pr
 후속 [Workflow consumer 통합 판정](docs/design/workflow-consumer-review.md)·[기록](engineering/WORKFLOW_CONSUMER_REVIEW.md)에서
 선언/실제 source·legacy/원 receipt·불명 pin·Web 중계·parent/child projection을 구분한다.
 후속 [① identity/hash 논의 연결](docs/design/workflow-identity-policy-review.md)·[기록](engineering/WORKFLOW_IDENTITY_POLICY_REVIEW.md)은
-검증 Member owner·신규 문자열/null 후보와 legacy key/profile·중복 방지 경계를 구분한다. ①~④의 최신 권고·적용 조건은 [통합 결정표](docs/design/workflow-policy-decisions.md)를 따른다. 모두 미채택이다.
+검증 Member owner·신규 문자열/null 후보와 legacy key/profile·중복 방지 경계를 구분한다. ①~④의 최신 권고·적용 조건은 [통합 결정표](docs/design/workflow-policy-decisions.md)를 따른다. 동작 원칙은 채택됐고 미결 상세/실제 수용은 별도다.
 정적/문서 성공은 정책 채택/업무 구현 전환이 아니다.
 [이전 Import pin의 sync/smoke 증적](engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md)은 해당 SHA 기준이다.
 현재 Context ADR-077의 Core snapshot #129는 조사 시 미병합·CI 성공이며 최신 sync/E2E·제품 후보 채택·실제 인계는 별도다.
@@ -222,10 +222,9 @@ Domain은 명시 ID/시각과 순수 검증만 사용하고 IANA 이름 catalog�
 호출하지 않는다. node registry/legacy seed/schema migration은 보류하며 runtime 자동 등록·기존 UUID 변환은 하지 않는다.
 
 
-## 재처리 순차 정책 통합 검토
+## 재처리 채택 정책과 후속 설계
 
-[①~④ 통합 결정표](docs/design/workflow-policy-decisions.md)·[기록](engineering/WORKFLOW_POLICY_DECISIONS_REVIEW.md)을 최신 진입점으로 읽는다.
-설계 채택 권고/조건부 보완/보류와 현재 source·원 hash/receipt·request intent/facts·No-Run variant/수명·실패 수렴을 구분한다.
-개별 Go 연결·제품 후보와 기존 WR/WF/WUC/WFP 계획은 통합 표에 연결한다. ①~④는 아직 미채택이다.
-일반 다음 작업/문서 merge/CI를 정책 동의·runtime 활성화·업무 구현 승인으로 해석하지 않는다.
-실제 결정→계약/예제·vector→consumer/legacy→snapshot/sync→명시 구현/수용의 순서이며 작은 소비자 능력·same actual Tx·기존 경계를 유지한다.
+[ADR-080 채택 정책](docs/design/workflow-policy-decisions.md)·[기록](engineering/WORKFLOW_POLICY_ADOPTION_REVIEW.md)을 최신 정본 연결로 읽는다.
+①~④ 동작 원칙은2026-11-15 명시 채택됐다. exact schema/code·request/receipt 비교·수명/삭제/key 재사용·profile/legacy는 관련 구현 전 문서로 확정한다.
+업무/Tx/오류·잠금 의미는 선행 설계하고 물리 table/Port·struct/함수/파일은 상세 설계·구현 검증으로 구체화한다.
+채택 범위에 재승인을 요구하지 않는다. 과거 미채택 기록보다 현재 범위가 우선하며 다른 DRAFT·미결 상세·업무 구현/운영 활성화는 별도다.

@@ -1,5 +1,12 @@
 # Workflow 정상 legacy source pin 부족 논의 연결
 
+> **2026-11-15 채택 후속:** [현재 채택 정책](workflow-policy-decisions.md)·[기록](../../engineering/WORKFLOW_POLICY_ADOPTION_REVIEW.md)이 우선한다.
+> 아래는 채택 전 검토/당시 source·미확정 상세다. 과거 미채택 표기로 이번 명시 채택을 취소하지 않는다.
+> exact 계약·수명/삭제·profile/legacy는 관련 구현 전 문서 설계로 확정하며 새 업무 구현/활성화는 별도다.
+
+## 채택 전 검토와 남은 상세
+
+
 상태: **④ 미채택 후보 연결**, Context [PR](https://github.com/refinvest-dev/context/pull/71) `9f63fa8da5171704dc0efb74c18af8a1e6f5199e` 기준.
 [제품 후보](https://github.com/refinvest-dev/context/blob/9f63fa8da5171704dc0efb74c18af8a1e6f5199e/docs/TRADING_REVIEW_REPROCESSING_SOURCE_PIN_POLICY_DRAFT.md)·[③ receipt](workflow-receipt-policy-review.md)·
 [admission 저장](workflow-reprocessing-storage/admission-and-identities.md)·[WFP](workflow-persistence/queries-and-admission.md)·
