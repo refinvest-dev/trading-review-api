@@ -220,3 +220,11 @@ service credential→서명/profile/actor→authority의 단일 경로를 유지
 Domain은 명시 ID/시각과 순수 검증만 사용하고 IANA 이름 catalog는 SDK에서 고정한다. 현재 Scope projection을
 쓰기 Guard로 재사용하지 않는다. Snowflake는 node별 DB 상태를 commit 후 반환하며 business Runner 안에서
 호출하지 않는다. node registry/legacy seed/schema migration은 보류하며 runtime 자동 등록·기존 UUID 변환은 하지 않는다.
+
+
+## 순차 binding 논의 후속
+
+[② request/execution binding](docs/design/workflow-binding-policy-review.md)·[기록](engineering/WORKFLOW_BINDING_POLICY_REVIEW.md)은
+same-key reason/parent/profile 비교와 cross-key 실행 수렴·reason audit·정확 retry parent/chain 자격을 구분한다.
+①의 Config 적용/default·재처리 key 이력 없는 범위/alias 권고도 보완했다. ①/②는 계속 미채택이다.
+다음은 정확 채택 범위 확인과 ③ 원 admission receipt, 이어서 ④ source pin이다. 일반 다음 작업을 정책 동의·업무 구현 승인으로 확대하지 않는다.

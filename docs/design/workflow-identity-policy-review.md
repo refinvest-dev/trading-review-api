@@ -71,3 +71,11 @@ hash 입력 recipe의 서술만으로 golden vector·legacy key 호환성·실�
 후속은 ①의 정확한 채택 범위를 확인한 뒤 ② request/execution binding을 순차 논의한다. ③ receipt·④ source pin은 이후다.
 recipe/profile·legacy/child 경계가 정해지면 필요한 vector와 원 bytes/충돌/복구·current Guard 수용을 기존 WR-G02/WUC/WFP에 연결한다.
 원 semantics/해시·namespace·ID/token과 새 업무 구현 전환 경계는 유지한다.
+
+
+## ① 채택 권고 범위 보완·② 후속
+
+[후속 binding 검토](workflow-binding-policy-review.md)가 연결하는 최신 Context 후보에서 ①의 권고/활성화 조건을 분리했다.
+Config가 적용되면 허용된 default까지 고정한 hash를 사용하고 미사용일 때만 null을 제안한다. versioned Analysis 포함 후보는 완전 Config 필수다.
+기존 재처리 key 이력 유무와 기존 Revision/Compute hash 보존을 구분하며 이력이 없음을 확인한 범위에는 alias를 선제 도입하지 않는다.
+모든 Go/API ID를 문자열로 바꾸는 결정은 아니다. ①/②는 계속 미채택이며 원 source/정본 hash·runtime을 수정하지 않는다.

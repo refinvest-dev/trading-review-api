@@ -47,3 +47,8 @@ WFP-P01~19·WT-T01~08·기존 수용/제품/증적 gate를 연결했다.
 후속 [consumer 통합 판정](../workflow-consumer-review.md)은 실제 source·legacy/receipt·불명 pin·Web 중계/child projection과 잔여 gate를 연결한다.
 후속 [① identity/hash 논의](../workflow-identity-policy-review.md)는 검증 owner·신규 표현·legacy 보존의 미채택 후보를 연결한다.
 ② binding·③ receipt·④ source pin은 뒤 논의이며 정책 채택/업무 구현 전환은 별도다.
+
+
+후속 [② request/execution binding](../workflow-binding-policy-review.md)은 same-key의 원 요청 의미와 cross-key의 실행 수렴을 나누고,
+reason audit·명시 retry parent/chain·현재 Guard/Tx·① Config/legacy 권고 범위를 연결한다. ①/②는 계속 미채택이다.
+후속은 정확 채택 범위 확인과 ③ 원 admission receipt·④ source pin 논의다. hash/schema·업무 구현 전환이 아니다.
