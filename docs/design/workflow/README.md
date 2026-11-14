@@ -52,3 +52,8 @@ WFP-P01~19·WT-T01~08·기존 수용/제품/증적 gate를 연결했다.
 후속 [② request/execution binding](../workflow-binding-policy-review.md)은 same-key의 원 요청 의미와 cross-key의 실행 수렴을 나누고,
 reason audit·명시 retry parent/chain·현재 Guard/Tx·① Config/legacy 권고 범위를 연결한다. ①/②는 계속 미채택이다.
 후속은 정확 채택 범위 확인과 ③ 원 admission receipt·④ source pin 논의다. hash/schema·업무 구현 전환이 아니다.
+
+
+후속 [③ 원 admission receipt](../workflow-receipt-policy-review.md)·[기록](../../../engineering/WORKFLOW_RECEIPT_POLICY_REVIEW.md)은
+원202/현재FAILED·기록410/422·요청별 audit/수렴·현재 trace/Guard·UNKNOWN/TTL/삭제를 구분한다.
+①~③은 미채택이며 다음은 정확 채택 범위 확인과 ④ 불명 source pin 논의다. 새 schema/hash/업무 구현은 추가하지 않는다.

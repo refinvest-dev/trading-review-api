@@ -228,3 +228,11 @@ Domain은 명시 ID/시각과 순수 검증만 사용하고 IANA 이름 catalog�
 same-key reason/parent/profile 비교와 cross-key 실행 수렴·reason audit·정확 retry parent/chain 자격을 구분한다.
 ①의 Config 적용/default·재처리 key 이력 없는 범위/alias 권고도 보완했다. ①/②는 계속 미채택이다.
 다음은 정확 채택 범위 확인과 ③ 원 admission receipt, 이어서 ④ source pin이다. 일반 다음 작업을 정책 동의·업무 구현 승인으로 확대하지 않는다.
+
+
+## 순차 receipt 논의 후속
+
+[③ 원 admission receipt](docs/design/workflow-receipt-policy-review.md)·[기록](engineering/WORKFLOW_RECEIPT_POLICY_REVIEW.md)은
+최초 decision·현재 Run/trace·key별 수렴 audit와 원 Tx/commit 확인·UNKNOWN 복구·TTL/삭제/legacy를 구분한다.
+same-key를 retry successor에 재결속하지 않고 기존 Run 수렴에서도 원 요청 이력을 덮지 않는다. ①~③은 미채택이다.
+다음은 정확 채택 범위 확인과 ④ 정상 legacy source의 pin 불명 거절/기록 논의다. No-Run/새422·보관 예외·업무 구현 전환은 승인하지 않는다.

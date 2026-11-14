@@ -77,3 +77,13 @@ Application outcome은 HTTP status/header를 소유하지 않는다. 원 실패 
 FAILED라는 상태만으로 원격 실행 종료·UNKNOWN 해소를 증명하지 않는다. 안전한 새 실행 조건은 child profile/원 effect fence와 함께 검증한다.
 UNKNOWN/CANCELLED·영구 source 부재를 자동 retry로 바꾸지 않는다. Go 재claim/동일 원격 요청 재전송은 같은 Run/원 intent 재개다.
 attempt/version overflow·불일치 lineage·cycle/self-parent는 거절하고 새 public retry endpoint/enum을 만들지 않는다.
+
+
+## 순차 binding·receipt 상세화
+
+[② binding](../workflow-binding-policy-review.md)은 위 full binding의 same-key 요청 비교와 cross-key 실행/명시 retry 자격을 구분한다.
+[③ receipt](../workflow-receipt-policy-review.md)는 기존 Run 수렴에도 key별 binding/reason/접수 시각·원 decision을 따로 보존하는 후보를 연결한다.
+위 '원 receipt 검증'은 새 key가 기존 요청의 binding/reason/시각을 그대로 복사한다는 뜻이 아니다.
+원202 뒤FAILED와 기록410/422를 현재FAILED만으로 구분하지 않는다. 동일FAILED의 원 admission 종류 계승도 미채택 권장이다.
+commit 확인 전 임시 outcome 노출·post-commit projection 실패의 새 Dispatch/rollback·UNKNOWN SELECT miss 추정을 금지한다.
+exact 저장 모델·retention/삭제·④ 불명 pin/receipt·실제 수용은 여전히 후속이며 새 schema/hash·SQL/업무 코드는 추가하지 않는다.

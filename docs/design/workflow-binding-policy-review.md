@@ -76,3 +76,10 @@ Config가 적용되면 허용된 default까지 고정한 hash, 미사용일 때�
 retry chain/single successor·profile/Guard/UNKNOWN 사례를 연결한다. 새 수용 ID/실행 증거는 만들지 않았다.
 OpenAPI/기술 Tx CI는 이 비교 의미·SQL 경합·권위/child 수용을 검증한 결과가 아니다.
 다음은 ①/②의 명시 채택 범위를 확인하고 ③ 원 admission receipt를 논의한 뒤 ④ source pin 불명으로 진행한다. 업무 구현은 별도다.
+
+
+## 후속 ③ 원 admission receipt
+
+[Receipt 검토](workflow-receipt-policy-review.md)는 request별 binding/reason/시각·원 decision과 공유 Run/현재 View를 구분한다.
+같은 Run 수렴이라도 새 key를 기존 요청이었던 것처럼 기록하지 않는다. 원202/현재FAILED·기록410/422·현재 trace/Guard·UNKNOWN/TTL을 연결한다.
+①~③은 미채택이며 정확 채택 범위 확인과 ④ 불명 source pin이 후속이다.
