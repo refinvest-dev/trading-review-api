@@ -236,3 +236,11 @@ same-key reason/parent/profile 비교와 cross-key 실행 수렴·reason audit·
 최초 decision·현재 Run/trace·key별 수렴 audit와 원 Tx/commit 확인·UNKNOWN 복구·TTL/삭제/legacy를 구분한다.
 same-key를 retry successor에 재결속하지 않고 기존 Run 수렴에서도 원 요청 이력을 덮지 않는다. ①~③은 미채택이다.
 다음은 정확 채택 범위 확인과 ④ 정상 legacy source의 pin 불명 거절/기록 논의다. No-Run/새422·보관 예외·업무 구현 전환은 승인하지 않는다.
+
+
+## 순차 source pin 논의 후속
+
+[④ source pin](docs/design/workflow-source-pin-policy-review.md)·[기록](engineering/WORKFLOW_SOURCE_PIN_POLICY_REVIEW.md)은
+정상 legacy 형식의 한계·일시 장애/손상·원 receipt UNKNOWN을 구분하고 지원 source 제한·versioned No-Run 거절을 제안한다.
+현재422/Run·logical hash/schema는 유지한다. nil/0/fake pin·자동 repair·새TTL로 우회하지 않는다. ①~④는 미채택이다.
+후속은 통합 채택/보류/수정 결정표와 variant/consumer·수명/삭제·운영 수용/전파 계획이며 업무 구현 전환은 별도다.

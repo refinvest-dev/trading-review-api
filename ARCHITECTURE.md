@@ -27,6 +27,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Import Domain 카드](docs/design/importing-domain/README.md) | Session 소속 Artifact/Run·입력 pin·수명·source 차이 |
 | [Import Use Case·API](docs/design/importing-usecases/README.md) | 9개 C/Q/Result·stream/접수/조회/삭제·DTO 매핑·정본 차이 |
 | [Import 저장/Tx 검토](docs/design/importing-storage/README.md) | 소비자 Reader/Store·Admission/Publication·잠금/UNKNOWN·Object/ACK·ID/인계 |
+| [④ Workflow legacy source pin](docs/design/workflow-source-pin-policy-review.md) | 정상 부족·기술 오류·원 UNKNOWN 분리; versioned No-Run 거절 미채택 후보 |
 | [③ Workflow 원 admission receipt](docs/design/workflow-receipt-policy-review.md) | 원 decision·현재 View·key별 audit·commit UNKNOWN/TTL; 미채택 |
 | [② Workflow request/execution binding](docs/design/workflow-binding-policy-review.md) | same-key 요청 의미·cross-key 수렴·reason/audit·retry 자격; 미채택 |
 | [① Workflow identity/hash 논의](docs/design/workflow-identity-policy-review.md) | Member owner·신규 표현 후보·legacy key/profile 보존; 미채택 |

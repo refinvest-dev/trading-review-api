@@ -280,3 +280,9 @@ same-key request binding과 cross-key execution 동등성·reason/audit·retry p
 원 admission decision·현재 Run View/trace와 request별 수렴 audit·commit/응답 유실/UNKNOWN·TTL/삭제/legacy를 연결한다.
 ①~③은 미채택이며 새 receipt schema/hash/vector·Store/Use Case/SQL/HTTP/Worker 구현은 추가하지 않았다.
 후속은 정확 채택 범위 확인과 ④ 불명 source pin 거절/기록 논의다. 기존 기술 CI와 새 업무 의미 수용을 구분한다.
+
+
+후속 [④ source pin 검토](../docs/design/workflow-source-pin-policy-review.md)·[기록](WORKFLOW_SOURCE_PIN_POLICY_REVIEW.md)은
+정상 legacy 부족·기술 오류·원 receipt UNKNOWN을 분리하고 지원 source 제한·versioned No-Run 거절을 미채택 후보로 연결한다.
+현재422/Run·hash/schema를 바꾸거나 새 Store/SQL/HTTP/Worker·거절 응답·보관 예외를 구현하지 않았다.
+①~④의 통합 채택/보류/수정 결정표와 variant/consumer·수명/삭제·실제 수용/전파 계획이 후속이다. 업무 구현은 별도다.
