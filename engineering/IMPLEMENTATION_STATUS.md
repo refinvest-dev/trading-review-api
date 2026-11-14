@@ -223,3 +223,8 @@ same-key request binding과 cross-key execution 동등성·reason/audit·retry p
 설계 채택 권고·조건부 보완·보류와 request intent/facts·No-Run variant/수명·FAILED 수렴의 연관 결정을 정리했다.
 ①~④는 미채택이며 schema/hash/vector·SQL·Store/Use Case/HTTP/Worker·migration을 새로 구현하지 않았다.
 후속은 실제 결정 범위 기록과 필요한 계약/consumer·legacy·snapshot/sync·운영 수용 계획이며 업무 구현 전환은 별도다.
+
+
+후속 [admission 상세 계약](../docs/design/workflow-admission-contract.md)·[기록](WORKFLOW_ADMISSION_CONTRACT_REVIEW.md)은
+원 request/receipt·No-Run422 code/schema·분류/현재 Guard/Tx·consumer 조건을 구체화했다. Context DRAFT와 정적 검사는 업무 runtime 구현이 아니다.
+수명 수치/보존 방식은 명시 선택 대기이며 새 Go Store/SQL/HTTP/Worker·TTL/cleanup은 구현하지 않았다. 채택된 ADR-080 원칙은 유지한다.
