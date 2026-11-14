@@ -109,3 +109,10 @@ Core TR writer 중단·TR만 동일 DB 인계를 유지한다. 원 ID/hash/정�
 검증 Member owner·신규 문자열/null 후보·legacy key/profile과 cross-profile 중복 방지 조건을 연결한다.
 ①은 미채택이며 ② binding·③ receipt·④ source pin은 뒤 논의다.
 WT-T01~08·WF/WR gate의 의미/실행 수용은 닫지 않는다.
+
+
+## 순차 정책 통합 결정표
+
+[①~④ 통합 권고](workflow-policy-decisions.md)·[기록](../../engineering/WORKFLOW_POLICY_DECISIONS_REVIEW.md)은
+설계 채택 권고/조건부 보완/보류를 나누고 request intent/facts·No-Run 수명/variant·FAILED 수렴을 함께 결정할 조건으로 연결한다.
+실제 채택은 하지 않았고 WT-T01~08·WR/WF 수용 gate도 닫지 않는다. 제품 결정→계약/예제→consumer/legacy→snapshot/sync→명시 구현/수용 순서다.

@@ -212,3 +212,9 @@ same-key request binding과 cross-key execution 동등성·reason/audit·retry p
 정상 legacy 부족·기술 오류·원 receipt UNKNOWN을 분리하고 지원 source 제한·versioned No-Run 거절을 미채택 후보로 연결한다.
 현재422/Run·hash/schema를 바꾸거나 새 Store/SQL/HTTP/Worker·거절 응답·보관 예외를 구현하지 않았다.
 ①~④의 통합 채택/보류/수정 결정표와 variant/consumer·수명/삭제·실제 수용/전파 계획이 후속이다. 업무 구현은 별도다.
+
+
+최신 [①~④ 통합 결정표](../docs/design/workflow-policy-decisions.md)·[기록](WORKFLOW_POLICY_DECISIONS_REVIEW.md)은
+설계 채택 권고·조건부 보완·보류와 request intent/facts·No-Run variant/수명·FAILED 수렴의 연관 결정을 정리했다.
+①~④는 미채택이며 schema/hash/vector·SQL·Store/Use Case/HTTP/Worker·migration을 새로 구현하지 않았다.
+후속은 실제 결정 범위 기록과 필요한 계약/consumer·legacy·snapshot/sync·운영 수용 계획이며 업무 구현 전환은 별도다.

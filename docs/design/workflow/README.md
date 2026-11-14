@@ -45,20 +45,7 @@ WFP-P01~19·WT-T01~08·기존 수용/제품/증적 gate를 연결했다.
 [Workflow HTTP/DTO 후보](../workflow-http-dto-review.md)에 기존 삭제 profile·새 재처리 후보와 C/Q/Result·원 receipt/authority를 연결했다.
 후속 [OpenAPI 후보 연결](../workflow-openapi-review.md)에 Context public/internal 8개 operation·정적 schema/예제/변이를 연결했다.
 후속 [consumer 통합 판정](../workflow-consumer-review.md)은 실제 source·legacy/receipt·불명 pin·Web 중계/child projection과 잔여 gate를 연결한다.
-후속 [① identity/hash 논의](../workflow-identity-policy-review.md)는 검증 owner·신규 표현·legacy 보존의 미채택 후보를 연결한다.
-② binding·③ receipt·④ source pin은 뒤 논의이며 정책 채택/업무 구현 전환은 별도다.
-
-
-후속 [② request/execution binding](../workflow-binding-policy-review.md)은 same-key의 원 요청 의미와 cross-key의 실행 수렴을 나누고,
-reason audit·명시 retry parent/chain·현재 Guard/Tx·① Config/legacy 권고 범위를 연결한다. ①/②는 계속 미채택이다.
-후속은 정확 채택 범위 확인과 ③ 원 admission receipt·④ source pin 논의다. hash/schema·업무 구현 전환이 아니다.
-
-
-후속 [③ 원 admission receipt](../workflow-receipt-policy-review.md)·[기록](../../../engineering/WORKFLOW_RECEIPT_POLICY_REVIEW.md)은
-원202/현재FAILED·기록410/422·요청별 audit/수렴·현재 trace/Guard·UNKNOWN/TTL/삭제를 구분한다.
-①~③은 미채택이며 다음은 정확 채택 범위 확인과 ④ 불명 source pin 논의다. 새 schema/hash/업무 구현은 추가하지 않는다.
-
-
-후속 [④ source pin](../workflow-source-pin-policy-review.md)·[기록](../../../engineering/WORKFLOW_SOURCE_PIN_POLICY_REVIEW.md)은
-정상 legacy 부족의 지원 source 제한·versioned No-Run 거절과 기술 오류/원 receipt UNKNOWN·현재 Guard/Tx·수명/삭제를 구분한다.
-①~④는 미채택이다. 후속은 통합 결정표와 필요한 variant/consumer·수명/운영 수용/전파 계획이며 업무 구현 전환은 별도다.
+최신 [①~④ 통합 결정표](../workflow-policy-decisions.md)·[기록](../../../engineering/WORKFLOW_POLICY_DECISIONS_REVIEW.md)을 먼저 읽는다.
+개별 identity/hash·binding·receipt·source pin 연결은 통합 표에 보존하며 채택 권고/보완/보류·적용 조건을 구분한다.
+①~④는 미채택이다. No-Run의 request intent/facts·variant/수명·실패 수렴 의미를 함께 결정하고 필요한 계약/consumer·전파/수용 계획으로 진행한다.
+새 schema/hash/SQL·업무 구현 전환은 별도다.
