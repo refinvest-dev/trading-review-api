@@ -45,4 +45,5 @@ WFP-P01~19·WT-T01~08·기존 수용/제품/증적 gate를 연결했다.
 [Workflow HTTP/DTO 후보](../workflow-http-dto-review.md)에 기존 삭제 profile·새 재처리 후보와 C/Q/Result·원 receipt/authority를 연결했다.
 후속 [OpenAPI 후보 연결](../workflow-openapi-review.md)에 Context public/internal 8개 operation·정적 schema/예제/변이를 연결했다.
 후속 [consumer 통합 판정](../workflow-consumer-review.md)은 실제 source·legacy/receipt·불명 pin·Web 중계/child projection과 잔여 gate를 연결한다.
-다음은 identity/full binding·원 receipt/profile 상세화이며 정책 채택/업무 구현 전환은 별도다.
+후속 [① identity/hash 논의](../workflow-identity-policy-review.md)는 검증 owner·신규 표현·legacy 보존의 미채택 후보를 연결한다.
+② binding·③ receipt·④ source pin은 뒤 논의이며 정책 채택/업무 구현 전환은 별도다.

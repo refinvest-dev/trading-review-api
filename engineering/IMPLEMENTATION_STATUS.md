@@ -191,4 +191,6 @@ Context registry/field/receipt/authority 후보와 Go C/Q/Result·mapper 경계�
 고정 연결한다. Go는 문서만 변경하며 새 업무 DTO/Use Case/HTTP/Worker·SQL을 구현하지 않는다.
 후속 [consumer 통합 판정](../docs/design/workflow-consumer-review.md)·[기록](WORKFLOW_CONSUMER_REVIEW.md)은 선언/실제 source·legacy/원 receipt·
 불명 pin·Web 중계/abort·child projection과 WR/WF 잔여 gate를 연결한다. 새 업무 코드/schema/hash/vector/SQL은 추가하지 않는다.
-다음은 identity/full binding·원 receipt/profile 상세화다. 정적/문서 성공과 제품 채택/구현 전환은 별도다.
+후속 [① identity/hash 논의](../docs/design/workflow-identity-policy-review.md)·[기록](WORKFLOW_IDENTITY_POLICY_REVIEW.md)은
+검증 owner·신규 표현 후보와 legacy key/profile·중복 방지 조건을 연결한다. ① 미채택이며 ② binding·③ receipt·④ source pin은 뒤 논의다.
+새 hash/vector/schema·업무 코드를 추가하지 않았다. 정적/문서 성공과 제품 채택/구현 전환은 별도다.
