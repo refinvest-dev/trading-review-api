@@ -94,7 +94,7 @@ Context의 public/internal 8개 operation·정적 사례·C/Q/Result/receipt·pr
 후속 [Workflow consumer 통합 판정](docs/design/workflow-consumer-review.md)·[기록](engineering/WORKFLOW_CONSUMER_REVIEW.md)에서
 선언/실제 source·legacy/원 receipt·불명 pin·Web 중계·parent/child projection을 구분한다.
 후속 [① identity/hash 논의 연결](docs/design/workflow-identity-policy-review.md)·[기록](engineering/WORKFLOW_IDENTITY_POLICY_REVIEW.md)은
-검증 Member owner·신규 문자열/null 후보와 legacy key/profile·중복 방지 경계를 구분한다. 아직 미채택이며 ② binding·③ receipt·④ source pin은 뒤 논의다.
+검증 Member owner·신규 문자열/null 후보와 legacy key/profile·중복 방지 경계를 구분한다. ①~④의 최신 권고·적용 조건은 [통합 결정표](docs/design/workflow-policy-decisions.md)를 따른다. 모두 미채택이다.
 정적/문서 성공은 정책 채택/업무 구현 전환이 아니다.
 [이전 Import pin의 sync/smoke 증적](engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md)은 해당 SHA 기준이다.
 현재 Context ADR-077의 Core snapshot #129는 조사 시 미병합·CI 성공이며 최신 sync/E2E·제품 후보 채택·실제 인계는 별도다.
@@ -222,25 +222,10 @@ Domain은 명시 ID/시각과 순수 검증만 사용하고 IANA 이름 catalog�
 호출하지 않는다. node registry/legacy seed/schema migration은 보류하며 runtime 자동 등록·기존 UUID 변환은 하지 않는다.
 
 
-## 순차 binding 논의 후속
+## 재처리 순차 정책 통합 검토
 
-[② request/execution binding](docs/design/workflow-binding-policy-review.md)·[기록](engineering/WORKFLOW_BINDING_POLICY_REVIEW.md)은
-same-key reason/parent/profile 비교와 cross-key 실행 수렴·reason audit·정확 retry parent/chain 자격을 구분한다.
-①의 Config 적용/default·재처리 key 이력 없는 범위/alias 권고도 보완했다. ①/②는 계속 미채택이다.
-다음은 정확 채택 범위 확인과 ③ 원 admission receipt, 이어서 ④ source pin이다. 일반 다음 작업을 정책 동의·업무 구현 승인으로 확대하지 않는다.
-
-
-## 순차 receipt 논의 후속
-
-[③ 원 admission receipt](docs/design/workflow-receipt-policy-review.md)·[기록](engineering/WORKFLOW_RECEIPT_POLICY_REVIEW.md)은
-최초 decision·현재 Run/trace·key별 수렴 audit와 원 Tx/commit 확인·UNKNOWN 복구·TTL/삭제/legacy를 구분한다.
-same-key를 retry successor에 재결속하지 않고 기존 Run 수렴에서도 원 요청 이력을 덮지 않는다. ①~③은 미채택이다.
-다음은 정확 채택 범위 확인과 ④ 정상 legacy source의 pin 불명 거절/기록 논의다. No-Run/새422·보관 예외·업무 구현 전환은 승인하지 않는다.
-
-
-## 순차 source pin 논의 후속
-
-[④ source pin](docs/design/workflow-source-pin-policy-review.md)·[기록](engineering/WORKFLOW_SOURCE_PIN_POLICY_REVIEW.md)은
-정상 legacy 형식의 한계·일시 장애/손상·원 receipt UNKNOWN을 구분하고 지원 source 제한·versioned No-Run 거절을 제안한다.
-현재422/Run·logical hash/schema는 유지한다. nil/0/fake pin·자동 repair·새TTL로 우회하지 않는다. ①~④는 미채택이다.
-후속은 통합 채택/보류/수정 결정표와 variant/consumer·수명/삭제·운영 수용/전파 계획이며 업무 구현 전환은 별도다.
+[①~④ 통합 결정표](docs/design/workflow-policy-decisions.md)·[기록](engineering/WORKFLOW_POLICY_DECISIONS_REVIEW.md)을 최신 진입점으로 읽는다.
+설계 채택 권고/조건부 보완/보류와 현재 source·원 hash/receipt·request intent/facts·No-Run variant/수명·실패 수렴을 구분한다.
+개별 Go 연결·제품 후보와 기존 WR/WF/WUC/WFP 계획은 통합 표에 연결한다. ①~④는 아직 미채택이다.
+일반 다음 작업/문서 merge/CI를 정책 동의·runtime 활성화·업무 구현 승인으로 해석하지 않는다.
+실제 결정→계약/예제·vector→consumer/legacy→snapshot/sync→명시 구현/수용의 순서이며 작은 소비자 능력·same actual Tx·기존 경계를 유지한다.
