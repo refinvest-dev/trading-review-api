@@ -92,3 +92,12 @@ Raw-only 보존·R1/A1 유지·late result/UNKNOWN·Analytics actual absence·�
 
 검토 문서 작성과 채택/구현/수용을 구분한다. 새 hash oracle·schema/enum·Store/Worker/HTTP·migration은 이번에 생성하지 않는다.
 WT-T01~08·WIR/WFR·WF/WR gate를 완료 처리하지 않으며 일반적인 다음 작업 요청을 업무 구현 승인으로 확대하지 않는다.
+
+
+## 순차 정책 논의 ① 연결
+
+[Identity/hash 논의](workflow-identity-policy-review.md)·[기록](../../engineering/WORKFLOW_IDENTITY_POLICY_REVIEW.md)은 위 후속을
+①~④로 나누어 첫 항목만 문서화했다. Member owner/ownerId·신규 문자열/null·일곱 필드 recipe는 미채택 후보이며
+legacy 원 bytes/key/profile·기존 성공/active와 public namespace 중복 방지를 보존한다.
+새 profile로 충돌을 우회하지 않으며 구현/vector·byte 호환성을 주장하지 않는다.
+② request/execution binding·③ 원 admission receipt·④ 불명 source pin 거절/복구 정책은 아직 별도 논의다.
