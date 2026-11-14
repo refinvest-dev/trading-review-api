@@ -93,7 +93,9 @@ outputs/retry/오류 Run 연결과 C/Q/Result·원 receipt/current trace·author
 Context의 public/internal 8개 operation·정적 사례·C/Q/Result/receipt·private projection을 읽는다.
 후속 [Workflow consumer 통합 판정](docs/design/workflow-consumer-review.md)·[기록](engineering/WORKFLOW_CONSUMER_REVIEW.md)에서
 선언/실제 source·legacy/원 receipt·불명 pin·Web 중계·parent/child projection을 구분한다.
-다음은 identity/full binding·원 admission receipt·불명 source profile 상세화다. 정적/문서 성공은 정책 채택/업무 구현 전환이 아니다.
+후속 [① identity/hash 논의 연결](docs/design/workflow-identity-policy-review.md)·[기록](engineering/WORKFLOW_IDENTITY_POLICY_REVIEW.md)은
+검증 Member owner·신규 문자열/null 후보와 legacy key/profile·중복 방지 경계를 구분한다. 아직 미채택이며 ② binding·③ receipt·④ source pin은 뒤 논의다.
+정적/문서 성공은 정책 채택/업무 구현 전환이 아니다.
 [이전 Import pin의 sync/smoke 증적](engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md)은 해당 SHA 기준이다.
 현재 Context ADR-077의 Core snapshot #129는 조사 시 미병합·CI 성공이며 최신 sync/E2E·제품 후보 채택·실제 인계는 별도다.
 [저장/Tx·인계 검토안](docs/design/account-book-storage/README.md)을 이어 읽는다. Core metadata 반올림과

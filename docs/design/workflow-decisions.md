@@ -105,5 +105,7 @@ Core TR writer 중단·TR만 동일 DB 인계를 유지한다. 원 ID/hash/정�
 [Workflow HTTP/DTO 후보](workflow-http-dto-review.md)에 기존 삭제 registry·재처리 request/response/receipt/권위 후보를 연결했다.
 후속 [OpenAPI 후보 연결](workflow-openapi-review.md)은 Context 8개 operation의 정적 shape·원 receipt/권위·private projection을 연결한다.
 후속 [consumer 통합 판정](workflow-consumer-review.md)·[기록](../../engineering/WORKFLOW_CONSUMER_REVIEW.md)은 선언/실제 source·legacy/원 receipt·
-불명 pin·Web 중계·child projection 차이를 연결한다. 다음은 identity/full binding·원 receipt/profile 상세화다.
+불명 pin·Web 중계·child projection 차이를 연결한다. 후속 [① identity/hash 논의](workflow-identity-policy-review.md)·[기록](../../engineering/WORKFLOW_IDENTITY_POLICY_REVIEW.md)은
+검증 Member owner·신규 문자열/null 후보·legacy key/profile과 cross-profile 중복 방지 조건을 연결한다.
+①은 미채택이며 ② binding·③ receipt·④ source pin은 뒤 논의다.
 WT-T01~08·WF/WR gate의 의미/실행 수용은 닫지 않는다.

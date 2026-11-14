@@ -96,5 +96,6 @@ Context의 기존 삭제 registry 재사용·재처리 4개 후보/selector/retr
 후속 [Workflow OpenAPI 후보](design/workflow-openapi-review.md)·[기록](../engineering/WORKFLOW_OPENAPI_REVIEW.md)은 Context public/internal 8개
 operation·정적 schema/예제/변이와 Go mapper/원 receipt·private projection을 연결한다.
 후속 [Workflow consumer 통합 판정](design/workflow-consumer-review.md)·[기록](../engineering/WORKFLOW_CONSUMER_REVIEW.md)은 source/선언과 실제 소비자·
-legacy/원 receipt·불명 pin·Web 오류/abort·child별 projection을 연결한다. 다음은 identity/full binding·원 receipt/profile 상세화다.
+legacy/원 receipt·불명 pin·Web 오류/abort·child별 projection을 연결한다. 후속 [① identity/hash 논의](design/workflow-identity-policy-review.md)·[기록](../engineering/WORKFLOW_IDENTITY_POLICY_REVIEW.md)은
+Member owner·신규 문자열/null·legacy key/profile과 중복 방지 조건의 미채택 후보다. ② binding·③ receipt·④ source pin은 뒤 논의다.
 후보 채택/업무 구현은 별도다.
