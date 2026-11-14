@@ -1,19 +1,27 @@
-# Workflow 순차 정책 통합 결정 검토
+# Workflow 채택 정책과 후속 설계
 
-상태: **①~④ 통합 권고 연결·미채택**, Context [PR](https://github.com/refinvest-dev/context/pull/72) `bceee683a3546607c074d7584b014f47c8d18dc8` 기준.
-[제품 결정표](https://github.com/refinvest-dev/context/blob/bceee683a3546607c074d7584b014f47c8d18dc8/docs/TRADING_REVIEW_REPROCESSING_POLICY_DECISIONS_DRAFT.md)를 최신 진입점으로 읽는다.
-이 문서는 제품 정책을 Go에서 대신 채택하지 않는다. 구현 방향/기술 CI와 제품 채택·runtime 활성화·운영 수용은 별개다.
+상태: **①~④ 동작 원칙 채택 반영**, 2026-11-15. Context [PR](https://github.com/refinvest-dev/context/pull/73) `553591031331e253e063e6bef6f6a1bd5d8823b8`의
+[정본 정책](https://github.com/refinvest-dev/context/blob/553591031331e253e063e6bef6f6a1bd5d8823b8/docs/TRADING_REVIEW_REPROCESSING_POLICY.md)·[ADR-080](https://github.com/refinvest-dev/context/blob/553591031331e253e063e6bef6f6a1bd5d8823b8/docs/DECISIONS.md#adr-080--trading-review-reprocessing-policy-adoption)을 따른다.
+권고안에 대한 사용자의 명시 승인이다. 과거 미채택 기록보다 이 범위가 우선하며 ADR-079 전체·다른 DRAFT·미결 schema/code/TTL·업무 구현/활성화까지 승인된 것은 아니다.
+[검토 기록](../../engineering/WORKFLOW_POLICY_ADOPTION_REVIEW.md)과 [구현 전 설계](../../engineering/PRE_IMPLEMENTATION_DESIGN_REVIEW.md)를 함께 읽는다.
+개별 [①](workflow-identity-policy-review.md)·[②](workflow-binding-policy-review.md)·[③](workflow-receipt-policy-review.md)·[④](workflow-source-pin-policy-review.md)는 과거 검토/상세다.
 
-[기존 Workflow 통합 판정](workflow-decisions.md)·[저장 admission](workflow-reprocessing-storage/admission-and-identities.md)·
-[WFP](workflow-persistence/queries-and-admission.md)·[검토 기록](../../engineering/WORKFLOW_POLICY_DECISIONS_REVIEW.md)을 함께 읽는다.
-개별 Go 연결은 [① identity/hash](workflow-identity-policy-review.md)·[② binding](workflow-binding-policy-review.md)·
-[③ receipt](workflow-receipt-policy-review.md)·[④ source pin](workflow-source-pin-policy-review.md)에 보존한다.
+## 상세는 언제 확정하는가
 
-## 제품 권고와 Go 적용 경계
-
-| Context 결정표의 범위 | Go가 유지할 경계 |
+| 시점 | 범위 |
 |---|---|
-| 설계 채택 권고 | typed owner/Book facts·구분된 request/logical/execution·원 admission/요청별 audit·원인 분류. 아직 제품 채택/새 타입 구현 아님 |
+| 관련 업무 구현 전 문서 설계 | exact schema/code·required/nullable·request/receipt/오류 의미·수명/삭제/key 재사용·profile/legacy·Tx/Guard/오류 복구 의미 |
+| 상세 설계·구현 검증 | 실제 table/FK/unique/index·SQL/EXPLAIN·잠금/경합·Port 능력. 원자성 경계는 선행 확정, 물리 방식은 검증 결과로 조정 |
+| 구현 중 | struct/함수/파일·내부 helper. 계약/권한/수명/오류 의미 변경이면 정본 설계를 먼저 갱신 |
+
+외부/보관/멱등성 계약을 구현 편의로 즉흥 결정하지 않는다. 모든 내부 상세를 코딩 전에 고정하는 것도 아니다.
+새 hash 문자열/null 규칙은 신규 root 표현에 적용하며 원 legacy key/ID/hash·dedup은 보존한다.
+
+## 채택 정책과 Go 적용 경계
+
+| Context 채택 범위 | Go가 유지할 경계 |
+|---|---|
+| 채택한 설계 원칙 | typed owner/Book facts·구분된 request/logical/execution·원 admission/요청별 audit·원인 분류. 원칙 채택; 새 타입/업무 구현 승인은 아님 |
 | 신규 hash bytes/legacy 적용 | 원 key/profile/ID/hash·기존 dedup 보존. serializer·Go JSON tag 변경 전 exact recipe/vector/이력 확인 |
 | reason/FAILED 수렴 | request별 audit·원 Run.reason·원 decision 근거·parent chain/effect를 보존. current state만으로 원 HTTP 종류를 추정하지 않음 |
 | No-Run/수명 | 별도 versioned 계약·comparison evidence·retention/삭제·consumer 검증 전 기존422 Result의 RunID nil/0 fallback 금지 |
@@ -44,11 +52,11 @@ req/res·C/Q/Result·Domain·View/row를 분리한다. source가 과거 profile�
 | 경로 | 원자 decision/참조 | 적용 조건 |
 |---|---|---|
 | 정상 admission/기존 active·success 수렴 | request별 mapping/audit·Run/decision·필요 Dispatch/lineage | 원/현재 권위·완전 pin/비교·중복 effect 방지 |
-| pin 확정 business rejection | WP02 FAILED Run·원410/422 의미·mapping | 실제 pin/원 failure 근거·commit 확인. 아직 미채택 후보 |
+| pin 확정 business rejection | WP02 FAILED Run·원410/422 의미·mapping | 실제 pin/원 failure 근거·commit 확인. 원칙 채택; 정확 wire/모델은 후속 설계 |
 | 정상 legacy pin 부족 | versioned No-Run request/거절 evidence·mapping 후보 | 새 variant/비교 모델·수명/삭제·consumer 결정 전 활성화 금지 |
 
 셋째 경로는 둘째의 RunID를 nil로 바꾼 구현이 아니다. 같은 key의 원202/기록실패를 새 No-Run에 재결속하지 않는다.
-다른 key의 FAILED 수렴은 원 admission 근거·request audit/profile을 확인한 조건부 후보이며 currentFAILED만으로202/410/422를 선택하지 않는다.
+다른 key의 동일FAILED 수렴은 채택된 규칙이다. 적용 시 원 admission 근거·request audit/profile·현재 권한을 반드시 확인한다. currentFAILED만으로202/410/422를 선택하지 않는다.
 No-Run은 FAILED parent가 아니다. 복구 뒤 새 key의 정상 admission에서 실제 pin/logical active/success·exact execution을 검증한다.
 retry parent를 equality에서 제외해도 exact FAILED/chain·이전 effect·현재 권한·단일 successor 검증은 생략하지 않는다.
 
@@ -71,11 +79,11 @@ No-Run receipt에는 Run 수명에 의존하는 보존 규칙을 그대로 사�
 
 ## 결정 후 작업/수용
 
-1. Context에 채택/수정/보류 범위와 지원 source/profile을 실제 결정으로 기록한다. 권고 PR merge가 이 단계를 대신하지 않는다.
+1. ADR-080의 명시 채택 범위를 적용한다. 채택한 원칙을 다시 승인받지 않으며 지원 source/profile·미결 상세는 별도로 확정한다.
 2. request intent/facts·variant/code·원 receipt/수렴·No-Run 수명/삭제를 소유 계약에서 보완하고 필요한 versioned schema/예제/vector를 작성한다.
 3. Go는 exact commit의 DTO→C/Q/Result·비교/오류/Store 경계를 대조한다. Core/Web relay·legacy 이력/bytes·Compute child 지원과 실제로 맞춘다.
 4. Context 최신 snapshot/marker·sync를 확인한다. Web 포함 E2E 전 integration `-IncludeWeb` 필수이며 Go는 현재 고정 링크를 소비한다.
 5. 명시 범위만 구현하고 기존 WUC/WFP·WR/WF/TR-ACC에서 실제 권위·SQL/경합/UNKNOWN·child/private/삭제/수명·운영 인계를 검증한다.
 
 기존 WR-DRAFT-01~14·WR/WF gate를 재사용하며 새 semantic test ID/실행 결과는 만들지 않았다.
-제품 표는 다음 검토를 request intent/facts·No-Run variant/수명·FAILED 수렴 의미에 집중시킨다. 새 업무 구현 전환은 별도다.
+관련 구현 전 문서 설계에서 request intent/facts·No-Run schema/code/수명·원 receipt/수렴 계약을 확정한다. 새 업무 구현 전환은 별도다.

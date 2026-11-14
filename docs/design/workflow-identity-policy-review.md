@@ -1,5 +1,12 @@
 # Workflow identity/hash 순차 정책 논의 연결
 
+> **2026-11-15 채택 후속:** [현재 채택 정책](workflow-policy-decisions.md)·[기록](../../engineering/WORKFLOW_POLICY_ADOPTION_REVIEW.md)이 우선한다.
+> 아래는 채택 전 검토/당시 source·미확정 상세다. 과거 미채택 표기로 이번 명시 채택을 취소하지 않는다.
+> exact 계약·수명/삭제·profile/legacy는 관련 구현 전 문서 설계로 확정하며 새 업무 구현/활성화는 별도다.
+
+## 채택 전 검토와 남은 상세
+
+
 상태: **①의 미채택 권장 후보 연결**, Context [PR](https://github.com/refinvest-dev/context/pull/68) `8d30471969ff75882ebe9107a9353987da919e62` 기준이다.
 [정책 논의안](https://github.com/refinvest-dev/context/blob/8d30471969ff75882ebe9107a9353987da919e62/docs/TRADING_REVIEW_REPROCESSING_IDENTITY_POLICY_DRAFT.md)의 field/scalar/null recipe를 검토하며
 기존 key와의 byte 동등성·제품 채택·Go 구현 승인을 주장하지 않는다. 이번 Go 변경은 Markdown뿐이다.

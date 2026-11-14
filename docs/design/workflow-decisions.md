@@ -1,5 +1,9 @@
 # Workflow 통합 판정·남은 적용 조건
 
+> 2026-11-15: ①~④의 동작 원칙은 [ADR-080 채택 정책 연결](workflow-policy-decisions.md)이 우선한다.
+> 아래 통합 기술 검토/과거 미채택 표기와 실제 WR/WF gate 증적은 별도이며 전체 Workflow 구현을 완료한 것은 아니다.
+
+
 상태: **구현 전 통합 리뷰**. Go `aa1199e97fd7d03ee97fa32017afe1163515d431`, Context `242777a5a4b5586105a909d0f0b9cd3722e9fdfa`, Core `3eb596eda23c94ec883ade2b34f694988d364b6a`, Compute `113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963` 기준이다.
 [Domain/Use Case](workflow/README.md) → [Context WP 후보](workflow-contract-review.md) →
 [삭제 저장](workflow-deletion-storage/README.md)·[재처리 저장](workflow-reprocessing-storage/README.md) →
