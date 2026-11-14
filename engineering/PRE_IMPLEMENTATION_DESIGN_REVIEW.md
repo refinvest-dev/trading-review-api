@@ -268,3 +268,9 @@ Context registry/field/receipt/authority 후보와 Go C/Q/Result·mapper 경계�
 후속 [① identity/hash 논의](../docs/design/workflow-identity-policy-review.md)·[기록](WORKFLOW_IDENTITY_POLICY_REVIEW.md)은
 검증 owner·신규 표현 후보와 legacy key/profile·중복 방지 조건을 연결한다. ① 미채택이며 ② binding·③ receipt·④ source pin은 뒤 논의다.
 새 hash/vector/schema·업무 코드를 추가하지 않았다. 정적/문서 성공과 제품 채택/구현 전환은 별도다.
+
+
+후속 [② binding 검토](../docs/design/workflow-binding-policy-review.md)·[기록](WORKFLOW_BINDING_POLICY_REVIEW.md)은
+same-key request binding과 cross-key execution 동등성·reason/audit·retry parent 자격을 나누고 ① Config/legacy 권고 범위를 명확히 했다.
+①/②는 미채택이며 새 hash/vector/schema·Store/Use Case/SQL/Worker/HTTP를 구현하지 않았다.
+후속은 정확 채택 범위 확인과 ③ 원 admission receipt, 이후 ④ source pin 논의다. 문서/CI 성공을 의미 수용이나 정책 채택으로 보지 않는다.
