@@ -48,3 +48,7 @@ WFP-P01~19·WT-T01~08·기존 수용/제품/증적 gate를 연결했다.
 최신 [ADR-080 채택 정책](../workflow-policy-decisions.md)·[기록](../../../engineering/WORKFLOW_POLICY_ADOPTION_REVIEW.md)을 먼저 읽는다.
 ①~④ 원칙은 채택됐다. exact req/res·오류 code·receipt 수명/삭제/key 재사용·profile/legacy는 관련 업무 구현 전에 문서로 확정한다.
 내부 물리 model/Port/함수는 확정 의미 안에서 상세 설계와 구현 검증으로 구체화하며 업무 구현/활성화는 별도다.
+
+
+[Request/receipt·No-Run 상세 계약](../workflow-admission-contract.md)·[기록](../../../engineering/WORKFLOW_ADMISSION_CONTRACT_REVIEW.md)은
+원 descriptor·source 분류/commit·admit422 전용 branch와 기존 RecordedFailure를 연결한다. 수명 수치는 선택 대기이며 새 업무 구현은 추가하지 않았다.

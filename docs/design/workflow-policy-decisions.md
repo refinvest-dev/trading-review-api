@@ -87,3 +87,10 @@ No-Run receipt에는 Run 수명에 의존하는 보존 규칙을 그대로 사�
 
 기존 WR-DRAFT-01~14·WR/WF gate를 재사용하며 새 semantic test ID/실행 결과는 만들지 않았다.
 관련 구현 전 문서 설계에서 request intent/facts·No-Run schema/code/수명·원 receipt/수렴 계약을 확정한다. 새 업무 구현 전환은 별도다.
+
+
+## Request/receipt·No-Run 상세 계약 후속
+
+[Admission 상세안](workflow-admission-contract.md)·[기록](../../engineering/WORKFLOW_ADMISSION_CONTRACT_REVIEW.md)은
+원 descriptor/facts·No-Run422 전용 code/schema와 기존 RecordedFailure·현재 Guard/Tx/UNKNOWN을 구체화한다.
+ADR-080 원칙은 채택 상태를 유지한다. 수명안의 상세30일+최소 Book 매핑은 명시 선택 대기이며 wire/consumer·실제 수용·업무 구현은 별도다.

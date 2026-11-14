@@ -228,3 +228,8 @@ Domain은 명시 ID/시각과 순수 검증만 사용하고 IANA 이름 catalog�
 ①~④ 동작 원칙은2026-11-15 명시 채택됐다. exact schema/code·request/receipt 비교·수명/삭제/key 재사용·profile/legacy는 관련 구현 전 문서로 확정한다.
 업무/Tx/오류·잠금 의미는 선행 설계하고 물리 table/Port·struct/함수/파일은 상세 설계·구현 검증으로 구체화한다.
 채택 범위에 재승인을 요구하지 않는다. 과거 미채택 기록보다 현재 범위가 우선하며 다른 DRAFT·미결 상세·업무 구현/운영 활성화는 별도다.
+
+
+ADR-080 후속 [request/receipt·No-Run 계약](docs/design/workflow-admission-contract.md)·[기록](engineering/WORKFLOW_ADMISSION_CONTRACT_REVIEW.md)을 읽는다.
+No-Run422는 REPROCESSING_SOURCE_PIN_UNAVAILABLE/UnpinnedSourceRejectionV2Draft의4필드만 허용하며 기존 실패 code의 Run 참조는 유지한다.
+수명 수치/보존 방식은 선택 대기다. 질문의 기본 선택/답변 부재를 승인으로 취급하지 않으며 관련 cleanup/TTL·업무 구현/활성화를 시작하지 않는다.
