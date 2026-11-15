@@ -34,3 +34,17 @@ Analysis는 자기 삭제 증거만 공개 capability로 제공한다. ACK Outbo
 삭제 commit은 접근/late write를 막지만 payload 부재를 증명하지 않는다. 차단 marker는 원 receipt replay용이 아니며 삭제 SLA의 원장/진단 purge를180일 미루는 근거도 아니다.
 차단에 허용된 최소 control 정보는 삭제 완료 뒤에도 정책 기간 동안 유지하므로 이를 원 payload 부재와 구분한다. marker 만료를 기다려 삭제를 완료하는 순환 의존을 만들지 않는다.
 다음 구현 전 검토는 정확 descriptor/보안 key 표현·물리 제약/FK·전체 writer SQL graph·실제 경합/복원이다. 문서/CI 통과를 해당 수용으로 해석하지 않는다.
+
+## 필드·보안 표현 상세
+
+다음 문서를 모델/전환 설계와 함께 읽는다.
+
+| 문서 | 상세 범위 |
+|---|---|
+| [descriptor·decision](descriptor-and-decision.md) | 원 request 전체 필드·full Target/Config·presence·verified facts·원 admission |
+| [필수 witness·진단](witness-and-diagnostics.md) | 정상 부족 증거·동수명 참조·30일 정리 allowlist |
+| [key/control 보호](key-and-control-protection.md) | lookup tag/제한된 capsule·root 독립 control·쓰기 차단 후 회전 |
+| [codec·legacy](legacy-and-codec.md) | lossless decode/비교·nested extension·상한/기존 이력 gate |
+| [검토 기록](../../../engineering/WORKFLOW_RECEIPT_FIELDS_REVIEW.md) | source 확인·새로 확인한 계약 gap·실제 검사/미실행 |
+
+확정 보존 기간·namespace·No-Run wire는 변경하지 않는다. 보안 표현/정비 회전은 기술 권고이고 crypto/SQL·업무 구현/운영 수용은 별도다.

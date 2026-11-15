@@ -50,3 +50,10 @@ backup RPO·현재 control 저장소의 coverage/무결성·원 request/operatio
 
 header/control의 root 독립 lookup·CAS/유일성·정당한 만료 조건·보호 key 회전·restore 권위 자료가 모두 필요하다.
 현재 문서는 실제 backup 생성/복구·키 회전·SQL 경합·actual absence의 증거가 아니다. [기존 수용 계획 연결](review-and-acceptance.md)에서 미실행으로 관리한다.
+
+## 보호 lookup epoch와 복원
+
+[key/control 상세](key-and-control-protection.md)의 현재 권위 lookup epoch·capsule key/profile 가용성을 restore quarantine에서 확인한다.
+snapshot의 옛 tag/index/profile만으로 정상 lookup을 열거나 구/신 epoch를 독립 namespace로 취급하지 않는다. 보호 key 누락은 key miss/미접수 증거가 아니다.
+정비 전환의 shadow coverage·원 전환 commit UNKNOWN·현재 예약 incarnation/control을 검증하고 최신 권위 자료와 조정한다.
+원장/진단 key와 최소 capsule/control key의 수명을 구분한다. 복원/회전을 이유로 삭제 payload·해제된 예약·원 decision을 재생성하지 않는다.

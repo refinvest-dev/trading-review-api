@@ -50,3 +50,18 @@ namespace를 실제 건드리는 전환/해제는 선행 key 잠금, 단순 계�
 | 운영 복구 | 권위 control coverage·backup/RPO·키 custody·quarantine/actual absence·Core TR writer 중단/Go 인계 |
 
 이번 작업은 이 기술 우선안과 검증할 경계를 정리한다. 물리 후보/구체 코드 명칭은 후속 검토로 확정하며 실제 업무 구현 전환은 명시된 범위를 따른다.
+
+## 필드·보안 표현 상세 후속
+
+[필드/decision](descriptor-and-decision.md)·[witness/진단](witness-and-diagnostics.md)·[key/control](key-and-control-protection.md)·[codec/legacy](legacy-and-codec.md)를 추가 입력으로 한다.
+아래도 기존 WUC/WFP/WR/WF/TR-ACC 수용 계획에 연결한 **미실행** assertion이다.
+
+| 기존 범위 | 추가 검증 |
+|---|---|
+| WFP-P03/P11/P12·WR-DRAFT-03~09 | 전체 request/full Target/Config 경로·presence·hash와 descriptor 구분·원 admission 종류·지원 codec 왕복 |
+| 같은 admission 범위 | nested extension/큰 integer/시각·미문서 동등성·unknown codec를 조용히 버리거나 default/No-Run으로 변환하지 않음 |
+| WFP-P06~09·TR-ACC-DELETE |30일 진단 정리 뒤 필수 witness/감사/비교 유지·source 명시 삭제 우선·retired marker에 원 payload 없음 |
+| WFP SQL/인계·WF-G08 | tag framing/collision·capsule 치환/권한·root purge 뒤 control·epoch 전환 중 모든 writer fencing·shadow/UNKNOWN·복원/키 소실 |
+
+현재 nested schema의 허용 extension·시간 값 동등성·정확 byte/cardinality 상한은 관련 Context/producer/consumer 명세와 확인해야 한다.
+이번 문서가 새400/상한·crypto primitive/운영 자동 회전·기존 fingerprint의 소급 복원을 승인하지 않는다. 물리 제약/SQL 검토와 실제 수용은 남아 있다.
