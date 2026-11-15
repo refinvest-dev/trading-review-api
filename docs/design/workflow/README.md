@@ -52,3 +52,8 @@ WFP-P01~19·WT-T01~08·기존 수용/제품/증적 gate를 연결했다.
 
 [Request/receipt·No-Run 상세 계약](../workflow-admission-contract.md)·[기록](../../../engineering/WORKFLOW_ADMISSION_CONTRACT_REVIEW.md)은
 원 descriptor·source 분류/commit·admit422 전용 branch와 기존 RecordedFailure를 연결한다. 수명 수치는 선택 대기이며 새 업무 구현은 추가하지 않았다.
+
+
+**2026-11-15 ADR-081 수명 확정**: [현재 정책 연결](../workflow-admission-contract.md)·[기록](../../../engineering/WORKFLOW_RECEIPT_RETENTION_REVIEW.md)이 과거 선택 대기보다 우선한다.
+최소 원장 Book 수명·진단30일·삭제 후 최소 차단180일이며 명시 삭제·예약 공백 없는 전환·owner+operation key 차단을 따른다.
+정책은 재승인하지 않는다. 새 SQL/TTL/cleanup·Store/HTTP/Worker를 구현한 것은 아니며 실제 저장/경합/삭제/복원 수용·운영 활성화는 별도다.

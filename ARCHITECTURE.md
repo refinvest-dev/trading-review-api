@@ -27,7 +27,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Import Domain 카드](docs/design/importing-domain/README.md) | Session 소속 Artifact/Run·입력 pin·수명·source 차이 |
 | [Import Use Case·API](docs/design/importing-usecases/README.md) | 9개 C/Q/Result·stream/접수/조회/삭제·DTO 매핑·정본 차이 |
 | [Import 저장/Tx 검토](docs/design/importing-storage/README.md) | 소비자 Reader/Store·Admission/Publication·잠금/UNKNOWN·Object/ACK·ID/인계 |
-| [Workflow admission 상세 계약](docs/design/workflow-admission-contract.md) | 원 descriptor/facts·No-Run422·기존 Run 참조/현재 Guard; 수명 선택 대기 |
+| [Workflow admission 상세 계약](docs/design/workflow-admission-contract.md) | 원 descriptor/facts·No-Run422·현재 Guard·ADR-081 확정 수명/삭제·key 차단 |
 | [Workflow ①~④ 통합 결정표](docs/design/workflow-policy-decisions.md) | ADR-080 동작 원칙 채택·구현 전 계약 확정/검증 경계 |
 | [④ Workflow legacy source pin](docs/design/workflow-source-pin-policy-review.md) | 정상 부족·기술 오류·원 UNKNOWN 분리; versioned No-Run 거절 미채택 후보 |
 | [③ Workflow 원 admission receipt](docs/design/workflow-receipt-policy-review.md) | 원 decision·현재 View·key별 audit·commit UNKNOWN/TTL; 미채택 |

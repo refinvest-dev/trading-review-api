@@ -94,3 +94,10 @@ No-Run receipt에는 Run 수명에 의존하는 보존 규칙을 그대로 사�
 [Admission 상세안](workflow-admission-contract.md)·[기록](../../engineering/WORKFLOW_ADMISSION_CONTRACT_REVIEW.md)은
 원 descriptor/facts·No-Run422 전용 code/schema와 기존 RecordedFailure·현재 Guard/Tx/UNKNOWN을 구체화한다.
 ADR-080 원칙은 채택 상태를 유지한다. 수명안의 상세30일+최소 Book 매핑은 명시 선택 대기이며 wire/consumer·실제 수용·업무 구현은 별도다.
+
+
+## ADR-081 receipt 수명 확정
+
+[Admission 수명 연결](workflow-admission-contract.md)·[기록](../../engineering/WORKFLOW_RECEIPT_RETENTION_REVIEW.md)은
+최소 원장 Book 수명·진단30일·삭제 후 최소 차단180일을 명시 확정했다. 과거 선택 대기는 현재 승인을 취소하지 않는다.
+원장 purge와 key 예약 공백 금지·owner+operation 재사용 차단·최소 control 자료/보장 종료를 적용하며 실제 저장/보안/cleanup·경합/복원·업무 활성화는 별도다.

@@ -4,7 +4,7 @@
 [admission 상세안](https://github.com/refinvest-dev/context/blob/7947e025abd41cb28f6e34d0632d3e6f7297b326/docs/TRADING_REVIEW_REPROCESSING_ADMISSION_CONTRACT_DRAFT.md)·
 [수명안](https://github.com/refinvest-dev/context/blob/7947e025abd41cb28f6e34d0632d3e6f7297b326/docs/TRADING_REVIEW_REPROCESSING_RECEIPT_RETENTION_DRAFT.md)을 연결한다.
 [채택 정책](workflow-policy-decisions.md)·[WFP](workflow-persistence/queries-and-admission.md)·[검토 기록](../../engineering/WORKFLOW_ADMISSION_CONTRACT_REVIEW.md)을 함께 읽는다.
-원칙은 재승인 대상이 아니다. wire는 DRAFT/runtime false이며 receipt 수명 수치/보존 방식은 명시 선택 대기다.
+원칙은 재승인 대상이 아니다. wire는 DRAFT/runtime false이며 receipt 수명·삭제/key 차단은 아래 ADR-081에서 확정됐다.
 
 ## 요청 의도·facts·decision
 
@@ -60,14 +60,41 @@ No-Run은 같은 key·동일 descriptor에서 원 거절을 replay한다. 나중
 post-commit projection 실패·브라우저 abort가 새 Dispatch나 자동 cancel을 만들지 않는다. 작업 deadline/attempt는 HTTP replay와 별도다.
 errors.Is/As·wrapping/원인 분류를 유지하고 error string으로 business/UNKNOWN을 판정하지 않는다. Tx capability/취소 Context를 callback 밖에 보관하지 않는다.
 
-## 수명 선택과 적용 gate
+## ADR-081 확정 수명·삭제·key 차단
 
-수명안의 상세30일+최소 매핑 Book 수명은 **선택 대기**다. 질문의 기본 선택/답변 부재를 승인으로 해석하지 않는다.
-최소 매핑은 key만 남긴 marker가 아니라 원 request 비교·reason/audit·decision replay에 필요한 자료다. 필수 자료까지 지우고 새 실행을 허용하지 않는다.
-Book/Member/source 삭제·현재 Guard/closure·backup restore·삭제 뒤 key 재사용 경계는 수명 계약에서 확정한다.
-No-Run을 Run count에 가산하거나 Audit180일/최소24h를 새 receipt TTL로 자동 적용하지 않는다. raw-only와 Book 전체 삭제를 구분한다.
-선택이 완료되기 전 cleanup/TTL·receipt 보관 예외/운영 활성화는 구현하지 않는다.
+Context [정본](https://github.com/refinvest-dev/context/blob/13f6093eae21b245b0f6e8a4563c6652930cdff4/docs/TRADING_REVIEW_REPROCESSING_RECEIPT_RETENTION.md)·[ADR-081](https://github.com/refinvest-dev/context/blob/13f6093eae21b245b0f6e8a4563c6652930cdff4/docs/DECISIONS.md#adr-081--trading-review-reprocessing-receipt-retention)과
+[검토 기록](../../engineering/WORKFLOW_RECEIPT_RETENTION_REVIEW.md)을 따른다. 사용자의 명시 승인이며 과거 선택 대기를 이유로 재승인받지 않는다.
 
-Context 정적 검사는 닫힌 No-Run branch·기존 Run 참조·다른 status/operation 금지·위험 변이를 검사한다.
-이를 source 정상성/commit·현재 authority·SQL/경합/UNKNOWN·retention/삭제·Core/Web decoder·Compute·새 E2E 증거로 보지 않는다.
-기존 WR-DRAFT-01~14/WR/WF/WUC/WFP를 사용하며 새 업무 코드는 이번에 작성하지 않는다. 필요한 계약/수명·legacy/consumer 정합과 실제 수용 후 명시 범위에서 구현한다.
+| 데이터 역할 | 확정 clock/종료 |
+|---|---|
+| 최소 request/decision 원장 | Book 수명. 관련 source/Book/Account/Member 명시 삭제 우선 |
+| 상세 진단 | 최초 영속 decision+P30D. 원 비교/감사/decision 근거 중 필수 자료는 원장에 남김. replay/조회로 연장 금지 |
+| 삭제 후 최소 차단 | 기존 삭제 control 완료/복구+P180D. 미완료/FAILED 삭제는 완료/복구 전 차단 만료 금지 |
+
+기간은 authoritative UTC decision/control 시각을 기준으로 하며 Book 표시 timezone/현재HTTP시각으로 재계산하지 않는다.
+P30D/P180D는 정책이고 cleanup batch/주기와 다르다. 임의 .env로 보관 기간을 바꾸거나 원 pinned policy를 rewrite하지 않는다.
+세 역할을 세 Aggregate/table·BaseReceipt로 강제하지 않는다. Record가 원 request/decision/control 권위를 소유하고 Workflow는 기존 Tx-bound 능력만 조율한다.
+
+### namespace 예약 공백 없는 삭제 전환
+
+현재 Guard로 삭제 commit 즉시 접근/late effect를 차단한다. 원장/진단 purge 전 해당 key의 최소 차단이 이어져야 하며 잠시 key가 풀리는 전환을 허용하지 않는다.
+거대한 key 목록을 한 Tx/heap으로 처리하지 않는다. 기존 mapping/control 결속·bounded workset/worker 전환과 같은 실제 방식을 저장 설계에서 검증한다.
+source/Book Guard·request namespace fence·삭제 control/CAS가 모든 writer에서 같은 규칙을 따르도록 하고 전용 Store 능력/원자 decision을 일반 Update/upsert로 우회하지 않는다.
+
+차단은 owner+operation namespace의 기존 key에 적용한다. Book을 namespace에 넣지 않으며 차단 유효 중 다른 Book의 재사용도 기존 conflict 의미다.
+현재 target이 삭제/foreign이면 기존404/410 등 비노출/삭제 판정이 우선한다. 과거 receipt/scope를 error details로 노출하지 않는다.
+차단 정보는 최소 key 참조·scope/control/expiry 결속만 보관하며 원 request/Config·금융 payload·진단/Run 결과의 추가180일 보관이 아니다.
+정상 receipt Reader/replay에 쓰지 않고 삭제된 Book/Member row가 없어도 control lookup이 가능해야 한다. 실제 key 표현·암호화/rotation·FK/보안은 구현 전 구체화한다.
+
+정당한180일 만료 뒤에는 과거 key 보장 범위 밖이다. client는 새 요청마다 새 key를 사용한다.
+expiry/SELECT miss만으로 live/UNKNOWN key를 해제하지 않는다. 실제 삭제/복구 control·원 fence/권위·기존 logical 중복 방지를 확인한다.
+삭제된 ID 재할당·backup/late write로 원 receipt·만료 진단·해제 key를 부활시키지 않는다. backup 최대30일·quarantine·tombstone 재적용을 따른다.
+
+Raw-only는 retained Ledger/Analysis/Book 원장을 일괄 purge/무효화하지 않는다. No-Run을 Run count에 가산하지 않으며 receipt 자료/차단 전환을 삭제 closure에 포함한다.
+상세30일/차단180일 경과는 cleanup/실제 부재·삭제 COMPLETED의 증거가 아니다. 실제 작업·checkpoint·verified absence를 구분한다.
+
+### 남은 구현/수용
+
+수명/삭제/key 차단 정책은 확정됐다. 최소 descriptor·필수 근거/감사 분류·control/key 표현·부모 purge 후 lookup·clock/전환/CAS·bounded cleanup·실제 부재/backup restore를 구현 전 설계/검증한다.
+기존 WR/WF/TR-ACC/WUC/WFP에30일 경계·replay 비연장·원장 보존·삭제/전환 중 key 재사용·180일/FAILED/복원·late admission 사례를 연결한다.
+새 schema/hash/vector·SQL/TTL/cleanup·Go Store/HTTP/Worker는 추가하지 않았다. 업무 구현/운영 활성화는 명시된 범위와 실제 수용에 따른다.

@@ -228,3 +228,8 @@ same-key request binding과 cross-key execution 동등성·reason/audit·retry p
 후속 [admission 상세 계약](../docs/design/workflow-admission-contract.md)·[기록](WORKFLOW_ADMISSION_CONTRACT_REVIEW.md)은
 원 request/receipt·No-Run422 code/schema·분류/현재 Guard/Tx·consumer 조건을 구체화했다. Context DRAFT와 정적 검사는 업무 runtime 구현이 아니다.
 수명 수치/보존 방식은 명시 선택 대기이며 새 Go Store/SQL/HTTP/Worker·TTL/cleanup은 구현하지 않았다. 채택된 ADR-080 원칙은 유지한다.
+
+
+**2026-11-15 ADR-081 수명 확정**: [현재 정책 연결](../docs/design/workflow-admission-contract.md)·[기록](WORKFLOW_RECEIPT_RETENTION_REVIEW.md)이 과거 선택 대기보다 우선한다.
+최소 원장 Book 수명·진단30일·삭제 후 최소 차단180일이며 명시 삭제·예약 공백 없는 전환·owner+operation key 차단을 따른다.
+정책은 재승인하지 않는다. 새 SQL/TTL/cleanup·Store/HTTP/Worker를 구현한 것은 아니며 실제 저장/경합/삭제/복원 수용·운영 활성화는 별도다.
