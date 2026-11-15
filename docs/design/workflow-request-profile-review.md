@@ -42,3 +42,9 @@ source route는 이 JSON projection 뒤 identity를 검사한다. 따라서 새 
 정확 상한은 업무 admission 활성화 전에 확정해야 하며 보류를 무제한 허용으로 구현하지 않는다.
 [격리 SQL 검증 계획](workflow-receipt-storage/sql-verification-plan.md)은 정책 수치와 독립된 기술 성질을 다루지만 현재는 계획뿐이다.
 실험 구현 범위가 명시되면 기존 Runner와 disposable schema로 검증한다. 기술 결과를 실제 Guard/삭제 count/전체 writer·운영 인계의 증거로 확대하지 않는다.
+
+## 요청 예산 후속
+
+[예산 조합 검토](workflow-request-budget-review.md)·[기록](../../engineering/WORKFLOW_REQUEST_BUDGET_REVIEW.md)은 기존200자/UTF8 bytes·terms4096/본문1MiB·depth 단위를 구분한다.
+8개 예제·synthetic 큰 요청2개가 구조 검사를 통과했지만 실제 caller/registry/hash·HTTP/메모리 수용은 아니다.
+int32는 저장 타입 때문에 별도 제품 제한을 추가하지 않는 방향을 권고한다. 정책 채택은 명시 결정 대기이며 수치는 아직 후보다.

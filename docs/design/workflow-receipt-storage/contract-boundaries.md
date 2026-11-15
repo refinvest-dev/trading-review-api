@@ -39,3 +39,9 @@ SQL의 임의 varchar 길이·jsonb 정규화·bytea truncate로 아직 미정�
 [최신 리뷰](../workflow-request-profile-review.md)·[기록](../../../engineering/WORKFLOW_REQUEST_PROFILE_REVIEW.md)의 실제 hash/DTO 관측이 이전 동일 시점 표기 동등화 권고보다 우선한다.
 Context ADR-082는 미채택이며 구조/검증 원칙 권고·시각 수정·수치 보류를 구분한다. Go가 새 profile을 먼저 구현하거나 원 Config/hash를 자동 정규화하지 않는다.
 [격리 SQL 계획](sql-verification-plan.md)은 제품 정책과 독립된 기술 성질의 향후 실험 범위이며 지금 SQL을 실행하지 않았다.
+
+## 요청 예산 조합 검토 후속
+
+[예산 검토](../workflow-request-budget-review.md)는 VersionIdentifier의 기존200자와256UTF8 bytes 후보의 교집합·terms/body 한도의 동시 적용을 구체화한다.
+기존8개 예제는 약1.6~2.4KB/depth4지만 모든 허용 request의 최대값 증거가 아니다. terms4096개와 긴 key/value는1MiB를 초과했다.
+기존 schema의 maxLength를 byte 한도로 오해해 늘리거나 exact Target/terms를 잘라 접수하지 않는다. 정책 채택은 명시 결정 대기이며 현재 runtime/SQL은 바꾸지 않는다.
