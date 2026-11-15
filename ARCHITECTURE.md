@@ -205,3 +205,10 @@ TLS authority client로 전달하는 격리 경로를 추가했다. 변조/키·
 [ADR-0002](docs/adr/0002-durable-snowflake-allocation.md)에 commit 후 반환하는 Snowflake 방향을 정의했다.
 [검증](engineering/ACCOUNT_BOOK_MODEL_VERIFICATION.md)은 격리 schema만 사용한다. 현재 Scope 조회와 새 write 모델은
 구분하며 Store/현재 Guard·멱등 접수·인증/HTTP·metadata seed/migration 인계는 후속이다.
+
+## ADR-081 후속 receipt 저장·Tx 설계
+
+[receipt 저장 상세](docs/design/workflow-receipt-storage/README.md)·[검토 기록](engineering/WORKFLOW_RECEIPT_STORAGE_REVIEW.md)에서
+Record 소유 최소 원장/진단/차단·작은 Reader/Store 능력·key-first 예약 전환/해제·slot incarnation/claim/anchor CAS·bounded cleanup/restore를 읽는다.
+채택된 Book 수명/P30D/control+P180D는 유지한다. 기존 namespace graph에 receipt mutation 참여를 보완했으며 parent 잠금 뒤 key를 추가하지 않는다.
+기술 우선안/미실행 수용 계획이다. Context 정책/schema·업무 코드·SQL/DDL·cleanup·실제 경합/부재/복원·업무 구현 활성화를 추가한 것은 아니다.

@@ -98,3 +98,10 @@ Raw-only는 retained Ledger/Analysis/Book 원장을 일괄 purge/무효화하지
 수명/삭제/key 차단 정책은 확정됐다. 최소 descriptor·필수 근거/감사 분류·control/key 표현·부모 purge 후 lookup·clock/전환/CAS·bounded cleanup·실제 부재/backup restore를 구현 전 설계/검증한다.
 기존 WR/WF/TR-ACC/WUC/WFP에30일 경계·replay 비연장·원장 보존·삭제/전환 중 key 재사용·180일/FAILED/복원·late admission 사례를 연결한다.
 새 schema/hash/vector·SQL/TTL/cleanup·Go Store/HTTP/Worker는 추가하지 않았다. 업무 구현/운영 활성화는 명시된 범위와 실제 수용에 따른다.
+
+## 후속 저장·전환 상세
+
+[receipt 저장·Tx·cleanup](workflow-receipt-storage/README.md)·[기록](../../engineering/WORKFLOW_RECEIPT_STORAGE_REVIEW.md)에
+Record 소유 예약/header·원장/진단/최소 차단·Reader/Store·key-first 전환·incarnation/claim/control CAS·180일 해제/restore를 연결했다.
+ADR-080/081·No-Run wire/code·원 hash/vector를 바꾸지 않는다. 최소 원장은 단순 marker가 아니며 retired 차단은 정상 replay 자료가 아니다.
+상세는 구현 전 기술 우선안이고 새 SQL/Store/cleanup/HTTP/Worker 구현·실제 경합/부재/복원 성공은 아니다.

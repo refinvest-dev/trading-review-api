@@ -82,12 +82,16 @@ Core Member 등 비TR table의 FK/cascade는 Go 삭제 control/actual proof를 �
 ## 공통 상대 순서와 전체 writer
 
 ```text
-새 public command만 namespace fence
+namespace를 변경하는 public command / receipt 전환·해제의 key 예약 fence
  -> carrier 집합 -> Account -> Book -> 필요한 Session/Artifact -> 기존 NormalizationRun
  -> current Guard/semantic 비교 -> typed logical fences(안정 순서)
  -> ReprocessingRun 집합 -> AnalysisRun -> execution Dispatch
  -> DeletionRequest/control -> closure/workset/item -> Stage/ACK/resource guard
 ```
+
+receipt 전환/해제도 key-first 순서다. parent/control을 잡은 계획 Tx 안에서 namespace 잠금을 나중에 추가하지 않는다.
+queue-only claim/계획 commit 뒤 새 Tx로 재진입하며, 여러 key면 bounded 안정 순서와 실제 물리 row/FK/trigger를 검증한다.
+상세는 [예약 전환](../workflow-receipt-storage/transactions-and-retirement.md)·[키 해제](../workflow-receipt-storage/restore-and-key-release.md)를 따른다.
 
 이는 기존 단계별 graph를 합친 후보이며 모든 경로가 모든 row를 잠그지는 않는다. queue-only claim은 별도 commit 후 위 graph로 재진입한다.
 request/execution이 같은 물리 row이면 logical 별칭만 다르게 붙여 순서를 입증하지 않는다. 그 실제 잠금 시점/재진입과 FK/trigger를 검증한다.

@@ -65,3 +65,10 @@ Raw-only는 retained Ledger/Analysis를 보존한다. Normalization ABSENT와 An
 [Workflow Port/SQL](../workflow-persistence/README.md)·[통합 판정](../workflow-decisions.md)에
 소비자 메서드/receipt·조건부 저장·기존 계획과 제품/증적 gate를 연결했다. 다음은 Workflow HTTP/DTO 후보/잔여 결정 리뷰다.
 문서/CI 완료는 업무 구현 전환이 아니다.
+
+## ADR-081 receipt 삭제·최소 차단 연결
+
+[receipt 저장 상세](../workflow-receipt-storage/README.md)는 채택된 Book/P30D/control+P180D 수명을 전제로 한다.
+삭제 접수의 짧은 Tx에서 모든 receipt key를 잠그지 않는다. 기존 예약과 원 scope/current control이 즉시 차단을 유지하고 bounded Worker가 무공백 전환한다.
+원장/진단은 기존 삭제 SLA·실제 부재에 따라 purge하며 최소 차단은 별도 허용 control 자료다. 차단 만료를 기다려 삭제를 완료하는 순환 의존을 만들지 않는다.
+Raw-only retained 원장과 No-Run의 Run count 제외를 유지한다. Workflow 자체 Aggregate/engine·새 SQL/DDL은 추가하지 않았다.
