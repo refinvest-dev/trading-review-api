@@ -80,3 +80,9 @@ WFP-P03/P11/P12·WR-DRAFT-03~09에는 presence/동등성·원 decision·extensio
 WFP-P06~09·TR-ACC-DELETE/WF-G08에는30일 진단 정리 뒤 replay/witness 보존·root purge control·crypto 회전/복원·삭제 원자성을 연결한다.
 지원 codec별 round-trip/equality golden 사례·exact nested schema field coverage·key framing/회전 collision·bounded heap·실제 SQL/HTTP/이관/복원 수용은 아직 실행하지 않았다.
 문서/정적 필드 대조는 이 assertion의 성공이 아니다. 정확 물리 제약/SQL과 검증 구현은 다음 단계다.
+
+## Context 후보와 저장 구조 후속
+
+[계약 경계](contract-boundaries.md)에 ADR-082의 closed nested·UTC microsecond 비교·byte/depth/cardinality 권고를 연결했다. **미채택**이며 현재 extension을 버리거나 새400/413을 먼저 적용하지 않는다.
+[물리 모델](physical-model.md)·[SQL/잠금](sql-and-lock-plan.md)은 lossless 암호화 document와 최소 lookup/control을 분리한다.
+문서상 bytea/타입 후보가 wire 한도·암호화 overhead·legacy inventory를 검증한 것은 아니다. 원 profile/clock/decision 손상을 새로운 기본값으로 보정하지 않는다.

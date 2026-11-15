@@ -112,3 +112,9 @@ ADR-080/081·No-Run wire/code·원 hash/vector를 바꾸지 않는다. 최소 �
 [witness/진단](workflow-receipt-storage/witness-and-diagnostics.md)·[key/control](workflow-receipt-storage/key-and-control-protection.md)은 필수 근거의 동수명·진단 allowlist와 최소 key 보호/정비 회전을 구분한다.
 [codec/legacy](workflow-receipt-storage/legacy-and-codec.md)는 nested extension·정확 상한/동등성·원 이력 근거 gap을 기록한다. Go가 허용 입력을 조용히 버리거나 새 validation/No-Run fallback을 만들지 않는다.
 원 code/schema·logical/Compute hash·ADR-080/081 기간은 유지한다. 이번 변경은 문서 기술 우선안이며 업무/crypto/SQL·실제 수용은 별도다.
+
+## profile 후보·물리 SQL 연결
+
+[계약 경계](workflow-receipt-storage/contract-boundaries.md)는 Context ADR-082 미채택 후보를 연결한다. 현재 nested 허용/형식·오류를 Go가 독자 변경하지 않는다.
+[물리 모델](workflow-receipt-storage/physical-model.md)·[SQL/잠금](workflow-receipt-storage/sql-and-lock-plan.md)에 같은 실제 Tx의 profile/namespace fence·slot/lookup/원장·Guard/control·전환/해제 후보를 정리했다.
+설명용 SQL은 실행하지 않았으며 실제 FK/전체 writer·legacy/UNKNOWN/복원 수용과 명시 업무 구현 전환은 별도다.

@@ -71,3 +71,10 @@ old tag/키·shadow/backup cleanup은 유효 복구 자료와 삭제 정책을 �
 parent Member/Book의 이름/Config/source 내용을 가져오지 않고 기존 control carrier로 판단한다. business FK/cascade가 header/control을 먼저 지우지 않게 물리 설계한다.
 한 scope의 삭제가 키를 차단해도 namespace는 owner+operation 전역이다. 허용 target에 retired key는 기존 conflict, foreign/삭제 target은 기존 비노출/삭제 판정이 우선이다.
 보호 key/capsule로 원 receipt를 replay하지 않는다. 복원은 [해제/복원 설계](restore-and-key-release.md)의 현재 control·epoch/키 가용성·quarantine을 따른다.
+
+## profile 회전의 DB fence 후보
+
+[SQL/잠금](sql-and-lock-plan.md)은 모든 receipt mutation의 namespace fence보다 먼저 권위 profile row를 FOR SHARE로 확인하는 기술 우선안이다.
+정비 전환은 profile exclusive를 먼저 얻어 MAINTENANCE/epoch/version을 바꾸며 기존 writer를 drain한다. KEY SHARE로 비-key metadata 갱신까지 막았다고 하지 않는다.
+cached epoch만으로 key를 조회/새로 생성하지 않는다. rotation backfill/activation은 명시 정비 권한·shadow coverage와 현재 profile에 결속한다.
+[물리 후보](physical-model.md)의 epoch별 unique는 mixed epoch 유일성의 대용이 아니다. 실제 모든 writer/잠금 비용·키 custody/복원 수용은 미실행이다.

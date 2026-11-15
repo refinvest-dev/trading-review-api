@@ -23,6 +23,9 @@ READ COMMITTED에서 DO NOTHING의 충돌 row가 같은 INSERT snapshot에는 �
 근거: [PostgreSQL transaction isolation](https://www.postgresql.org/docs/17/transaction-iso.html).
 예상 중복 외 unique/부분 DML 오류로 실패한 Tx에서 SELECT를 계속해 Existing으로 처리하지 않는다. callback error로 rollback한 뒤 새 bound Tx/원 fence로 복구한다.
 
+암호화된 재처리 receipt의 구체 우선안은 [전용 SQL/잠금](../workflow-receipt-storage/sql-and-lock-plan.md)이다.
+위 평문 INSERT fence는 일반 경계 예시이며 새 보호 key의 DDL/runtime 확정이 아니다. 전용안은 profile SHARE·빈 key advisory fence·slot/lookup을 같은 namespace 의미로 연결한다.
+
 ## queue-only claim과 current CAS
 
 ```sql
@@ -82,7 +85,8 @@ Core Member 등 비TR table의 FK/cascade는 Go 삭제 control/actual proof를 �
 ## 공통 상대 순서와 전체 writer
 
 ```text
-namespace를 변경하는 public command / receipt 전환·해제의 key 예약 fence
+receipt 기술 profile SHARE (해당 mutation)
+ -> namespace를 변경하는 public command / receipt 전환·해제의 key 예약 fence
  -> carrier 집합 -> Account -> Book -> 필요한 Session/Artifact -> 기존 NormalizationRun
  -> current Guard/semantic 비교 -> typed logical fences(안정 순서)
  -> ReprocessingRun 집합 -> AnalysisRun -> execution Dispatch

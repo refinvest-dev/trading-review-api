@@ -48,3 +48,15 @@ Analysis는 자기 삭제 증거만 공개 capability로 제공한다. ACK Outbo
 | [검토 기록](../../../engineering/WORKFLOW_RECEIPT_FIELDS_REVIEW.md) | source 확인·새로 확인한 계약 gap·실제 검사/미실행 |
 
 확정 보존 기간·namespace·No-Run wire는 변경하지 않는다. 보안 표현/정비 회전은 기술 권고이고 crypto/SQL·업무 구현/운영 수용은 별도다.
+
+## 물리 관계·SQL 검토
+
+| 문서 | 범위 |
+|---|---|
+| [계약 경계](contract-boundaries.md) | Context ADR-082 미채택 후보·Go 저장 제약과 제품 검증 의미의 구분 |
+| [물리 모델](physical-model.md) | 여섯 relation의 column/타입·FK/unique/index·payload/control·삭제 순서 후보 |
+| [SQL/잠금](sql-and-lock-plan.md) | profile SHARE·빈 key advisory fence·slot/lookup·공통 Guard/control graph·CAS/해제 |
+| [물리 수용 계획](physical-review-and-acceptance.md) | 대안/비용·기존 수용 연결·실제 FK/권한/이력/경합 gate |
+| [기록](../../../engineering/WORKFLOW_RECEIPT_PHYSICAL_REVIEW.md) | 고정 source/PR·실제 확인과 미실행 |
+
+SQL은 설명용이며 DB에 적용하지 않았다. 제품 후보 수치/거절은 미채택이고 ADR-080/081은 유지한다.
