@@ -64,3 +64,11 @@ WFP-P01~19·WT-T01~08·기존 수용/제품/증적 gate를 연결했다.
 Record 소유 최소 원장/진단/차단·작은 Reader/Store 능력·key-first 예약 전환/해제·slot incarnation/claim/anchor CAS·bounded cleanup/restore를 읽는다.
 채택된 Book 수명/P30D/control+P180D는 유지한다. 기존 namespace graph에 receipt mutation 참여를 보완했으며 parent 잠금 뒤 key를 추가하지 않는다.
 기술 우선안/미실행 수용 계획이다. Context 정책/schema·업무 코드·SQL/DDL·cleanup·실제 경합/부재/복원·업무 구현 활성화를 추가한 것은 아니다.
+
+## Receipt 필드·근거·key 보호 후속
+
+[descriptor/decision](../workflow-receipt-storage/descriptor-and-decision.md)·[witness/진단](../workflow-receipt-storage/witness-and-diagnostics.md)에서
+full request/Target/Config 경로·presence·원 decision·필수 근거 동수명과30일 진단 allowlist를 확인한다.
+[key/control](../workflow-receipt-storage/key-and-control-protection.md)·[codec/legacy](../workflow-receipt-storage/legacy-and-codec.md)·[기록](../../../engineering/WORKFLOW_RECEIPT_FIELDS_REVIEW.md)은
+최소 key 보호 표현/쓰기 차단 정비 회전·root 독립 control·nested extension/값 동등성·정확 상한/이관 gate를 구체화한다.
+ADR-080/081의 namespace/보존 기간은 유지한다. 기술 권고/미실행 계획이며 Context/schema·crypto/SQL·업무 구현/활성화는 추가하지 않았다.
