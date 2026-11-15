@@ -105,3 +105,10 @@ Raw-only는 retained Ledger/Analysis/Book 원장을 일괄 purge/무효화하지
 Record 소유 예약/header·원장/진단/최소 차단·Reader/Store·key-first 전환·incarnation/claim/control CAS·180일 해제/restore를 연결했다.
 ADR-080/081·No-Run wire/code·원 hash/vector를 바꾸지 않는다. 최소 원장은 단순 marker가 아니며 retired 차단은 정상 replay 자료가 아니다.
 상세는 구현 전 기술 우선안이고 새 SQL/Store/cleanup/HTTP/Worker 구현·실제 경합/부재/복원 성공은 아니다.
+
+## 원장 필드·witness·보호 표현 상세
+
+[descriptor/decision](workflow-receipt-storage/descriptor-and-decision.md)에 V2 DRAFT request·full Target/Config 경로와 원 admission 저장 의미를 명시했다.
+[witness/진단](workflow-receipt-storage/witness-and-diagnostics.md)·[key/control](workflow-receipt-storage/key-and-control-protection.md)은 필수 근거의 동수명·진단 allowlist와 최소 key 보호/정비 회전을 구분한다.
+[codec/legacy](workflow-receipt-storage/legacy-and-codec.md)는 nested extension·정확 상한/동등성·원 이력 근거 gap을 기록한다. Go가 허용 입력을 조용히 버리거나 새 validation/No-Run fallback을 만들지 않는다.
+원 code/schema·logical/Compute hash·ADR-080/081 기간은 유지한다. 이번 변경은 문서 기술 우선안이며 업무/crypto/SQL·실제 수용은 별도다.

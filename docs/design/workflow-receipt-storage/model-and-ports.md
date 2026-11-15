@@ -64,3 +64,10 @@ key 원문은 로그/진단의 기본 자료가 아니다. 보호된 lookup 표�
 HMAC key version을 public namespace에 추가하거나 회전 전후 중복 slot을 허용하지 않는다. 회전 중 구/신 표현의 동일 key 충돌 처리·원자 migration·복원 시 key 가용성을 검증한다.
 HMAC/hash만으로 익명화·삭제 예외를 주장하지 않는다. retired 자료 접근은 일반 Reader와 분리하고 감사/최소 권한·backup 정책을 따른다.
 정확 표현/회전 SQL·키 custody와 회복 가능성은 보안/물리 gate다. 임의 알고리즘 채택이나 .env secret 추가는 이번 작업 범위가 아니다.
+
+## 필드·보호 표현의 후속 명세
+
+역할별 최소 자료는 [descriptor/decision](descriptor-and-decision.md)·[witness/진단](witness-and-diagnostics.md)에서 원 필드 경로로 상세화했다.
+[key/control](key-and-control-protection.md)의 기술 권고는 keyed lookup tag·제한된 encrypted key capsule·root 독립 control이며 capsule에는 원 request/Config/result를 포함하지 않는다.
+lookup secret 회전은 초기에는 모든 관련 writer를 차단한 검증된 정비 전환이다. 단순 dual-read나 epoch별 unique로 mixed writer 유일성을 주장하지 않는다.
+[codec/legacy](legacy-and-codec.md)의 nested extension/값 동등성·정확 크기/이력 gate를 따른다. API DTO·Domain/저장 envelope를 그대로 공유하지 않는다.
