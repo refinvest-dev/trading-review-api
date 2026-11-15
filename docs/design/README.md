@@ -1,0 +1,53 @@
+# Trading Review 상세 설계 읽기 지도
+
+이 문서는 업무별 설계 자료의 진입점이다. 제품 정본은 Context이며 Go 설계·기술 우선안·현재 구현·실행 증거를 구분한다.
+**현재 작성/채택/검증 상태와 남은 조건**은 [설계 준비도](../../engineering/DESIGN_READINESS.md), 실제 코드 사실은 [구현 현황](../../engineering/IMPLEMENTATION_STATUS.md)을 따른다.
+설계 문서 수나 PR merge·CI 성공을 업무 구현 준비/운영 수용 완료로 해석하지 않는다.
+
+## 읽는 순서
+
+1. Context의 관련 채택 ADR·제품/OpenAPI 정본과 변경 기능의 미채택 후보를 확인한다.
+2. [아키텍처](../../ARCHITECTURE.md)·[Go 규칙](../architecture/11-go-design.md)·[입출력 경계](../architecture/28-usecase-api-boundaries.md)를 읽는다.
+3. 아래 표에서 해당 업무의 Domain → Use Case/API → 저장/실행 자료 → 잔여 판정을 선택한다. 전체 문서를 매번 순서대로 읽을 필요는 없다.
+4. 해당 자료가 연결하는 engineering 리뷰에서 고정 source/SHA·실제 검사·실패/미실행을 확인한다.
+5. 관련 정책/기술/운영 조건을 [준비도 표](../../engineering/DESIGN_READINESS.md)에서 확인하고 명시한 다음 작업 범위를 정한다.
+
+## 업무별 자료
+
+| 업무 | Domain·Use Case/API | 저장/실행·잔여 판정 |
+|---|---|---|
+| Account/Book | [Domain](account-book-domain.md)·[Use Case8개](account-book-usecases/README.md)·[API 매핑](account-book-api-mapping.md)·[HTTP 후보](account-book-contract-draft.md) | [저장/Tx·인계](account-book-storage/README.md)·[판정표](account-book-decisions.md) |
+| Import/Normalization | [Domain](importing-domain/README.md)·[Use Case9개/API](importing-usecases/README.md)·[제품 후보](importing-contract-review.md)·[HTTP 후보](importing-http-contract-draft.md) | [저장/Tx](importing-storage/README.md)·[Worker](normalization-worker/README.md)·[Port/SQL](importing-persistence/README.md)·[판정표](importing-decisions.md) |
+| Ledger | [Domain/모듈](ledger-domain/README.md)·[Use Case8개/API/발행 능력](ledger-usecases/README.md)·[계약 후보](ledger-contract-review.md) | 저장/Publication 책임은 Use Case/모듈 계약에서 확인. 실제 FK/원자 발행 SQL·물리 검증은 후속 |
+| Analysis | [Domain](analysis-domain/README.md)·[Use Case/API](analysis-usecases/README.md)·[제품 후보](analysis-contract-review.md)·[HTTP 후보](analysis-http-contract-draft.md) | [저장/Tx](analysis-storage/README.md)·[Worker](analysis-worker/README.md)·[Port/SQL](analysis-persistence/README.md)·[판정표](analysis-decisions.md) |
+| 삭제·복합 재처리 Workflow | [Domain/Use Case12개](workflow/README.md)·[제품 후보](workflow-contract-review.md)·[HTTP/DTO](workflow-http-dto-review.md)·[OpenAPI](workflow-openapi-review.md)·[consumer](workflow-consumer-review.md) | [삭제 저장](workflow-deletion-storage/README.md)·[재처리 저장](workflow-reprocessing-storage/README.md)·[Port/SQL](workflow-persistence/README.md)·[통합 판정](workflow-decisions.md)·[WF-G01~08](workflow/review-and-acceptance.md) |
+
+## 재처리 정책·receipt 상세
+
+이 자료는 TradingRecord가 소유하는 재처리/receipt의 상세 설계이며 별도 업무 모듈·Workflow engine을 뜻하지 않는다.
+
+| 범위 | 현재 읽을 자료 |
+|---|---|
+| 채택한 동작 원칙 | [ADR-080 연결/범위](workflow-policy-decisions.md)·[admission·No-Run/원 receipt](workflow-admission-contract.md) |
+| 확정한 receipt 수명·삭제·key 차단 | admission 문서의 ADR-081 연결과 Context 정본. [receipt 저장 지도](workflow-receipt-storage/README.md)에서 후속 자료 선택 |
+| 필드/근거·보호 key/codec·정리/복원 | receipt 저장 지도 안의 model/descriptor/witness/key·cleanup/restore 문서 |
+| 물리 관계·SQL 우선안 | [관계/FK/index](workflow-receipt-storage/physical-model.md)·[SQL/잠금](workflow-receipt-storage/sql-and-lock-plan.md)·[미실행 수용](workflow-receipt-storage/physical-review-and-acceptance.md) |
+| ADR-082 미채택 입력 profile | [source/채택 범위 리뷰](workflow-request-profile-review.md)·[요청 예산 검토](workflow-request-budget-review.md)·[제품/물리 경계](workflow-receipt-storage/contract-boundaries.md) |
+| 독립 기술 검증 계획 | [격리 SQL 계획](workflow-receipt-storage/sql-verification-plan.md). 실제 실험 source/실행은 별도 범위 |
+
+## 공통 구현 규약과 인계
+
+| 주제 | 진입점 |
+|---|---|
+| Go 작성/분리 | [코딩 규약](../architecture/21-coding-conventions.md)·[package/file](../architecture/22-package-organization.md)·[예제](../architecture/07-recipes.md) |
+| 저장/오류/값 | [Reader/Store](../architecture/23-reader-store-contracts.md)·[오류](../architecture/24-error-contracts.md)·[시간/NULL/JSON](../architecture/25-time-values-null.md)·[상태/테스트 표기](../architecture/26-test-reference-docs.md) |
+| Tx/ID | [ADR-0001](../adr/0001-transaction-bound-capabilities.md)·[Tx-bound 조립](../architecture/14-transaction-bound-composition.md)·[ADR-0002](../adr/0002-durable-snowflake-allocation.md) |
+| authority/ingress | [Member authority](../architecture/19-member-authority.md)·[위임/서명](../architecture/20-delegation-ingress.md)·[Core 후속 계획](../../engineering/CORE_AUTHORITY_IMPLEMENTATION_PLAN.md) |
+| DB/운영 인계 | [migration 계획](../../engineering/MIGRATION_PLAN.md)·[DB 인계](../../engineering/DATABASE_HANDOVER.md)·[Core inventory](../../engineering/CORE_PERSISTENCE_INVENTORY.md)·[환경 인계 기록](../../engineering/ENVIRONMENT_HANDOVER_REVIEW.md) |
+
+## 과거 기록과 문서 유지
+
+`*_REVIEW.md`, 초기 [설계 재검토](../../engineering/PRE_IMPLEMENTATION_DESIGN_REVIEW.md), source 고정 표는 작성 시점의 조사/진행 기록을 포함한다.
+그 안의 ‘다음’·‘현재’·미병합 PR 표기를 최신 상태로 그대로 읽지 않는다. 현재 정책은 Context, 코드 사실은 구현 현황, 미결 조건은 준비도 표에서 확인한다.
+새 기능 문서는 해당 업무 행과 모듈 README에서 연결한다. 상태 변화는 준비도/구현 현황의 해당 항목을 갱신하고 근거를 연결한다.
+AGENTS/ARCHITECTURE에 매번 진행 문단을 누적하거나 이미 채택된 정책을 과거 미채택 기록 때문에 다시 승인받지 않는다.

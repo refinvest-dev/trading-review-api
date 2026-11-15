@@ -1,5 +1,8 @@
 # Workflow 통합 판정·남은 적용 조건
 
+현재 상태와 다음 범위는 [설계 준비도](../../engineering/DESIGN_READINESS.md)를 먼저 읽는다.
+ADR-080 동작 원칙/ADR-081 receipt 정책은 채택·확정됐고 ADR-082는 미채택이다. 아래 source/SHA·WT 기술 검토와 과거 미채택 경과를 전체 현재 상태로 읽지 않는다.
+
 > 2026-11-15: ①~④의 동작 원칙은 [ADR-080 채택 정책 연결](workflow-policy-decisions.md)이 우선한다.
 > 아래 통합 기술 검토/과거 미채택 표기와 실제 WR/WF gate 증적은 별도이며 전체 Workflow 구현을 완료한 것은 아니다.
 
@@ -26,7 +29,7 @@ Workflow는 Application 조율자이며 별도 Aggregate·진행 상태/table/en
 
 | ID | 통합 판정 | 상태·남은 조건 |
 |---|---|---|
-| WT-T01 | request/logical/full binding·접수 outcome·원 response-kind/Run receipt 분리 | 기존 멱등 불변식 유지·WP01~03 exact schema/hash/consumer 미채택 |
+| WT-T01 | request/logical/full binding·접수 outcome·원 response-kind/Run receipt 분리 | ADR-080 원칙 채택·ADR-081 receipt 정책 확정. exact profile/schema/consumer·legacy/업무 수용과 ADR-082는 별도 |
 | WT-T02 | count·논리 closure·실행 workset/checklist origin 분리 | 기술 우선안·private/provenance membership·capture/보존/legacy 증거 필요 |
 | WT-T03 | queue claim·현재 control·item proof·late effect 보완·새 remediation | 기술 우선안·carrier/overlap/실제 부재·운영 profile gate |
 | WT-T04 | child intent/BindOnce·stable private source·parent/child lease/준비 receipt | 기술 우선안·WP04/지원 Compute·private FK/input/수명 gate |
@@ -100,23 +103,16 @@ Core TR writer 중단·TR만 동일 DB 인계를 유지한다. 원 ID/hash/정�
 
 ## 닫을 조건과 다음 범위
 
-1. WF/WR-G01~03·07의 outputs/실패 receipt/retry/child·Core→Go HTTP/DTO/authority 후보를 Context에서 구체화하고 채택 범위를 리뷰한다.
-2. private ID/FK·latest 정책·결과 수명·Analytics 삭제/control 등 제품/환경 gate와 Go 내부에서 독립 검증할 기술 항목을 구분한다.
-3. 명시한 구현 범위 안에서 기존 Acceptance/기술 계획을 실제 SQL/HTTP·경합/UNKNOWN·부하 fixture로 검증한다.
-4. 최신 snapshot/consumer·DB 이력/단일 writer/backup 복구·운영 증거로 적용을 판정한다.
+1. [준비도](../../engineering/DESIGN_READINESS.md)의 정책/기술/운영 조건에서 해당 작업 범위를 선택한다. ADR-080/081의 확정 범위를 재승인 대상으로 만들지 않는다.
+2. ADR-079 전체/child·private ID/FK·latest·private 수명·Analytics 실제 부재/control·authority·운영은 관련 조건을 개별 확인한다.
+3. 독립 기술 실험은 명시한 좁은 범위로 진행할 수 있다. 전체 제품 후보 채택이나 업무 구현 전환을 자동 전제하지 않는다.
+4. 실제 수용은 관련 SQL/HTTP·경합/UNKNOWN·consumer/legacy·DB 이력/단일 writer/backup 증거로 판정한다.
 
-이번은 설계 정합성 완료 범위이며 전체 제품 채택/구현 준비 완료 선언이 아니다.
-[Workflow HTTP/DTO 후보](workflow-http-dto-review.md)에 기존 삭제 registry·재처리 request/response/receipt/권위 후보를 연결했다.
-후속 [OpenAPI 후보 연결](workflow-openapi-review.md)은 Context 8개 operation의 정적 shape·원 receipt/권위·private projection을 연결한다.
-후속 [consumer 통합 판정](workflow-consumer-review.md)·[기록](../../engineering/WORKFLOW_CONSUMER_REVIEW.md)은 선언/실제 source·legacy/원 receipt·
-불명 pin·Web 중계·child projection 차이를 연결한다. 후속 [① identity/hash 논의](workflow-identity-policy-review.md)·[기록](../../engineering/WORKFLOW_IDENTITY_POLICY_REVIEW.md)은
-검증 Member owner·신규 문자열/null 후보·legacy key/profile과 cross-profile 중복 방지 조건을 연결한다.
-①은 미채택이며 ② binding·③ receipt·④ source pin은 뒤 논의다.
-WT-T01~08·WF/WR gate의 의미/실행 수용은 닫지 않는다.
-
+HTTP/OpenAPI/consumer·채택 정책·receipt 후속 문서는 [업무 지도](README.md)의 Workflow/receipt 행에서 선택한다. 기존 WT/WF/WR ID와 고정 source 기록은 유지한다.
 
 ## 순차 정책 통합 결정표
 
-[①~④ 통합 권고](workflow-policy-decisions.md)·[기록](../../engineering/WORKFLOW_POLICY_DECISIONS_REVIEW.md)은
-설계 채택 권고/조건부 보완/보류를 나누고 request intent/facts·No-Run 수명/variant·FAILED 수렴을 함께 결정할 조건으로 연결한다.
-실제 채택은 하지 않았고 WT-T01~08·WR/WF 수용 gate도 닫지 않는다. 제품 결정→계약/예제→consumer/legacy→snapshot/sync→명시 구현/수용 순서다.
+현재는 [ADR-080 채택 정책 연결](workflow-policy-decisions.md)·[admission/ADR-081](workflow-admission-contract.md)을 따른다.
+과거 [통합 권고 기록](../../engineering/WORKFLOW_POLICY_DECISIONS_REVIEW.md)은 채택 전 검토/SHA로 보존하며 현재 미채택 상태로 되돌리는 근거가 아니다.
+[ADR-082 리뷰](workflow-request-profile-review.md)·[예산 검토](workflow-request-budget-review.md)는 미채택이고 실제 업무/SQL 수용은 별도다.
+현재 남은 조건과 다음 범위는 [설계 준비도](../../engineering/DESIGN_READINESS.md)에서 확인한다.

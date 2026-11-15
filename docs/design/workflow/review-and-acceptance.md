@@ -1,5 +1,8 @@
 # Workflow source 대조·수용 연결·구현 전 조건
 
+현재 작성/결정/실행 상태의 요약은 [설계 준비도](../../../engineering/DESIGN_READINESS.md)를 따른다.
+원 source 고정 표/수용 계획은 당시 검토 범위다. WF gate는 유지하고 ADR-080/081로 이미 정해진 범위와 미결 상세를 구분한다.
+
 상태: **문서/source 정합성 리뷰**, 2026-11-12. 새 runtime·DB·SQL·운영 데이터 감사가 아니다.
 Go `8067fbf4bfd2fa2cbda96371c330dd0350820e83`, Context `d6eb79cb7b4308b21e2787c3387955476f29a78c`,
 Core `3eb596eda23c94ec883ade2b34f694988d364b6a`, Compute `113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963` 기준이다.
@@ -64,11 +67,11 @@ TR-ACC-REPROCESS-012/013의 comparable trend/전체 기간 series는 기존 Anal
 
 | gate | 소유 위치·닫을 조건 | 현재 상태 |
 |---|---|---|
-| WF-G01 입력/출력·접수 실패·멱등 | Context: optional analysisConfig/targetVersionSet만으로 optional Analysis 출력/실행 type 의도를 표현하는 방법, Versioning §10 ownerId와 Persistence §5.1 ownerScope 표기의 exact projection, logical/source pointer·publish 의도 충돌, failed Run vs HTTP 거절·explicit retry 의미 | 미확정. field/hash/key를 Go에서 추가하지 않음 |
+| WF-G01 입력/출력·접수 실패·멱등 | Context ADR-080의 owner/logical identity·request/execution·원 receipt/No-Run 원칙은 채택. exact versioned request/profile·outputs/retry 적용·consumer/legacy·ADR-082 상세를 확정 | 원칙 채택, 관련 wire/consumer·업무 수용은 미완료. ADR-079 전체 채택은 아님 |
 | WF-G02 child 실행 binding | Context/Record/Compute: ACCEPTED Session을 재개하지 않는 child Normalization/Revision identity·원 Session/provenance·Compute wire/active uniqueness·지원 type별 계산 surface | 미구현·상세 계약 대기 |
 | WF-G03 private source/물리 저장 | Go Record/Analysis: stable private/public ID·prepared read/export/grant·V2 proof·BindOnce·FK/namespace·verified incarnation·bounded 최종 공개 비용 | 기술 설계/SQL 검증 대기 |
 | WF-G04 pair/공통 graph | Context의 Ledger-only/latest 동시 경합 의미·Go의 모든 writer/carrier/parent/logical fences/child Run/Dispatch/stage/ACK 잠금·CAS·UNKNOWN receipt 원자성 | 정책/물리 경합 증적 대기 |
-| WF-G05 private 수명/ACK | Context ADR-073/G04·AP05: 창/custody 선택·취소/실패 taxonomy·retention/예산. Go/Compute 실제 R2/A2 지연·expiry/commit/receipt 경계 | 미채택·새 수치/ACK 없음 |
+| WF-G05 private 수명/ACK | Context ADR-073/G04·AP05의 private R2/A2 창/custody·취소/실패·retention/예산과 Go/Compute 실제 expiry/commit/receipt 경계 | private 정책/증적 대기. ADR-081 public receipt 수명 확정과 구분 |
 | WF-G06 실제 삭제/control | Context Analytics remote fence/absence, 삭제 control 후보. Go T02/T03 carrier·고정 closure/checklist·shared adoption/late write·overlap/remediation·operator/restore | 미채택 후보/실제 component 증적 대기 |
 | WF-G07 ingress/authority·consumer | Context Core→Go Workflow wire/operation·위임/Worker authority·Member deletion/쓰기 선형화·공개 오류/상태/progress/difference projection, AP01~06와 기존 consumer 호환성 | 미채택/미연결. 기존 ingress DRAFT 성공은 별개 |
 | WF-G08 운영/인계·수용 | 명시한 구현 전환·기존 수용 계획의 실제 fixture/SQL/HTTP·전체 graph/장애/부하·latest snapshot, ID/원 receipt/hash/lineage/count·DB history/backup 복구·Core TR 단일 writer 전환 증거 | 새 업무 검증/운영 인계 미실행 |
@@ -111,5 +114,5 @@ WFP-P01~19·source 10건·WT-T01~08·기존 계획/잔여 gate를 연결했다. 
 ## 후속 계약 후보 상태
 
 [Context ADR-079 연결](../workflow-contract-review.md)에서 WP01~04·WR-G01~08과 14개 미실행 assertion을 구체화했다.
-WF-G01/02는 후보 작성/연결까지 진행했으며 미채택·미구현이다. 앞의 원 조사 SHA/source 표와 WFR 이력은 유지한다.
+WF-G01의 동작 원칙/receipt 정책은 ADR-080/081의 채택 범위가 우선하며 exact profile/consumer·업무 수용은 남아 있다. WF-G02의 child 상세 계약은 미채택·미구현이다. 원 조사 SHA/source 표와 WFR 이력은 유지한다.
 WF-G03~08의 private 저장/전체 graph·Ledger-only latest·수명·Analytics 부재/control·ingress/운영은 닫히지 않았다.

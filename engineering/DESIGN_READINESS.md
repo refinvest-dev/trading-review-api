@@ -1,0 +1,77 @@
+# Trading Review 설계 준비도·남은 조건
+
+기준일:2026-11-16. **주요 업무의 상세 설계와 source 대조/리뷰는 작성돼 있다. 현재는 관련 정책·계약 확정과 실제 구현 전 검증을 구분해 진행하는 단계다.**
+이 표는 Go의 상태 요약이며 제품 정책 정본이 아니다. Context의 채택 상태가 우선한다. 자료 경로는 [업무 지도](../docs/design/README.md), 코드 사실은 [구현 현황](IMPLEMENTATION_STATUS.md)을 따른다.
+
+## 상태를 읽는 세 축
+
+| 축 | 확인할 것 |
+|---|---|
+| 작성 | Domain·Use Case/API·저장/실행·기존 source 차이·수용 계획이 문서에 있는가 |
+| 결정 | 제품 정책 채택·Go 기술 방향·권고/미채택 후보 중 무엇인가 |
+| 검증 | 정적 schema/문서 검사·순수 함수/DTO 관측·격리 기술 테스트·실제 업무/운영 중 어느 범위의 증거인가 |
+
+작성됨은 정책 채택/업무 구현/운영 수용 완료가 아니다. 일부 기반 코드/기술 실험이 있다고 전체 업무 검증이 완료된 것도 아니다.
+정해진 전체 분모/완료 기준이 없는 상태에서 문서 개수로 완료율을 산정하지 않는다.
+
+## 업무별 현재 상태
+
+| 업무 | 문서 작성 범위 | 결정/남은 조건 |
+|---|---|---|
+| 공통 agent/아키텍처 | 계층/패키지·Domain·C/Q/Result·DTO·Reader/Store·오류/값/ID·Tx·Git/검증 규칙 작성 | 서비스/모듈 방향 유지. 실제 소비자 코드·아키텍처/수명/경합 검증은 변경 범위별 수행 |
+| Account/Book | Domain·Use Case8개·API/HTTP 후보·저장/Tx·인계·판정표 작성 | ADR-074/075·archive/metadata/authority와 실제 write Store/Guard·DB 인계 조건 |
+| Import/Normalization | Domain·Use Case9개/API·HTTP 후보·저장/Tx·Worker·Port/SQL·통합 리뷰 작성 | ADR-076/IC-P01~06의 소비자/legacy·권한/삭제·실제 dispatch/publication·ACK/SQL 수용 |
+| Ledger | 불변 Revision/Manifest·모듈 계약·Use Case8개/API/발행 능력·LP 후보 리뷰 작성 | ADR-077/LP01~05의 ID/createdAt/lineage·완전 read/evidence·실제 저장/발행 FK/SQL |
+| Analysis | Domain·Use Case/API·HTTP 후보·저장/Tx·Worker·Port/SQL·통합 리뷰 작성 | ADR-078/AP01~06의 admission/logical key·취소/public projection·정확 입력·private/실제 부재 |
+| Workflow | 삭제/재처리 Domain·WUC-01~12·저장/실행·Port/SQL·HTTP/DTO/consumer·WF/WR 수용 계획 작성 | ADR-080/081 범위는 채택. ADR-079 전체/child/private 수명·latest·권위/삭제 control 등은 미결 |
+| 재처리 receipt/입력 profile | 원 request/decision·No-Run·필드/witness·수명/삭제·보호 key·물리 관계/SQL·예산 검토 작성 | receipt 정책은 ADR-081 확정. ADR-082 입력 규칙/수치 미채택. 새 Store/cleanup·실제 SQL/HTTP 수용 없음 |
+
+## 이미 정해진 방향과 별도 후보
+
+| 구분 | 기준과 상태 |
+|---|---|
+| 서비스 경계 | Context ADR-072 채택. Go API/Worker·tradingrecord/analysis·Python 계산·동일 PostgreSQL의 TR만 인계·Core TR writer 중단·초기 Core/향후 Gateway HTTP |
+| Go 구현 규약 | Module First/nested internal·작은 consumer interface/함수·Domain/DTO 분리·Reader/Store·신규 Aggregate Snowflake/legacy 보존 유지 |
+| Tx/ID 기술 | [ADR-0001](../docs/adr/0001-transaction-bound-capabilities.md)의 Tx-bound 방향과 [ADR-0002](../docs/adr/0002-durable-snowflake-allocation.md)의 기존 기반/검증 범위를 따른다. 업무 조립·node/history/운영 인계는 후속 |
+| 재처리 동작 원칙 | Context [ADR-080 정본](https://github.com/refinvest-dev/context/blob/15255530729434f2c203404c9d2614cfa397502b/docs/TRADING_REVIEW_REPROCESSING_POLICY.md) 채택. 기존 후보의 과거 미채택 표기로 취소하지 않음 |
+| receipt 수명/삭제 | Context [ADR-081 정본](https://github.com/refinvest-dev/context/blob/15255530729434f2c203404c9d2614cfa397502b/docs/TRADING_REVIEW_REPROCESSING_RECEIPT_RETENTION.md) 확정. 저장/정리/복원 수용 완료와 별개 |
+| 입력 검증 후보 | [ADR-082 현재 후보](https://github.com/refinvest-dev/context/blob/15255530729434f2c203404c9d2614cfa397502b/docs/TRADING_REVIEW_REPROCESSING_REQUEST_PROFILE_DRAFT.md)·[source 리뷰](https://github.com/refinvest-dev/context/blob/15255530729434f2c203404c9d2614cfa397502b/docs/TRADING_REVIEW_REPROCESSING_REQUEST_PROFILE_REVIEW_DRAFT.md)·[예산 검토](https://github.com/refinvest-dev/context/blob/15255530729434f2c203404c9d2614cfa397502b/docs/TRADING_REVIEW_REPROCESSING_REQUEST_BUDGET_REVIEW_DRAFT.md)는 미채택. 이번 정리는 채택 결정이 아님 |
+| 나머지 제품 후보 | ADR-073/074~079·LP/AP/IC/삭제 control의 관련 미채택 범위를 개별 정본에서 확인. 일부 원칙 채택을 전체 후보 채택으로 확대하지 않음 |
+
+## 남은 조건 — 정책 결정
+
+| 기존 분류/소유자 | 남은 결정 | 닫을 근거 |
+|---|---|---|
+| ADR-082 / Context·API consumer | 구조/시각 수정안·타입 이유의 int32 제한 배제·정확 byte/depth/cardinality·400/413/profile | 명시 채택 범위와 필요한 versioned 계약·정확 단위/오류·producer/consumer 의미 일치 |
+| Account/Book·Import·Ledger·Analysis / ADR-074~078 | 해당 기능의 public/internal 의미·metadata·owner/authority·입력/취소/read/evidence·legacy | 선택한 업무 범위의 정본/후보 차이 결정과 API/DTO·수용 기준 |
+| WF-G01/02 / ADR-079·080 | 채택한 원칙의 exact wire/profile·outputs/retry/원 admission 적용·accepted Session 보존 child | 관련 request/child binding·Compute 지원·consumer/legacy 계약. ADR-080 원칙은 재승인하지 않음 |
+| WF-G04/05 / Context·Record/Analysis/Compute | Ledger-only latest/pair·private R2/A2 결과 창/custody·취소/실패·ACK 수명 | 해당 정책/버전 계약. ADR-081 public receipt 수명을 ADR-073 private 수명 대신 적용하지 않음 |
+| WF-G06/07 / Context·Core/Go/Compute | Analytics remote fence/실제 부재·삭제 control/overlap/remediation·Member/쓰기 선형화 | 지원 기능별 authority/삭제/복구 계약·권한/consumer. Normalization proof를 Analytics로 복제하지 않음 |
+
+## 남은 조건 — 기술 검증
+
+| 기존 분류/소유자 | 남은 검증 | 닫을 증거 |
+|---|---|---|
+| 각 모듈 Store/PublicationStore / Go | 정확 Run/control/legacy FK·제약·같은 실제 Tx·claim/CAS/UNKNOWN·bounded stage/query | 실제 SQL/오류·부분 실패 rollback·원 receipt 복구와 관련 모듈 수용 |
+| WFP/WF-G03/04 / Go | 모든 writer의 실제 row/암묵 FK/unique/trigger 잠금·private source/원자 공개 | 경합/삭제 우선권·EXPLAIN/heap·장애/재시작. 기술 우선안/문서 SQL만으로 닫지 않음 |
+| receipt SQL 계획 / Go | profile SHARE·빈 key advisory·복합 FK·전환/해제/ABA·수명 | [격리 계획](../docs/design/workflow-receipt-storage/sql-verification-plan.md)의 명시 범위·실제 실행 기록. synthetic 기술 결과는 전체 업무 수용이 아님 |
+| 입력/transport / Go·Core·Compute·Web | 원 Config/hash·시각 DTO 왕복·byte/depth·오류/trace·replay/abort | 기존 국소 관측을 넘어 실제 확정 profile/decoder/HTTP·consumer 검증 |
+| runtime/정리 / Go·Compute·Storage | lease/checkpoint·ACK 멱등 재전송·late create/write·공유 자원·actual absence | 기능별 실제 부재/권한·Worker 재시작/종료·실제 삭제 완료 증거 |
+
+## 남은 조건 — 운영 인계
+
+| 기존 분류/소유자 | 남은 사실 | 닫을 증거 |
+|---|---|---|
+| E01/E02·WF-G08 / 운영·Core/Go | 대상 DB/history/checksum·TR 소유권·Core TR 모든 writer 중단 | 확정 target/권한·설치/legacy upgrade·원 작업/receipt/ID 보존·리허설·단일 writer 인계 |
+| ID/키·복구 / 운영·Go | Snowflake node registry/legacy seed·key custody·backup/RPO/control coverage·restore quarantine | 실제 재기동/복구·원 ID/hash/삭제 차단 보존·키 회전/삭제 SLA 수용 |
+| 계약/배포 / 각 consumer·integration | 최신 snapshot/marker·실제 ingress·전용 fixture/E2E·배포/부하 | 정확 revision별 sync·정상 인증/HTTP/DB/Compute 경로·실패/미실행 구분 |
+
+## 다음 범위 선택
+
+1. 제품 결정을 진행한다면 해당 기능의 미채택 후보·권고/보류·consumer 영향을 대상으로 한다. 현재 ADR-082의 명시 채택 답변은 기록되지 않았다.
+2. 독립 기술 실험은 제품 미결 사항과 분리해 좁게 정할 수 있다. receipt SQL 계획을 택해도 실제 운영 Guard/모든 writer/업무 수용을 완료했다고 하지 않는다.
+3. 첫 업무 구현은 기능별 Domain/Use Case/API·오류/Guard/Tx·수용 기준과 명시한 구현 범위를 함께 정한다. 모든 서비스 후보를 한꺼번에 채택해야 하는 조건은 아니다.
+4. 운영 적용은 target/history·단일 writer·key/ID/backup·consumer/E2E 증거로 별도 판정한다.
+
+일반 ‘다음 작업’ 요청을 새 업무 구현/SQL 실행/운영 활성화로 자동 확대하지 않는다. 이미 승인된 구현 범위의 작은 함수마다 재승인을 요구하는 뜻도 아니다.
+기존 [초기 설계 재검토](PRE_IMPLEMENTATION_DESIGN_REVIEW.md)·모듈 판정표·리뷰의 고정 SHA/당시 미채택 기록은 보존한다. 상태를 바꾸려면 관련 결정/실제 증거와 이 표의 해당 항목을 함께 갱신한다.
