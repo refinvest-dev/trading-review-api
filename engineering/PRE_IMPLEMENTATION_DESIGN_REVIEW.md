@@ -1,5 +1,9 @@
 # Trading Review 구현 전 설계 재검토
 
+현재 상태는 [설계 준비도](DESIGN_READINESS.md)·[업무별 지도](../docs/design/README.md)를 먼저 읽는다.
+이 문서는 초기 재검토 기준과 단계별 source/작성 경과를 보존한다. 아래 ‘현재/다음’·미채택/미병합 표기는 작성 당시 범위이며 최신 정책 상태를 대체하지 않는다.
+채택한 원칙은 Context 정본, 실제 코드는 [구현 현황](IMPLEMENTATION_STATUS.md), 실행 결과는 해당 SHA의 리뷰 증적을 따른다.
+
 > **2026-11-15 정책 채택:** [ADR-080 연결](../docs/design/workflow-policy-decisions.md)·[기록](WORKFLOW_POLICY_ADOPTION_REVIEW.md)이 ①~④ 원칙의 현재 상태다.
 > 아래 과거 미채택 기록은 당시 증적이며 새 채택을 취소하지 않는다. exact API/오류·receipt 수명/삭제·멱등성/profile/legacy는 관련 구현 전 문서 설계에서 확정한다.
 > 구체 물리 model/SQL·Port/함수는 의미·Tx/오류 경계 안에서 상세 설계·구현 검증으로 구체화한다. 업무 구현/활성화·운영 인계는 별도다.
