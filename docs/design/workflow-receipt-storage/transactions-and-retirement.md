@@ -63,3 +63,10 @@ DB payload 제거·예약 전환·그 DB 항목 checkpoint·원 효과 receipt�
 Raw-only는 retained Ledger/Analysis/Book 원장을 일괄 전환하지 않는다. 실제 삭제 closure에 속한 raw/진단 copy를 정리하고 보존 대상과 정확히 구분한다.
 No-Run 원장도 해당 삭제 closure 자료지만 Run count에 가산하지 않는다. 부모 scope/header/control·공유 자원 관계는 원 closure 증거와 연결한다.
 전체 writer/FK/trigger/인덱스 및 실제 SQL 경합은 [수용 계획](review-and-acceptance.md)의 미실행 gate다.
+
+## 물리 namespace fence 구체화
+
+[SQL/잠금 우선안](sql-and-lock-plan.md)은 기술 profile SHARE→transaction namespace advisory fence→기존 slot/lookup→기존 carrier/Guard/control 순서로 이 문서의 key-first 단계를 구체화한다.
+profile/namespace를 부모/control 잠금 뒤 추가하지 않는다. queue claim/계획은 별도 commit 후 새 실행 Tx다.
+아직 없는 key도 advisory fence로 직렬화하고 신규 slot/lookup/원장/decision은 같은 Tx에서 완성한다. 미완성 슬롯 별도 commit은 금지한다.
+전환/해제에 같은 prefix를 적용하며 현재 profile/slot incarnation/claim/control/clock 검증을 생략하지 않는다. actual SQL/경합은 미실행이다.

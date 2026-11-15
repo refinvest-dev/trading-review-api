@@ -249,3 +249,10 @@ full request/Target/Config 경로·presence·원 decision·필수 근거 동수�
 [key/control](docs/design/workflow-receipt-storage/key-and-control-protection.md)·[codec/legacy](docs/design/workflow-receipt-storage/legacy-and-codec.md)·[기록](engineering/WORKFLOW_RECEIPT_FIELDS_REVIEW.md)은
 최소 key 보호 표현/쓰기 차단 정비 회전·root 독립 control·nested extension/값 동등성·정확 상한/이관 gate를 구체화한다.
 ADR-080/081의 namespace/보존 기간은 유지한다. 기술 권고/미실행 계획이며 Context/schema·crypto/SQL·업무 구현/활성화는 추가하지 않았다.
+
+## Receipt 물리 관계·SQL 우선안
+
+[계약 경계](docs/design/workflow-receipt-storage/contract-boundaries.md)·[물리 모델](docs/design/workflow-receipt-storage/physical-model.md)·[SQL/잠금](docs/design/workflow-receipt-storage/sql-and-lock-plan.md)에서
+Context ADR-082 미채택 후보와 여섯 relation·FK/unique/index·profile SHARE→namespace advisory fence→slot/Guard/control·CAS/해제를 읽는다.
+[수용 계획](docs/design/workflow-receipt-storage/physical-review-and-acceptance.md)·[기록](engineering/WORKFLOW_RECEIPT_PHYSICAL_REVIEW.md)은 실제 FK/권한/이력·전체 writer/복원 gate를 구분한다.
+현재 API/hash·ADR-080/081은 유지한다. 후보 수치/closed nested/시각 비교 채택·SQL 실행/DDL·업무 코드/운영 활성화는 수행하지 않았다.

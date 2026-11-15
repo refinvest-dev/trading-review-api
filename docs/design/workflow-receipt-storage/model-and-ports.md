@@ -71,3 +71,10 @@ HMAC/hash만으로 익명화·삭제 예외를 주장하지 않는다. retired �
 [key/control](key-and-control-protection.md)의 기술 권고는 keyed lookup tag·제한된 encrypted key capsule·root 독립 control이며 capsule에는 원 request/Config/result를 포함하지 않는다.
 lookup secret 회전은 초기에는 모든 관련 writer를 차단한 검증된 정비 전환이다. 단순 dual-read나 epoch별 unique로 mixed writer 유일성을 주장하지 않는다.
 [codec/legacy](legacy-and-codec.md)의 nested extension/값 동등성·정확 크기/이력 gate를 따른다. API DTO·Domain/저장 envelope를 그대로 공유하지 않는다.
+
+## 물리 우선안 연결
+
+[물리 모델](physical-model.md)은 profile·slot·lookup·ledger·diagnostic·scope binding 후보로 역할을 배치한다.
+새 업무 Aggregate/공통 receipt queue는 만들지 않는다. slot UUID는 기술 incarnation 후보이며 업무 Snowflake·legacy ID를 바꾸지 않는다.
+[SQL/잠금](sql-and-lock-plan.md)은 모든 receipt mutation에서 기술 profile SHARE→namespace advisory fence→기존 slot/lookup을 먼저 확보한다.
+Run/control의 정확 FK·cross-row presence·전체 writer/권한은 실제 schema/경합 검증 전 미확정이며 generic Update가 원자 Store를 우회하지 않는다.
