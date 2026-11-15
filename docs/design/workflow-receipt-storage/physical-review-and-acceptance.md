@@ -38,3 +38,9 @@ Run/legacy ID의 정확 FK·control/carrier 실제 schema·work/checkpoint 수�
 slot LIVE↔payload presence 같은 cross-row 불변식은 단순 FK만으로 완성되지 않는다. bound Store/DB 권한·같은 Tx·실제 오류/경합 수용으로 검증한다.
 crypto primitive/KMS/byte envelope·namespace lock key-space/벡터·backup/RPO/control coverage·정비 삭제 SLA도 필요하다.
 현재 운영/개발 DB에 DDL·수동 데이터 보정·baseline/repair를 수행하지 않는다. Core TR writer 중단/단일 쓰기 인계와 명시 구현 범위 전환을 따른다.
+
+## 채택 범위 리뷰·격리 검증 계획
+
+[최신 request profile 리뷰](../workflow-request-profile-review.md)는 기존 Config hash/DTO의 시각 표기 차이를 반영해 시각 권고를 수정하고 수치를 보류한다. ADR-082는 미채택이다.
+[SQL 검증 계획](sql-verification-plan.md)은 기존 Runner와 disposable integration schema에서 확인할 advisory/profile/FK/전환/ABA·수명 기술 assertion을 구체화한다.
+실제 source/실행은 추가하지 않았고, synthetic 기술 결과를 current authority/모든 writer·삭제 count/actual absence·업무 수용으로 확장하지 않는다.

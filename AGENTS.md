@@ -256,3 +256,10 @@ ADR-080/081의 namespace/보존 기간은 유지한다. 기술 권고/미실행 
 Context ADR-082 미채택 후보와 여섯 relation·FK/unique/index·profile SHARE→namespace advisory fence→slot/Guard/control·CAS/해제를 읽는다.
 [수용 계획](docs/design/workflow-receipt-storage/physical-review-and-acceptance.md)·[기록](engineering/WORKFLOW_RECEIPT_PHYSICAL_REVIEW.md)은 실제 FK/권한/이력·전체 writer/복원 gate를 구분한다.
 현재 API/hash·ADR-080/081은 유지한다. 후보 수치/closed nested/시각 비교 채택·SQL 실행/DDL·업무 코드/운영 활성화는 수행하지 않았다.
+
+## ADR-082 source 리뷰·기술 검증 범위
+
+[채택 범위 리뷰](docs/design/workflow-request-profile-review.md)·[기록](engineering/WORKFLOW_REQUEST_PROFILE_REVIEW.md)을 먼저 읽는다.
+Config hash/DTO의 실제 표기 변화 때문에 기존 동일 instant 자동 동등화 권고를 수정했다. canonical 입력 표기 수정·구조 원칙 권고·정확 수치 보류를 구분하며 ADR-082는 아직 미채택이다.
+[격리 SQL 계획](docs/design/workflow-receipt-storage/sql-verification-plan.md)은 향후 기술 실험 범위만 제안한다. 이번에는 source/fixture 기반 순수 함수·DTO 관측과 문서 작업만 수행했다.
+새 SQL/DDL/업무 코드·정책 채택/운영 활성화는 없고 ADR-080/081·legacy hash/key·원 receipt를 유지한다.
