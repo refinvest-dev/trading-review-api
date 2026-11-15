@@ -57,3 +57,10 @@ WFP-P01~19·WT-T01~08·기존 수용/제품/증적 gate를 연결했다.
 **2026-11-15 ADR-081 수명 확정**: [현재 정책 연결](../workflow-admission-contract.md)·[기록](../../../engineering/WORKFLOW_RECEIPT_RETENTION_REVIEW.md)이 과거 선택 대기보다 우선한다.
 최소 원장 Book 수명·진단30일·삭제 후 최소 차단180일이며 명시 삭제·예약 공백 없는 전환·owner+operation key 차단을 따른다.
 정책은 재승인하지 않는다. 새 SQL/TTL/cleanup·Store/HTTP/Worker를 구현한 것은 아니며 실제 저장/경합/삭제/복원 수용·운영 활성화는 별도다.
+
+## ADR-081 후속 receipt 저장·Tx 설계
+
+[receipt 저장 상세](../workflow-receipt-storage/README.md)·[검토 기록](../../../engineering/WORKFLOW_RECEIPT_STORAGE_REVIEW.md)에서
+Record 소유 최소 원장/진단/차단·작은 Reader/Store 능력·key-first 예약 전환/해제·slot incarnation/claim/anchor CAS·bounded cleanup/restore를 읽는다.
+채택된 Book 수명/P30D/control+P180D는 유지한다. 기존 namespace graph에 receipt mutation 참여를 보완했으며 parent 잠금 뒤 key를 추가하지 않는다.
+기술 우선안/미실행 수용 계획이다. Context 정책/schema·업무 코드·SQL/DDL·cleanup·실제 경합/부재/복원·업무 구현 활성화를 추가한 것은 아니다.

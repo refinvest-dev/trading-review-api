@@ -234,3 +234,10 @@ ADR-080 후속 [request/receipt·No-Run 계약](docs/design/workflow-admission-c
 No-Run422는 REPROCESSING_SOURCE_PIN_UNAVAILABLE/UnpinnedSourceRejectionV2Draft의4필드만 허용하며 기존 실패 code의 Run 참조는 유지한다.
 **ADR-081 수명은 명시 확정됐다**: 최소 원장 Book 수명·추가 진단 최초decision+30일·삭제 후 최소 차단 control 완료/복구+180일. [기록](engineering/WORKFLOW_RECEIPT_RETENTION_REVIEW.md)을 읽고 과거 대기를 이유로 재승인받지 않는다.
 관련 명시 삭제/현재 Guard·원장 purge/차단 사이 예약 공백 금지·owner+operation key 차단을 유지한다. 최소 자료/보안·clock/전환/cleanup·경합/복원·업무 구현/활성화는 별도다.
+
+## ADR-081 후속 receipt 저장·Tx 설계
+
+[receipt 저장 상세](docs/design/workflow-receipt-storage/README.md)·[검토 기록](engineering/WORKFLOW_RECEIPT_STORAGE_REVIEW.md)에서
+Record 소유 최소 원장/진단/차단·작은 Reader/Store 능력·key-first 예약 전환/해제·slot incarnation/claim/anchor CAS·bounded cleanup/restore를 읽는다.
+채택된 Book 수명/P30D/control+P180D는 유지한다. 기존 namespace graph에 receipt mutation 참여를 보완했으며 parent 잠금 뒤 key를 추가하지 않는다.
+기술 우선안/미실행 수용 계획이다. Context 정책/schema·업무 코드·SQL/DDL·cleanup·실제 경합/부재/복원·업무 구현 활성화를 추가한 것은 아니다.
