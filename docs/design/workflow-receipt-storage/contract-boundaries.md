@@ -1,7 +1,7 @@
 # 제품 계약 후보와 물리 설계의 경계
 
-Context [PR](https://github.com/refinvest-dev/context/pull/76)·[ADR-082 DRAFT](https://github.com/refinvest-dev/context/blob/fafdb2bc6a021cb658d5dac7f371b12b08c7d627/docs/DECISIONS.md#adr-082--reprocessing-request-validation-profile)·
-[request profile 후보](https://github.com/refinvest-dev/context/blob/fafdb2bc6a021cb658d5dac7f371b12b08c7d627/docs/TRADING_REVIEW_REPROCESSING_REQUEST_PROFILE_DRAFT.md)를 고정 head로 읽는다.
+Context [PR](https://github.com/refinvest-dev/context/pull/77)·[ADR-082 DRAFT](https://github.com/refinvest-dev/context/blob/e02efc6f9d56ae9e9f405f713a6cd42028203adc/docs/DECISIONS.md#adr-082--reprocessing-request-validation-profile)·
+[request profile 후보](https://github.com/refinvest-dev/context/blob/e02efc6f9d56ae9e9f405f713a6cd42028203adc/docs/TRADING_REVIEW_REPROCESSING_REQUEST_PROFILE_DRAFT.md)를 고정 head로 읽는다.
 **미채택 권고**이며 현재 DRAFT YAML/active API·canonical hash/legacy를 바꾸지 않았다. ADR-080/081의 확정 사항은 재승인하지 않는다.
 
 ## 이번에 구체화한 후보
@@ -9,9 +9,9 @@ Context [PR](https://github.com/refinvest-dev/context/pull/76)·[ADR-082 DRAFT](
 | 제품 정본에서 정할 내용 | Context 권고 | Go에서 지킬 경계 |
 |---|---|---|
 | nested 허용 | 재처리 전용 새 versioned profile에서 closed nested. 동적 instrument map은 제한된 key/value map | 현재 schema가 허용한 값을 조용히 버리거나 새400으로 먼저 거절하지 않음 |
-| 시각 동등성 | explicit offset RFC3339·0~6자리 소수초·동일 UTC microsecond 비교, 초과 정밀도는 거절 | 현재/legacy hash를 truncate·재계산하지 않음. producer canonical Config 일치 검증 필요 |
-| body/depth |1MiB/depth16 권고 수치 | 미채택. 정확 ingress/decoded byte·bounded memory·오류 registry 확인 전 runtime 설정으로 적용 금지 |
-| 문자열/map/integer | source ID/version 등256UTF8 bytes·zone128·terms4096 entries·minimums int32 양수 권고 | inventory/consumer 근거 대기. opaque legacy 보존·전체 body 예산과 함께 검증 |
+| 시각 표기(수정 권고) | 새 profile에서 UTC Z·0 fraction 생략/비영6자리 canonical 입력 방향. 다른 표기 자동 동등화는 철회 권고 | 현재 Config/DTO에서 표기·hash 변화가 관측됨. 기존/legacy는 보존하고 producer 왕복 계약을 먼저 검증 |
+| body/depth | 기존1MiB/depth16 후보는 수치 채택 보류 | 정확 ingress/decoded byte·bounded memory·inventory/consumer·오류 registry 확인 전 runtime 설정으로 적용 금지 |
+| 문자열/map/integer |256UTF8 bytes·zone128·terms4096 초기 후보와 int32 상한 채택 보류 | 실제 DTO/hash의2^31 허용을 확인. 저장 타입 편의를 새 제품 제한으로 삼지 않고 inventory/consumer·전체 body 예산 검증 |
 |400/413 | 형식/상한 거절은 Run/No-Run receipt 생성 없음 | 현재 DRAFT에 없는413/status/code를 서버만 구현하지 않음 |
 
 새 request profile·저장 codec·crypto epoch·위임 인증 profile은 별도다. 한 축의 변경으로 owner+operation namespace를 분리하거나 원 decision을 다시 결속하지 않는다.
@@ -33,3 +33,9 @@ SQL의 임의 varchar 길이·jsonb 정규화·bytea truncate로 아직 미정�
 4. 명시 구현 범위와 DB 격리/단일 writer 인계를 확정한 뒤 codec/Store·업무 HTTP/Worker와 의미 수용을 수행한다.
 
 문서 merge/기존 CI는 제품 후보 채택·물리 SQL 성공·업무 구현 전환/운영 활성화가 아니다.
+
+## 채택 범위 source 리뷰 후속
+
+[최신 리뷰](../workflow-request-profile-review.md)·[기록](../../../engineering/WORKFLOW_REQUEST_PROFILE_REVIEW.md)의 실제 hash/DTO 관측이 이전 동일 시점 표기 동등화 권고보다 우선한다.
+Context ADR-082는 미채택이며 구조/검증 원칙 권고·시각 수정·수치 보류를 구분한다. Go가 새 profile을 먼저 구현하거나 원 Config/hash를 자동 정규화하지 않는다.
+[격리 SQL 계획](sql-verification-plan.md)은 제품 정책과 독립된 기술 성질의 향후 실험 범위이며 지금 SQL을 실행하지 않았다.
