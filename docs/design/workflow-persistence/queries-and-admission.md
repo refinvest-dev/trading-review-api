@@ -63,3 +63,12 @@ ownerId/ownerScope·nullable projection/vector 차이를 SQL 편의로 수정하
 logical fence 아래 새 Run/업무 attempt/retryOf·단일 successor·원 mapping/dispatch 관계를 원자 저장한다. 원 FAILED/mapping은 불변이다.
 UNKNOWN/CANCELLED·영구 source 부재와 Worker 재claim을 자동 새 attempt로 바꾸지 않는다. FAILED만으로 원격 실행이 종료됐다고 하지 않는다.
 내부 logical 저장을 일반 Update로 노출하거나 success를 마지막 Run에 덮는 upsert를 만들지 않는다.
+
+## ADR-081 이후 예약 전환·해제 참여
+
+[receipt 저장 설계](../workflow-receipt-storage/README.md)에서 P03/P11/P12와 삭제 P06~09의 연결을 상세화한다.
+public admission의 새 claim과 Worker의 기존 예약 잠금은 다르다. 전환 Worker가 missing key에 신규 빈 slot을 만드는 동작은 허용하지 않는다.
+현재 Guard 뒤 원 admission 비교를 유지하며 live 표현인 원 scope가 이미 삭제됐다면 다른 Book으로 같은 key를 재결속할 수 없다.
+최소 원장/진단 제거·예약 유지/최소 차단 전환·DB checkpoint는 같은 실제 Tx다. 일반 Update/Save가 이 경계를 우회하지 않는다.
+key-first 전환/해제와 slot incarnation·현재 claim/version/control anchor 검증은 [Tx 상세](../workflow-receipt-storage/transactions-and-retirement.md)를 따른다.
+Reader는 현재 승인 committed View만 읽으며 marker를 원 receipt로 투영하지 않는다. missing/NULL/CAS0·UNKNOWN은 정상 신규접수/Replay로 숨기지 않는다.

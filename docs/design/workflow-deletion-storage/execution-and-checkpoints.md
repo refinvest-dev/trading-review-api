@@ -78,3 +78,12 @@ claim/poll/HTTP retry·업무 실패·remediation attempt는 다른 counter다. 
 Core의 batch 20/plan 10·5분 lease·고정 backoff 수치는 관측 source이며 Go 설정으로 복사 채택하지 않는다. live purge 24h 정본은 유지한다.
 실행 정책·수치/예산·Retry-After와 상한은 후속 Worker/Port 설계 gate다. 구체 의미 없이 무한 retry/즉시 terminal 실패를 만들지 않는다.
 종료는 새 claim 중단→유한 I/O·heartbeat 종료/join→pool Close다. join 실패를 lease 반환/프로세스 부재 증거로 처리하지 않는다.
+
+## receipt key를 변경하는 단계의 잠금 보완
+
+[receipt 전환/정리](../workflow-receipt-storage/transactions-and-retirement.md)에서는 parent/control-first 계획과 실제 key 변경 Tx를 분리한다.
+기존 parent/Guard/control 잠금을 잡은 채 namespace key를 추가 선점하지 않는다. bounded key ref 계획을 commit한 뒤 fresh key-first Tx에서 현재 carrier/Guard/control을 공통 rank로 다시 검증한다.
+namespace 예약의 incarnation·현재 claim/epoch/nonce·loaded version·control anchor revision을 함께 확인한다. 원 payload 제거/예약 전환/DB 항목 checkpoint는 동일 Tx다.
+외부 정리는 exact intent commit 뒤 I/O와 fresh finish로 나누며 DB 제거만으로 외부 actual absence를 선언하지 않는다.
+현재 삭제 control이 미완료/FAILED이면 차단 만료를 허용하지 않는다. [복원/해제](../workflow-receipt-storage/restore-and-key-release.md)의 authoritative clock/ABA 검증을 따른다.
+missing 예약·CAS0·UNKNOWN은 원 효과 receipt/권위 DB를 확인하며 자동 신규 claim/작업 완료로 바꾸지 않는다. 전체 graph/실제 경합은 미실행 gate다.
