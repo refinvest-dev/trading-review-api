@@ -4,6 +4,8 @@
 module.go·순수 소유권/lifecycle 정책·조회 Use Case·PostgreSQL adapter·Tx bridge를 구현했다.
 공개 HTTP, 사용자 인증, 생성/수정/삭제 command, migration은 연결하지 않았다.
 
+후속 [ListAccounts 격리 구현](../../engineering/ACCOUNT_LIST_VERIFICATION.md)은 같은 ownerquery package의 작은 목록 Reader/실행 함수와 Scope.ReadRows를 사용한다. 아래 단건의 과거 범위와 현재 전체 구현을 구분하며 [현재 상태](../../engineering/IMPLEMENTATION_STATUS.md)를 따른다.
+
 ## 범위와 정본
 
 context ADR-072, DOMAIN의 TR-I01/TR-I02, Trading Review의 Account/Book 정의와 persistence ownership을

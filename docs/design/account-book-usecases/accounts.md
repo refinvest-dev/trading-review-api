@@ -71,7 +71,7 @@ NotFound로 바꾸지 않는다. ARCHIVED 허용을 Book child admission/권한 
 
 ## ListAccounts
 
-[착수 범위·Reader/SQL·수용 기준](../account-list-implementation.md)을 함께 읽는다. 현재는 문서 검토이며 목록 업무 구현은 아직 없다.
+[ListAccounts 범위·Reader/SQL·수용 기준](../account-list-implementation.md)과 [격리 구현/실제 검증](../../../engineering/ACCOUNT_LIST_VERIFICATION.md)을 함께 읽는다. HTTP·실제 authority·운영 연결은 별도다.
 
 | 항목 | 상세 |
 |---|---|
