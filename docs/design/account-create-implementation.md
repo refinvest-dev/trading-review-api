@@ -45,9 +45,9 @@ owner 숫자·항상 허용하는 fake를 production 경로로 연결하지 않�
 
 | 소유 위치 | 실제 소비자가 생길 때 추가할 내용 |
 |---|---|
-| `tradingrecord/internal/application/accountcreate` | Execute(ctx, Command) (Result, error), 입력 검사·fingerprint·생성/replay 분기·commit 이후 Result |
+| `tradingrecord/internal/application/account/create.go` | Execute(ctx, Command) (Result, error), 입력 검사·fingerprint·생성/replay 분기·commit 이후 Result |
 | `tradingrecord/internal/port/outbound` | 해당 Command에 필요한 Tx 함수/능력만. 생성 Insert·owner로 제한한 replay용 Load·claim/complete. 거대 Repository나 모든 Use Case 공통 interface 없음 |
-| `tradingrecord/internal/adapter/outbound/persistence` | 새 Account Insert, 정확한 namespace claim/complete, replay용 현재 상태/Guard 읽기. 기술 Scope binding은 adapter/조립만 알며 Application에 pgx/Pool을 넘기지 않음 |
+| `tradingrecord/internal/adapter/outbound/postgres/account` | 새 Account Insert, 정확한 namespace claim/complete, replay용 현재 상태/Guard 읽기. 기술 Scope binding은 adapter/조립만 알며 Application에 pgx/Pool을 넘기지 않음 |
 | module 조립 | 실제 소비자에 필요한 최소 facade/binder만 추가. bootstrap이 중첩 internal을 import하거나 아직 없는 HTTP endpoint를 선제 공개하지 않음 |
 | 테스트 fixture | integration 전용 DB의 고유 schema에서 검증할 최소 relation. 테스트 DDL은 설치/upgrade migration이나 실제 Core table 인계의 대체물이 아님 |
 

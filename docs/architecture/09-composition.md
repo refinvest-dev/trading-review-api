@@ -15,11 +15,32 @@ TradingRecord→Analysis의 역방향 import와 호출은 금지한다. callback
 Analysis→Record contract, Workflow→두 contract 방향만 허용한다. 모듈에서 bootstrap을 import하지 않는다.
 API/Worker 프로세스는 같은 업무 구현을 사용하지만 각자 시작에 필요한 adapter만 생성한다.
 
+## module.go와 접근·의존성 통제
+
+`module.go`는 특별한 빌드 파일이 아니라 모듈 root package의 일반 Go 소스다. 의존성을 연결하는 공개
+조립 API를 두는 관례이며 `account_wiring.go`처럼 응집된 기능별 파일로 나눌 수 있다. 파일 이름을 바꿔도
+같은 package의 코드는 같은 역할을 한다. 계층마다 Module 객체나 module.go를 생성하지 않는다.
+
+중첩 internal로 내부 구현을 숨겼으므로 bootstrap이 사용할 공개 조립 API는 모듈 쪽에 필요하다.
+그 안에서 Store·Tx 함수·Application을 조립하고 필요한 함수/작은 capability만 반환한다.
+Application이 root Module handle을 받아 의존성을 찾거나 adapter를 직접 생성하지 않는다.
+
+| 수단 | 통제 범위 |
+|---|---|
+| exported/unexported | package 밖에서 사용할 선언 |
+| 중첩 internal | 부모 디렉토리 트리 밖에서 내부 package를 import하는 것 |
+| Architecture Test/CI | Domain→Adapter 등 금지된 계층/모듈 의존 |
+| module.go·wiring | 객체 생성·연결. 위 접근/import 제한을 자동 강제하지 않음 |
+| go.mod | 서비스의 Go module·외부 의존성. 업무 계층별 의존 허용 목록이 아님 |
+
+현재 직접 import 검사의 범위와 잔여 조건은 [의존 규칙](10-dependency-rules.md)을 따른다.
+공통 자원 생성/종료는 bootstrap, 업무 내부 조립은 module root, 각 객체의 검증/초기화는 New가 맡는다.
+
 ## 생성자·의존성 주입
 
 - 생성자는 설정 검증과 객체 연결을 수행하고 Worker goroutine을 자동 시작하지 않는다.
 - pool/HTTP transport/logger는 bootstrap이 생성하고 종료 책임을 가진다.
-- module.go가 자기 내부 Store/Use Case/handler를 생성한다. 상대 capability만 business dependency로 받는다.
+- 모듈 root의 module.go·기능별 wiring이 자기 내부 Store/Use Case/handler를 생성한다. 상대 capability만 business dependency로 받는다.
 - 공개 Deps는 외부에서 지정 가능한 타입만 사용한다. 내부 구체 타입을 인자로 요구하지 않는다.
 - Deps를 전역 service locator로 사용하지 않는다. 각 Use Case에는 필요한 능력만 주입한다.
 - composition에 pool 같은 기술 타입을 전달하는 것과 application port에 pgx를 노출하는 것을 구분한다.

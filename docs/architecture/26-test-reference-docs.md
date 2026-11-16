@@ -14,6 +14,25 @@ Domain은 `package book_test`처럼 외부 공개 동작 검증을 우선한다.
 Application도 Use Case의 관측 결과·허용된 outbound 호출을 중심으로 한다. fake/spy는 실제 소비 port의
 작은 능력만 구현하고 구현 내부 함수를 그대로 복제하지 않는다.
 
+## 테스트 위치와 package
+
+| 검증 범위 | 기본 위치 |
+|---|---|
+| Domain/Application unit | 대상 package 옆 `_test.go` |
+| Reader/Store 자체 SQL·mapper | 해당 adapter package 옆 `_test.go` |
+| 여러 계층·module wiring·DB 원자성/경합 | 업무 모듈 안 `tests/integration/<capability>` |
+| 여러 서비스 E2E | integration 저장소 |
+
+현재 CreateAccount의 module/Application/Store/Runner를 함께 사용하는 fixture·저장/경합 검증은
+`tradingrecord/tests/integration/accountcreate`에 둔다. 이름만 SQL 테스트라는 이유로 실제 검증 범위를
+무시해 쪼개거나 fixture를 복제하지 않는다. unit은 가까이 두고 모든 테스트를 하나의 전역 디렉토리에 모으지 않는다.
+
+같은 디렉토리의 package account_test는 외부 공개 API를 검증하는 테스트 package이며 별도 디렉토리와는 다르다.
+다른 디렉토리는 다른 package다. private helper를 시험하려고 runtime API를 공개하지 않는다.
+모듈 안에 배치한 통합 테스트도 중첩 internal의 허용 트리 안에 남으며 `go test ./...`로 탐색한다.
+JSON/SQL fixture 파일은 testdata, Go helper는 fixture_test.go처럼 실제 테스트 package에 둔다.
+testdata의 Go 파일이 일반 테스트로 자동 실행된다고 가정하지 않는다. 테스트용 하위 go.mod는 만들지 않는다.
+
 ## 계층별 검증
 
 | 범위 | 실제 검증할 내용 | 검증 대체로 사용하지 않을 것 |

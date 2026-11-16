@@ -5,16 +5,18 @@
 [착수 범위](../docs/design/account-create-implementation.md)의 기존 동작·차이·수용 기준을 사용했다.
 제품 wire/정책 정본은 Context이며 ADR-074/075 전체 채택·HTTP 연결·기존 DB 인계를 뜻하지 않는다.
 
+아래 source 상대 링크는 구조 정리 후의 현재 경로다. 최초 구현 검증은 위 기준 commit, 후속 구조 회귀는 마지막 절로 구분한다.
+
 ## 구현 경로
 
 | 위치 | 실제 책임 |
 |---|---|
 | [Command/Result](../internal/modules/tradingrecord/contract/accountcreate/create.go) | in-process 입력·현재 metadata 결과·내부 오류. HTTP DTO/인증 증명·공개 오류 registry 아님 |
-| [Application](../internal/modules/tradingrecord/internal/application/accountcreate/service.go) | Execute(ctx, Command) (Result, error), 입력·현재 owner 확인 능력 호출·replay/생성·commit 이후 Result |
-| [fingerprint](../internal/modules/tradingrecord/internal/application/accountcreate/fingerprint.go) | 기존 operation namespace와 UTF-8 길이/NUL/SHA-256 표현·원문 보존 |
+| [Application](../internal/modules/tradingrecord/internal/application/account/create.go) | Execute(ctx, Command) (Result, error), 입력·현재 owner 확인 능력 호출·replay/생성·commit 이후 Result |
+| [fingerprint](../internal/modules/tradingrecord/internal/application/account/fingerprint.go) | 기존 operation namespace와 UTF-8 길이/NUL/SHA-256 표현·원문 보존 |
 | [Store/Tx port](../internal/modules/tradingrecord/internal/port/outbound/persistence/account_creation.go) | Lookup/Claim·변경용 LoadByID·Insert·Complete와 작은 Tx 함수. 일반 Save/Update/Repository 강제 없음 |
-| [PostgreSQL adapter](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/accountcreate/store.go) | 기존 TR relation 이름·동일 Scope의 SQL, READ COMMITTED·수명/pool 검증, nullable mapping·복원 오류 처리 |
-| [module 조립](../internal/modules/tradingrecord/account_create.go) | Runner binding·도메인 ID 변환·필수 함수 주입·commit UNKNOWN의 내부 분류. 함수 값만 제공하며 bootstrap/HTTP에는 연결하지 않음 |
+| [PostgreSQL adapter](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/account/store.go) | 기존 TR relation 이름·동일 Scope의 SQL, READ COMMITTED·수명/pool 검증, nullable mapping·복원 오류 처리 |
+| [module 조립](../internal/modules/tradingrecord/account_wiring.go) | Runner binding·도메인 ID 변환·필수 함수 주입·commit UNKNOWN의 내부 분류. 함수 값만 제공하며 bootstrap/HTTP에는 연결하지 않음 |
 
 기존 Account New/Restore/private validate·Snowflake·Runner를 재사용했다. 공통 부모·새 Workflow 상태·
 일반 Use Case interface·Context Tx lookup·새 dependency·production migration은 추가하지 않았다.
@@ -66,15 +68,15 @@ local race detector는 실행하지 않았다. GitHub CI는 exact PR head의 Lin
 
 ### 업무·정합성 테스트
 
-- [Application](../internal/modules/tradingrecord/internal/application/accountcreate/service_test.go): Core 고정 fingerprint,
+- [Application](../internal/modules/tradingrecord/internal/application/account/create_test.go): Core 고정 fingerprint,
   원문/길이 구분, key 경계, 입력/권위 거절, 현재 ACTIVE/ARCHIVED replay, 삭제 우선, race loser,
   실패/UNKNOWN일 때 성공 Result 억제. synthetic Tx UNKNOWN은 실제 commit 응답 유실 실험이 아니다.
-- [module/fixture](../internal/modules/tradingrecord/account_create_fixture_test.go): 실제 module → Application → Store →
+- [module/fixture](../internal/modules/tradingrecord/tests/integration/accountcreate/fixture_test.go): 실제 module → Application → Store →
   Runner와 durable Snowflake 연결, bigint decimal ID, 정상 replay의 무발급·현재 권위 재호출, 저장 시각 일치, Book 미생성.
-- [저장/실패](../internal/modules/tradingrecord/account_create_storage_test.go): claim/Insert/Complete 전후 4개 지점 ×
+- [저장/실패](../internal/modules/tradingrecord/tests/integration/accountcreate/storage_test.go): claim/Insert/Complete 전후 4개 지점 ×
   오류/취소/panic 3종에서 전체 rollback과 원 key 재접수; complete 0건; deferred FK commit 실패·unique/FK SQLSTATE;
   corrupt/foreign mapping, purged tombstone, namespace 격리, Tx missing/closed/foreign/nested와 잘못된 저장 상태.
-- [경합](../internal/modules/tradingrecord/account_create_concurrency_test.go): 동일 key·동일/다른 입력과 삭제 선행/replay.
+- [경합](../internal/modules/tradingrecord/tests/integration/accountcreate/concurrency_test.go): 동일 key·동일/다른 입력과 삭제 선행/replay.
   서로 다른 connection의 backend PID 및 `pg_blocking_pids`로 실제 대기를 확인한 후 gate를 해제했다.
   sleep이나 timeout만으로 경합 성공을 주장하지 않았으며 생성한 goroutine을 join한다.
 
@@ -92,3 +94,39 @@ local race detector는 실행하지 않았다. GitHub CI는 exact PR head의 Lin
 이 경로의 staging schema를 production 설치 DDL로 사용하거나 테스트 권위 대역을 runtime에 주입하지 않는다.
 API/Worker bootstrap은 이번 변경으로 업무 route/job을 활성화하지 않는다. 다음 기능/연결 범위는
 [준비도](DESIGN_READINESS.md)와 실제 consumer/정책 조건을 보고 별도로 정한다.
+
+## 구조 리팩터링 회귀 검증
+
+2026-11-16, 기준 main `da88ff925058ff92c8e9eb04c31940ebbf7ebda4`(Go #81 병합).
+이 절은 위 최초 구현 이후의 **내부 표현·package/테스트 배치 정리** 결과다. 제품 정책·SQL/Tx 의미·
+public/internal HTTP·운영 인계 범위는 확대하지 않았다.
+
+| 대상 | 실제 변경 |
+|---|---|
+| Account/Book | 자체 private field 선언, Snapshot/Restore 명시 매핑. 기존 Snapshot/NewParams 모양·New/Restore/업무 메서드 API 유지 |
+| Snapshot | 필요한 복원/저장 경계 값으로 유지. 모든 Aggregate의 필수 타입·내부 상태 재사용 규칙으로 삼지 않음 |
+| 조립 | 모듈 root의 `account_wiring.go`. module.go는 공개 조립 진입점 관례이며 계층별 Module 객체/빌드 설정이 아님 |
+| Application | `internal/application/account/create.go`, 관련 fingerprint와 unit test는 같은 package |
+| PostgreSQL | `internal/adapter/outbound/postgres/account`와 `postgres/ownerquery`. Port의 persistence 역할 이름 유지 |
+| 테스트 | Domain/Application unit은 대상 옆, 교차 계층 fixture·저장/경합 검증은 `tests/integration/accountcreate` |
+| 규약 | depth/파일 수 검토 기준·naming·테스트 배치·직접 필드/Snapshot·조립과 접근/계층 통제 구분을 현행 문서에 반영 |
+
+기존 생성/replay·fingerprint·Guard 우선·RETURNING metadata·Tx 수명·Snowflake 호출 순서와 오류 분류를 유지했다.
+Book.New의 기존 parent 시각 검사도 이번 구조 변경에서 수정하지 않았다. 별도 제품/값 정책 후보를 함께 채택하지 않는다.
+Book의 optional UUID 참조는 Restore/Snapshot 양방향 복사를 유지하며 실패한 Rename은 원본을 보존한다.
+
+| 실제 검사 | 결과 |
+|---|---|
+| `go test -json -count=1 -timeout=3m ./internal/modules/tradingrecord/...` | pass event 110개·실패 0·skip 0. package 이동을 반영해 최초 구현의 테스트 목록과 비교했고 같은 110개 실행 항목이 확인됨 |
+| source 비교 | 이동한 9개 파일은 package/alias/import/경로 변경 외 로직 동일. Snapshot/NewParams 필드 모양과 공개 contract·Store port·Runner·allocator 원문 보존 확인 |
+| format / module | 변경 Go 파일 gofmt 통과. 기존 go.mod/go.sum 원본을 보존한 LF copy의 `go mod tidy -diff -modfile=...` 통과 |
+| `go build ./cmd/...` / `go vet ./...` | 통과 |
+| `go test -count=1 -timeout=90s ./internal/architecture ./internal/platform/database ./internal/bootstrap` | 필수 PostgreSQL 상태로 통과. production 금지 import·중첩 internal·Runner·bootstrap 회귀 포함 |
+
+검증은 Windows의 기존 Go 1.27.3/격리 loopback integration DB 환경에서 수행했다. 110은 root/subtest 실행
+이벤트 수이며 신규 업무 시나리오 수가 아니다. 통합 테스트를 모듈 내부의 별도 디렉토리로 옮겨도
+중첩 internal의 허용 트리와 `go test ./...` 탐색을 유지한다. 테스트 접근을 위해 runtime API를 공개하지 않았다.
+현재 코드 상대 링크는 새 경로로 연결하고 고정 commit permalink·과거 실행 결과는 당시 증거로 보존했다.
+
+local race·실제 HTTP/정상 인증·실제 commit 응답 유실·전체 writer graph·운영 DB/ID 인계는 이번 검증으로
+완료하지 않았다. GitHub Linux/PostgreSQL/race CI는 exact PR head 결과를 별도로 확인한다.

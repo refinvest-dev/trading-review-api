@@ -86,6 +86,17 @@ DB 존재 여부를 확인하는 validate나 Domain의 Validate(ctx,repository)�
 만들지는 않는다. 작은 metadata 검증과 검증된 bounded chunk·manifest/hash·publication capability로
 나누고, 저장 시 검증된 전체 의미를 보존한다. 검증 횟수를 줄이려고 Restore를 무검증으로 만들지 않는다.
 
+## Aggregate 내부 표현과 Snapshot
+
+상태를 가진 Aggregate는 자기 private field를 직접 선언하는 것을 기본으로 한다. `state Snapshot` 재사용을
+표준으로 삼지 않는다. 내부 표현과 복원/저장 경계 표현을 분리하며 두 표현 사이의 명시적인 매핑을 수용한다.
+Account/Book은 이 형식을 사용하고 New/Restore/업무 전이의 기존 불변식과 오류 의미를 유지한다.
+
+Snapshot은 필요한 경우에만 도입하는 detached domain 값이다. 모든 Aggregate/VO/projection의 필수 형식이나
+Go/DDD의 표준 타입이 아니며 Event Sourcing snapshot·SQL row·HTTP DTO와 동일시하지 않는다.
+Restore 입력과 저장 출력이 실제로 같은 의미면 같은 Snapshot을 사용할 수 있다. 형식만 맞추려고
+동일한 Snapshot/RestoreParams 타입을 중복 생성하거나 모든 필드에 getter를 추가하지 않는다.
+
 ## Getter, Setter, Snapshot
 
 - getter는 ID(), Name(), CreatedAt()처럼 이름 짓는다. GetID/GetName을 일괄 생성하지 않는다.

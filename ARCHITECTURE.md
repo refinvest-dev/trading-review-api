@@ -55,7 +55,8 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [이관](engineering/MIGRATION_PLAN.md) | 기존 DB·계약 전파·구현 단계 |
 
 ## 재검토 결과
-1. 모듈 조립은 공개 module.go가 내부 adapter를 생성해 공개 runtime handle을 반환한다.
+1. 모듈 root의 공개 조립 API가 내부 adapter를 생성해 공개 runtime handle을 반환한다.
+   module.go는 조립 진입점 관례이며 기능별 wiring 파일로 나눌 수 있다. 접근/계층 의존 통제와는 별개다.
    bootstrap은 내부 HTTP/Worker 패키지를 직접 연결하지 않는다.
 2. 모듈 간 API는 작은 capability로 노출한다. 거대한 Facade 인터페이스 하나로 합치지 않는다.
 3. Book latestRevision/latestAnalysis 포인터는 TradingRecord가 소유한다. Analysis 발행과

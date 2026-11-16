@@ -25,7 +25,7 @@ bootstrap.NewOwnerQueries(pool, runner)
     → tradingrecord.Module.Bind(scope)
       → application/ownerquery.Service
         → port/outbound/persistence.OwnerReader
-          → adapter/outbound/persistence/ownerquery.Reader
+          → adapter/outbound/postgres/ownerquery.Reader
             → platform/database.Scope.Scan
 ```
 

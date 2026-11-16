@@ -1,5 +1,12 @@
 # 의존 방향과 리뷰 기준
 
+## 통제 수단의 구분
+
+exported/unexported는 선언의 package 공개 범위, 중첩 internal은 외부 디렉토리 트리에서의 import를 제한한다.
+같은 업무 모듈 내부의 Domain→Adapter 같은 계층 방향은 internal만으로 표현되지 않으므로 아래 규칙과
+Architecture Test/CI로 검사한다. 순환 import 검출도 전체 Clean Architecture 규칙의 대체물이 아니다.
+module.go는 조립 코드이며 계층 의존성을 선언/강제하는 빌드 설정이 아니다.
+
 ## 허용 import
 
 | 출발 | 허용 대상 |

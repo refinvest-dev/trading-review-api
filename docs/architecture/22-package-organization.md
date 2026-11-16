@@ -3,6 +3,16 @@
 상태: 신규 코드와 점진적 정리에 적용하는 Go 구조 기준. 실제 package/import 변경은 영향 검사와 함께
 별도 작업한다. [01번](01-structure.md)은 목표 배치, 이 문서는 분리 판단과 파일 규칙을 설명한다.
 
+## 깊이·크기의 기본 기준
+
+업무 모듈 → 계층 → 응집된 기능을 기본으로 한다. 계층 아래에는 기능 package 하나를 우선 두며
+`application/account/create/service`처럼 operation/타입마다 디렉토리를 덧붙이지 않는다.
+Account의 관련 Use Case는 먼저 `application/account`의 create.go 같은 파일로 나눈다.
+추가 하위 package는 독립된 책임·의존성·필요한 공개 API가 확인됐을 때 아래 분리 기준으로 결정한다.
+
+필요한 중첩 internal·adapter의 방향/기술 경계는 유지한다. 깊이 자체를 줄이려고 다른 계층을 합치거나
+private 선언을 공개하지 않는다. 파일 수는 검토 신호이며 아래 10~15개 예시를 hard limit으로 사용하지 않는다.
+
 ## 분리 순서
 
 **업무 모듈 → 계층 → 해당 계층의 응집된 책임 → 필요한 파일** 순서로 나눈다. Go에서는 directory가
@@ -76,7 +86,9 @@ Aggregate/package를 만들거나 normalization_run을 독립 모듈로 승격�
 타입마다 무조건 한 파일, 메서드마다 한 파일, constructor/validator/getter마다 한 package는 만들지
 않는다. class-per-file 관례를 Go에 그대로 옮기지 않는다. 연관된 작은 오류·private row/helper는 사용
 위치에 함께 두고, 다른 기능도 실제 공유하며 찾기 어려워질 때 errors.go/row.go 등으로 분리한다.
-테스트는 대상 가까이 `_test.go`, fixture는 해당 package의 testdata에 둔다.
+unit/adapter 자체 테스트는 대상 가까이 `_test.go`로 둔다. 여러 계층을 연결하는 검증은 업무 모듈 안의
+`tests/integration/<capability>`에 모은다. 데이터 fixture는 testdata, Go fixture/helper 코드는 해당 테스트
+package의 fixture_test.go에 둔다. [테스트 배치](26-test-reference-docs.md)를 따른다.
 
 ## 하위 package로 나눌 때
 
@@ -99,6 +111,8 @@ leaf package는 실제 cycle 원인을 검토한 뒤 도입한다. common/util/s
 
 ## Naming·depth·Port와 Adapter 대응
 
+- 파일은 create.go·store.go·account_wiring.go처럼 package 안의 책임을 표현한다. 관련 Command/Result/오류마다 파일을 강제하지 않는다.
+- module.go는 모듈 root의 공개 조립 진입점이며 계층별 생성 규칙이 아니다. root의 파일은 기능별 조립 단위로 나누고 Use Case마다 무조건 추가하지 않는다.
 - package는 짧은 소문자 단어를 쓴다. domain/book에서 book.Book과 book.New를 사용한다.
 - 다른 계층의 book package를 같이 import하면 domainbook/bookapp/bookhttp 등 필요한 alias로 구분한다.
 - port/outbound/persistence/book_store.go가 커지면 소비 capability에 따라 persistence/book 같은
@@ -117,10 +131,12 @@ leaf package는 실제 cycle 원인을 검토한 뒤 도입한다. common/util/s
 
 ## 현재 코드와 적용 범위
 
-기존 실제 Reader 경로는 `adapter/outbound/persistence/ownerquery`다. 이 문서는 향후 이름을
-`adapter/outbound/postgres/ownerquery`로 정리하는 기준이며 이번 문서 작업에서 이동하지 않는다.
-과거 검증 보고서와 source 링크는 당시 실제 경로로 보존한다. 이동 시 module.go/import/architecture
-검사·컴파일을 함께 변경하며 Reader의 owner/snapshot/Tx 정책을 바꾸지 않는다.
+현재 PostgreSQL 구현은 `adapter/outbound/postgres/account`와 `postgres/ownerquery`다.
+Port의 `persistence`는 역할 계약으로 유지한다. `application/account/create.go`에 생성 Use Case,
+모듈 root의 `account_wiring.go`에 조립, `tests/integration/accountcreate`에 교차 계층 검증을 둔다.
+기존 ownerquery도 PostgreSQL 구현이며 별도 저장 방식이어서 persistence 경로를 사용했던 것은 아니다.
+현재 코드 상대 링크는 새 경로로 연결한다. 과거 고정 commit permalink와 실행 결과는 당시 증거로 보존한다.
+검증 범위는 [CreateAccount 기록](../../engineering/ACCOUNT_CREATION_VERIFICATION.md#구조-리팩터링-회귀-검증)을 따른다.
 
 API/Worker runtime과 service module은 하나의 go.mod를 공유한다. package 분리를 위해 하위 go.mod나
 새 배포 단위를 만들지 않는다. 실제 사용자가 없는 공개 contract·helper package를 추가하지 않는다.

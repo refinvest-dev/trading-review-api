@@ -35,7 +35,7 @@
 | Worker | live 200/ready 503 standby | durable claim/dispatch/poll/publication/ACK job 연결 |
 | DB Tx | production Runner/Scope·CreateAccount 격리 binding/원자 생성 | 실제 UNKNOWN 장애 복구/전체 writer·운영 retry |
 | Account/Book | ownerquery·Domain 모델 + [in-process CreateAccount/Tx Store·replay](ACCOUNT_CREATION_VERIFICATION.md) 격리 구현 | 실제 Member 권위/HTTP·전체 writer·UNKNOWN 복구·기존 DB 인계 |
-| Reader 경로 | adapter/outbound/persistence/ownerquery | postgres 이름 이동은 별도 코드 검증 |
+| 구조/Reader 경로 | Aggregate 자체 private field·account_wiring·Application/DB/통합 테스트 재배치. Reader는 adapter/outbound/postgres/ownerquery | [구조 회귀](ACCOUNT_CREATION_VERIFICATION.md#구조-리팩터링-회귀-검증) 범위, 기존 HTTP/운영 조건 유지 |
 | Scope Guard/queue | 격리 DB 실험에서 일부 경합/lease 검증 | 전체 production SQL·잠금 순서·삭제 inventory |
 | receipt SQL | [test-only 실험](RECEIPT_STORAGE_SQL_SPIKE.md)의 실제 namespace/FK/원자 전환/ABA·control·bounded read 검증 | 실제 Store/보안/업무 의미·전체 writer·UNKNOWN/180일·streaming/운영 수용 |
 | Member authority | synthetic 결정 + 실제 TLS transport 실험 | Core issuer/권위 DB/endpoint·실제 철회/운영 |
@@ -49,12 +49,12 @@
 
 ## 현재 코드와 증거
 
-- [CreateAccount 검증](ACCOUNT_CREATION_VERIFICATION.md), [module 조립](../internal/modules/tradingrecord/account_create.go)
+- [CreateAccount 검증](ACCOUNT_CREATION_VERIFICATION.md), [module 조립](../internal/modules/tradingrecord/account_wiring.go)
 - [runtime](../internal/bootstrap/runtime.go), [config](../internal/platform/config/config.go)
 - [Runner](../internal/platform/database/runner.go), [module](../internal/modules/tradingrecord/module.go),
   [ownerquery bridge](../internal/bootstrap/ownerqueries.go)
 - [ownerquery application](../internal/modules/tradingrecord/internal/application/ownerquery/service.go),
-  [PostgreSQL reader](../internal/modules/tradingrecord/internal/adapter/outbound/persistence/ownerquery/reader.go)
+  [PostgreSQL reader](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/reader.go)
 - [runtime 검증](RUNTIME_FOUNDATION_VERIFICATION.md), [조회 검증](ACCOUNT_BOOK_OWNER_QUERY_VERIFICATION.md),
   [DB 인계 조사](OWNER_QUERY_HANDOVER_REVIEW.md)
 - [authority/TLS](MEMBER_AUTHORITY_SPIKE.md), [서명 실험](DELEGATION_SIGNATURE_SPIKE.md),
