@@ -1,5 +1,8 @@
 # Workflow HTTP/DTO 후보·Go 경계 연결
 
+> **2026-11-16 wire 후속 설계:** [고정 profile·오류·원문 중계 계약](workflow-request-wire-contract.md)이 해당 상세의 현재 기준이다.
+> 아래는 고정 source/과거 조사·미결 업무 범위를 포함한다. 신규 Request* schema/registry 설계 확정과 실제 runtime/consumer 수용은 구분한다.
+
 상태: **Context ADR-079/WP01~04 미채택 후보의 Go 연결**. 고정 Context `dbde996080b3b3f607ce4b12637b464573cda895`·[PR](https://github.com/refinvest-dev/context/pull/65)을 참조한다.
 [HTTP/registry](https://github.com/refinvest-dev/context/blob/dbde996080b3b3f607ce4b12637b464573cda895/docs/TRADING_REVIEW_WORKFLOW_HTTP_DRAFT.md)·
 [DTO](https://github.com/refinvest-dev/context/blob/dbde996080b3b3f607ce4b12637b464573cda895/docs/TRADING_REVIEW_WORKFLOW_DTO_DRAFT.md)·

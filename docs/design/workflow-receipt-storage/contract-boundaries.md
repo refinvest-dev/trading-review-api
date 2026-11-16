@@ -1,7 +1,7 @@
 # 제품 계약과 물리 설계의 경계
 
 Context [ADR-082](https://github.com/refinvest-dev/context/blob/a3b474524c5b17152f8463005dc08147bc374b11/docs/DECISIONS.md#adr-082--reprocessing-request-validation-profile)·[정본](https://github.com/refinvest-dev/context/blob/a3b474524c5b17152f8463005dc08147bc374b11/docs/TRADING_REVIEW_REPROCESSING_REQUEST_PROFILE.md)은2026-11-16 채택됐다.
-[Go 적용 지도](../workflow-request-profile.md)를 먼저 읽는다. 신규 profile 원칙·상한은 확정됐고 정확 wire/registry·consumer·실제 수용/활성화는 별도다.
+[Go 적용 지도](../workflow-request-profile.md)를 먼저 읽는다. 신규 profile 원칙·상한과 [후속 wire/consumer 설계](../workflow-request-wire-contract.md)는 확정됐다. 실제 runtime/consumer 수용·활성화는 별도다.
 기존 DRAFT YAML/active API·shared/legacy·canonical hash·ADR-080/081은 이번 문서 작업에서 변경하지 않았다.
 
 ## 확정 정책과 저장 구현
@@ -27,7 +27,7 @@ wire 상한을 varchar/int32·jsonb 정규화·bytea truncate로 임의 강제�
 
 ## 적용 전 조건과 기존 관측
 
-1. 정확 wire/profile·closed schema·safe code/trace/cache·encoding/400·413·415 우선순위를 API 구현 전에 문서로 확정한다.
+1. [확정 wire 설계](../workflow-request-wire-contract.md)의 고정 profile·closed Request*·safe code/trace/cache·encoding/400·413·415와 public relay502/504를 실제 adapter/consumer에 연결한다.
 2. 실제 caller/legacy·producer/DTO/hash·Core/Web/Compute 소비자와 bounded 수신/파싱·메모리/HTTP를 검증한다.
 3. 명시 구현 범위 안에서 codec/Store·업무 HTTP/Worker를 구현하고 정확 DB FK/history·전체 writer/UNKNOWN/복원 수용과 운영 인계를 별도 확인한다.
 

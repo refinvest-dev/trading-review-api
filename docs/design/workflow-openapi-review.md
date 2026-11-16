@@ -1,5 +1,8 @@
 # Workflow OpenAPI 정적 후보 연결
 
+> **2026-11-16 wire 후속 설계:** [고정 profile·오류·원문 중계 계약](workflow-request-wire-contract.md)이 해당 상세의 현재 기준이다.
+> 아래는 고정 source/과거 조사·미결 업무 범위를 포함한다. 신규 Request* schema/registry 설계 확정과 실제 runtime/consumer 수용은 구분한다.
+
 상태: **구현 전 계약 검토**, ADR-079/WP01~04 미채택. [Context PR](https://github.com/refinvest-dev/context/pull/66)의 `dfbd950d5f3f5dedf88e3780feca35e08ed57665`를 고정 참조한다.
 이 Go 변경은 Markdown뿐이다. 새 DTO/Store/Use Case/HTTP/Worker·migration을 구현하거나 Context 정책을 채택하지 않는다.
 
