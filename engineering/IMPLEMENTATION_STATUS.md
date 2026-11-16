@@ -1,13 +1,13 @@
 # Trading Review Go 현재 구현 상태
 
-기준일:2026-11-16. **이 문서는 기존 코드 사실과 그 증적의 진입점**이다. 이번 문서 정리에서 업무 코드를 추가하거나 기존 동작을 새로 검증하지 않았다.
+기준일:2026-11-16. **이 문서는 실제 코드와 증적의 진입점**이다. CreateAccount Application·PostgreSQL 저장 경로를 격리 구현·검증했으며 HTTP/운영 연결은 남아 있다.
 제품 정책은 Context, 설계 작성/결정/미결 조건은 [준비도](DESIGN_READINESS.md), 업무 자료는 [읽기 지도](../docs/design/README.md)를 따른다.
 설계/PR merge·기존 기술 CI를 실제 새 업무 구현/배포·운영 수용으로 해석하지 않는다.
 
-## 현재 진행: 설계 재검토
+## 현재 진행: 설계 재검토와 CreateAccount 격리 구현
 
 주요 업무의 Domain·Use Case/API·저장/Worker·Port/SQL·수용 계획은 작성/리뷰돼 있다.
-다음 범위는 관련 미결 정책/계약과 기술/운영 조건을 구분해 선택한다. 일반 다음 작업 요청을 새 업무 코드/SQL 실행 승인으로 확대하지 않는다.
+[CreateAccount 검증](ACCOUNT_CREATION_VERIFICATION.md)의 명시 범위에서 첫 생성/replay 경로를 구현했다. 다음 범위는 관련 미결 정책/계약·기술/운영 조건을 구분해 선택하며 다른 업무/HTTP/운영 연결로 자동 확대하지 않는다.
 [설계 준비도](DESIGN_READINESS.md)에서 현재 상태를 확인한다.
 
 ## Account/Book 검토의 현재 판정
@@ -33,8 +33,8 @@
 | API/Worker runtime | cmd/bootstrap/config/logging·probe·drain/join 구현 | business HTTP/job·배포/부하 검증 |
 | API endpoint | livez/readyz 기술 probe | 업무 요청 인증·DTO·owner query mount 미연결 |
 | Worker | live 200/ready 503 standby | durable claim/dispatch/poll/publication/ACK job 연결 |
-| DB Tx | production Runner/Scope와 기술 검증 | 실제 command 멱등 복구/전체 writer·운영 retry |
-| Account/Book | ownerquery + New/Restore/Rename/Snapshot·private validate | Store/현재 Guard·멱등 creation·public wire |
+| DB Tx | production Runner/Scope·CreateAccount 격리 binding/원자 생성 | 실제 UNKNOWN 장애 복구/전체 writer·운영 retry |
+| Account/Book | ownerquery·Domain 모델 + [in-process CreateAccount/Tx Store·replay](ACCOUNT_CREATION_VERIFICATION.md) 격리 구현 | 실제 Member 권위/HTTP·전체 writer·UNKNOWN 복구·기존 DB 인계 |
 | Reader 경로 | adapter/outbound/persistence/ownerquery | postgres 이름 이동은 별도 코드 검증 |
 | Scope Guard/queue | 격리 DB 실험에서 일부 경합/lease 검증 | 전체 production SQL·잠금 순서·삭제 inventory |
 | receipt SQL | [test-only 실험](RECEIPT_STORAGE_SQL_SPIKE.md)의 실제 namespace/FK/원자 전환/ABA·control·bounded read 검증 | 실제 Store/보안/업무 의미·전체 writer·UNKNOWN/180일·streaming/운영 수용 |
@@ -49,6 +49,7 @@
 
 ## 현재 코드와 증거
 
+- [CreateAccount 검증](ACCOUNT_CREATION_VERIFICATION.md), [module 조립](../internal/modules/tradingrecord/account_create.go)
 - [runtime](../internal/bootstrap/runtime.go), [config](../internal/platform/config/config.go)
 - [Runner](../internal/platform/database/runner.go), [module](../internal/modules/tradingrecord/module.go),
   [ownerquery bridge](../internal/bootstrap/ownerqueries.go)
@@ -95,7 +96,7 @@
 ## Account/Book 모델·ID 기반 이후
 
 [27번 모델](../docs/architecture/27-account-book-models.md)·[ADR-0002](../docs/adr/0002-durable-snowflake-allocation.md)·[검증 기록](ACCOUNT_BOOK_MODEL_VERIFICATION.md)을 따른다.
-actual Store/현재 Guard·멱등 접수·legacy seed/metadata migration·운영 node 배정은 남아 있다. 이 기반을 공개 생성/기존 DB 인계 완료로 표시하지 않는다.
+CreateAccount의 격리 Store/현재 Guard·멱등 접수 검증은 [새 기록](ACCOUNT_CREATION_VERIFICATION.md)을 따른다. 나머지 쓰기·실제 authority/HTTP·legacy seed/metadata migration·운영 node 배정은 남아 있으며 공개 생성/기존 DB 인계 완료로 표시하지 않는다.
 
 ## ADR-081 후속 receipt 저장·Tx 설계
 
