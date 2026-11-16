@@ -6,6 +6,8 @@
 
 ## CreateAccount
 
+첫 구현의 source 대조·파일 책임·수용 기준과 미결 조건은 [착수 범위](../account-create-implementation.md)를 따른다.
+
 | 항목 | 상세 |
 |---|---|
 | 목적·caller·소유 | 사용자 선언 Account container 생성. 초기 Core, 향후 Gateway를 거치는 검증된 사용자 요청. TradingRecord Application |
