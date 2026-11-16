@@ -1,7 +1,7 @@
 # 물리 후보 리뷰·수용 계획
 
 상태: 문서 설계. 아래는 **전부 미실행 수용 계획**이며 기존 WUC/WFP/WR/WF/TR-ACC의 assertion을 확장한다.
-[제품 계약 경계](contract-boundaries.md)의 ADR-082 후보는 미채택이며 [물리 모델](physical-model.md)·[SQL](sql-and-lock-plan.md)은 적용하지 않았다.
+[제품 계약 경계](contract-boundaries.md)의 ADR-082 신규 입력 정책은 채택됐고 wire/consumer·실제 수용은 남아 있으며 [물리 모델](physical-model.md)·[SQL](sql-and-lock-plan.md)은 적용하지 않았다.
 
 ## 후보 선택과 대안
 
@@ -41,6 +41,6 @@ crypto primitive/KMS/byte envelope·namespace lock key-space/벡터·backup/RPO/
 
 ## 채택 범위 리뷰·격리 검증 계획
 
-[최신 request profile 리뷰](../workflow-request-profile-review.md)는 기존 Config hash/DTO의 시각 표기 차이를 반영해 시각 권고를 수정하고 수치를 보류한다. ADR-082는 미채택이다.
+[현재 request profile 정책](../workflow-request-profile.md)은 canonical 입력·상한을 채택했다. [과거 리뷰](../workflow-request-profile-review.md)의 hash/DTO 관측을 보존하며 실제 wire/hash·HTTP 수용은 남아 있다.
 [SQL 검증 계획](sql-verification-plan.md)은 기존 Runner와 disposable integration schema에서 확인할 advisory/profile/FK/전환/ABA·수명 기술 assertion을 구체화한다.
 실제 source/실행은 추가하지 않았고, synthetic 기술 결과를 current authority/모든 writer·삭제 count/actual absence·업무 수용으로 확장하지 않는다.

@@ -1,7 +1,7 @@
 # Workflow 통합 판정·남은 적용 조건
 
 현재 상태와 다음 범위는 [설계 준비도](../../engineering/DESIGN_READINESS.md)를 먼저 읽는다.
-ADR-080 동작 원칙/ADR-081 receipt 정책은 채택·확정됐고 ADR-082는 미채택이다. 아래 source/SHA·WT 기술 검토와 과거 미채택 경과를 전체 현재 상태로 읽지 않는다.
+ADR-080 동작 원칙/ADR-081 receipt 정책과 [ADR-082 신규 입력 정책](workflow-request-profile.md)은 채택·확정됐다. 정확 wire/consumer·실제 수용은 남아 있다. 아래 source/SHA·WT 기술 검토와 과거 미채택 경과를 전체 현재 상태로 읽지 않는다.
 
 > 2026-11-15: ①~④의 동작 원칙은 [ADR-080 채택 정책 연결](workflow-policy-decisions.md)이 우선한다.
 > 아래 통합 기술 검토/과거 미채택 표기와 실제 WR/WF gate 증적은 별도이며 전체 Workflow 구현을 완료한 것은 아니다.
@@ -114,5 +114,5 @@ HTTP/OpenAPI/consumer·채택 정책·receipt 후속 문서는 [업무 지도](R
 
 현재는 [ADR-080 채택 정책 연결](workflow-policy-decisions.md)·[admission/ADR-081](workflow-admission-contract.md)을 따른다.
 과거 [통합 권고 기록](../../engineering/WORKFLOW_POLICY_DECISIONS_REVIEW.md)은 채택 전 검토/SHA로 보존하며 현재 미채택 상태로 되돌리는 근거가 아니다.
-[ADR-082 리뷰](workflow-request-profile-review.md)·[예산 검토](workflow-request-budget-review.md)는 미채택이고 실제 업무/SQL 수용은 별도다.
+[ADR-082 정책](workflow-request-profile.md)은 채택됐고 [과거 리뷰](workflow-request-profile-review.md)·[예산 검토](workflow-request-budget-review.md)의 관측을 보존한다. 정확 계약/consumer·실제 업무/SQL 수용은 별도다.
 현재 남은 조건과 다음 범위는 [설계 준비도](../../engineering/DESIGN_READINESS.md)에서 확인한다.

@@ -147,7 +147,7 @@ Domain은 명시 ID/시각과 순수 검증만 사용하고 IANA 이름 catalog�
 
 ## 재처리 채택 정책과 후속 설계
 
-Context ADR-080/081은 해당 범위가 채택/확정됐다. ADR-082는 미채택이며 다른 후보도 개별 상태를 확인한다.
+Context ADR-080/081과 ADR-082 신규 profile 정책은 해당 범위가 채택/확정됐다. 정확 wire/consumer·실제 수용과 다른 후보는 개별 상태를 확인한다.
 [준비도](engineering/DESIGN_READINESS.md)·[재처리 자료 지도](docs/design/README.md)에서 최신 연결을 읽고 과거 미채택 문구로 재승인을 요구하지 않는다.
 
 ## ADR-081 후속 receipt 저장·Tx 설계
@@ -164,7 +164,8 @@ Context ADR-080/081은 해당 범위가 채택/확정됐다. ADR-082는 미채�
 
 ## ADR-082 source 리뷰·기술 검증 범위
 
-[ADR-082 리뷰](docs/design/workflow-request-profile-review.md)·[격리 SQL 계획](docs/design/workflow-receipt-storage/sql-verification-plan.md)을 따른다. 정책 미채택과 기술 실험 미실행을 유지한다.
+[ADR-082 적용 지도](docs/design/workflow-request-profile.md)를 따른다. 신규 입력 원칙·상한·encoding/오류 정책은 채택됐으며 과거 미채택 기록으로 재승인하지 않는다.
+정확 wire/consumer·실제 수용은 남아 있고 [격리 SQL 계획](docs/design/workflow-receipt-storage/sql-verification-plan.md)도 미실행이다. 정책 채택은 새 업무/SQL 구현 승인이나 운영 활성화가 아니다.
 
 ## ADR-082 요청 예산·경계 검토
 

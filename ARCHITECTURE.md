@@ -179,7 +179,8 @@ TLS authority client로 전달하는 격리 경로를 추가했다. 변조/키·
 
 ## ADR-082 source 리뷰·기술 검증 범위
 
-[ADR-082 리뷰](docs/design/workflow-request-profile-review.md)·[격리 SQL 계획](docs/design/workflow-receipt-storage/sql-verification-plan.md)을 따른다. 정책 미채택과 기술 실험 미실행을 유지한다.
+[ADR-082 적용 지도](docs/design/workflow-request-profile.md)를 따른다. 신규 입력 원칙·상한·encoding/오류 정책은 채택됐으며 과거 미채택 기록으로 재승인하지 않는다.
+정확 wire/consumer·실제 수용은 남아 있고 [격리 SQL 계획](docs/design/workflow-receipt-storage/sql-verification-plan.md)도 미실행이다. 정책 채택은 새 업무/SQL 구현 승인이나 운영 활성화가 아니다.
 
 ## ADR-082 요청 예산·경계 검토
 

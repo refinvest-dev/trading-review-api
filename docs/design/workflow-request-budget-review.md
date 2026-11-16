@@ -1,5 +1,9 @@
 # ADR-082 요청 예산 검토 연결
 
+> **후속 채택(2026-11-16):** [ADR-082 확정 정책](workflow-request-profile.md)이 현재 기준이다.
+> 아래 ADR-082의 미채택·권고·수치 보류/int32 후보는 검토 당시 기록이다. 원 관측/고정 source는 보존하며 현재 정책을 덮어쓰지 않는다.
+> 신규 profile 원칙·상한·압축 미지원/400·413·415는 채택됐고, 정확 wire/consumer·실제 검증/활성화는 별도다.
+
 상태: **수치 검토·정책 결정 대기**, 2026-11-16. Context [PR](https://github.com/refinvest-dev/context/pull/78)·[고정 검토](https://github.com/refinvest-dev/context/blob/88431c7074c465c5946f2a00753f9583b6144739/docs/TRADING_REVIEW_REPROCESSING_REQUEST_BUDGET_REVIEW_DRAFT.md)를 읽는다.
 ADR-082는 미채택이고 API/checker/hash·업무/SQL 구현을 변경하지 않는다. ADR-080/081의 확정 namespace·원 receipt/No-Run·수명은 유지한다.
 

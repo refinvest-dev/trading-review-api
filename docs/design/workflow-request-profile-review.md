@@ -1,5 +1,9 @@
 # ADR-082 채택 범위 리뷰 연결
 
+> **후속 채택(2026-11-16):** [ADR-082 확정 정책](workflow-request-profile.md)이 현재 기준이다.
+> 아래 ADR-082의 미채택·권고·수치 보류/int32 후보는 검토 당시 기록이다. 원 관측/고정 source는 보존하며 현재 정책을 덮어쓰지 않는다.
+> 신규 profile 원칙·상한·압축 미지원/400·413·415는 채택됐고, 정확 wire/consumer·실제 검증/활성화는 별도다.
+
 상태: **채택 전 검토**, 2026-11-16. Context [PR](https://github.com/refinvest-dev/context/pull/77)·[고정 리뷰](https://github.com/refinvest-dev/context/blob/e02efc6f9d56ae9e9f405f713a6cd42028203adc/docs/TRADING_REVIEW_REPROCESSING_REQUEST_PROFILE_REVIEW_DRAFT.md)·
 [수정 후보](https://github.com/refinvest-dev/context/blob/e02efc6f9d56ae9e9f405f713a6cd42028203adc/docs/TRADING_REVIEW_REPROCESSING_REQUEST_PROFILE_DRAFT.md)를 따른다. ADR-082는 미채택이며 업무 구현/SQL 실험을 시작하지 않는다.
 ADR-080/081의 확정 namespace·원 admission/No-Run·Book/P30D/control+P180D는 유지한다.
