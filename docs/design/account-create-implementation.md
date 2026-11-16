@@ -1,7 +1,8 @@
 # CreateAccount 첫 구현 범위와 착수 조건
 
-검토일: 2026-11-16. **기존 동작 대조와 격리 구현 제안**이다. 이 문서는 제품 정책 채택,
-새 업무 구현 승인·완료 또는 HTTP/운영 인계를 선언하지 않는다. 범위 결정은 아래 착수 조건으로 구분한다.
+검토일: 2026-11-16. **기존 동작 대조와 첫 격리 구현 범위**다. 아래 Application·PostgreSQL 저장 경로를
+명시 범위로 구현·검증했다. [실제 검증 기록](../../engineering/ACCOUNT_CREATION_VERIFICATION.md)과 미실행 범위를 함께 읽는다.
+제품 정책 전체 채택·HTTP/운영 인계를 선언하지 않는다.
 [CreateAccount 카드](account-book-usecases/accounts.md), [저장/Tx](account-book-storage/transactions.md),
 [준비도](../../engineering/DESIGN_READINESS.md)를 첫 구현 하나의 읽기 단위로 연결한다.
 Book 생성·삭제·Import·Analysis·재처리 구현은 이번 단위에 포함하지 않는다.
@@ -16,7 +17,7 @@ Book 생성·삭제·Import·Analysis·재처리 구현은 이번 단위에 포�
 | Context | [현재 public 계약](https://github.com/refinvest-dev/context/blob/33647a697dab68fe0636f5a8518061cada81f605/openapi/core-api.yaml)과 [ADR-075 연결 초안](https://github.com/refinvest-dev/context/blob/33647a697dab68fe0636f5a8518061cada81f605/docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN_DRAFT.md). 후자의 내부 API·인증·응답 보완은 DRAFT이며 채택하지 않음 |
 
 Core 파일은 source를 읽어 대조했다. 이번 작업에서 Kotlin 테스트·기존 HTTP·DB 경로를 실행하지 않았다.
-아래 테스트 표는 실행 결과가 아니라 다음 구현의 수용 기준이다.
+아래 테스트 표는 수용 기준이며 실제 수행/미실행 결과는 [검증 기록](../../engineering/ACCOUNT_CREATION_VERIFICATION.md)을 따른다.
 
 ## 유지할 기존 의미
 
@@ -38,7 +39,7 @@ Core의 고정 vector는 venue=`BINANCE`, displayName=`한글 account`에서
 
 ## 권고하는 구현 단위
 
-**1차 격리 구현**은 기존 Domain 위 Application + 작은 Tx-bound 저장 능력 + 격리 PostgreSQL 테스트다.
+**1차 격리 구현**은 기존 Domain 위 Application + 작은 Tx-bound 저장 능력 + 격리 PostgreSQL 테스트다. 해당 범위를 구현했으며 정확 source/검증은 위 기록을 따른다.
 API에 mount하거나 기존 DB를 변경하지 않는다. production에 사용 가능한 인증/권한 구현이 없을 때
 owner 숫자·항상 허용하는 fake를 production 경로로 연결하지 않는다.
 
@@ -108,7 +109,7 @@ owner 숫자·항상 허용하는 fake를 production 경로로 연결하지 않�
 | 단계 | 필요한 결정/증거 | 닫는 범위 |
 |---|---|---|
 | 이번 문서 | source·정본 차이, 링크/anchor·변경 범위 검토 | 첫 기능의 구체 범위와 미결 조건 정리 |
-| 격리 구현 착수 | **기존 생성/replay 의미 유지 + Application/격리 DB 저장 경로**라는 명시 범위 결정. 값 차이/정밀도/권위의 test 가정 표시 | 좁은 범위 구현과 위 unit/PostgreSQL 검증. 현재 HTTP/DB 인계 활성화 아님 |
+| 격리 구현 | **기존 생성/replay 의미 유지 + Application/격리 DB 저장 경로**의 명시 범위로 구현·검증. current Guard 우선·RETURNING metadata·값/권위 차이는 검증 기록에 구분 | 신규 16 root group·43 subcase 검증. 실제 HTTP/DB 인계 활성화 아님 |
 | HTTP 연결 | ADR-074/075의 필요한 create/read replay 부분·정확 auth/delegation/authority·오류·값/wire·실제 Core consumer 합의 | 정상 인증/현재 권한을 통과한 실제 Core→Go 생성/replay 경로 |
 | 기존 DB 인계 | migration/history/FK/legacy ID·node authority/restore·모든 관련 writer graph·Core TR writer 중단 증거 | 같은 업무 데이터를 Go만 쓰는 실제 전환 |
 
