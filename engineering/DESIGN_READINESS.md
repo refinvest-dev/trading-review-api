@@ -54,7 +54,7 @@
 | 각 모듈 Store/PublicationStore / Go | 정확 Run/control/legacy FK·제약·같은 실제 Tx·claim/CAS/UNKNOWN·bounded stage/query | 실제 SQL/오류·부분 실패 rollback·원 receipt 복구와 관련 모듈 수용 |
 | WFP/WF-G03/04 / Go | 모든 writer의 실제 row/암묵 FK/unique/trigger 잠금·private source/원자 공개 | 경합/삭제 우선권·EXPLAIN/heap·장애/재시작. 기술 우선안/문서 SQL만으로 닫지 않음 |
 | receipt SQL 계획 / Go | profile SHARE·빈 key advisory·복합 FK·전환/해제/ABA·수명 | [격리 계획](../docs/design/workflow-receipt-storage/sql-verification-plan.md)의 명시 범위·실제 실행 기록. synthetic 기술 결과는 전체 업무 수용이 아님 |
-| 입력/transport / Go·Core·Compute·Web | 확정 wire/consumer 계약의 원 JSON bytes/key·Config/hash·시각 DTO·byte/depth·오류/trace·replay/abort | [적용 지도](../docs/design/workflow-request-wire-contract.md)의 실제 Core relay/Go decoder/Web·Compute 왕복/메모리/HTTP·업무 검증. 정적67경계는 실제 수용이 아님 |
+| 입력/transport / Go·Core·Compute·Web | 확정 wire/consumer 계약의 원 JSON bytes/key·Config/hash·시각 DTO·byte/depth·오류/trace·replay/abort | [적용 지도](../docs/design/workflow-request-wire-contract.md)의 실제 Core relay/Go decoder/Web·Compute 왕복/메모리/HTTP·업무 검증. 정적68경계는 실제 수용이 아님 |
 | runtime/정리 / Go·Compute·Storage | lease/checkpoint·ACK 멱등 재전송·late create/write·공유 자원·actual absence | 기능별 실제 부재/권한·Worker 재시작/종료·실제 삭제 완료 증거 |
 
 ## 남은 조건 — 운영 인계

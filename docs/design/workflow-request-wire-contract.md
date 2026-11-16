@@ -1,6 +1,6 @@
 # 재처리 endpoint profile·오류·Core 중계 적용
 
-상태: **계약 상세 설계 확정·Go runtime 적용 전**, 2026-11-16. Context `bc1c1a5e90087f6dc1e2ead55b16e5a3fe42a173`의 [wire 계약](https://github.com/refinvest-dev/context/blob/bc1c1a5e90087f6dc1e2ead55b16e5a3fe42a173/docs/TRADING_REVIEW_REPROCESSING_WIRE_CONTRACT.md)·[consumer 수용 계획](https://github.com/refinvest-dev/context/blob/bc1c1a5e90087f6dc1e2ead55b16e5a3fe42a173/docs/TRADING_REVIEW_REPROCESSING_CONSUMER_ACCEPTANCE.md)을 고정 참조한다.
+상태: **계약 상세 설계 확정·Go runtime 적용 전**, 2026-11-16. Context `ab25bb42d51218c43787d53cfd96a7e28d19a520`의 [wire 계약](https://github.com/refinvest-dev/context/blob/ab25bb42d51218c43787d53cfd96a7e28d19a520/docs/TRADING_REVIEW_REPROCESSING_WIRE_CONTRACT.md)·[consumer 수용 계획](https://github.com/refinvest-dev/context/blob/ab25bb42d51218c43787d53cfd96a7e28d19a520/docs/TRADING_REVIEW_REPROCESSING_CONSUMER_ACCEPTANCE.md)을 고정 참조한다.
 기존 [ADR-082 정책 연결](workflow-request-profile.md)·ADR-080/081을 유지한다. public/internal YAML은 DRAFT이고 issuer/Member 권위·나머지 Workflow/child/private 계약을 이번 설계로 채택하지 않는다.
 
 ## 고정 mapping과 DTO 경계
@@ -17,7 +17,7 @@ bounded buffer는 허용되지만 전체 동시 요청/메모리·취소/불완�
 
 ## Schema와 과거 자료 분리
 
-Context [public YAML](https://github.com/refinvest-dev/context/blob/bc1c1a5e90087f6dc1e2ead55b16e5a3fe42a173/openapi/drafts/trading-review-reprocessing-public.yaml)의 Request*는 신규 접수 전용 closed schema다.
+Context [public YAML](https://github.com/refinvest-dev/context/blob/ab25bb42d51218c43787d53cfd96a7e28d19a520/openapi/drafts/trading-review-reprocessing-public.yaml)의 Request*는 신규 접수 전용 closed schema다.
 body/UTF8 bytes·depth·동적 map key·정수 token 제약은 명시 vendor extension과 정적 checker로 연결했고, 표준 maxLength로 byte 한도를 대체하지 않는다.
 strict integer token은 신규 Request*에만 적용한다. 기존 View/Target/opaque ID·과거 receipt에 신규 시각/byte 규칙을 소급하지 않는다.
 원 Config·표기·full Target/출력/parent·원 pin/hash·원 admission을 보존한다. source/저장 Restore 이상을 malformed request/No-Run으로 바꾸지 않는다.
@@ -44,6 +44,6 @@ error details는 허용 정적 field/reason만, 일반 오류에 Run ID를 추�
 - Web: runtime 오류 union/nullable/ID·인증 refresh와 내부 인증 실패 구분·같은 요청 제한 재시도·abort/cancel 분리.
 - Compute adapter: 승인 child projection과 Config/hash/inputIdentity/fingerprint 전체 왕복. 원 parent 전체를 child DTO로 보내거나 일부 hash를 임의 재작성하지 않음.
 
-Context 정적 검사는8operations/168examples/275schema cases·67profile boundaries·37rejected mutations를 통과했다. byte/depth probe는 synthetic 정적 검사이며 실제 HTTP/heap/Core relay 증거가 아니다.
+Context 정적 검사는8operations/168examples/275schema cases·68profile boundaries·38rejected mutations를 통과했다. byte/depth probe는 synthetic 정적 검사이며 실제 HTTP/heap/Core relay 증거가 아니다.
 새 Go Store/Use Case/API/Worker·Core 중계·Web decoder·SQL/DDL·hash oracle/Compute 실행·부하/E2E는 이번 범위에 없다.
 기존 WR-DRAFT/WF/WUC/TR-ACC에 연결하고 [검토 기록](../../engineering/WORKFLOW_REQUEST_WIRE_CONTRACT_REVIEW.md)·[현재 준비도](../../engineering/DESIGN_READINESS.md)에서 설계 확정과 실제 미실행을 구분한다.
