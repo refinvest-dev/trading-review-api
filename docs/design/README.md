@@ -32,7 +32,7 @@
 | 확정한 receipt 수명·삭제·key 차단 | admission 문서의 ADR-081 연결과 Context 정본. [receipt 저장 지도](workflow-receipt-storage/README.md)에서 후속 자료 선택 |
 | 필드/근거·보호 key/codec·정리/복원 | receipt 저장 지도 안의 model/descriptor/witness/key·cleanup/restore 문서 |
 | 물리 관계·SQL 우선안 | [관계/FK/index](workflow-receipt-storage/physical-model.md)·[SQL/잠금](workflow-receipt-storage/sql-and-lock-plan.md)·[미실행 수용](workflow-receipt-storage/physical-review-and-acceptance.md) |
-| ADR-082 채택 입력 profile | [현재 정책/적용 지도](workflow-request-profile.md)·[과거 source 리뷰](workflow-request-profile-review.md)·[요청 예산 검토](workflow-request-budget-review.md)·[제품/물리 경계](workflow-receipt-storage/contract-boundaries.md) |
+| ADR-082 채택 입력 profile·wire 설계 | [현재 정책/적용 지도](workflow-request-profile.md)·[고정 wire/consumer 계약](workflow-request-wire-contract.md)·[과거 source 리뷰](workflow-request-profile-review.md)·[요청 예산 검토](workflow-request-budget-review.md)·[제품/물리 경계](workflow-receipt-storage/contract-boundaries.md) |
 | 독립 기술 검증 계획 | [격리 SQL 계획](workflow-receipt-storage/sql-verification-plan.md). 실제 실험 source/실행은 별도 범위 |
 
 ## 공통 구현 규약과 인계

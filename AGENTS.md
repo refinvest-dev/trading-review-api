@@ -165,7 +165,7 @@ Context ADR-080/081과 ADR-082 신규 profile 정책은 해당 범위가 채택/
 ## ADR-082 source 리뷰·기술 검증 범위
 
 [ADR-082 적용 지도](docs/design/workflow-request-profile.md)를 따른다. 신규 입력 원칙·상한·encoding/오류 정책은 채택됐으며 과거 미채택 기록으로 재승인하지 않는다.
-정확 wire/consumer·실제 수용은 남아 있고 [격리 SQL 계획](docs/design/workflow-receipt-storage/sql-verification-plan.md)도 미실행이다. 정책 채택은 새 업무/SQL 구현 승인이나 운영 활성화가 아니다.
+[wire/consumer 적용 지도](docs/design/workflow-request-wire-contract.md)의 endpoint 고정 profile·오류/원문 중계·Request* 설계는 확정됐다. 실제 consumer/HTTP·메모리/업무 수용과 [격리 SQL 계획](docs/design/workflow-receipt-storage/sql-verification-plan.md)은 미실행이다.
 
 ## ADR-082 요청 예산·경계 검토
 

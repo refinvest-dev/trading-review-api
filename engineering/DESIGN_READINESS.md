@@ -24,7 +24,7 @@
 | Ledger | 불변 Revision/Manifest·모듈 계약·Use Case8개/API/발행 능력·LP 후보 리뷰 작성 | ADR-077/LP01~05의 ID/createdAt/lineage·완전 read/evidence·실제 저장/발행 FK/SQL |
 | Analysis | Domain·Use Case/API·HTTP 후보·저장/Tx·Worker·Port/SQL·통합 리뷰 작성 | ADR-078/AP01~06의 admission/logical key·취소/public projection·정확 입력·private/실제 부재 |
 | Workflow | 삭제/재처리 Domain·WUC-01~12·저장/실행·Port/SQL·HTTP/DTO/consumer·WF/WR 수용 계획 작성 | ADR-080/081 범위는 채택. ADR-079 전체/child/private 수명·latest·권위/삭제 control 등은 미결 |
-| 재처리 receipt/입력 profile | 원 request/decision·No-Run·필드/witness·수명/삭제·보호 key·물리 관계/SQL·예산 검토 작성 | ADR-081 수명·ADR-082 신규 입력 규칙/상한 채택. 정확 wire/registry·consumer와 새 Store/cleanup·실제 SQL/HTTP 수용은 남음 |
+| 재처리 receipt/입력 profile | 원 request/decision·No-Run·필드/witness·수명/삭제·보호 key·물리 관계/SQL·예산 검토 작성 | ADR-081 수명·ADR-082 신규 입력 규칙/상한 채택, 고정 wire/registry·consumer 계약 설계 확정. 실제 consumer·Store/cleanup·SQL/HTTP 수용은 남음 |
 
 ## 이미 정해진 방향과 별도 후보
 
@@ -35,14 +35,13 @@
 | Tx/ID 기술 | [ADR-0001](../docs/adr/0001-transaction-bound-capabilities.md)의 Tx-bound 방향과 [ADR-0002](../docs/adr/0002-durable-snowflake-allocation.md)의 기존 기반/검증 범위를 따른다. 업무 조립·node/history/운영 인계는 후속 |
 | 재처리 동작 원칙 | Context [ADR-080 정본](https://github.com/refinvest-dev/context/blob/15255530729434f2c203404c9d2614cfa397502b/docs/TRADING_REVIEW_REPROCESSING_POLICY.md) 채택. 기존 후보의 과거 미채택 표기로 취소하지 않음 |
 | receipt 수명/삭제 | Context [ADR-081 정본](https://github.com/refinvest-dev/context/blob/15255530729434f2c203404c9d2614cfa397502b/docs/TRADING_REVIEW_REPROCESSING_RECEIPT_RETENTION.md) 확정. 저장/정리/복원 수용 완료와 별개 |
-| 입력 검증 정책 | Context [ADR-082 정본](https://github.com/refinvest-dev/context/blob/a3b474524c5b17152f8463005dc08147bc374b11/docs/TRADING_REVIEW_REPROCESSING_REQUEST_PROFILE.md) 채택. [Go 적용 지도](../docs/design/workflow-request-profile.md)의 신규 profile 범위·상한·압축/오류 구분을 따르고 기존/legacy는 보존. wire/consumer·실제 수용은 별도 |
+| 입력 검증 정책 | Context [ADR-082 정본](https://github.com/refinvest-dev/context/blob/a3b474524c5b17152f8463005dc08147bc374b11/docs/TRADING_REVIEW_REPROCESSING_REQUEST_PROFILE.md) 채택. [Go 적용 지도](../docs/design/workflow-request-profile.md)의 신규 profile 범위·상한·압축/오류 구분을 따르고 기존/legacy는 보존. [wire/consumer 설계](../docs/design/workflow-request-wire-contract.md)는 확정, 실제 구현/수용은 별도 |
 | 나머지 제품 후보 | ADR-073/074~079·LP/AP/IC/삭제 control의 관련 미채택 범위를 개별 정본에서 확인. 일부 원칙 채택을 전체 후보 채택으로 확대하지 않음 |
 
 ## 남은 조건 — 정책 결정
 
 | 기존 분류/소유자 | 남은 결정 | 닫을 근거 |
 |---|---|---|
-| ADR-082 후속 계약 / Context·API consumer | 원칙·시각·정확 수치·encoding/400·413·415는 채택. wire profile 식별/선택·closed schema·safe code/trace/cache·복합 오류 우선순위·consumer 전환 상세 | [Go 적용 지도](../docs/design/workflow-request-profile.md)의 API 구현 전 계약. 원칙/수치를 다시 승인받는 단계가 아님 |
 | Account/Book·Import·Ledger·Analysis / ADR-074~078 | 해당 기능의 public/internal 의미·metadata·owner/authority·입력/취소/read/evidence·legacy | 선택한 업무 범위의 정본/후보 차이 결정과 API/DTO·수용 기준 |
 | WF-G01/02 / ADR-079·080 | 채택한 원칙의 exact wire/profile·outputs/retry/원 admission 적용·accepted Session 보존 child | 관련 request/child binding·Compute 지원·consumer/legacy 계약. ADR-080 원칙은 재승인하지 않음 |
 | WF-G04/05 / Context·Record/Analysis/Compute | Ledger-only latest/pair·private R2/A2 결과 창/custody·취소/실패·ACK 수명 | 해당 정책/버전 계약. ADR-081 public receipt 수명을 ADR-073 private 수명 대신 적용하지 않음 |
@@ -55,7 +54,7 @@
 | 각 모듈 Store/PublicationStore / Go | 정확 Run/control/legacy FK·제약·같은 실제 Tx·claim/CAS/UNKNOWN·bounded stage/query | 실제 SQL/오류·부분 실패 rollback·원 receipt 복구와 관련 모듈 수용 |
 | WFP/WF-G03/04 / Go | 모든 writer의 실제 row/암묵 FK/unique/trigger 잠금·private source/원자 공개 | 경합/삭제 우선권·EXPLAIN/heap·장애/재시작. 기술 우선안/문서 SQL만으로 닫지 않음 |
 | receipt SQL 계획 / Go | profile SHARE·빈 key advisory·복합 FK·전환/해제/ABA·수명 | [격리 계획](../docs/design/workflow-receipt-storage/sql-verification-plan.md)의 명시 범위·실제 실행 기록. synthetic 기술 결과는 전체 업무 수용이 아님 |
-| 입력/transport / Go·Core·Compute·Web | 원 Config/hash·시각 DTO 왕복·byte/depth·오류/trace·replay/abort | 기존 국소 관측을 넘어 실제 확정 profile/decoder/HTTP·consumer 검증 |
+| 입력/transport / Go·Core·Compute·Web | 확정 wire/consumer 계약의 원 JSON bytes/key·Config/hash·시각 DTO·byte/depth·오류/trace·replay/abort | [적용 지도](../docs/design/workflow-request-wire-contract.md)의 실제 Core relay/Go decoder/Web·Compute 왕복/메모리/HTTP·업무 검증. 정적67경계는 실제 수용이 아님 |
 | runtime/정리 / Go·Compute·Storage | lease/checkpoint·ACK 멱등 재전송·late create/write·공유 자원·actual absence | 기능별 실제 부재/권한·Worker 재시작/종료·실제 삭제 완료 증거 |
 
 ## 남은 조건 — 운영 인계
@@ -68,7 +67,7 @@
 
 ## 다음 범위 선택
 
-1. 제품 결정을 진행한다면 해당 기능의 미채택 후보·권고/보류·consumer 영향을 대상으로 한다. ADR-082 원칙/수치 채택은 완료됐으며 후속 wire/consumer 계약과 실제 검증을 구분한다.
+1. 제품 결정을 진행한다면 해당 기능의 미채택 후보·권고/보류·consumer 영향을 대상으로 한다. ADR-082 원칙/수치와 후속 wire/consumer 계약 설계는 완료됐으며 실제 구현/검증·다른 미결 정책을 구분한다.
 2. 독립 기술 실험은 제품 미결 사항과 분리해 좁게 정할 수 있다. receipt SQL 계획을 택해도 실제 운영 Guard/모든 writer/업무 수용을 완료했다고 하지 않는다.
 3. 첫 업무 구현은 기능별 Domain/Use Case/API·오류/Guard/Tx·수용 기준과 명시한 구현 범위를 함께 정한다. 모든 서비스 후보를 한꺼번에 채택해야 하는 조건은 아니다.
 4. 운영 적용은 target/history·단일 writer·key/ID/backup·consumer/E2E 증거로 별도 판정한다.
