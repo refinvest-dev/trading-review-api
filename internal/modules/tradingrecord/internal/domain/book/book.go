@@ -61,7 +61,7 @@ func New(parent *account.Account, params NewParams, now time.Time) (*Book, error
 	b := &Book{id: params.ID, accountID: scope.ID, owner: scope.Owner, venue: scope.Venue,
 		displayName: params.DisplayName, productFamily: params.ProductFamily, positionMode: params.PositionMode,
 		settlementAsset: params.SettlementAsset, reviewTimezone: params.ReviewTimezone, status: account.Active, createdAt: at, updatedAt: at}
-	if now.Before(scope.CreatedAt) || b.validate() != nil {
+	if b.validate() != nil {
 		return nil, ErrInvalidInput
 	}
 	return b, nil
@@ -139,7 +139,7 @@ func (b *Book) validate() error {
 		return account.ErrInvalidState
 	}
 	if b.id <= 0 || b.accountID <= 0 || b.owner <= 0 || b.venue != "BINANCE" || displayname.Validate(b.displayName) != nil ||
-		b.productFamily != "LINEAR_PERPETUAL" || b.positionMode != "ONE_WAY" || b.settlementAsset != "USDT" || !validTimezone(b.reviewTimezone) ||
+		b.productFamily != "LINEAR_PERPETUAL" || b.positionMode != "ONE_WAY" || b.settlementAsset != "USDT" || !ValidReviewTimezone(b.reviewTimezone) ||
 		b.version < 0 || account.ValidateLifecycle(b.status, b.deletionGeneration) != nil {
 		return account.ErrInvalidState
 	}
