@@ -8,7 +8,7 @@
 
 주요 업무의 Domain·Use Case/API·저장/Worker·Port/SQL·수용 계획은 작성/리뷰돼 있다.
 [CreateAccount](ACCOUNT_CREATION_VERIFICATION.md)·[CreateBook 검증](BOOK_CREATION_VERIFICATION.md)의 명시 범위에서 생성/replay 경로를 구현했다. 다음 범위는 관련 미결 정책/계약·기술/운영 조건을 구분해 선택하며 다른 업무/HTTP/운영 연결로 자동 확대하지 않는다.
-[설계 준비도](DESIGN_READINESS.md)에서 현재 상태를 확인한다.
+[설계 준비도](DESIGN_READINESS.md)에서 현재 상태를 확인한다. 다음 [ListAccounts 착수 범위](../docs/design/account-list-implementation.md)는 문서 검토만 완료했으며 목록 Application/Reader·SQL 실행은 아직 없다.
 
 ## Account/Book 검토의 현재 판정
 
