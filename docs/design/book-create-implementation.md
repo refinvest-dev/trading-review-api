@@ -1,11 +1,11 @@
 # CreateBook 착수 범위와 Core 차이 검토
 
-검토일: 2026-11-16. **구현 범위·추가 시각 제약 제거의 확인 대기**다. 문서 작성은 새 업무 구현이나
-ADR-074/075 채택·HTTP/운영 인계 승인이 아니다. [CreateBook 카드](account-book-usecases/books.md)의
+검토일: 2026-11-16, 구현 갱신: 2026-11-17. **CreateBook Application·격리 PostgreSQL 저장 경로를 구현·검증했다.**
+parent 시각 제약 제거와 source 차이는 [실제 검증](../../engineering/BOOK_CREATION_VERIFICATION.md)을 따른다. ADR-074/075 전체 채택·HTTP/운영 인계는 별도다. [CreateBook 카드](account-book-usecases/books.md)의
 기존 의미를 첫 구현 단위로 좁혔으며 [CreateAccount 선례](../../engineering/ACCOUNT_CREATION_VERIFICATION.md)를 참고한다.
 
-권고 범위는 **CreateBook Application + 작은 Tx-bound 저장 능력 + 격리 PostgreSQL 수용 테스트**다.
-현재 scope 결정을 기다리는 동안 Domain/Store/Use Case·API·migration 코드를 변경하지 않는다.
+진행 범위는 **CreateBook Application + 작은 Tx-bound 저장 능력 + 격리 PostgreSQL 수용 테스트**다.
+해당 Domain/Store/Use Case 범위를 구현했으며 API·migration·실제 권위 연결은 추가하지 않았다.
 
 ## 대조한 source
 
@@ -16,7 +16,7 @@ ADR-074/075 채택·HTTP/운영 인계 승인이 아니다. [CreateBook 카드](
 | Core 입력/출력 | [fingerprint](https://github.com/refinvest-dev/core-api/blob/f7fe434a8d65d0d826d9750da0272cb04f8189a5/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/support/TradingRequestChecks.kt), [내부 Result](https://github.com/refinvest-dev/core-api/blob/f7fe434a8d65d0d826d9750da0272cb04f8189a5/tradingreview/port/src/main/kotlin/com/refinvest/core/tradingreview/port/inbound/book/TradingBookResult.kt), [public Response](https://github.com/refinvest-dev/core-api/blob/f7fe434a8d65d0d826d9750da0272cb04f8189a5/tradingreview/adapter/web/src/main/kotlin/com/refinvest/core/tradingreview/adapter/web/book/TradingBookResponse.kt) |
 | Context | `33647a697dab68fe0636f5a8518061cada81f605`의 [public OpenAPI](https://github.com/refinvest-dev/context/blob/33647a697dab68fe0636f5a8518061cada81f605/openapi/core-api.yaml). 내부 Account/Book API·auth 후보와 공개 필드 보완은 관련 DRAFT와 구분 |
 
-위 source는 읽어 대조했다. 이번 문서 작업에서 Kotlin/Go 업무 테스트·실제 SQL·HTTP/E2E를 실행한 것은 아니다.
+위 표는 착수 검토에서 고정한 source다. 이후 Go 업무/SQL 검증은 위 실제 검증 기록을 따르며 Kotlin runtime·HTTP/E2E는 실행하지 않았다.
 정본/현재 Core 의미, 기존 Go 코드, 이번 권고안과 실제 실행 증거를 서로 구분한다.
 
 ## 유지할 생성·replay 의미
@@ -41,7 +41,7 @@ parent/name/zone 등 fingerprint 입력이 달라지면 충돌하며, 현재 접
 
 | 차이 | 권고와 경계 |
 |---|---|
-| Go에만 있는 `Book.createdAt >= parent.createdAt` | **제거 권고·확인 대기**. Core Domain에는 이 관계가 없고 현재 Go에는 New 경로에만 있다. parent 저장 정밀도/서버 시계 차이로 정상 요청이 실패할 수 있음 |
+| Go에만 있는 `Book.createdAt >= parent.createdAt` | **격리 구현에서 제거·회귀 검증**. Core Domain에는 이 관계가 없고 현재 Go에는 New 경로에만 있다. parent 저장 정밀도/서버 시계 차이로 정상 요청이 실패할 수 있음 |
 | Aggregate 자신의 시각 | 유효 범위와 updatedAt >= createdAt은 유지. parent 시각으로 child 시각을 max/clamp하거나 기존 시각을 다시 쓰지 않음 |
 | replay mapping | Core 생성 서비스는 replay Book의 owner/ACTIVE를 읽지만 requested parent와의 명시 비교는 없음. Go는 NULL/0·owner/account/venue 불일치를 손상 mapping으로 구분하고 새 생성으로 복구하지 않음 |
 | 이름/IANA | 기존 Go 모델 재사용과 공개 호환성 채택을 구분. Core UTF-16/ZoneId와 Go rune/고정 catalog의 차이를 실제 consumer 연결 전에 결정 |
@@ -80,7 +80,7 @@ Account row lock을 사용하는 격리 검증과 root-independent carrier/전�
 | 삭제 경합 | 삭제가 parent lock을 먼저 얻으면 생성 차단. 생성이 먼저 commit되면 후속 삭제 inventory에 포함되는 순서 검증. 전체 writer 수용과 구분 |
 | rollback | claim/Insert/완료 전후 오류·취소·panic·완료 0건·DB FK/unique/commit 실패에서 Book/mapping 전체 rollback |
 | Tx/ID | missing/closed/foreign/nested 거절, fallback 없음. durable Snowflake는 business Tx 밖, replay에 재발급/재사용 없음 |
-| 시각 | 제약 제거 확정 시 parent가 child metadata보다 늦어도 자기 시각 불변식이 유효하면 생성. zero/범위 밖/updatedAt 역전은 계속 거절 |
+| 시각 | parent가 child metadata보다 늦어도 자기 시각 불변식이 유효하면 생성. zero/범위 밖/updatedAt 역전은 계속 거절 |
 | 값/결과 | 이름·zone 원문/6개 fingerprint 순서·bigint decimal 보존, RETURNING/재조회와 첫 응답/replay 시각 일치 |
 | UNKNOWN | 성공 Result 억제와 원 원인 보존. 실제 commit 응답 유실/복구를 실행하지 않았다면 별도 미수용으로 기록 |
 
@@ -94,7 +94,7 @@ settlement=`USDT`, zone=`Asia/Seoul`이다. Core helper와 위 입력 순서를 
 
 ## 완료 경계
 
-이번 산출물은 구현 범위·source 차이·수용 기준의 검토다. **격리 구현과 parent 시각 제약 제거는 명시 결정 뒤 진행**한다.
+착수 검토 뒤 **격리 구현과 parent 시각 제약 제거를 진행·검증**했다. 실행/미실행 범위는 위 실제 검증 기록을 따른다.
 필요한 ADR-074/075 범위·Core 서비스/위임·실제 Member 권위·오류·값/DTO를 정한 뒤 HTTP를 연결한다.
 기존 DB history/FK/ID/node registry/restore·전체 writer graph·Core TR writer 중단 증거는 운영 인계 전에 확인한다.
 재처리 receipt/retention·입력 profile의 정책을 CreateBook에 자동 확대하지 않는다.

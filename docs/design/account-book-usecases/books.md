@@ -33,7 +33,7 @@
 6. commit 성공 뒤 Result를 반환한다. 실패하면 Book/mapping 전체 rollback. parent를 변경하거나 새 Analysis/Import를 만들지 않는다.
 
 Book.New parent 인자는 현 Account Aggregate를 우선 유지하는 검토안이다. 그 snapshot만으로 DB Guard를 대체하지 않는다.
-Go에만 있는 parent createdAt 비교 제거는 Domain 수정 후보이며 이 카드로 코드를 바꾸지 않는다.
+Go에만 있던 parent createdAt 비교는 [격리 구현](../../../engineering/BOOK_CREATION_VERIFICATION.md)에서 제거하고 자기 시각 불변식은 유지했다.
 metadata precision/zone catalog·원문 fingerprint는 별도 호환성 gate다. latest pointers는 새 Book 생성 시 없음이며,
 NULL/omitted wire 규칙을 임의로 정하지 않는다.
 

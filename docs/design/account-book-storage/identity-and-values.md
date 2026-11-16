@@ -47,6 +47,8 @@ legacy state 누락의 자동 초기화를 혼동하지 않는다. ADR의 "검�
 복구/네트워크 장애/운영 throughput/멀티 authority 중복은 그 결과로 증명하지 않는다. per-ID durable 구현을 첫 후보로
 유지하되 SLO가 입증되기 전 prefetch/block reservation·새 background coordinator로 최적화하지 않는다.
 
+CreateBook 후속 범위에서는 아래 parent-child metadata 시각 비교만 [제거·회귀 검증](../../../engineering/BOOK_CREATION_VERIFICATION.md)했다. 이 변경은 T05 전체 pin/wire 정책이나 운영 ID 조건의 채택이 아니다.
+
 ## T05: metadata pin과 복원
 
 새 command metadata는 Core helper에 맞는 microsecond 반올림 후 pin하는 우선안이다. 로컬 8개 입력에서
@@ -60,7 +62,7 @@ Time.Round(Microsecond)가 Core plusNanos(500)/truncatedTo(MICROS)와 같았다.
 | Store/mapper/HTTP | pinned 값과 실제 저장·응답 계약을 일치. DB authoritative 결과를 반환하는 대안도 명시적으로 비교 |
 | Restore | 저장된 instant/이력 보존. 기존 createdAt 재반올림·zero/default 복구·source/hash/deadline 일괄 정규화 없음 |
 
-Go Book.New의 now<parent.createdAt 조건은 Core/정본의 필수 불변식으로 확인되지 않았다. raw parent .123456700,
+검토 당시 Go Book.New의 now<parent.createdAt 조건은 Core/정본의 필수 불변식으로 확인되지 않았다. raw parent .123456700,
 child .123456900이더라도 parent 저장 .123457보다 child가 앞인 정밀도 반례를 관측했다. cross-host skew도 별도다.
 기존 제거 권장안을 유지하며 자기 Aggregate updatedAt>=createdAt은 유지한다. 임의 max/clamp로 시간을 합성하지 않는다.
 wire 범위 끝의 microsecond carry가 year 10000을 만들면 MarshalJSON이 실패하므로 표현 범위/overflow를 검증한다.

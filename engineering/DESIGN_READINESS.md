@@ -1,6 +1,6 @@
 # Trading Review 설계 준비도·남은 조건
 
-기준일:2026-11-16. **주요 업무의 상세 설계와 source 대조/리뷰는 작성돼 있다. 현재는 관련 정책·계약 확정과 실제 구현 전 검증을 구분해 진행하는 단계다.**
+기준일:2026-11-17. **주요 업무의 상세 설계와 source 대조/리뷰는 작성돼 있다. 현재는 관련 정책·계약 확정과 실제 구현 전 검증을 구분해 진행하는 단계다.**
 이 표는 Go의 상태 요약이며 제품 정책 정본이 아니다. Context의 채택 상태가 우선한다. 자료 경로는 [업무 지도](../docs/design/README.md), 코드 사실은 [구현 현황](IMPLEMENTATION_STATUS.md)을 따른다.
 
 ## 상태를 읽는 세 축
@@ -19,7 +19,7 @@
 | 업무 | 문서 작성 범위 | 결정/남은 조건 |
 |---|---|---|
 | 공통 agent/아키텍처 | 계층/패키지·Domain·C/Q/Result·DTO·Reader/Store·오류/값/ID·Tx·Git/검증 규칙 작성 | 서비스/모듈 방향 유지. [Account/Book 구조 회귀](ACCOUNT_CREATION_VERIFICATION.md#구조-리팩터링-회귀-검증) 수행. 다른 코드·아키텍처/수명/경합 검증은 변경 범위별 수행 |
-| Account/Book | Domain·Use Case8개·API/HTTP 후보·저장/Tx·인계·판정표 작성. [CreateAccount 범위](../docs/design/account-create-implementation.md)·[Application/DB 격리 구현·검증](ACCOUNT_CREATION_VERIFICATION.md) | ADR-074/075·metadata/실제 authority·HTTP·전체 writer/UNKNOWN 복구·기존 DB 인계. CreateAccount Store/Guard는 검증한 격리 범위만 구현. [CreateBook 착수 검토](../docs/design/book-create-implementation.md)의 범위·parent 시각 제약 제거는 확인 대기 |
+| Account/Book | Domain·Use Case8개·API/HTTP 후보·저장/Tx·인계·판정표 작성. [CreateAccount 범위](../docs/design/account-create-implementation.md)·[Application/DB 격리 구현·검증](ACCOUNT_CREATION_VERIFICATION.md) | ADR-074/075·metadata/실제 authority·HTTP·전체 writer/UNKNOWN 복구·기존 DB 인계. Account/Book Store·Guard·멱등 생성은 검증한 격리 범위만 구현. [CreateBook 검증](BOOK_CREATION_VERIFICATION.md)의 parent 시각 제약 제거·SQL 경합 수행; HTTP/권위·전체 writer/운영 조건은 남음 |
 | Import/Normalization | Domain·Use Case9개/API·HTTP 후보·저장/Tx·Worker·Port/SQL·통합 리뷰 작성 | ADR-076/IC-P01~06의 소비자/legacy·권한/삭제·실제 dispatch/publication·ACK/SQL 수용 |
 | Ledger | 불변 Revision/Manifest·모듈 계약·Use Case8개/API/발행 능력·LP 후보 리뷰 작성 | ADR-077/LP01~05의 ID/createdAt/lineage·완전 read/evidence·실제 저장/발행 FK/SQL |
 | Analysis | Domain·Use Case/API·HTTP 후보·저장/Tx·Worker·Port/SQL·통합 리뷰 작성 | ADR-078/AP01~06의 admission/logical key·취소/public projection·정확 입력·private/실제 부재 |
