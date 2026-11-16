@@ -6,6 +6,8 @@
 
 ## CreateBook
 
+구현 범위·Core 차이·필수 수용 기준은 [CreateBook 착수 검토](../book-create-implementation.md)를 함께 읽는다.
+
 | 항목 | 상세 |
 |---|---|
 | 목적·소유 | 현재 ACTIVE Account 아래 독립 복원 경계 생성. TradingRecord Application |

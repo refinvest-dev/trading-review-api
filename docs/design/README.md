@@ -16,7 +16,7 @@
 
 | 업무 | Domain·Use Case/API | 저장/실행·잔여 판정 |
 |---|---|---|
-| Account/Book | [CreateAccount 격리 구현/범위](account-create-implementation.md)·[Domain](account-book-domain.md)·[Use Case8개](account-book-usecases/README.md)·[API 매핑](account-book-api-mapping.md)·[HTTP 후보](account-book-contract-draft.md) | [저장/Tx·인계](account-book-storage/README.md)·[판정표](account-book-decisions.md) |
+| Account/Book | [CreateAccount 격리 구현/범위](account-create-implementation.md)·[CreateBook 착수 범위](book-create-implementation.md)·[Domain](account-book-domain.md)·[Use Case8개](account-book-usecases/README.md)·[API 매핑](account-book-api-mapping.md)·[HTTP 후보](account-book-contract-draft.md) | [저장/Tx·인계](account-book-storage/README.md)·[판정표](account-book-decisions.md) |
 | Import/Normalization | [Domain](importing-domain/README.md)·[Use Case9개/API](importing-usecases/README.md)·[제품 후보](importing-contract-review.md)·[HTTP 후보](importing-http-contract-draft.md) | [저장/Tx](importing-storage/README.md)·[Worker](normalization-worker/README.md)·[Port/SQL](importing-persistence/README.md)·[판정표](importing-decisions.md) |
 | Ledger | [Domain/모듈](ledger-domain/README.md)·[Use Case8개/API/발행 능력](ledger-usecases/README.md)·[계약 후보](ledger-contract-review.md) | 저장/Publication 책임은 Use Case/모듈 계약에서 확인. 실제 FK/원자 발행 SQL·물리 검증은 후속 |
 | Analysis | [Domain](analysis-domain/README.md)·[Use Case/API](analysis-usecases/README.md)·[제품 후보](analysis-contract-review.md)·[HTTP 후보](analysis-http-contract-draft.md) | [저장/Tx](analysis-storage/README.md)·[Worker](analysis-worker/README.md)·[Port/SQL](analysis-persistence/README.md)·[판정표](analysis-decisions.md) |
