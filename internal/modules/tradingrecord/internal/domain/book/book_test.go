@@ -142,17 +142,39 @@ func TestTimezoneIndexIsPinnedAndHasNoEnvironmentFallback(t *testing.T) {
 		t.Fatal("timezone name index changed without review")
 	}
 	for _, name := range []string{"UTC", "Asia/Seoul", "America/New_York", "Etc/UTC"} {
-		if !validTimezone(name) {
+		if !ValidReviewTimezone(name) {
 			t.Fatal("valid named zone rejected")
 		}
 	}
 	for _, name := range []string{"", "Local", "UTC+09:00", "Asia/Seoul\nUTC", "../Asia/Seoul", "Not/AZone"} {
-		if validTimezone(name) {
+		if ValidReviewTimezone(name) {
 			t.Fatal("non-catalog zone accepted")
 		}
 	}
 	t.Setenv("ZONEINFO", "private-nonexistent-source")
-	if !validTimezone("Asia/Seoul") {
+	if !ValidReviewTimezone("Asia/Seoul") {
 		t.Fatal("domain timezone validation performed runtime I/O")
+	}
+}
+
+func TestBookCreationDoesNotOrderIndependentMetadataClocks(t *testing.T) {
+	parent, params, parentTime := fixture(t)
+	earlier := parentTime.Add(-time.Microsecond)
+	created, err := New(parent, params, earlier)
+	if err != nil {
+		t.Fatal("valid child metadata rejected by parent clock", err)
+	}
+	snapshot, err := created.Snapshot()
+	if err != nil || !snapshot.CreatedAt.Equal(earlier) || !snapshot.UpdatedAt.Equal(earlier) || snapshot.AccountID != parent.ID() {
+		t.Fatal("child clock was clamped or changed")
+	}
+	for _, at := range []time.Time{{}, time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)} {
+		if value, err := New(parent, params, at); value != nil || !errors.Is(err, ErrInvalidInput) {
+			t.Fatal("invalid child metadata accepted")
+		}
+	}
+	snapshot.UpdatedAt = snapshot.CreatedAt.Add(-time.Nanosecond)
+	if value, err := Restore(snapshot); value != nil || !errors.Is(err, account.ErrInvalidState) {
+		t.Fatal("own timestamp order no longer enforced")
 	}
 }

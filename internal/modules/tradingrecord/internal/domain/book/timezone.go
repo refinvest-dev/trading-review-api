@@ -11,6 +11,7 @@ import (
 //go:embed iana_names.txt
 var ianaNames string
 
-func validTimezone(name string) bool {
+// ValidReviewTimezone checks the pinned name catalog without runtime I/O.
+func ValidReviewTimezone(name string) bool {
 	return name != "" && !strings.ContainsAny(name, "\r\n\x00") && strings.Contains(ianaNames, "\n"+name+"\n")
 }

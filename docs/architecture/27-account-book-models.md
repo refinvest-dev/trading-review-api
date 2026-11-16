@@ -2,7 +2,7 @@
 
 상태: Account/Book의 실제 Domain 모델과 경계 규칙. Aggregate는 자체 private field를 소유하며
 Snapshot은 복원/저장 경계 값으로 명시 변환한다. ownerquery는 기존 Scope projection을 계속 사용한다.
-CreateAccount의 격리 Store/멱등 접수와 구조 회귀는 [현재 검증](../../engineering/ACCOUNT_CREATION_VERIFICATION.md)을 따른다.
+CreateAccount·CreateBook의 격리 Store/멱등 접수는 각 [Account](../../engineering/ACCOUNT_CREATION_VERIFICATION.md)·[Book 검증](../../engineering/BOOK_CREATION_VERIFICATION.md)을 따른다.
 공개 endpoint·실제 Member 권위·migration 인계 완료를 뜻하지 않는다. 이 문서는 코드 설명이며
 [상세 Domain 카드](../design/account-book-domain.md)의 권장안/차이를 함께 읽는다.
 
@@ -20,7 +20,7 @@ CreateAccount의 격리 Store/멱등 접수와 구조 회귀는 [현재 검증](
 | 경계 | 현재 구현 |
 |---|---|
 | New(params, now) | 양의 typed ID·필수 값·MVP 조합·시각 검증, ACTIVE/generation 0/version 0 |
-| Book.New(parent, params, now) | 유효한 ACTIVE Account의 owner/account/venue를 계승; parent 생성 이전 시각 거절 |
+| Book.New(parent, params, now) | 유효한 ACTIVE Account의 owner/account/venue 계승. parent-child 시각 순서는 강제하지 않고 자기 시각 불변식 유지 |
 | Restore(snapshot) | 저장 identity/status/generation/version/latest reference 보존, 불변식 재검증, ID/시각/이벤트 생성 없음 |
 | private validate | zero/nil 객체·필수 값·상태/generation·음수 version·시각 순서·Book 조합 검증 |
 | Rename(name, now) | 유효/ACTIVE 상태·이름·시각 확인 후 candidate 검증과 대입; 실패 시 원본 보존 |
@@ -82,7 +82,7 @@ New 입력 이상은 해당 모델 ErrInvalidInput, Restore/zero 저장 상태�
 inactive parent·전이·시각·이름 오류는 의미가 있는 작은 sentinel로 구분하며 원문 값을 포함하지 않는다.
 이는 새 public code/status/message를 정의한 것이 아니다. [24번](24-error-contracts.md)의 경계 mapping을 따른다.
 
-CreateAccount의 실제 Store/Use Case는 위 검증 기록을 따른다. 다른 업무·공개 API·운영 인계는
+CreateAccount·CreateBook의 실제 Store/Use Case는 위 검증 기록을 따른다. 다른 업무·공개 API·운영 인계는
 [현재 구현 상태](../../engineering/IMPLEMENTATION_STATUS.md)와 관련 설계/채택 조건으로 구분한다.
 현재 Domain 내부 표현 변경을 새 업무 endpoint나 소비자 없는 Update의 추가 근거로 사용하지 않는다.
 현재 parent/owner·Scope Guard·tombstone·잠금 순서·멱등성은 같은 DB Tx에서 다시 확인해야 한다.

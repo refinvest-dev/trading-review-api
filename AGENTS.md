@@ -28,7 +28,7 @@
 실제 코드 상태는 [IMPLEMENTATION_STATUS](engineering/IMPLEMENTATION_STATUS.md)로 확인한다.
 초기 [설계 재검토](engineering/PRE_IMPLEMENTATION_DESIGN_REVIEW.md)와 개별 리뷰의 과거 상태/SHA는 당시 조사 범위로 읽는다.
 제품 정본/채택 상태는 Context가 우선하며 Go가 미채택 wire/enum/hash·정책을 독자 활성화하지 않는다.
-설계 검토와 명시 범위의 격리 구현을 구분한다. CreateAccount 격리 구현의 경계는 [검증 기록](engineering/ACCOUNT_CREATION_VERIFICATION.md)을 따른다.
+설계 검토와 명시 범위의 격리 구현을 구분한다. CreateAccount·CreateBook 격리 구현의 경계는 각 [Account](engineering/ACCOUNT_CREATION_VERIFICATION.md)·[Book 검증 기록](engineering/BOOK_CREATION_VERIFICATION.md)을 따른다.
 일반 ‘다음 작업’만으로 다른 업무·HTTP 연결·운영 인계로 범위를 확대하지 않는다.
 명시한 구현 범위 안의 작은 함수마다 추가 승인을 요구하는 규칙은 아니다.
 문서/상태 변화는 지도·준비도·구현 현황의 해당 항목과 실제 증거를 갱신한다. 이 파일에 단계별 진행 문단을 계속 누적하지 않는다.
