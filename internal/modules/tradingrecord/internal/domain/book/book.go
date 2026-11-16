@@ -10,6 +10,24 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
 )
 
+type Book struct {
+	id                     ID
+	accountID              account.ID
+	owner                  account.OwnerID
+	venue                  string
+	displayName            string
+	productFamily          string
+	positionMode           string
+	settlementAsset        string
+	reviewTimezone         string
+	status                 account.Status
+	deletionGeneration     int64
+	createdAt              time.Time
+	updatedAt              time.Time
+	version                int64
+	latestLedgerRevisionID *string
+}
+
 var (
 	ErrInvalidInput  = errors.New("invalid new book")
 	ErrInvalidParent = errors.New("invalid or inactive account parent")
@@ -20,6 +38,7 @@ type NewParams struct {
 	DisplayName, ProductFamily, PositionMode, SettlementAsset, ReviewTimezone string
 }
 
+// Snapshot is a detached restoration/persistence boundary value; Book owns its own fields.
 type Snapshot struct {
 	ID                                                                               ID
 	AccountID                                                                        account.ID
@@ -33,17 +52,15 @@ type Snapshot struct {
 	LatestLedgerRevisionID *string
 }
 
-type Book struct{ state Snapshot }
-
 func New(parent *account.Account, params NewParams, now time.Time) (*Book, error) {
 	scope, err := parent.Snapshot()
 	if err != nil || scope.Status != account.Active {
 		return nil, ErrInvalidParent
 	}
-	b := &Book{state: Snapshot{ID: params.ID, AccountID: scope.ID, Owner: scope.Owner, Venue: scope.Venue,
-		DisplayName: params.DisplayName, ProductFamily: params.ProductFamily, PositionMode: params.PositionMode,
-		SettlementAsset: params.SettlementAsset, ReviewTimezone: params.ReviewTimezone, Status: account.Active,
-		CreatedAt: now.UTC().Round(0), UpdatedAt: now.UTC().Round(0)}}
+	at := now.UTC().Round(0)
+	b := &Book{id: params.ID, accountID: scope.ID, owner: scope.Owner, venue: scope.Venue,
+		displayName: params.DisplayName, productFamily: params.ProductFamily, positionMode: params.PositionMode,
+		settlementAsset: params.SettlementAsset, reviewTimezone: params.ReviewTimezone, status: account.Active, createdAt: at, updatedAt: at}
 	if now.Before(scope.CreatedAt) || b.validate() != nil {
 		return nil, ErrInvalidInput
 	}
@@ -52,12 +69,53 @@ func New(parent *account.Account, params NewParams, now time.Time) (*Book, error
 
 func Restore(saved Snapshot) (*Book, error) {
 	saved = copySnapshot(saved)
-	saved.CreatedAt, saved.UpdatedAt = saved.CreatedAt.UTC().Round(0), saved.UpdatedAt.UTC().Round(0)
-	b := &Book{state: saved}
+	b := &Book{id: saved.ID, accountID: saved.AccountID, owner: saved.Owner, venue: saved.Venue,
+		displayName: saved.DisplayName, productFamily: saved.ProductFamily, positionMode: saved.PositionMode,
+		settlementAsset: saved.SettlementAsset, reviewTimezone: saved.ReviewTimezone, status: saved.Status,
+		deletionGeneration: saved.DeletionGeneration, createdAt: saved.CreatedAt.UTC().Round(0), updatedAt: saved.UpdatedAt.UTC().Round(0),
+		version: saved.Version, latestLedgerRevisionID: saved.LatestLedgerRevisionID}
 	if err := b.validate(); err != nil {
 		return nil, err
 	}
 	return b, nil
+}
+
+func (b *Book) ID() ID       { return b.id }
+func (b *Book) Name() string { return b.displayName }
+
+func (b *Book) Snapshot() (Snapshot, error) {
+	if err := b.validate(); err != nil {
+		return Snapshot{}, err
+	}
+	return copySnapshot(Snapshot{ID: b.id, AccountID: b.accountID, Owner: b.owner, Venue: b.venue, DisplayName: b.displayName,
+		ProductFamily: b.productFamily, PositionMode: b.positionMode, SettlementAsset: b.settlementAsset, ReviewTimezone: b.reviewTimezone,
+		Status: b.status, DeletionGeneration: b.deletionGeneration, CreatedAt: b.createdAt, UpdatedAt: b.updatedAt, Version: b.version,
+		LatestLedgerRevisionID: b.latestLedgerRevisionID}), nil
+}
+
+func (b *Book) Rename(name string, now time.Time) (bool, error) {
+	if err := b.validate(); err != nil {
+		return false, err
+	}
+	if b.status != account.Active {
+		return false, account.ErrNotActive
+	}
+	if err := displayname.Validate(name); err != nil {
+		return false, err
+	}
+	if now.IsZero() || now.Year() < 1 || now.Year() > 9999 || now.Before(b.updatedAt) {
+		return false, account.ErrInvalidTime
+	}
+	if name == b.displayName {
+		return false, nil
+	}
+	candidate := *b
+	candidate.displayName, candidate.updatedAt = name, now.UTC().Round(0)
+	if err := candidate.validate(); err != nil {
+		return false, err
+	}
+	*b = candidate
+	return true, nil
 }
 
 func copySnapshot(saved Snapshot) Snapshot {
@@ -80,53 +138,17 @@ func (b *Book) validate() error {
 	if b == nil {
 		return account.ErrInvalidState
 	}
-	s := b.state
-	if s.ID <= 0 || s.AccountID <= 0 || s.Owner <= 0 || s.Venue != "BINANCE" || displayname.Validate(s.DisplayName) != nil ||
-		s.ProductFamily != "LINEAR_PERPETUAL" || s.PositionMode != "ONE_WAY" || s.SettlementAsset != "USDT" || !validTimezone(s.ReviewTimezone) ||
-		s.Version < 0 || account.ValidateLifecycle(s.Status, s.DeletionGeneration) != nil {
+	if b.id <= 0 || b.accountID <= 0 || b.owner <= 0 || b.venue != "BINANCE" || displayname.Validate(b.displayName) != nil ||
+		b.productFamily != "LINEAR_PERPETUAL" || b.positionMode != "ONE_WAY" || b.settlementAsset != "USDT" || !validTimezone(b.reviewTimezone) ||
+		b.version < 0 || account.ValidateLifecycle(b.status, b.deletionGeneration) != nil {
 		return account.ErrInvalidState
 	}
-	if s.CreatedAt.IsZero() || s.UpdatedAt.IsZero() || s.CreatedAt.Year() < 1 || s.CreatedAt.Year() > 9999 ||
-		s.UpdatedAt.Year() < 1 || s.UpdatedAt.Year() > 9999 || s.UpdatedAt.Before(s.CreatedAt) {
+	if b.createdAt.IsZero() || b.updatedAt.IsZero() || b.createdAt.Year() < 1 || b.createdAt.Year() > 9999 ||
+		b.updatedAt.Year() < 1 || b.updatedAt.Year() > 9999 || b.updatedAt.Before(b.createdAt) {
 		return account.ErrInvalidState
 	}
-	if s.LatestLedgerRevisionID != nil && !validLegacyRevision(*s.LatestLedgerRevisionID) {
+	if b.latestLedgerRevisionID != nil && !validLegacyRevision(*b.latestLedgerRevisionID) {
 		return account.ErrInvalidState
 	}
 	return nil
-}
-
-func (b *Book) ID() ID       { return b.state.ID }
-func (b *Book) Name() string { return b.state.DisplayName }
-
-func (b *Book) Snapshot() (Snapshot, error) {
-	if err := b.validate(); err != nil {
-		return Snapshot{}, err
-	}
-	return copySnapshot(b.state), nil
-}
-
-func (b *Book) Rename(name string, now time.Time) (bool, error) {
-	if err := b.validate(); err != nil {
-		return false, err
-	}
-	if b.state.Status != account.Active {
-		return false, account.ErrNotActive
-	}
-	if err := displayname.Validate(name); err != nil {
-		return false, err
-	}
-	if now.IsZero() || now.Year() < 1 || now.Year() > 9999 || now.Before(b.state.UpdatedAt) {
-		return false, account.ErrInvalidTime
-	}
-	if name == b.state.DisplayName {
-		return false, nil
-	}
-	candidate := *b
-	candidate.state.DisplayName, candidate.state.UpdatedAt = name, now.UTC().Round(0)
-	if err := candidate.validate(); err != nil {
-		return false, err
-	}
-	*b = candidate
-	return true, nil
 }

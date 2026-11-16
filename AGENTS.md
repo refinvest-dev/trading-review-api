@@ -36,7 +36,8 @@
 ## 강제할 경계
 - Module First: tradingrecord, analysis, 상위 workflow. 불필요한 빈 패키지 생성 금지.
 - analysis는 tradingrecord 공개 contract만 사용한다. tradingrecord는 analysis를 import하지 않는다.
-- bootstrap은 module.go의 공개 조립 API만 사용한다. 업무 코드가 모듈 root handle을 받지 않는다. 중첩 internal을 직접 import하지 않는다.
+- bootstrap은 모듈 root의 공개 조립 API만 사용한다. 업무 코드가 모듈 root handle을 받지 않는다. 중첩 internal을 직접 import하지 않는다.
+- 공개 범위는 exported/unexported·중첩 internal로, 금지된 계층 import는 Architecture Test/CI로 통제한다. module.go는 조립 관례이며 접근 제어 장치가 아니다.
 - domain은 HTTP/SQL/SDK/adapter/application을 모른다. application은 구체 adapter를 모른다.
 - 모듈 간 계약에 Aggregate, pgx.Tx, persistence row, HTTP DTO를 노출하지 않는다.
 - 의존 import 세부 기준은 `docs/architecture/10-dependency-rules.md`, 조립은 `docs/architecture/09-composition.md`를 따른다.
@@ -67,7 +68,9 @@
 인터페이스는 실제 소비자 기준으로 작게 만들고 모든 Use Case에 강제하지 않는다. 함수 주입도
 허용하되 adapter→application 구현 의존은 피한다. zero value/복사/typed nil/오류 wrapping,
 goroutine join/stream Close/context 수명 규칙은 Go 설계 문서를 따른다.
-mutable Aggregate는 New/Restore/private validate·업무 전이·저장 검증을 구분하고 getter는 값/복사만
+mutable Aggregate는 도메인 상태를 자체 private field로 직접 선언하는 것을 기본으로 한다. Snapshot은 필요한 복원/저장 경계 값으로 쓰며 모든 Aggregate에 강제하지 않는다.
+Aggregate 파일은 package/import 다음에 핵심 Aggregate struct를 먼저 두고 보조 타입·공개 생성/행동·private helper 순으로 읽히게 작성한다. 이름·흐름·선언 순서도 가독성 리뷰 대상이다.
+New/Restore/private validate·업무 전이·저장 검증을 구분하고 getter는 값/복사만
 노출한다. 공통 부모/interface로 형식을 강제하지 않는다. event queue는 필요 시 private 합성하며
 확정 commit/Outbox와 메모리 clear를 구분한다. Port는 기능/능력, Adapter는 구현 대상별로 나눈다.
 저장 Port는 [23번](docs/architecture/23-reader-store-contracts.md)의 조회용 Reader/변경용 Store를

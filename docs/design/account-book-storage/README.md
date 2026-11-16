@@ -134,7 +134,7 @@ node/authority table·legacy high-water·다른 local generator·backup/restore�
 - [Core Store/mapper/precision](https://github.com/refinvest-dev/core-api/tree/38a804392af4f83f748da204f0265c4f8fc60215/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence)
 - [현재 Go Account](../../../internal/modules/tradingrecord/internal/domain/account/account.go),
   [Book](../../../internal/modules/tradingrecord/internal/domain/book/book.go),
-  [ownerquery](../../../internal/modules/tradingrecord/internal/adapter/outbound/persistence/ownerquery/reader.go)
+  [ownerquery](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/reader.go)
 - [Snowflake ADR](../../adr/0002-durable-snowflake-allocation.md), [기존 DB 인계](../../../engineering/DATABASE_HANDOVER.md)
 
 다음 구현 후보를 나열한 문서이며 여기의 port/예제를 파일로 생성하지 않는다. [Tx 문서](transactions.md)의

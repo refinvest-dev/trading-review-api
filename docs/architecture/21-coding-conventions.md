@@ -8,6 +8,50 @@ Go 코드 규칙이며 새 API·이벤트·DDL·archive 정책을 채택하지 �
 테스트/표준 예제·문서 상태는 [26번](26-test-reference-docs.md)을 따른다. [현재 구현 상태](../../engineering/IMPLEMENTATION_STATUS.md)는
 규약의 채택과 실제 구현·검증 완료를 구분한다.
 
+## 읽는 순서와 가독성
+
+Aggregate를 정의하는 파일은 `package`·`import` 다음에 핵심 Aggregate struct를 먼저 둔다.
+그 뒤 보조 입력/복원 타입·오류, New/Restore, 공개 업무 행동/조회, private 검증/helper가 읽히도록 배치한다.
+주요 상태를 이해하기 위해 보조 Snapshot/Params와 helper를 먼저 훑어야 하는 배치를 피한다.
+Aggregate의 의미 있는 필드는 각각 식별하기 쉽게 선언하며 긴 필드 나열로 큰 정렬 공백을 만들지 않는다.
+
+이 순서는 프로젝트의 기본 가독성 기준이며 Go 컴파일 조건은 아니다. 모든 계층/파일을 같은 선언 목록으로
+맞추거나 선언마다 파일을 생성하지 않는다. 각 파일의 중심 타입·주요 실행 흐름·보조 구현이 구분되게 한다.
+
+- Use Case는 입력·권한 확인 → 현재 상태/멱등 판단 → 변경/저장 → commit 이후 결과 흐름이 읽혀야 한다.
+- 오류는 early return으로 처리하고, 정상 경로를 불필요한 중첩·과도한 helper 왕복으로 가리지 않는다.
+- 업무 변수는 역할을 표현한다. 생성 중/저장 후/기존 객체가 함께 나오면 newAccount/storedAccount/existingAccount처럼 구분한다.
+- 여러 번 참조하거나 범위가 긴 값은 cmd/ownerID/requestFingerprint처럼 의미를 드러낸다. 짧은 receiver·loop의 a/s/i, 관례적인 ctx/err까지 긴 이름으로 바꾸지 않는다.
+- 주석은 이유·불변식·수명/원자 경계를 설명한다. 이름으로 읽히는 동작을 그대로 반복하지 않는다.
+- gofmt를 적용하되, 자동 정렬만으로 이름·응집도·실행 흐름의 가독성이 해결됐다고 보지 않는다.
+
+## Go 이름 표기와 import 별칭
+
+| 대상 | 기본 표기 | 예 |
+|---|---|---|
+| 비공개 변수·필드·함수·상수 | mixedCaps | ownerID, requestTimeout, maxBodyBytes |
+| 공개 타입·함수·필드·상수 | MixedCaps | Account, New, OwnerID, MaxBodyBytes |
+| package/기본 import 이름 | 짧은 소문자 | account, ownerquery |
+| 필요한 import 별칭 | 짧고 역할이 분명한 소문자 | accountapp, postgresaccount |
+| 이 프로젝트의 파일명 | 소문자·필요한 단어 구분은 underscore | account_wiring.go, create_test.go |
+
+ID/HTTP/URL 같은 약어는 OwnerID, ownerID, HTTPClient, requestURL처럼 일관되게 쓴다.
+비공개 이름의 첫 단어인 약어는 httpClient/urlValue처럼 전체 소문자로 시작한다.
+OwnerId/HttpClient처럼 약어의 대문자를 임의로 섞지 않는다. Go 상수를 무조건 MAX_BODY_BYTES로 쓰지 않는다.
+Go 식별자에는 snake_case를 기본으로 쓰지 않으며 kebab-case의 `-`는 식별자에 사용할 수 없다.
+SQL column·JSON key·환경변수·URL·Git branch는 각 외부 계약/규칙을 따르며 Go 이름으로 일괄 변환하지 않는다.
+
+기본 package 이름이 명확하고 충돌이 없으면 불필요한 import 별칭을 붙이지 않는다. 같은 이름의 여러
+package를 함께 쓰거나 출처가 혼동될 때 필요한 alias를 쓴다. domainaccount 같은 import 별칭은 객체 변수가 아니다.
+`account.New`는 package 함수 호출이고 `newAccount`는 그 결과 객체다. 객체 변수로 import 이름을 가려
+뒤의 코드가 package인지 값인지 혼동되게 하지 않는다. Application package와 imported Domain package의
+이름이 같다는 사실만으로 별칭이 문법적으로 필수인 것은 아니다.
+
+근거: [Effective Go — MixedCaps](https://go.dev/doc/effective_go#mixed-caps),
+[Code Review Comments — Initialisms](https://go.dev/wiki/CodeReviewComments#initialisms),
+[Variable Names](https://go.dev/wiki/CodeReviewComments#variable-names).
+선언 순서·파일명·실제 변수 선택은 이 프로젝트의 가독성 기준이다.
+
 ## 이름: New, Create, Restore
 
 | 목적 | 기본 이름 | 예 |
@@ -85,6 +129,17 @@ DB 존재 여부를 확인하는 validate나 Domain의 Validate(ctx,repository)�
 불변식은 New/Restore/전이/저장 경계에서 공유한다. 대형 Ledger/Result를 매번 전체 순회하는 validate를
 만들지는 않는다. 작은 metadata 검증과 검증된 bounded chunk·manifest/hash·publication capability로
 나누고, 저장 시 검증된 전체 의미를 보존한다. 검증 횟수를 줄이려고 Restore를 무검증으로 만들지 않는다.
+
+## Aggregate 내부 표현과 Snapshot
+
+상태를 가진 Aggregate는 자기 private field를 직접 선언하는 것을 기본으로 한다. `state Snapshot` 재사용을
+표준으로 삼지 않는다. 내부 표현과 복원/저장 경계 표현을 분리하며 두 표현 사이의 명시적인 매핑을 수용한다.
+Account/Book은 이 형식을 사용하고 New/Restore/업무 전이의 기존 불변식과 오류 의미를 유지한다.
+
+Snapshot은 필요한 경우에만 도입하는 detached domain 값이다. 모든 Aggregate/VO/projection의 필수 형식이나
+Go/DDD의 표준 타입이 아니며 Event Sourcing snapshot·SQL row·HTTP DTO와 동일시하지 않는다.
+Restore 입력과 저장 출력이 실제로 같은 의미면 같은 Snapshot을 사용할 수 있다. 형식만 맞추려고
+동일한 Snapshot/RestoreParams 타입을 중복 생성하거나 모든 필드에 getter를 추가하지 않는다.
 
 ## Getter, Setter, Snapshot
 

@@ -1,4 +1,4 @@
-package accountcreate
+package account
 
 import (
 	"context"

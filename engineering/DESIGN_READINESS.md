@@ -18,7 +18,7 @@
 
 | 업무 | 문서 작성 범위 | 결정/남은 조건 |
 |---|---|---|
-| 공통 agent/아키텍처 | 계층/패키지·Domain·C/Q/Result·DTO·Reader/Store·오류/값/ID·Tx·Git/검증 규칙 작성 | 서비스/모듈 방향 유지. 실제 소비자 코드·아키텍처/수명/경합 검증은 변경 범위별 수행 |
+| 공통 agent/아키텍처 | 계층/패키지·Domain·C/Q/Result·DTO·Reader/Store·오류/값/ID·Tx·Git/검증 규칙 작성 | 서비스/모듈 방향 유지. [Account/Book 구조 회귀](ACCOUNT_CREATION_VERIFICATION.md#구조-리팩터링-회귀-검증) 수행. 다른 코드·아키텍처/수명/경합 검증은 변경 범위별 수행 |
 | Account/Book | Domain·Use Case8개·API/HTTP 후보·저장/Tx·인계·판정표 작성. [CreateAccount 범위](../docs/design/account-create-implementation.md)·[Application/DB 격리 구현·검증](ACCOUNT_CREATION_VERIFICATION.md) | ADR-074/075·metadata/실제 authority·HTTP·전체 writer/UNKNOWN 복구·기존 DB 인계. CreateAccount Store/Guard는 검증한 격리 범위만 구현 |
 | Import/Normalization | Domain·Use Case9개/API·HTTP 후보·저장/Tx·Worker·Port/SQL·통합 리뷰 작성 | ADR-076/IC-P01~06의 소비자/legacy·권한/삭제·실제 dispatch/publication·ACK/SQL 수용 |
 | Ledger | 불변 Revision/Manifest·모듈 계약·Use Case8개/API/발행 능력·LP 후보 리뷰 작성 | ADR-077/LP01~05의 ID/createdAt/lineage·완전 read/evidence·실제 저장/발행 FK/SQL |
