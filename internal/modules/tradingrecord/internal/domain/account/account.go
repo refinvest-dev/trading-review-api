@@ -7,6 +7,19 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
 )
 
+// Account owns its fields and changes them only through validated domain operations.
+type Account struct {
+	id                 ID
+	owner              OwnerID
+	venue              string
+	displayName        string
+	status             Status
+	deletionGeneration int64
+	createdAt          time.Time
+	updatedAt          time.Time
+	version            int64
+}
+
 var (
 	ErrInvalidInput = errors.New("invalid new account")
 	ErrNotActive    = errors.New("account or book is not active")
@@ -30,17 +43,6 @@ type Snapshot struct {
 	Version              int64
 }
 
-// Account owns its fields and changes them only through validated domain operations.
-type Account struct {
-	id                   ID
-	owner                OwnerID
-	venue, displayName   string
-	status               Status
-	deletionGeneration   int64
-	createdAt, updatedAt time.Time
-	version              int64
-}
-
 // New uses an explicitly supplied identity and instant; it never generates either.
 func New(params NewParams, now time.Time) (*Account, error) {
 	at := now.UTC().Round(0)
@@ -61,24 +63,6 @@ func Restore(saved Snapshot) (*Account, error) {
 		return nil, err
 	}
 	return a, nil
-}
-
-func (a *Account) validate() error {
-	if a == nil {
-		return ErrInvalidState
-	}
-	if a.id <= 0 || a.owner <= 0 || a.venue != "BINANCE" || displayname.Validate(a.displayName) != nil ||
-		a.version < 0 || ValidateLifecycle(a.status, a.deletionGeneration) != nil {
-		return ErrInvalidState
-	}
-	if !validInstant(a.createdAt) || !validInstant(a.updatedAt) || a.updatedAt.Before(a.createdAt) {
-		return ErrInvalidState
-	}
-	return nil
-}
-
-func validInstant(value time.Time) bool {
-	return !value.IsZero() && value.Year() >= 1 && value.Year() <= 9999
 }
 
 func (a *Account) ID() ID       { return a.id }
@@ -116,4 +100,22 @@ func (a *Account) Rename(name string, now time.Time) (bool, error) {
 	}
 	*a = candidate
 	return true, nil
+}
+
+func (a *Account) validate() error {
+	if a == nil {
+		return ErrInvalidState
+	}
+	if a.id <= 0 || a.owner <= 0 || a.venue != "BINANCE" || displayname.Validate(a.displayName) != nil ||
+		a.version < 0 || ValidateLifecycle(a.status, a.deletionGeneration) != nil {
+		return ErrInvalidState
+	}
+	if !validInstant(a.createdAt) || !validInstant(a.updatedAt) || a.updatedAt.Before(a.createdAt) {
+		return ErrInvalidState
+	}
+	return nil
+}
+
+func validInstant(value time.Time) bool {
+	return !value.IsZero() && value.Year() >= 1 && value.Year() <= 9999
 }

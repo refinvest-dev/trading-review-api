@@ -69,6 +69,7 @@
 허용하되 adapter→application 구현 의존은 피한다. zero value/복사/typed nil/오류 wrapping,
 goroutine join/stream Close/context 수명 규칙은 Go 설계 문서를 따른다.
 mutable Aggregate는 도메인 상태를 자체 private field로 직접 선언하는 것을 기본으로 한다. Snapshot은 필요한 복원/저장 경계 값으로 쓰며 모든 Aggregate에 강제하지 않는다.
+Aggregate 파일은 package/import 다음에 핵심 Aggregate struct를 먼저 두고 보조 타입·공개 생성/행동·private helper 순으로 읽히게 작성한다. 이름·흐름·선언 순서도 가독성 리뷰 대상이다.
 New/Restore/private validate·업무 전이·저장 검증을 구분하고 getter는 값/복사만
 노출한다. 공통 부모/interface로 형식을 강제하지 않는다. event queue는 필요 시 private 합성하며
 확정 commit/Outbox와 메모리 clear를 구분한다. Port는 기능/능력, Adapter는 구현 대상별로 나눈다.

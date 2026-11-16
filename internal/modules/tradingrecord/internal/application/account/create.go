@@ -7,39 +7,39 @@ import (
 	"time"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
-	domainaccount "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 )
 
 type Service struct {
 	run       persistence.AccountCreationTx
-	nextID    func(context.Context) (domainaccount.ID, error)
+	nextID    func(context.Context) (account.ID, error)
 	now       func() time.Time
-	authorize func(context.Context, domainaccount.OwnerID) error
+	authorize func(context.Context, account.OwnerID) error
 }
 
-func New(run persistence.AccountCreationTx, nextID func(context.Context) (domainaccount.ID, error), now func() time.Time,
-	authorize func(context.Context, domainaccount.OwnerID) error) (*Service, error) {
+func New(run persistence.AccountCreationTx, nextID func(context.Context) (account.ID, error), now func() time.Time,
+	authorize func(context.Context, account.OwnerID) error) (*Service, error) {
 	if run == nil || nextID == nil || now == nil || authorize == nil {
 		return nil, command.ErrUnavailable
 	}
 	return &Service{run: run, nextID: nextID, now: now, authorize: authorize}, nil
 }
 
-func (s *Service) Execute(ctx context.Context, c command.Command) (command.Result, error) {
+func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Result, error) {
 	if s == nil || s.run == nil || s.nextID == nil || s.now == nil || s.authorize == nil {
 		return command.Result{}, command.ErrUnavailable
 	}
 	if err := ctx.Err(); err != nil {
 		return command.Result{}, err
 	}
-	id, err := strconv.ParseInt(c.OwnerID, 10, 64)
-	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != c.OwnerID || c.Venue != "BINANCE" ||
-		!validKey(c.Key) || displayname.Validate(c.DisplayName) != nil {
+	ownerID, err := strconv.ParseInt(cmd.OwnerID, 10, 64)
+	if err != nil || ownerID <= 0 || strconv.FormatInt(ownerID, 10) != cmd.OwnerID || cmd.Venue != "BINANCE" ||
+		!validKey(cmd.Key) || displayname.Validate(cmd.DisplayName) != nil {
 		return command.Result{}, command.ErrInvalidArgument
 	}
-	owner := domainaccount.OwnerID(id)
+	owner := account.OwnerID(ownerID)
 	// Authority is checked on every invocation, including committed replay, outside the DB Tx.
 	// The callback must enforce the agreed authority policy; this does not solve remote revocation races.
 	if err := s.authorize(ctx, owner); err != nil {
@@ -48,16 +48,16 @@ func (s *Service) Execute(ctx context.Context, c command.Command) (command.Resul
 	if err := ctx.Err(); err != nil {
 		return command.Result{}, err
 	}
-	fp := fingerprint(c.Venue, c.DisplayName)
+	requestFingerprint := fingerprint(cmd.Venue, cmd.DisplayName)
 	var result command.Result
 	var replayed bool
 	err = s.run(ctx, func(ctx context.Context, store persistence.AccountCreationStore) error {
-		claim, err := store.Lookup(ctx, owner, c.Key)
+		claim, err := store.Lookup(ctx, owner, cmd.Key)
 		if err != nil || claim.New {
 			return err
 		}
 		replayed = true
-		result, err = replay(ctx, store, owner, claim, fp)
+		result, err = replay(ctx, store, owner, claim, requestFingerprint)
 		return err
 	})
 	if err != nil {
@@ -69,36 +69,36 @@ func (s *Service) Execute(ctx context.Context, c command.Command) (command.Resul
 
 	// A miss is advisory only. Allocate outside the business Tx, then re-claim under its unique fence.
 	// Losing a creation race can burn an ID; unused allocations are never reused.
-	allocated, err := s.nextID(ctx)
+	allocatedID, err := s.nextID(ctx)
 	if err != nil {
 		return command.Result{}, err
 	}
-	if allocated <= 0 {
+	if allocatedID <= 0 {
 		return command.Result{}, command.ErrIntegrity
 	}
-	candidate, err := domainaccount.New(domainaccount.NewParams{ID: allocated, Owner: owner, Venue: c.Venue, DisplayName: c.DisplayName}, s.now())
+	newAccount, err := account.New(account.NewParams{ID: allocatedID, Owner: owner, Venue: cmd.Venue, DisplayName: cmd.DisplayName}, s.now())
 	if err != nil {
 		return command.Result{}, errors.Join(command.ErrIntegrity, err)
 	}
 	err = s.run(ctx, func(ctx context.Context, store persistence.AccountCreationStore) error {
-		claim, err := store.Claim(ctx, owner, c.Key, fp)
+		claim, err := store.Claim(ctx, owner, cmd.Key, requestFingerprint)
 		if err != nil {
 			return err
 		}
 		if !claim.New {
-			result, err = replay(ctx, store, owner, claim, fp)
+			result, err = replay(ctx, store, owner, claim, requestFingerprint)
 			return err
 		}
-		saved, err := store.Insert(ctx, candidate)
+		storedAccount, err := store.Insert(ctx, newAccount)
 		if err != nil {
 			return err
 		}
-		snapshot, err := saved.Snapshot()
-		if err != nil || snapshot.ID != allocated || snapshot.Owner != owner || snapshot.Venue != c.Venue ||
-			snapshot.DisplayName != c.DisplayName || snapshot.Status != domainaccount.Active || snapshot.DeletionGeneration != 0 || snapshot.Version != 0 {
+		snapshot, err := storedAccount.Snapshot()
+		if err != nil || snapshot.ID != allocatedID || snapshot.Owner != owner || snapshot.Venue != cmd.Venue ||
+			snapshot.DisplayName != cmd.DisplayName || snapshot.Status != account.Active || snapshot.DeletionGeneration != 0 || snapshot.Version != 0 {
 			return command.ErrIntegrity
 		}
-		if err := store.Complete(ctx, owner, c.Key, snapshot.ID); err != nil {
+		if err := store.Complete(ctx, owner, cmd.Key, snapshot.ID); err != nil {
 			return err
 		}
 		result = view(snapshot)
@@ -110,34 +110,34 @@ func (s *Service) Execute(ctx context.Context, c command.Command) (command.Resul
 	return result, nil
 }
 
-func replay(ctx context.Context, store persistence.AccountCreationStore, owner domainaccount.OwnerID,
-	claim persistence.AccountCreationClaim, fp string) (command.Result, error) {
+func replay(ctx context.Context, store persistence.AccountCreationStore, owner account.OwnerID,
+	claim persistence.AccountCreationClaim, requestFingerprint string) (command.Result, error) {
 	if claim.AccountID <= 0 {
 		return command.Result{}, command.ErrIntegrity
 	}
-	aggregate, err := store.LoadByID(ctx, owner, claim.AccountID)
+	existingAccount, err := store.LoadByID(ctx, owner, claim.AccountID)
 	if err != nil {
 		return command.Result{}, err
 	}
-	snapshot, err := aggregate.Snapshot()
+	snapshot, err := existingAccount.Snapshot()
 	if err != nil || snapshot.ID != claim.AccountID || snapshot.Owner != owner {
 		return command.Result{}, command.ErrIntegrity
 	}
-	scope := domainaccount.Scope{ID: snapshot.ID, Owner: snapshot.Owner, Venue: snapshot.Venue, Status: snapshot.Status, Generation: snapshot.DeletionGeneration}
+	scope := account.Scope{ID: snapshot.ID, Owner: snapshot.Owner, Venue: snapshot.Venue, Status: snapshot.Status, Generation: snapshot.DeletionGeneration}
 	if err := scope.RequireRead(owner); err != nil {
-		if errors.Is(err, domainaccount.ErrDeleted) {
+		if errors.Is(err, account.ErrDeleted) {
 			return command.Result{}, command.ErrDeleted
 		}
 		return command.Result{}, errors.Join(command.ErrIntegrity, err)
 	}
 	// Current Guard takes precedence over semantic replay/conflict for an existing result.
-	if claim.Fingerprint != fp {
+	if claim.Fingerprint != requestFingerprint {
 		return command.Result{}, command.ErrConflict
 	}
 	return view(snapshot), nil
 }
 
-func view(s domainaccount.Snapshot) command.Result {
+func view(s account.Snapshot) command.Result {
 	return command.Result{ID: strconv.FormatInt(int64(s.ID), 10), Venue: s.Venue, DisplayName: s.DisplayName,
 		Status: string(s.Status), CreatedAt: s.CreatedAt}
 }

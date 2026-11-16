@@ -31,6 +31,17 @@ command 불변식/Guard를 우회하지 않는다. read projection을 일부 참
 요구하지 않는다. 다른 모듈 데이터는 해당 공개 contract로 협력하며 Reader라는 이유로 상대 internal/table
 경계를 우회하지 않는다.
 
+## 현재 PostgreSQL 구현의 분리 이유
+
+`postgres/ownerquery`는 Account와 Book의 owner-filtered projection·parent/삭제 Guard snapshot을 함께 제공한다.
+`postgres/account`는 현재 Account 생성의 claim·Aggregate Load/Insert·mapping 완료를 담당한다.
+두 package 모두 PostgreSQL 구현이며 ownerquery가 별도 인증 모듈·별도 업무 Aggregate·read DB인 것은 아니다.
+
+이 분리는 기존 교차 Account/Book 조회 capability와 신규 Account command capability의 응집도를 따른다.
+Reader/Store 계약 분리가 read/write 디렉토리 분리를 의무화하지는 않는다. 한 Aggregate의 Reader/Store가
+row mapper·관계 모델을 공유하는 것이 적절하면 같은 `postgres/account` 안의 reader.go/store.go로 둘 수 있다.
+현재 ownerquery를 이름만 맞추려고 분할하거나 command Store에 합쳐 공개 계약·snapshot 정책을 바꾸지 않는다.
+
 ## 이름과 반환 계약
 
 조회는 `<Aggregate/기능>Reader`, 변경은 `<Aggregate>Store`를 기본으로 한다. Repository라는 용어는

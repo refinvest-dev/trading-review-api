@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
-	domainaccount "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -37,7 +37,7 @@ func (s *Store) check(ctx context.Context) error {
 	return nil
 }
 
-func (s *Store) Lookup(ctx context.Context, owner domainaccount.OwnerID, key string) (persistence.AccountCreationClaim, error) {
+func (s *Store) Lookup(ctx context.Context, owner account.OwnerID, key string) (persistence.AccountCreationClaim, error) {
 	if err := s.check(ctx); err != nil {
 		return persistence.AccountCreationClaim{}, err
 	}
@@ -54,10 +54,10 @@ WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 FOR UPDATE`, []a
 	if id == nil || *id <= 0 || len(fp) != 64 {
 		return persistence.AccountCreationClaim{}, command.ErrIntegrity
 	}
-	return persistence.AccountCreationClaim{AccountID: domainaccount.ID(*id), Fingerprint: fp}, nil
+	return persistence.AccountCreationClaim{AccountID: account.ID(*id), Fingerprint: fp}, nil
 }
 
-func (s *Store) Claim(ctx context.Context, owner domainaccount.OwnerID, key, fingerprint string) (persistence.AccountCreationClaim, error) {
+func (s *Store) Claim(ctx context.Context, owner account.OwnerID, key, fingerprint string) (persistence.AccountCreationClaim, error) {
 	if err := s.check(ctx); err != nil {
 		return persistence.AccountCreationClaim{}, err
 	}
@@ -77,11 +77,11 @@ VALUES($1,$2,$3,$4) ON CONFLICT(owner_member_id,operation_id,request_key) DO NOT
 	return claim, err
 }
 
-func (s *Store) LoadByID(ctx context.Context, owner domainaccount.OwnerID, id domainaccount.ID) (*domainaccount.Account, error) {
+func (s *Store) LoadByID(ctx context.Context, owner account.OwnerID, id account.ID) (*account.Account, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
-	var row domainaccount.Snapshot
+	var row account.Snapshot
 	err := s.scope.Scan(ctx, s.pool, `SELECT id,owner_member_id,venue,display_name,status,deletion_generation,created_at,updated_at,version
 FROM trading_accounts WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`, []any{int64(id), int64(owner)},
 		&row.ID, &row.Owner, &row.Venue, &row.DisplayName, &row.Status, &row.DeletionGeneration, &row.CreatedAt, &row.UpdatedAt, &row.Version)
@@ -101,22 +101,22 @@ WHERE owner_member_id=$1 AND target_type='TRADING_ACCOUNT' AND target_id=$2)`, [
 	if missing {
 		return nil, command.ErrIntegrity
 	}
-	restored, err := domainaccount.Restore(row)
+	restored, err := account.Restore(row)
 	if err != nil {
 		return nil, errors.Join(command.ErrIntegrity, err)
 	}
 	return restored, nil
 }
 
-func (s *Store) Insert(ctx context.Context, aggregate *domainaccount.Account) (*domainaccount.Account, error) {
+func (s *Store) Insert(ctx context.Context, aggregate *account.Account) (*account.Account, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
 	row, err := aggregate.Snapshot()
-	if err != nil || row.Status != domainaccount.Active || row.DeletionGeneration != 0 || row.Version != 0 || !row.CreatedAt.Equal(row.UpdatedAt) {
+	if err != nil || row.Status != account.Active || row.DeletionGeneration != 0 || row.Version != 0 || !row.CreatedAt.Equal(row.UpdatedAt) {
 		return nil, command.ErrIntegrity
 	}
-	var saved domainaccount.Snapshot
+	var saved account.Snapshot
 	err = s.scope.Scan(ctx, s.pool, `INSERT INTO trading_accounts
 (id,owner_member_id,venue,display_name,status,deletion_generation,created_at,updated_at,version)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
@@ -126,14 +126,14 @@ RETURNING id,owner_member_id,venue,display_name,status,deletion_generation,creat
 	if err != nil {
 		return nil, err
 	}
-	restored, err := domainaccount.Restore(saved)
+	restored, err := account.Restore(saved)
 	if err != nil {
 		return nil, errors.Join(command.ErrIntegrity, err)
 	}
 	return restored, nil
 }
 
-func (s *Store) Complete(ctx context.Context, owner domainaccount.OwnerID, key string, id domainaccount.ID) error {
+func (s *Store) Complete(ctx context.Context, owner account.OwnerID, key string, id account.ID) error {
 	if err := s.check(ctx); err != nil {
 		return err
 	}

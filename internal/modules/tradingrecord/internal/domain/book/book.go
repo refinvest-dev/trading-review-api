@@ -10,6 +10,24 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
 )
 
+type Book struct {
+	id                     ID
+	accountID              account.ID
+	owner                  account.OwnerID
+	venue                  string
+	displayName            string
+	productFamily          string
+	positionMode           string
+	settlementAsset        string
+	reviewTimezone         string
+	status                 account.Status
+	deletionGeneration     int64
+	createdAt              time.Time
+	updatedAt              time.Time
+	version                int64
+	latestLedgerRevisionID *string
+}
+
 var (
 	ErrInvalidInput  = errors.New("invalid new book")
 	ErrInvalidParent = errors.New("invalid or inactive account parent")
@@ -32,18 +50,6 @@ type Snapshot struct {
 	Version                                                                          int64
 	// Opaque legacy UUID reference. nil means no published Revision; no new Revision IDs are issued here.
 	LatestLedgerRevisionID *string
-}
-
-type Book struct {
-	id                                                                               ID
-	accountID                                                                        account.ID
-	owner                                                                            account.OwnerID
-	venue, displayName, productFamily, positionMode, settlementAsset, reviewTimezone string
-	status                                                                           account.Status
-	deletionGeneration                                                               int64
-	createdAt, updatedAt                                                             time.Time
-	version                                                                          int64
-	latestLedgerRevisionID                                                           *string
 }
 
 func New(parent *account.Account, params NewParams, now time.Time) (*Book, error) {
@@ -72,41 +78,6 @@ func Restore(saved Snapshot) (*Book, error) {
 		return nil, err
 	}
 	return b, nil
-}
-
-func copySnapshot(saved Snapshot) Snapshot {
-	if saved.LatestLedgerRevisionID != nil {
-		value := *saved.LatestLedgerRevisionID
-		saved.LatestLedgerRevisionID = &value
-	}
-	return saved
-}
-
-func validLegacyRevision(value string) bool {
-	if len(value) != 36 || value[8] != '-' || value[13] != '-' || value[18] != '-' || value[23] != '-' {
-		return false
-	}
-	_, err := hex.DecodeString(strings.ReplaceAll(value, "-", ""))
-	return err == nil
-}
-
-func (b *Book) validate() error {
-	if b == nil {
-		return account.ErrInvalidState
-	}
-	if b.id <= 0 || b.accountID <= 0 || b.owner <= 0 || b.venue != "BINANCE" || displayname.Validate(b.displayName) != nil ||
-		b.productFamily != "LINEAR_PERPETUAL" || b.positionMode != "ONE_WAY" || b.settlementAsset != "USDT" || !validTimezone(b.reviewTimezone) ||
-		b.version < 0 || account.ValidateLifecycle(b.status, b.deletionGeneration) != nil {
-		return account.ErrInvalidState
-	}
-	if b.createdAt.IsZero() || b.updatedAt.IsZero() || b.createdAt.Year() < 1 || b.createdAt.Year() > 9999 ||
-		b.updatedAt.Year() < 1 || b.updatedAt.Year() > 9999 || b.updatedAt.Before(b.createdAt) {
-		return account.ErrInvalidState
-	}
-	if b.latestLedgerRevisionID != nil && !validLegacyRevision(*b.latestLedgerRevisionID) {
-		return account.ErrInvalidState
-	}
-	return nil
 }
 
 func (b *Book) ID() ID       { return b.id }
@@ -145,4 +116,39 @@ func (b *Book) Rename(name string, now time.Time) (bool, error) {
 	}
 	*b = candidate
 	return true, nil
+}
+
+func copySnapshot(saved Snapshot) Snapshot {
+	if saved.LatestLedgerRevisionID != nil {
+		value := *saved.LatestLedgerRevisionID
+		saved.LatestLedgerRevisionID = &value
+	}
+	return saved
+}
+
+func validLegacyRevision(value string) bool {
+	if len(value) != 36 || value[8] != '-' || value[13] != '-' || value[18] != '-' || value[23] != '-' {
+		return false
+	}
+	_, err := hex.DecodeString(strings.ReplaceAll(value, "-", ""))
+	return err == nil
+}
+
+func (b *Book) validate() error {
+	if b == nil {
+		return account.ErrInvalidState
+	}
+	if b.id <= 0 || b.accountID <= 0 || b.owner <= 0 || b.venue != "BINANCE" || displayname.Validate(b.displayName) != nil ||
+		b.productFamily != "LINEAR_PERPETUAL" || b.positionMode != "ONE_WAY" || b.settlementAsset != "USDT" || !validTimezone(b.reviewTimezone) ||
+		b.version < 0 || account.ValidateLifecycle(b.status, b.deletionGeneration) != nil {
+		return account.ErrInvalidState
+	}
+	if b.createdAt.IsZero() || b.updatedAt.IsZero() || b.createdAt.Year() < 1 || b.createdAt.Year() > 9999 ||
+		b.updatedAt.Year() < 1 || b.updatedAt.Year() > 9999 || b.updatedAt.Before(b.createdAt) {
+		return account.ErrInvalidState
+	}
+	if b.latestLedgerRevisionID != nil && !validLegacyRevision(*b.latestLedgerRevisionID) {
+		return account.ErrInvalidState
+	}
+	return nil
 }
