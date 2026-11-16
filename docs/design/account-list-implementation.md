@@ -1,8 +1,8 @@
 # ListAccounts 착수 범위와 Reader 검토
 
-검토일: 2026-11-17. 상태: **구현 전 범위·기술 우선안**. CreateAccount·CreateBook의 격리 구현 다음 단위를
-ListAccounts로 좁힌다. 이번에는 문서만 작성하며 목록 Application/Reader·SQL·HTTP를 구현하거나 실행하지 않는다.
-제품 정본·현재 Core 관측·Go 기술 제안·실제 검증을 구분한다. 문서 merge/CI를 새 업무 구현 승인·수용으로 해석하지 않는다.
+착수 검토/구현 갱신: 2026-11-17. **ListAccounts Application·조회 전용 Reader·같은 Tx 조립을 격리 구현/검증했다.**
+[실제 검증 기록](../../engineering/ACCOUNT_LIST_VERIFICATION.md)에서 코드·SQL/경합·취소 수용과 미실행 범위를 확인한다.
+제품 정본·착수 시 고정 source·기술 제안·실제 검증을 구분한다. HTTP·실제 Member 권위·ListBooks·migration/운영 인계는 별도다.
 
 ## Source와 선택 이유
 
@@ -13,6 +13,8 @@ ListAccounts로 좁힌다. 이번에는 문서만 작성하며 목록 Applicatio
 | Core 업무 | `f7fe434a8d65d0d826d9750da0272cb04f8189a5`의 [목록 서비스](https://github.com/refinvest-dev/core-api/blob/f7fe434a8d65d0d826d9750da0272cb04f8189a5/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/account/list/ListTradingAccountsService.kt)·[Query](https://github.com/refinvest-dev/core-api/blob/f7fe434a8d65d0d826d9750da0272cb04f8189a5/tradingreview/port/src/main/kotlin/com/refinvest/core/tradingreview/port/inbound/account/list/ListTradingAccountsQuery.kt)·[입력 검사](https://github.com/refinvest-dev/core-api/blob/f7fe434a8d65d0d826d9750da0272cb04f8189a5/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/support/TradingRequestChecks.kt). page/size 검증과 현재 Member 공급자를 사용 |
 | Core 저장 | [Reader](https://github.com/refinvest-dev/core-api/blob/f7fe434a8d65d0d826d9750da0272cb04f8189a5/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/JpaTradingAccountReaderAdapter.kt)·[JpaStore](https://github.com/refinvest-dev/core-api/blob/f7fe434a8d65d0d826d9750da0272cb04f8189a5/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/TradingAccountJpaStore.kt). owner와 ACTIVE/ARCHIVED, createdAt DESC/id DESC. 목록 JPQL/countQuery에는 tombstone 제외 조건이 없다 |
 | Context | `33647a697dab68fe0636f5a8518061cada81f605`의 [public OpenAPI](https://github.com/refinvest-dev/context/blob/33647a697dab68fe0636f5a8518061cada81f605/openapi/core-api.yaml)·[Account/Book 후보](https://github.com/refinvest-dev/context/blob/33647a697dab68fe0636f5a8518061cada81f605/docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN_DRAFT.md). 현재 page 계약과 ADR-074/075의 미채택 wire/authority/P01~04를 구분 |
+
+위 표는 구현 전 착수 검토에서 고정한 source다. 이후 ListAccounts 구현/실제 SQL 검증은 위 검증 기록을 따르며 Kotlin runtime·Core HTTP는 실행하지 않았다.
 
 생성과 단건 조회 뒤 목록 조회를 붙이면 기존 projection 경계를 재사용하면서 pagination·가시성·동시 변경 시 응답 일관성을
 독립 검증할 수 있다. 삭제 Workflow·Import 접수·HTTP 인증보다 범위가 작고 새 Aggregate/상태/Compute 작업이 필요 없다.
@@ -43,7 +45,7 @@ Core 목록의 tombstone 미참여를 그대로 복제하지 않는다. 삭제 �
 
 ## Query/Result·작은 Reader·조립
 
-다음은 이름과 책임을 구체화한 **설명용 후보**다. 구현 전 타입을 생성하거나 기존 API처럼 문서화하지 않는다.
+다음은 구현한 내부 [Query/Result](../../internal/modules/tradingrecord/contract/ownerquery/list_accounts.go)의 축약 설명이다. HTTP DTO/public wire 채택을 뜻하지 않는다.
 
 ```go
 // contract/ownerquery/list_accounts.go: in-process contract; HTTP DTO 아님.
@@ -83,8 +85,8 @@ type AccountPage struct {
 
 ## SQL 우선안과 확인할 경계
 
-아래는 파라미터·관계·조건·빈 페이지 행을 드러내는 **미실행 SQL 후보**다. $1은 owner, $2는 offset, $3은 limit다.
-실제 Store/migration SQL이 아니며, MATERIALIZED/inline·index/query 비용은 실행 계획을 보고 선택한다.
+아래는 착수 당시 파라미터·관계·조건·빈 페이지 행을 드러낸 **설명용 SQL 후보**다. $1은 owner, $2는 offset, $3은 limit다.
+이후 [실제 Reader SQL](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/list_accounts.go)에 isolation 확인/typed scan을 포함해 구현·격리 검증했다. migration SQL은 아니며 MATERIALIZED/inline·index/query 비용의 부하/실행 계획 수용은 남아 있다.
 
 ```sql
 WITH visible AS (
@@ -143,7 +145,7 @@ Account/Book 생성 Store·ID allocator·Domain 전이를 목록 기능 때문�
 
 ## 필수 수용 기준
 
-아래는 **계획이며 미실행**이다. 기존 단건/생성·Runner CI 성공으로 이 표를 통과 처리하지 않는다.
+아래는 착수 기준이다. [실제 검증/한계](../../engineering/ACCOUNT_LIST_VERIFICATION.md)에 수행한 단위/DB·snapshot·row 수명과 미실행 HTTP·권위·성능/운영을 구분했다. 기존 기술 CI로 새 업무 수용 범위를 확대하지 않는다.
 
 | 그룹 | 실제 검증할 결과 |
 |---|---|
@@ -159,11 +161,11 @@ Account/Book 생성 Store·ID allocator·Domain 전이를 목록 기능 때문�
 | 회귀/한계 | 기존 단건/생성·build/vet/import-boundary·실제 PostgreSQL/race 검사. 큰 offset/count 계획·실제 authority/HTTP·운영은 별도 실행/미실행 기록 |
 
 추적 근거는 기존 카드의 TR-I01/15·공개 페이지 계약이다. AUTH-002의 foreign 단건 숨김 시나리오를 새 목록 전용 canonical
-assertion으로 재명명하지 않는다. 실제 DB snapshot 테스트 방법/관측 가능성은 구현 시 구체화하고, fixture의 실행 결과와 whole-writer 수용을 구분한다.
+assertion으로 재명명하지 않는다. 실제 DB snapshot은 fixture 전용 gate와 backend blocker·별도 commit으로 검증했고, fixture 실행과 whole-writer 수용을 구분한다.
 
 ## 완료와 다음 연결
 
-이번 완료 범위는 고정 source 대조·기존 차이·작은 Reader/Query/Result·SQL/수용 계획과 지도 연결이다.
-새 목록 업무 코드·SQL 실행·성능/경합·HTTP/Member 권위·운영 DB 인계는 수행하지 않았다.
-후속 구현 범위는 위 ListAccounts Application/격리 Reader/테스트로 한정하고 실제 결과를 별도 검증 기록에 남긴다.
+착수 검토 뒤 ListAccounts Application/Reader·Tx-bound 조립과 실제 PostgreSQL/동시 변경·취소·row 수명 테스트를 수행했다.
+[검증 기록](../../engineering/ACCOUNT_LIST_VERIFICATION.md)의 실제 수용과 초기 취소 테스트 실패/보완·미실행 범위를 따른다.
+HTTP/Member 권위·ListBooks·큰 offset/count 성능·운영 DB 인계·전체 writer/실제 commit 응답 유실 복구는 수행하지 않았다.
 HTTP 연결에는 ADR-074/075의 해당 authority·wire/오류·consumer 의미를 먼저 확정한다. ListBooks archive·삭제/Import는 별도 단위다.
