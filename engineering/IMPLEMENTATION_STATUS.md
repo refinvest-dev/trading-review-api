@@ -8,7 +8,7 @@
 
 주요 업무의 Domain·Use Case/API·저장/Worker·Port/SQL·수용 계획은 작성/리뷰돼 있다.
 [CreateAccount](ACCOUNT_CREATION_VERIFICATION.md)·[CreateBook 검증](BOOK_CREATION_VERIFICATION.md)의 명시 범위에서 생성/replay 경로를 구현했다. 다음 범위는 관련 미결 정책/계약·기술/운영 조건을 구분해 선택하며 다른 업무/HTTP/운영 연결로 자동 확대하지 않는다.
-[설계 준비도](DESIGN_READINESS.md)에서 현재 상태를 확인한다. [ListAccounts 범위](../docs/design/account-list-implementation.md)의 Application/Reader·동일 snapshot·실제 PostgreSQL/취소 검증은 [목록 검증 기록](ACCOUNT_LIST_VERIFICATION.md)에 둔다.
+[설계 준비도](DESIGN_READINESS.md)에서 현재 상태를 확인한다. [ListAccounts 범위](../docs/design/account-list-implementation.md)의 Application/Reader·동일 snapshot·실제 PostgreSQL/취소 검증은 [목록 검증 기록](ACCOUNT_LIST_VERIFICATION.md)에 둔다. 다음 [ListBooks 착수 검토](../docs/design/book-list-implementation.md)는 문서/정책 검토 단계이며 코드·SQL은 아직 없다.
 
 ## Account/Book 검토의 현재 판정
 
