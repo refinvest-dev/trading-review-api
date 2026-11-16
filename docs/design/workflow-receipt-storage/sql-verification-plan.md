@@ -2,7 +2,7 @@
 
 상태: **실행 범위 제안·미구현/미실행**, 2026-11-16. [물리 후보](physical-model.md)·[SQL/잠금](sql-and-lock-plan.md)을 검증할 좁은 기술 계획이다.
 업무 Store/Use Case/HTTP/Worker·운영 migration·실제 source/Compute/Storage를 구현/호출하는 계획이 아니다.
-ADR-082 수치/새 입력 profile 채택과 분리해 기술 실험을 설계할 수 있으나, 이번 다음 작업 요청을 SQL 실행 승인으로 확대하지 않는다.
+[ADR-082 신규 입력 정책](../workflow-request-profile.md)은 채택됐다. 정확 wire/consumer·실제 적용과 분리해 기술 실험을 설계할 수 있으나, 이번 정책 문서 작업을 SQL 실행 승인으로 확대하지 않는다.
 
 ## 실험 소유권과 환경
 

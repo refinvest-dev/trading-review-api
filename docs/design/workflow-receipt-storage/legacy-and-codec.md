@@ -54,7 +54,7 @@ extension의 실행/해시/동등성 의미가 정본에 없으면 canonical 입
 | 추가 진단 | allowlist·필드 크기/batch 상한을 설정하고 삭제/30일 정리 가능하게 분리 |
 | legacy payload | 원 profile/encoding·길이/coverage를 inventory로 확인. 최신 상한에 맞춰 자르거나 digest로 치환 금지 |
 
-정확한 HTTP/body·각 map cardinality·저장/암호화 plaintext 상한은 실제 최대 허용 profile과 inventory를 대조해 수치/응답 의미까지 구현 전에 확정한다.
+[ADR-082](../workflow-request-profile.md)의 신규 HTTP/body·map cardinality 상한은 채택됐다. 정확 wire/registry·실제 caller/legacy 검증은 적용 전에 닫고 저장/암호화 plaintext 상한은 envelope/witness·inventory와 별도 대조한다.
 Go 내부 임의 수치를 wire의 새 validation 계약으로 단정하지 않는다. 원 값을 truncate/JSON 일부만 저장/해시만 남기는 방식으로 lossless 비교를 깨지 않는다.
 bounded decode·streaming/분할 저장이 필요하면 admission Tx 안에서 완성 참조/version을 원자 결속하며 외부 Object I/O는 Tx 밖이다.
 동수명 witness 저장소는 정상 Query endpoint가 아니고 private/권한/삭제/실제 부재 계약에 참여해야 한다. 새 Object 저장 도입은 실제 소비·수명 검증 뒤다.
@@ -83,6 +83,6 @@ WFP-P06~09·TR-ACC-DELETE/WF-G08에는30일 진단 정리 뒤 replay/witness 보
 
 ## Context 후보와 저장 구조 후속
 
-[계약 경계](contract-boundaries.md)에 ADR-082의 closed nested·UTC microsecond 비교·byte/depth/cardinality 권고를 연결했다. **미채택**이며 현재 extension을 버리거나 새400/413을 먼저 적용하지 않는다.
+[계약 경계](contract-boundaries.md)에 ADR-082의 채택된 closed nested·canonical UTC 입력·byte/depth/cardinality·압축 미지원/400·413·415를 연결한다. 기존/legacy extension은 보존하고 정확 wire/consumer·실제 검증 전 current API에 새 제한을 먼저 적용하지 않는다.
 [물리 모델](physical-model.md)·[SQL/잠금](sql-and-lock-plan.md)은 lossless 암호화 document와 최소 lookup/control을 분리한다.
 문서상 bytea/타입 후보가 wire 한도·암호화 overhead·legacy inventory를 검증한 것은 아니다. 원 profile/clock/decision 손상을 새로운 기본값으로 보정하지 않는다.

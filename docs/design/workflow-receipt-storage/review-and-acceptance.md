@@ -71,4 +71,4 @@ namespace를 실제 건드리는 전환/해제는 선행 key 잠금, 단순 계�
 [계약 경계](contract-boundaries.md)·[relation/FK/index](physical-model.md)·[SQL/잠금](sql-and-lock-plan.md)·[물리 수용 계획](physical-review-and-acceptance.md)을 이어 읽는다.
 receipt mutation에 기술 profile SHARE가 namespace보다 선행하며, 빈 key는 transaction advisory fence의 우선안으로 구체화했다.
 기존 WUC/WFP/WR/WF/TR-ACC에 실제 profile/advisory/unique/FK·CAS/해제/복원 경합을 연결했다. 모두 미실행이며 새 SQL/DDL·업무 코드는 없다.
-Context ADR-082 후보 수치/closed nested/시각 비교는 미채택이다. 현재 schema/hash·ADR-080/081 보존 정책을 바꾸지 않는다.
+[Context ADR-082 신규 입력 정책](../workflow-request-profile.md)은 채택됐고 wire/consumer·실제 수용은 별도다. 현재 schema/legacy hash·ADR-080/081 보존 정책은 이번 문서 작업으로 바꾸지 않는다.
