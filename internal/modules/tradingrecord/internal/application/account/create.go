@@ -1,4 +1,4 @@
-package accountcreate
+package account
 
 import (
 	"context"
@@ -7,20 +7,20 @@ import (
 	"time"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	domainaccount "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 )
 
 type Service struct {
 	run       persistence.AccountCreationTx
-	nextID    func(context.Context) (account.ID, error)
+	nextID    func(context.Context) (domainaccount.ID, error)
 	now       func() time.Time
-	authorize func(context.Context, account.OwnerID) error
+	authorize func(context.Context, domainaccount.OwnerID) error
 }
 
-func New(run persistence.AccountCreationTx, nextID func(context.Context) (account.ID, error), now func() time.Time,
-	authorize func(context.Context, account.OwnerID) error) (*Service, error) {
+func New(run persistence.AccountCreationTx, nextID func(context.Context) (domainaccount.ID, error), now func() time.Time,
+	authorize func(context.Context, domainaccount.OwnerID) error) (*Service, error) {
 	if run == nil || nextID == nil || now == nil || authorize == nil {
 		return nil, command.ErrUnavailable
 	}
@@ -39,7 +39,7 @@ func (s *Service) Execute(ctx context.Context, c command.Command) (command.Resul
 		!validKey(c.Key) || displayname.Validate(c.DisplayName) != nil {
 		return command.Result{}, command.ErrInvalidArgument
 	}
-	owner := account.OwnerID(id)
+	owner := domainaccount.OwnerID(id)
 	// Authority is checked on every invocation, including committed replay, outside the DB Tx.
 	// The callback must enforce the agreed authority policy; this does not solve remote revocation races.
 	if err := s.authorize(ctx, owner); err != nil {
@@ -76,7 +76,7 @@ func (s *Service) Execute(ctx context.Context, c command.Command) (command.Resul
 	if allocated <= 0 {
 		return command.Result{}, command.ErrIntegrity
 	}
-	candidate, err := account.New(account.NewParams{ID: allocated, Owner: owner, Venue: c.Venue, DisplayName: c.DisplayName}, s.now())
+	candidate, err := domainaccount.New(domainaccount.NewParams{ID: allocated, Owner: owner, Venue: c.Venue, DisplayName: c.DisplayName}, s.now())
 	if err != nil {
 		return command.Result{}, errors.Join(command.ErrIntegrity, err)
 	}
@@ -95,7 +95,7 @@ func (s *Service) Execute(ctx context.Context, c command.Command) (command.Resul
 		}
 		snapshot, err := saved.Snapshot()
 		if err != nil || snapshot.ID != allocated || snapshot.Owner != owner || snapshot.Venue != c.Venue ||
-			snapshot.DisplayName != c.DisplayName || snapshot.Status != account.Active || snapshot.DeletionGeneration != 0 || snapshot.Version != 0 {
+			snapshot.DisplayName != c.DisplayName || snapshot.Status != domainaccount.Active || snapshot.DeletionGeneration != 0 || snapshot.Version != 0 {
 			return command.ErrIntegrity
 		}
 		if err := store.Complete(ctx, owner, c.Key, snapshot.ID); err != nil {
@@ -110,7 +110,7 @@ func (s *Service) Execute(ctx context.Context, c command.Command) (command.Resul
 	return result, nil
 }
 
-func replay(ctx context.Context, store persistence.AccountCreationStore, owner account.OwnerID,
+func replay(ctx context.Context, store persistence.AccountCreationStore, owner domainaccount.OwnerID,
 	claim persistence.AccountCreationClaim, fp string) (command.Result, error) {
 	if claim.AccountID <= 0 {
 		return command.Result{}, command.ErrIntegrity
@@ -123,9 +123,9 @@ func replay(ctx context.Context, store persistence.AccountCreationStore, owner a
 	if err != nil || snapshot.ID != claim.AccountID || snapshot.Owner != owner {
 		return command.Result{}, command.ErrIntegrity
 	}
-	scope := account.Scope{ID: snapshot.ID, Owner: snapshot.Owner, Venue: snapshot.Venue, Status: snapshot.Status, Generation: snapshot.DeletionGeneration}
+	scope := domainaccount.Scope{ID: snapshot.ID, Owner: snapshot.Owner, Venue: snapshot.Venue, Status: snapshot.Status, Generation: snapshot.DeletionGeneration}
 	if err := scope.RequireRead(owner); err != nil {
-		if errors.Is(err, account.ErrDeleted) {
+		if errors.Is(err, domainaccount.ErrDeleted) {
 			return command.Result{}, command.ErrDeleted
 		}
 		return command.Result{}, errors.Join(command.ErrIntegrity, err)
@@ -137,7 +137,7 @@ func replay(ctx context.Context, store persistence.AccountCreationStore, owner a
 	return view(snapshot), nil
 }
 
-func view(s account.Snapshot) command.Result {
+func view(s domainaccount.Snapshot) command.Result {
 	return command.Result{ID: strconv.FormatInt(int64(s.ID), 10), Venue: s.Venue, DisplayName: s.DisplayName,
 		Status: string(s.Status), CreatedAt: s.CreatedAt}
 }

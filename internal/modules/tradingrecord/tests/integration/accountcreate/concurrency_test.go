@@ -1,4 +1,4 @@
-package tradingrecord_test
+package accountcreate_test
 
 import (
 	"context"
