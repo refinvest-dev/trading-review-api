@@ -67,7 +67,7 @@ TR-ACC-REPROCESS-012/013의 comparable trend/전체 기간 series는 기존 Anal
 
 | gate | 소유 위치·닫을 조건 | 현재 상태 |
 |---|---|---|
-| WF-G01 입력/출력·접수 실패·멱등 | Context ADR-080의 owner/logical identity·request/execution·원 receipt/No-Run 원칙은 채택. exact versioned request/profile·outputs/retry 적용·consumer/legacy·ADR-082 상세를 확정 | 원칙 채택, 관련 wire/consumer·업무 수용은 미완료. ADR-079 전체 채택은 아님 |
+| WF-G01 입력/출력·접수 실패·멱등 | Context ADR-080의 owner/logical identity·request/execution·원 receipt/No-Run 원칙은 채택. exact versioned request/profile·outputs/retry 적용·consumer/legacy·채택된 ADR-082의 후속 wire/registry를 확정 | 원칙 채택, 관련 wire/consumer·업무 수용은 미완료. ADR-079 전체 채택은 아님 |
 | WF-G02 child 실행 binding | Context/Record/Compute: ACCEPTED Session을 재개하지 않는 child Normalization/Revision identity·원 Session/provenance·Compute wire/active uniqueness·지원 type별 계산 surface | 미구현·상세 계약 대기 |
 | WF-G03 private source/물리 저장 | Go Record/Analysis: stable private/public ID·prepared read/export/grant·V2 proof·BindOnce·FK/namespace·verified incarnation·bounded 최종 공개 비용 | 기술 설계/SQL 검증 대기 |
 | WF-G04 pair/공통 graph | Context의 Ledger-only/latest 동시 경합 의미·Go의 모든 writer/carrier/parent/logical fences/child Run/Dispatch/stage/ACK 잠금·CAS·UNKNOWN receipt 원자성 | 정책/물리 경합 증적 대기 |
@@ -114,5 +114,5 @@ WFP-P01~19·source 10건·WT-T01~08·기존 계획/잔여 gate를 연결했다. 
 ## 후속 계약 후보 상태
 
 [Context ADR-079 연결](../workflow-contract-review.md)에서 WP01~04·WR-G01~08과 14개 미실행 assertion을 구체화했다.
-WF-G01의 동작 원칙/receipt 정책은 ADR-080/081의 채택 범위가 우선하며 exact profile/consumer·업무 수용은 남아 있다. WF-G02의 child 상세 계약은 미채택·미구현이다. 원 조사 SHA/source 표와 WFR 이력은 유지한다.
+WF-G01의 동작 원칙/receipt·입력 정책은 ADR-080/081과 [ADR-082](../workflow-request-profile.md)의 채택 범위가 우선하며 exact profile/consumer·업무 수용은 남아 있다. WF-G02의 child 상세 계약은 미채택·미구현이다. 원 조사 SHA/source 표와 WFR 이력은 유지한다.
 WF-G03~08의 private 저장/전체 graph·Ledger-only latest·수명·Analytics 부재/control·ingress/운영은 닫히지 않았다.

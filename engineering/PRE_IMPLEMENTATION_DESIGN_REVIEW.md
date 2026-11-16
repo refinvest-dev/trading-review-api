@@ -1,5 +1,9 @@
 # Trading Review 구현 전 설계 재검토
 
+> **후속 채택(2026-11-16):** [ADR-082 확정 정책](../docs/design/workflow-request-profile.md)이 현재 기준이다.
+> 아래 ADR-082의 미채택·권고·수치 보류/int32 후보는 검토 당시 기록이다. 원 관측/고정 source는 보존하며 현재 정책을 덮어쓰지 않는다.
+> 신규 profile 원칙·상한·압축 미지원/400·413·415는 채택됐고, 정확 wire/consumer·실제 검증/활성화는 별도다.
+
 현재 상태는 [설계 준비도](DESIGN_READINESS.md)·[업무별 지도](../docs/design/README.md)를 먼저 읽는다.
 이 문서는 초기 재검토 기준과 단계별 source/작성 경과를 보존한다. 아래 ‘현재/다음’·미채택/미병합 표기는 작성 당시 범위이며 최신 정책 상태를 대체하지 않는다.
 채택한 원칙은 Context 정본, 실제 코드는 [구현 현황](IMPLEMENTATION_STATUS.md), 실행 결과는 해당 SHA의 리뷰 증적을 따른다.
