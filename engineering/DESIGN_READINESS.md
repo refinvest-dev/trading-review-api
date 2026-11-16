@@ -53,7 +53,7 @@
 |---|---|---|
 | 각 모듈 Store/PublicationStore / Go | 정확 Run/control/legacy FK·제약·같은 실제 Tx·claim/CAS/UNKNOWN·bounded stage/query | 실제 SQL/오류·부분 실패 rollback·원 receipt 복구와 관련 모듈 수용 |
 | WFP/WF-G03/04 / Go | 모든 writer의 실제 row/암묵 FK/unique/trigger 잠금·private source/원자 공개 | 경합/삭제 우선권·EXPLAIN/heap·장애/재시작. 기술 우선안/문서 SQL만으로 닫지 않음 |
-| receipt SQL 계획 / Go | profile SHARE·빈 key advisory·복합 FK·전환/해제/ABA·수명 | [격리 계획](../docs/design/workflow-receipt-storage/sql-verification-plan.md)의 명시 범위·실제 실행 기록. synthetic 기술 결과는 전체 업무 수용이 아님 |
+| receipt SQL / Go | [격리 실험](RECEIPT_STORAGE_SQL_SPIKE.md)의 profile SHARE·빈 key advisory·복합 FK·전환/해제/ABA·synthetic control 검증 수행 | 실제 Run/control FK·crypto/다중 key vector·전체 writer/lease·180일/UNKNOWN·streaming/EXPLAIN/heap·업무/운영 수용은 남음 |
 | 입력/transport / Go·Core·Compute·Web | 확정 wire/consumer 계약의 원 JSON bytes/key·Config/hash·시각 DTO·byte/depth·오류/trace·replay/abort | [적용 지도](../docs/design/workflow-request-wire-contract.md)의 실제 Core relay/Go decoder/Web·Compute 왕복/메모리/HTTP·업무 검증. 정적68경계는 실제 수용이 아님 |
 | runtime/정리 / Go·Compute·Storage | lease/checkpoint·ACK 멱등 재전송·late create/write·공유 자원·actual absence | 기능별 실제 부재/권한·Worker 재시작/종료·실제 삭제 완료 증거 |
 
@@ -68,7 +68,7 @@
 ## 다음 범위 선택
 
 1. 제품 결정을 진행한다면 해당 기능의 미채택 후보·권고/보류·consumer 영향을 대상으로 한다. ADR-082 원칙/수치와 후속 wire/consumer 계약 설계는 완료됐으며 실제 구현/검증·다른 미결 정책을 구분한다.
-2. 독립 기술 실험은 제품 미결 사항과 분리해 좁게 정할 수 있다. receipt SQL 계획을 택해도 실제 운영 Guard/모든 writer/업무 수용을 완료했다고 하지 않는다.
+2. 독립 기술 실험은 제품 미결 사항과 분리한다. receipt SQL 선택 범위는 격리 PostgreSQL에서 검증했고 실제 운영 Guard/모든 writer/업무 수용은 완료하지 않았다. 같은 실험을 반복하기보다 첫 기능에 필요한 남은 조건을 좁혀 적용한다.
 3. 첫 업무 구현은 기능별 Domain/Use Case/API·오류/Guard/Tx·수용 기준과 명시한 구현 범위를 함께 정한다. 모든 서비스 후보를 한꺼번에 채택해야 하는 조건은 아니다.
 4. 운영 적용은 target/history·단일 writer·key/ID/backup·consumer/E2E 증거로 별도 판정한다.
 

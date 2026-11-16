@@ -160,12 +160,12 @@ Context ADR-080/081과 ADR-082 신규 profile 정책은 해당 범위가 채택/
 
 ## Receipt 물리 관계·SQL 우선안
 
-[물리 후보/SQL 자료](docs/design/workflow-receipt-storage/README.md)와 [기술 검증 조건](engineering/DESIGN_READINESS.md)을 따른다. 문서 SQL은 미실행이다.
+[물리 후보/SQL 자료](docs/design/workflow-receipt-storage/README.md)와 [기술 검증 조건](engineering/DESIGN_READINESS.md)을 따른다. [격리 SQL 실험 기록](engineering/RECEIPT_STORAGE_SQL_SPIKE.md)은 선택한 synthetic 성질을 실제 PostgreSQL에서 검증했다. 물리 후보의 전체 업무/운영 DDL 검증은 남아 있다.
 
 ## ADR-082 source 리뷰·기술 검증 범위
 
 [ADR-082 적용 지도](docs/design/workflow-request-profile.md)를 따른다. 신규 입력 원칙·상한·encoding/오류 정책은 채택됐으며 과거 미채택 기록으로 재승인하지 않는다.
-[wire/consumer 적용 지도](docs/design/workflow-request-wire-contract.md)의 endpoint 고정 profile·오류/원문 중계·Request* 설계는 확정됐다. 실제 consumer/HTTP·메모리/업무 수용과 [격리 SQL 계획](docs/design/workflow-receipt-storage/sql-verification-plan.md)은 미실행이다.
+[wire/consumer 적용 지도](docs/design/workflow-request-wire-contract.md)의 endpoint 고정 profile·오류/원문 중계·Request* 설계는 확정됐다. [격리 SQL 실험](engineering/RECEIPT_STORAGE_SQL_SPIKE.md)은 명시한 기술 범위로 수행했다. 실제 consumer/HTTP·메모리/업무 수용·나머지 물리/운영 조건과 구분한다.
 
 ## ADR-082 요청 예산·경계 검토
 
