@@ -81,6 +81,8 @@ Query는 Book Store·ID/멱등 key·Compute/Storage를 쓰지 않고 request ctx
 
 ## ListBooks
 
+[착수 범위·archive 영향·Reader/SQL·수용 계획](../book-list-implementation.md)을 함께 읽는다. 정책 선택/업무 구현과 이번 문서 검토를 구분한다.
+
 | 항목 | 상세 |
 |---|---|
 | 목적·소유 | 하나의 owner Account 아래 Book metadata page 조회. TradingRecord query |
