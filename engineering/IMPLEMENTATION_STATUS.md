@@ -37,6 +37,7 @@
 | Account/Book | ownerquery + New/Restore/Rename/Snapshot·private validate | Store/현재 Guard·멱등 creation·public wire |
 | Reader 경로 | adapter/outbound/persistence/ownerquery | postgres 이름 이동은 별도 코드 검증 |
 | Scope Guard/queue | 격리 DB 실험에서 일부 경합/lease 검증 | 전체 production SQL·잠금 순서·삭제 inventory |
+| receipt SQL | [test-only 실험](RECEIPT_STORAGE_SQL_SPIKE.md)의 실제 namespace/FK/원자 전환/ABA·control·bounded read 검증 | 실제 Store/보안/업무 의미·전체 writer·UNKNOWN/180일·streaming/운영 수용 |
 | Member authority | synthetic 결정 + 실제 TLS transport 실험 | Core issuer/권위 DB/endpoint·실제 철회/운영 |
 | JWT ingress | 격리 RSA/profile→TLS 실험 | production verifier/library 검토·인증 연결 |
 | Aggregate ID | durable Snowflake allocator·격리 PostgreSQL 동시/재생성 검증 | node registry·legacy seed·schema 인계·실제 쓰기 소비자 연결 |
@@ -106,12 +107,12 @@ actual Store/현재 Guard·멱등 접수·legacy seed/metadata migration·운영
 
 ## Receipt 물리 관계·SQL 우선안
 
-[물리 후보/SQL 자료](../docs/design/workflow-receipt-storage/README.md)와 [기술 검증 조건](DESIGN_READINESS.md)을 따른다. 문서 SQL은 미실행이다.
+[물리 후보/SQL 자료](../docs/design/workflow-receipt-storage/README.md)와 [기술 검증 조건](DESIGN_READINESS.md)을 따른다. [격리 SQL 실행 기록](RECEIPT_STORAGE_SQL_SPIKE.md)은 선택한 synthetic 성질을 검증했다. 실제 업무/운영 DDL 수용은 별도다.
 
 ## ADR-082 source 리뷰·기술 검증 범위
 
 [ADR-082 적용 지도](../docs/design/workflow-request-profile.md)를 따른다. 신규 입력 원칙·상한·encoding/오류 정책은 채택됐으며 과거 미채택 기록으로 재승인하지 않는다.
-[wire/consumer 적용 지도](../docs/design/workflow-request-wire-contract.md)의 endpoint 고정 profile·오류/원문 중계·Request* 설계는 확정됐다. 실제 consumer/HTTP·메모리/업무 수용과 [격리 SQL 계획](../docs/design/workflow-receipt-storage/sql-verification-plan.md)은 미실행이다.
+[wire/consumer 적용 지도](../docs/design/workflow-request-wire-contract.md)의 endpoint 고정 profile·오류/원문 중계·Request* 설계는 확정됐다. [격리 SQL 실험](RECEIPT_STORAGE_SQL_SPIKE.md)은 명시한 기술 범위로 수행했다. 실제 consumer/HTTP·메모리/업무 수용·나머지 물리/운영 조건과 구분한다.
 
 ## ADR-082 요청 예산·경계 검토
 

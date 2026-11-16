@@ -1,15 +1,15 @@
 # receipt 격리 SQL 검증 계획
 
-상태: **실행 범위 제안·미구현/미실행**, 2026-11-16. [물리 후보](physical-model.md)·[SQL/잠금](sql-and-lock-plan.md)을 검증할 좁은 기술 계획이다.
+상태: **최초 계획의 선택 범위 구현·격리 PostgreSQL 검증 수행**, 2026-11-16. [실행 기록](../../../engineering/RECEIPT_STORAGE_SQL_SPIKE.md)·[source](../../../experiments/receiptstorage/README.md)가 실제 범위/한계의 기준이다. 아래는 [물리 후보](physical-model.md)·[SQL/잠금](sql-and-lock-plan.md)의 최초 기술 계획이며 전체 업무/운영 수용은 아니다.
 업무 Store/Use Case/HTTP/Worker·운영 migration·실제 source/Compute/Storage를 구현/호출하는 계획이 아니다.
-[ADR-082 신규 입력 정책](../workflow-request-profile.md)은 채택됐다. 정확 wire/consumer·실제 적용과 분리해 기술 실험을 설계할 수 있으나, 이번 정책 문서 작업을 SQL 실행 승인으로 확대하지 않는다.
+[ADR-082 신규 입력 정책](../workflow-request-profile.md)·wire 설계와 분리해, 사용자가 다음 구현 단계의0번 격리 SQL 검증 진행을 요청한 범위로 실험했다. 일반 문서 작업을 업무 Store/API·운영 migration 승인으로 확대하지 않는다.
 
 ## 실험 소유권과 환경
 
 후속 구현 위치 후보는 Go의 별도 `experiments/receiptstorage/`다. 실제 소비가 생기기 전에 module contract/production adapter를 채워 넣지 않는다.
 runtime이 experiments/testsupport를 import하지 않는 기존 규칙을 유지한다. 기술 실험용 relation/작업 marker는 업무 Aggregate/새 Workflow engine이 아니다.
 기존 [격리 DB helper](../../../internal/testsupport/postgres/database.go)·[ADR-0001](../../adr/0001-transaction-bound-capabilities.md)의 실제 Runner/Scope 수명·동일 pool 규칙을 사용한다.
-helper는 loopback `refinvest_integration`·검증한 실제 DB·자기 disposable schema만 허용한다. 이 문서 작성 중 DB 연결/환경 값 조회·DDL 실행은 하지 않았다.
+helper는 loopback `refinvest_integration`·검증한 실제 DB·자기 disposable schema만 허용한다. 최초 계획 작성 중에는 DB/DDL을 실행하지 않았고, 후속 실험에서는 이 안전 경계 안에서 synthetic DDL/검증/cleanup을 실행했다.
 각 test의 Context/connection/채널 대기는 유한하고 t.Cleanup으로 자기 schema만 정리한다. 임의 개발/운영 DB·shared public schema·Flyway baseline/repair는 대상이 아니다.
 
 ## fixture와 능력 경계
@@ -45,7 +45,7 @@ global profile row와 advisory lock 비용/혼잡·정비 drain/삭제 SLA는 �
 
 ## 산출물과 종료 기준
 
-후속 실험에는 실행 source/head·DB 버전/격리 schema·실행 명령·실제 성공/실패/skip·barrier/상태 관측·검증 범위/제약을 기록한다.
+[후속 실행 기록](../../../engineering/RECEIPT_STORAGE_SQL_SPIKE.md)에 source·DB 버전/격리 schema·명령·실제 성공/실패/skip·barrier 관측·한계를 기록했다. Tx Scan과 일반 Rows/Close를 분리했고 실제 streaming Scope Query·UNKNOWN·부하/운영 수용은 미실행이다.
 DB-required 모드에서 skip을 성공으로 보고하지 않는다. 실패는 로그/자기 fixture DB 상태로 원인을 확인한다. secret/DSN/실제 key는 출력하지 않는다.
 이 계획은 기존 WFP-P03/P06~09/P11/P12·ADR-0001의 기술 assertion에 연결한다. 새 public Scenario ID를 만들거나 TR-ACC 삭제/재처리 업무 수용 완료로 표기하지 않는다.
-업무 구현 전환·실제 FK/DB history·단일 writer 인계·HTTP/authority/Compute·backup restore/E2E는 별도다. 다음은 이 기술 실험의 구체 구현 범위와 미채택 제품 정책의 결정을 각각 정리하는 것이다.
+업무 구현 전환·실제 FK/DB history·단일 writer 인계·HTTP/authority/Compute·backup restore/E2E는 별도다. 검증한 SQL 성질만 실제 소비자에 적용하고, 남은 제품/권한·환경 조건은 기능별로 확정한다.

@@ -59,4 +59,4 @@ Analysis는 자기 삭제 증거만 공개 capability로 제공한다. ACK Outbo
 | [물리 수용 계획](physical-review-and-acceptance.md) | 대안/비용·기존 수용 연결·실제 FK/권한/이력/경합 gate |
 | [기록](../../../engineering/WORKFLOW_RECEIPT_PHYSICAL_REVIEW.md) | 고정 source/PR·실제 확인과 미실행 |
 
-SQL은 설명용이며 DB에 적용하지 않았다. [ADR-082 신규 입력 정책](../workflow-request-profile.md)은 채택됐고 정확 wire/consumer·실제 수용은 남아 있다. ADR-080/081은 유지한다.
+후보 SQL은 운영 DDL/migration으로 적용하지 않았다. [격리 실험/source](../../../experiments/receiptstorage/README.md)·[실행 기록](../../../engineering/RECEIPT_STORAGE_SQL_SPIKE.md)에서 실제 검증한 namespace/FK/전환/ABA와 남은 한계를 읽는다. ADR-080/081/082·wire 설계는 유지하며 실제 업무/consumer 수용은 별도다.
