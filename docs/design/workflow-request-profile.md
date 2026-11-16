@@ -2,7 +2,7 @@
 
 상태: **제품 정책 채택·Go 적용 전**, 2026-11-16. Context [ADR-082](https://github.com/refinvest-dev/context/blob/a3b474524c5b17152f8463005dc08147bc374b11/docs/DECISIONS.md#adr-082--reprocessing-request-validation-profile)·
 [정본](https://github.com/refinvest-dev/context/blob/a3b474524c5b17152f8463005dc08147bc374b11/docs/TRADING_REVIEW_REPROCESSING_REQUEST_PROFILE.md)의 고정 commit `a3b474524c5b17152f8463005dc08147bc374b11`을 따른다. 수치/원칙을 재승인하지 않는다.
-정확 wire/profile·schema/오류 registry·consumer와 실제 수용은 남아 있으며 현재 OpenAPI·Go runtime/SQL·업무 구현을 변경하지 않았다.
+[후속 wire 적용 지도](workflow-request-wire-contract.md)에서 endpoint 고정 profile·request-local schema·오류/중계·consumer 수용 계약을 설계 확정했다. Context DRAFT YAML/정적 검사는 갱신했고 실제 Go runtime/SQL·consumer 구현/수용은 남아 있다.
 ADR-080/081·다른 후보/기술 SQL 계획은 각 상태를 유지한다. 아래는 제품 정책 복제가 아닌 Go 계층별 적용 경계다.
 
 ## 채택한 내용과 Go 책임
@@ -33,7 +33,7 @@ public/internal 중계 경로·request profile·저장 codec/crypto epoch·인�
 | persistence/crypto | 원 profile/descriptor/presence·동수명 필수 witness 보존. 1MiB를 암호문/원장 전체/각 witness의 DB CHECK로 그대로 복사하지 않음 |
 | configuration/operations | profile 상한을 환경마다 임의 변경하지 않음. 실제 caller/legacy가 제한을 넘으면 활성화를 중단하고 명시 계약 변경 |
 
-정확 wire 식별자·error literal·schema/consumer는 API 구현 전에 문서로 확정한다. decoder/메모리/HTTP·same-key/삭제/UNKNOWN 수용은 실제 구현 검증으로 확인한다.
+wire 식별자·error literal·접수 schema/consumer 계약의 상세 설계는 [후속 지도](workflow-request-wire-contract.md)로 확정했다. decoder/메모리/HTTP·same-key/삭제/UNKNOWN과 실제 consumer 구현 수용은 남아 있다.
 수치가 채택됐다는 이유로 caller inventory·전체 DTO/hash 왕복·실제 수용 검증을 생략하지 않는다. 정책 미채택과 검증 미완료를 혼동하지 않는다.
 기존 WR/WF/WUC/WFP/TR-ACC 분류를 재사용하며 이번 문서에서 새 public 시나리오 ID·Run 상태·endpoint를 만들지 않는다.
 

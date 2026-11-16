@@ -1,5 +1,8 @@
 # Workflow consumer·legacy 통합 판정
 
+> **2026-11-16 wire 후속 설계:** [고정 profile·오류·원문 중계 계약](workflow-request-wire-contract.md)이 해당 상세의 현재 기준이다.
+> 아래는 고정 source/과거 조사·미결 업무 범위를 포함한다. 신규 Request* schema/registry 설계 확정과 실제 runtime/consumer 수용은 구분한다.
+
 상태: **구현 전 source/계약 리뷰**. Context [PR](https://github.com/refinvest-dev/context/pull/67)의 `80432eace1f999f907eac2a7d6481624fc92bc09`에 있는
 [WCR-R01~08](https://github.com/refinvest-dev/context/blob/80432eace1f999f907eac2a7d6481624fc92bc09/docs/TRADING_REVIEW_REPROCESSING_CONSUMER_REVIEW_DRAFT.md)을 고정 연결한다.
 제품 의미는 Context가 소유하며 Go는 C/Q/Result·소비자 Port·mapper/Tx·조회/Worker의 적용 조건만 정리한다.
