@@ -118,9 +118,17 @@ func TestParentGuardAndArchivedPolicy(t *testing.T) {
 	if _, err := q.Account(ctx, ownerquery.Request{OwnerID: owner, ResourceID: accountID}); err != nil {
 		t.Fatal("archived account unexpectedly hidden")
 	}
-	if view, err := q.Book(ctx, ownerquery.Request{OwnerID: owner, ResourceID: bookID}); !errors.Is(err, ownerquery.ErrUnavailable) || view.ID != "" {
-		t.Fatal("unapproved archived-parent book access")
+	if view, err := q.Book(ctx, ownerquery.Request{OwnerID: owner, ResourceID: bookID}); err != nil || view.ID != bookID {
+		t.Fatal("approved archived-parent metadata hidden", err)
 	}
+
+	if _, err := db.Pool.Exec(ctx, `UPDATE trading_books SET status='ARCHIVED' WHERE id=9223372036854775807`); err != nil {
+		t.Fatal(err)
+	}
+	if view, err := q.Book(ctx, ownerquery.Request{OwnerID: owner, ResourceID: bookID}); err != nil || view.Status != "ARCHIVED" {
+		t.Fatal("approved archived metadata hidden", err)
+	}
+
 	if _, err := db.Pool.Exec(ctx, `UPDATE trading_accounts SET status='DELETION_FAILED',deletion_generation=1 WHERE id=9223372036854775806`); err != nil {
 		t.Fatal(err)
 	}

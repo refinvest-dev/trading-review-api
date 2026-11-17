@@ -22,12 +22,15 @@ func (s Scope) RequireRead(owner account.OwnerID, parent account.Scope) error {
 	if s.ID <= 0 || s.AccountID <= 0 || s.Venue != "BINANCE" {
 		return account.ErrInvalidState
 	}
+
 	if s.ProductFamily != "LINEAR_PERPETUAL" || s.PositionMode != "ONE_WAY" || s.SettlementAsset != "USDT" {
 		return account.ErrInvalidState
 	}
+
 	if s.AccountID != parent.ID || s.Owner != parent.Owner || s.Venue != parent.Venue {
 		return account.ErrInvalidState
 	}
+
 	if err := account.ValidateLifecycle(s.Status, s.Generation); err != nil {
 		return err
 	}
@@ -37,9 +40,7 @@ func (s Scope) RequireRead(owner account.OwnerID, parent account.Scope) error {
 	if s.Status == account.DeletionPending || s.Status == account.DeletionFailed {
 		return account.ErrDeleted
 	}
-	// No archive command or approved Book archival read policy exists in this slice.
-	if s.Status == account.Archived || parent.Status == account.Archived {
-		return account.ErrArchived
-	}
+
+	// ADR-083 permits ACTIVE/ARCHIVED metadata reads only; write admission is separate.
 	return nil
 }
