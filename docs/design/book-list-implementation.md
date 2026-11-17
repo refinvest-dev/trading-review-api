@@ -1,6 +1,6 @@
 # ListBooks 착수 범위와 archive metadata 검토
 
-검토/채택 연결일: 2026-11-17. **[ADR-083 채택 정책](https://github.com/refinvest-dev/context/blob/7d8b91d91b0a53c7a92fa46b1b2f6e5c7af97cd5/docs/TRADING_REVIEW_BOOK_METADATA_POLICY.md)으로 GetBook/ListBooks metadata 범위는 채택됐다. Domain/단건 정합화·ListBooks/SQL·실제 수용은 아직 미구현이다.**
+검토/채택 연결일: 2026-11-17. **[ADR-083 채택 정책](https://github.com/refinvest-dev/context/blob/7d8b91d91b0a53c7a92fa46b1b2f6e5c7af97cd5/docs/TRADING_REVIEW_BOOK_METADATA_POLICY.md)으로 GetBook/ListBooks metadata 범위는 채택됐다. Domain/GetBook 정합화와 ListBooks Application·격리 Reader/SQL을 구현·검증했다.** [실제 검증 기록](../../engineering/BOOK_METADATA_VERIFICATION.md)에서 수행/미실행을 구분한다. **HTTP·실제 권위·Core/consumer·운영 인계는 별도다.**
 [Go 검토 기록](../../engineering/BOOK_METADATA_POLICY_REVIEW.md)에서 선택한 범위와 미실행을 구분한다. 아래 고정 source/기존 차이는 착수 당시 관측이며 정책 채택을 runtime 성공으로 해석하지 않는다.
 
 ## 대조한 source
@@ -13,7 +13,7 @@
 | Core 생성/응답 | [CreateBook](https://github.com/refinvest-dev/core-api/blob/f7fe434a8d65d0d826d9750da0272cb04f8189a5/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/book/create/CreateTradingBookService.kt)·[public Response](https://github.com/refinvest-dev/core-api/blob/f7fe434a8d65d0d826d9750da0272cb04f8189a5/tradingreview/adapter/web/src/main/kotlin/com/refinvest/core/tradingreview/adapter/web/book/TradingBookResponse.kt). 생성/replay ACTIVE 요구와 metadata 조회·public 필드를 구분 |
 | Context | `33647a697dab68fe0636f5a8518061cada81f605`의 [ADR-074/075](https://github.com/refinvest-dev/context/blob/33647a697dab68fe0636f5a8518061cada81f605/docs/DECISIONS.md)·[P01 후보](https://github.com/refinvest-dev/context/blob/33647a697dab68fe0636f5a8518061cada81f605/docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN_DRAFT.md)·[public OpenAPI](https://github.com/refinvest-dev/context/blob/33647a697dab68fe0636f5a8518061cada81f605/openapi/core-api.yaml). archive metadata 허용은 후보이며 public wire/인증 전체 채택이 아님 |
 
-조사한 것은 source와 정본/후보의 의미다. 이번에 Core JVM·Go 새 목록·HTTP/DB 경합·소비자 E2E를 실행하지 않았다.
+착수 검토에서는 source와 정본/후보의 의미를 대조했고 runtime/HTTP 수용은 실행하지 않았다. 이후 Go 목록·metadata Guard·DB snapshot/취소 검증은 [실제 기록](../../engineering/BOOK_METADATA_VERIFICATION.md)을 따르며 Core JVM·HTTP/소비자 E2E는 여전히 미실행이다.
 [Book Use Case 카드](account-book-usecases/books.md)와 [판정표](account-book-decisions.md)의 미결 조건을 유지한다.
 
 ## 채택한 archive 범위와 기존 차이
@@ -21,7 +21,7 @@
 아래 metadata는 Account/Book의 이름·상태·고정된 식별/설정 등 조회 projection이다. Ledger/Analysis 결과 조회·Artifact/grant 발급이나
 Import/Compute 접수 권한을 함께 부여하지 않는다. 검증된 owner·유효 관계·삭제 Guard가 모든 허용의 전제다.
 
-| 부모 / Book | 현재 Core GetBook | 현재 Core ListBooks | 현재 Go 단건 | 좁은 metadata 권고안 |
+| 부모 / Book | Core 착수 관측 GetBook | Core 착수 관측 ListBooks | Go 착수 관측 단건 | 채택한 metadata 목표 |
 |---|---|---|---|---|
 | ACTIVE / ACTIVE | 허용 | 포함 | 허용 | 단건 허용·목록 포함 |
 | ARCHIVED / ACTIVE | RESOURCE_DELETED | 포함 | archive 보류 | 단건 허용·목록 포함 |
@@ -119,10 +119,10 @@ Application은 입력/권위 → 짧은 Tx의 Reader → 부모 Guard → 항목
 기준은 [Reader/Store](../architecture/23-reader-store-contracts.md), [Tx ADR](../adr/0001-transaction-bound-capabilities.md),
 [코드 규칙](../architecture/21-coding-conventions.md)·[package 기준](../architecture/22-package-organization.md)을 따른다.
 
-## SQL 형태 — 채택 정책에 대한 미실행 구현 후보
+## SQL 형태 — 착수 후보와 실제 구현 연결
 
-다음은 **채택한 metadata 정책을 구현할** 관계/단일 snapshot 설명이며 runtime SQL은 아직 없다.
-허용 상태는 ACTIVE/ARCHIVED로 확정됐지만 SQL/scan·경합/오류 수용은 구현 시 검증한다. $1=owner, $2=AccountID, $3=offset, $4=limit다.
+다음은 **채택한 metadata 정책의 착수 당시** 관계/단일 snapshot 설명이다. 이후의 실제 SQL/수용은 위 검증 기록을 따른다.
+허용 상태는 ACTIVE/ARCHIVED이며 이후 [실제 Reader](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/list_books.go)의 isolation 확인/typed JSON scan과 SQL·경합/오류를 격리 검증했다. 아래는 착수 SQL 설명이고 전체 구현은 위 source를 따른다. $1=owner, $2=AccountID, $3=offset, $4=limit다.
 
 ```sql
 WITH parent AS (
@@ -165,13 +165,13 @@ guard/total은 각각 한 행을 유지해 parent 부재·삭제 proof와 빈 pa
 - READ COMMITTED 확인과 Rows.Err/Close·원 취소/cleanup 오류 처리, DB 비용/실행 계획 검토는 실제 구현/수용에서 수행한다.
   한 snapshot 내 일관성과 페이지 요청 사이의 고정 snapshot·이미 시작된 응답 철회는 다르다.
 
-## 필수 수용 기준 — 계획/미실행
+## 필수 수용 기준 — 착수 계획과 실제 검증 연결
 
 | 범위 | 검증할 기대 결과 |
 |---|---|
 | 입력/권위 | owner/AccountID canonical·범위, 음수 page·size 0/101·offset overflow, authority 호출 순서·매번 검증·실패·능력 누락·미리 취소된 ctx |
 | parent | own 허용 parent와 foreign/absent·삭제 상태·owned tombstone/물리 purge·손상 구분. child 0개/범위 밖 page에서도 같은 Guard 오류 |
-| archive 선택 | 선택한 ACTIVE/ARCHIVED parent×Book 4종의 GetBook/ListBooks 기대값을 고정. 채택한 네 조합 성공과 삭제 우선권을 검증하며 현재 코드가 이미 통과한다고 간주하지 않음 |
+| archive 선택 | 선택한 ACTIVE/ARCHIVED parent×Book 4종의 GetBook/ListBooks 기대값을 고정. 네 조합 Get/List 성공·삭제 우선권을 격리 검증. 실제 Core/consumer·HTTP 수용은 별도 |
 | visibility | owner/Account/venue 체인, child 삭제 상태/tombstone 제외와 같은 total. foreign owner/다른 target type tombstone은 own 항목을 숨기지 않음 |
 | 페이지/값 | 정상 0개·마지막/범위 밖·최대 안전 offset, nonnil []/정확 total·부분 page·동시각 bigint ID 정렬, 중복/역순/관계·설정/시각 손상 거절 |
 | parent snapshot | statement 시작 후 별도 Tx에서 parent 삭제/tombstone commit. 진행 중 응답과 이후 새 statement의 Guard/items/total 상태를 함께 확인 |
@@ -187,9 +187,9 @@ fixture-only view/gate 같은 관측 가능한 방법을 검토하며 runtime SQ
 ## 진행과 완료 경계
 
 이번 완료 대상은 source 대조·archive 좁은 선택/영향·공통 Query/Reader/SQL·수용 계획과 지도 연결이다.
-Context의 ADR-083 정책 기록과 Go 설계 연결까지 완료했다. 후속은 해당 Domain/GetBook 정합화와 ListBooks 격리 구현 → 실제 DB/회귀 검증 순이다.
-정책 채택 자체는 재승인하지 않으며 현재 Go archive 거절/목록 부재를 구현/검증 없이 완료로 표시하지 않는다.
+Context ADR-083·Go 설계 연결 뒤 Domain/GetBook metadata 정합화와 ListBooks 격리 구현·실제 DB/회귀 검증을 수행했다.
+[검증 기록](../../engineering/BOOK_METADATA_VERIFICATION.md)의 새 read matrix·snapshot·생성/replay 보존과 로컬 fixture 실패/재실행·미실행 조건을 따른다.
 이는 ADR-074/075 전체·P01 생성 replay/삭제·HTTP/운영 인계의 자동 전환 승인이 아니다.
 
-새 ListBooks·archive 단건·SQL/동시성·consumer 테스트는 아직 실행하지 않았다. 기존 ListAccounts와 main/PR CI는 그 코드의
-회귀 증거이며 새 Book 목록/선택 정책의 수용 증거가 아니다. 실제 결과가 생기면 별도 검증 기록과 구현 현황을 갱신한다.
+새 ListBooks/metadata 단건·SQL/snapshot·취소와 기존 생성/조회/기반 회귀는 격리 실행했다. 실제 authority/HTTP·Core/consumer·전체 writer/운영·성능·UNKNOWN 복구는 실행하지 않았다.
+기존 CI와 이번 실제 격리 수용의 증거를 구분하며, 그 성공을 서비스 전체/HTTP 완료로 확대하지 않는다.

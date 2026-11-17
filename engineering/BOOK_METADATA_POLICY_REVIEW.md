@@ -1,5 +1,7 @@
 # Book metadata 정책 채택 연결과 후속 구현 범위
 
+> **후속 구현(2026-11-17):** [Book metadata 검증](BOOK_METADATA_VERIFICATION.md)에 Domain/GetBook 정합화·ListBooks/SQL/snapshot/취소·생성/replay 보존의 실제 격리 결과를 기록했다. 아래 미구현/source 관측은 정책 연결 당시 기록이며 HTTP·Core consumer·운영은 별도다.
+
 검토일: 2026-11-17. Context [ADR-083/정책 정본](https://github.com/refinvest-dev/context/blob/7d8b91d91b0a53c7a92fa46b1b2f6e5c7af97cd5/docs/TRADING_REVIEW_BOOK_METADATA_POLICY.md)의
 GetBook·ListBooks metadata 범위가 사용자와의 권고안 논의 후 진행 지시에 따라 채택됐다.
 이 문서는 정책/설계 상태를 연결하며 Domain·Application·Reader·runtime/SQL·HTTP를 변경하거나 새 업무 검증을 실행하지 않았다.
