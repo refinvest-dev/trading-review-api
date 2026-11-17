@@ -78,7 +78,7 @@ scope lock·generation 재검증을 이 조회 capability로 대체해서는 안
 | owned tombstone, DELETION_PENDING/DELETION_FAILED | `ErrDeleted`, metadata 없음 |
 | ACTIVE Book의 상위 Account가 삭제 중 | `ErrDeleted` |
 | Account가 ARCHIVED | Account projection 유지 |
-| Book 또는 상위 Account가 ARCHIVED | `ErrUnavailable`, 정책 확정 전 조회 허용하지 않음 |
+| Book 또는 상위 Account가 ARCHIVED | 현재 코드 `ErrUnavailable`; ADR-083 metadata 허용 채택 후 아직 구현/수용 전 |
 | parent chain/venue/product/mode/settlement 또는 lifecycle/generation 불일치 | 거절, metadata 없음 |
 | nil/종료/다른 pool의 Scope, DB 오류, schema 누락 | `ErrUnavailable`, Pool fallback 없음 |
 | 잘못된 ID, overflow/비정규 표기 | `ErrInvalidArgument`, Application에서 persistence 호출 안 함 |
@@ -95,9 +95,8 @@ capability와 별개다.
 
 Core의 Account get은 ARCHIVED를 반환하지만 Book get은 Book/Account가 ACTIVE가 아니면
 RESOURCE_DELETED로 처리한다. 공개 status enum에는 ARCHIVED가 있고 Book archival semantics는
-충분히 정의되어 있지 않다. Go는 archived를 삭제 완료라고 해석하거나 조회를 허용하지 않고
-`ErrUnavailable`로 보류한다. 외부 연결 전에 context에서 archive/query/error 의미와 기존 데이터의
-존재를 확인해야 한다. 이는 승인된 archive 동작이나 Core와의 완전한 오류 호환성을 주장하지 않는다.
+이 문서의 최초 구현 당시에는 충분히 정의되어 있지 않았다. 현재 Go 코드는 archived를 `ErrUnavailable`로 보류하지만 후속 [ADR-083 채택 정책](https://github.com/refinvest-dev/context/blob/7d8b91d91b0a53c7a92fa46b1b2f6e5c7af97cd5/docs/TRADING_REVIEW_BOOK_METADATA_POLICY.md)은 Book metadata Get/List를 채택했다.
+[정책 연결/미구현](../../engineering/BOOK_METADATA_POLICY_REVIEW.md)에 따라 후속 코드/수용을 정합화하며, 실제 인증/query/error·기존 데이터/consumer·HTTP 조건은 여전히 별도다. 현재 코드가 이미 채택 정책을 구현했거나 Core와 완전히 호환된다고 주장하지 않는다.
 
 integration DB의 public Account/Book columns·21개 제약과 composite owner FK를 읽기 전용으로 관측했다.
 `public.flyway_schema_history`는 관측되지 않았다. 다른 schema/history 설정과 실제 인계 DB는 미조사이며
