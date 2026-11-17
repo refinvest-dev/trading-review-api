@@ -28,7 +28,7 @@ P는 context 초안의 제품 리뷰 ID, T/E는 이 문서의 로컬 기술/운�
 
 | 순서·항목 | 우선안 | 상태 | 완료에 필요한 것 |
 |---|---|---|---|
-| P01 archive | metadata get/list·정당한 삭제 허용, 신규 Book 생성 차단, 생성 replay와 신규 구분 | 우선 권장 | context 정책/오류·Core/Go 동시 의미·legacy/화면·수용 사례 |
+| P01 archive | [ADR-083 채택 정책](https://github.com/refinvest-dev/context/blob/7d8b91d91b0a53c7a92fa46b1b2f6e5c7af97cd5/docs/TRADING_REVIEW_BOOK_METADATA_POLICY.md)으로 Book metadata Get/List만 채택; 생성/replay ACTIVE 요구·삭제/grant 유지 | 좁은 채택·나머지 후보 | metadata 실제 구현/수용·Core/Go/consumer 정합화, replay/삭제 등 P01 나머지는 별도 결정 |
 | P02 Book 응답 | displayName optional additive 제안, pointer는 known-none null/unknown 생략 | 우선 권장 | schema/consumer·저장 projection·nullable 검증 |
 | P03 오류/trace | 기존 envelope/code·안전 message catalog·중계 인증 분리·correlation | 우선 권장 | operation별 error/공개 문구·internal→public mapping/trace 증거 |
 | P04 내부 인증/status | 별도 통합 profile 후보, read/create/delete 구분·기존 삭제 status의 내부 GET | 우선 권장 | issuer/authority·키 운영·scope/route schema·Member lifecycle |

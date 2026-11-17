@@ -48,9 +48,11 @@ Core의 invalid IANA는 REVIEW_TIMEZONE_INVALID/422 관측이 있으며 일반 �
 - 삭제가 parent fence를 먼저 잡으면 대기 중 생성은 차단된다. 생성이 먼저 commit되면 후속 삭제 count/checklist에 포함된다.
 - replay/응답 유실·rollback/UNKNOWN 때 새 identity를 만들지 않는다. 사전 ID 예약 gap은 허용할 수 있으나 접수로 기록하지 않는다.
 - 추적 근거: TR-I01/02/15·공통 API 멱등성. 생성/경합 상세 사례는 추가 기술 검증이며 새 정본 Scenario ID는 후속이다.
-- 남은 결정: archive 의미·public 오류 선언, catalog/precision/ID 발급, 최종 scope/멱등 lock 순서·DB 인계.
+- 남은 결정: 생성 replay/삭제의 archive 의미·public 오류 선언, catalog/precision/ID 발급, 최종 scope/멱등 lock 순서·DB 인계. metadata read의 ADR-083 채택을 생성/replay에 확대하지 않는다.
 
 ## GetBook
+
+[ADR-083 채택 정책](https://github.com/refinvest-dev/context/blob/7d8b91d91b0a53c7a92fa46b1b2f6e5c7af97cd5/docs/TRADING_REVIEW_BOOK_METADATA_POLICY.md)은 ACTIVE/ARCHIVED parent/Book metadata Get/List만 채택했다. 아래 현재 Core/Go 관측과 정책 목표·실제 미구현을 구분한다.
 
 | 항목 | 상세 |
 |---|---|
@@ -62,8 +64,8 @@ Core의 invalid IANA는 REVIEW_TIMEZONE_INVALID/422 관측이 있으며 일반 �
 | 상태 변경·Port | 없음. BookReader 단일 statement의 parent+Book+owner-scoped tombstone projection |
 
 현재 Core는 Book 또는 parent non-ACTIVE를 410으로 처리한다. 현재 Go는 ARCHIVED Book/parent를
-ErrArchived→Unavailable로 보류하며 ACTIVE·삭제 정책만 구체화했다. ADR-074 metadata 허용안은 DRAFT다.
-이 차이를 부재나 삭제 완료와 동일하게 취급하지 않고 context의 archive 결정 후 정확한 mapping을 적용한다.
+ErrArchived→Unavailable로 보류한다. 후속 ADR-083은 metadata 허용을 채택했지만 현재 코드는 아직 정합화 전이다. ADR-074/075 전체는 DRAFT다.
+이 차이를 부재나 삭제 완료와 동일하게 취급하지 않고 채택한 metadata 범위의 후속 구현/정확한 mapping을 검증한다.
 상위가 없거나 관계/저장 상태가 손상된 경우와 단순 foreign/absent도 내부 원인을 구분하되 정보를 누출하지 않는다.
 
 현 단건의 같은 statement snapshot을 유지하는 방향이다. pointer가 필요하면 동일 owner/Book·공개 완료·정본의
@@ -72,16 +74,16 @@ Query는 Book Store·ID/멱등 key·Compute/Storage를 쓰지 않고 request ctx
 
 ### 수용 조건·미확정
 
-- own ACTIVE+유효 parent는 허용 필드만 반환, foreign/absent는 같은 hidden NotFound다.
+- 정책 목표는 own ACTIVE/ARCHIVED Book과 유효 ACTIVE/ARCHIVED parent의 metadata 허용이다. foreign/absent는 같은 hidden NotFound를 유지하며 실제 archive 수용은 미실행이다.
 - parent/Book 삭제 commit 이후 시작된 정상 조회는 차단된다. generation/owner/venue 불일치는 성공 metadata가 아니다.
-- archive·DB/authority 장애를 빈 Book/NotFound로 감추지 않는다. request 취소와 dependency failure를 구분한다.
+- ARCHIVED metadata는 삭제 오류가 아니다. DB/authority 장애를 빈 Book/NotFound로 감추지 않고 request 취소와 dependency failure를 구분한다.
 - public displayName/latest pointers·nil/omitted는 승인 schema에 맞추며 현재 projection을 직접 JSON 응답으로 쓰지 않는다.
 - 추적: TR-ACC-AUTH-002(타 owner Book 숨김), TR-I01/15. 새 pointer/일관성 기술 사례는 후속 검증이다.
-- 남은 결정: archive DRAFT, 내부 auth/GET 계약, pointer 조회·소유권/공개 기준, public DTO 차이·baseline.
+- metadata archive 정책은 ADR-083으로 확정됐다. 내부 auth/GET 계약, pointer 조회·소유권/공개 기준, public DTO 차이·baseline과 실제 구현/수용은 남아 있다.
 
 ## ListBooks
 
-[착수 범위·archive 영향·Reader/SQL·수용 계획](../book-list-implementation.md)을 함께 읽는다. 정책 선택/업무 구현과 이번 문서 검토를 구분한다.
+[착수 범위·채택 metadata·Reader/SQL·수용 계획](../book-list-implementation.md)을 함께 읽는다. archive metadata는 ADR-083으로 확정됐고 실제 목록 구현/수용은 별도다.
 
 | 항목 | 상세 |
 |---|---|
@@ -95,8 +97,7 @@ Query는 Book Store·ID/멱등 key·Compute/Storage를 쓰지 않고 request ctx
 
 **현재 Core 관측**: parent DELETION_PENDING/DELETION_FAILED만 거절하므로 ARCHIVED parent는 통과한다.
 Book SQL은 ACTIVE만 포함한다. 이는 GetBook의 ACTIVE parent 요구와 다르며 Go의 새 정책으로 그대로 확정하지 않는다.
-**권장 방향**은 조회 동작 간 archive 의미를 함께 결정하는 것이다. ADR-074를 자동 채택하거나 목록만으로
-단건 접근/grant/신규 Book 생성 권한을 얻었다고 해석하지 않는다. archive 결정 전 production list 구현을 확정하지 않는다.
+**채택 방향**은 ADR-083의 GetBook/ListBooks metadata 동일성이다. ACTIVE/ARCHIVED parent/Book의 metadata만 허용하고 ADR-074 전체·grant/신규 생성/생성 replay를 자동 허용하지 않는다. 실제 SQL·DB/회귀/consumer 수용 전 완료로 표시하지 않는다.
 
 parent/tombstone·items·total의 동일 statement snapshot 안을 권장한다. 같은 owner/parent/가시성 조건을
 items와 total에 적용한다. page 범위 밖과 Book 0개여도 parent 오류와 정상 []를 구분하며 total을 잃지 않는다.
@@ -108,9 +109,9 @@ items와 total에 적용한다. page 범위 밖과 Book 0개여도 parent 오류
 - foreign/absent parent는 hidden 오류, own 허용 parent/Book 없음은 []·total 0이다.
 - items/total 어느 쪽에도 다른 owner/Account·삭제 대상이 섞이지 않는다. 빈/범위 밖 page와 동일 시각 정렬을 검증한다.
 - 삭제/동시 생성 중 parent 검사·항목/count가 서로 다른 snapshot으로 어긋나지 않는다.
-- archive 목록/단건의 채택 의미를 일관되게 검증한다. 그 결정 전 성공 expected를 임의로 고정하지 않는다.
+- ACTIVE/ARCHIVED parent×Book 네 조합의 목록/단건 성공과 삭제 우선권을 일관되게 검증한다. 정책은 확정됐지만 이 검증은 아직 미실행이다.
 - 추적 근거: TR-I01/15·공개 page 계약. AUTH-002의 존재 숨김 원칙과 목록 전용 추가 사례를 구분한다.
-- 남은 결정: parent/Book archive 필터, same-statement SQL/성능·offset 예산, 내부 list/오류 계약·DTO pointer.
+- archive metadata 허용 상태는 ADR-083으로 확정됐다. 남은 조건은 same-statement SQL/성능·offset 예산, 내부 list/오류 계약·DTO pointer와 실제 구현/수용이다.
 
 ## DeleteBook
 

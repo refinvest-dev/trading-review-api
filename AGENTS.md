@@ -124,7 +124,7 @@ tradingrecord.Module.Bind는 Account/Book 조회 capability만 조립한다. boo
 ## 계약 초안과 DB 이력 조사
 
 context ADR-074는 미채택 초안이다. 18번 설계와 engineering/OWNER_QUERY_HANDOVER_REVIEW.md를
-읽되 토큰 숫자/이름·archive 허용을 runtime에 적용하지 않는다. filename-only integration 장부와
+읽되 이 초안만으로 토큰 숫자/이름·archive 허용을 활성화하지 않는다. 후속 [ADR-083 채택 정책](https://github.com/refinvest-dev/context/blob/7d8b91d91b0a53c7a92fa46b1b2f6e5c7af97cd5/docs/TRADING_REVIEW_BOOK_METADATA_POLICY.md)은 Book metadata Get/List만 확정했으며 [Go 연결/미구현 범위](engineering/BOOK_METADATA_POLICY_REVIEW.md)를 따른다. 생성/replay·삭제/grant와 ADR-074/075 전체를 확대 채택하지 않는다. filename-only integration 장부와
 Flyway checksum/history를 구분한다. 미기록 migration 재실행·자동 baseline/repair는 하지 않는다.
 
 ## Authority 실험 경계
