@@ -1,13 +1,14 @@
 # CreateImportSession 격리 구현 착수 범위
 
 검토일: 2026-11-17. Go 기준 `5a398b9a1293fb6c90190f4cbb15005924c956e6`, Context `05113497520c9425d9ec9f130d5902797adefac1`, Core `f7fe434a8d65d0d826d9750da0272cb04f8189a5`.
-**상태: 다음 구현 단위를 좁힌 착수 검토안. 새 업무 구현 전환·제품 후보 채택·HTTP 활성화 승인이 아니다.**
+**상태: [ADR-084 Create 정책](https://github.com/refinvest-dev/context/blob/45473fb6f180cb2374e4b60ff1b2f9734edf8fab/docs/TRADING_REVIEW_IMPORT_CREATE_POLICY.md)으로 Create 한정 정책은 채택됐다. 구체 provider/Store·업무 구현 전환·HTTP/운영 수용은 별도다.**
+[정책 연결·재검토](../../engineering/IMPORT_CREATION_POLICY_REVIEW.md)에서 실제 검사/미실행을 확인한다.
 [Import 전체 설계](importing-usecases/README.md)의 첫 Create만 대상으로 한다.
 [현재 구현 현황](../../engineering/IMPLEMENTATION_STATUS.md)과 [이번 조사 기록](../../engineering/IMPORT_CREATION_SCOPE_REVIEW.md)을 함께 읽는다.
 
 ## 선택한 다음 단위
 
-Account/Book 생성·단건/목록 이후, 현재 Book 아래 **빈 RECEIVED ImportSession과 원 command mapping을 같은 Tx로 만드는 능력**을 우선 권고한다.
+Account/Book 생성·단건/목록 이후, 현재 Book 아래 **빈 RECEIVED ImportSession과 원 command mapping을 같은 Tx로 만드는 능력**을 첫 구현 후보로 유지한다. pin/replay·길이·접근과 Tx 보장은 ADR-084로 확정됐고 아직 업무 코드는 없다.
 작은 수직 단위로 Domain → Application/작은 Store → PostgreSQL/조립 → 격리 수용을 연결한다.
 모든 Domain이나 모든 Repository를 먼저 구현하는 순서를 택하지 않는다.
 
@@ -34,7 +35,7 @@ V3의 `trading_normalization_active_session_uq`는 **한 Session의 active Norma
 | [IC-P02/03 후보](https://github.com/refinvest-dev/context/blob/05113497520c9425d9ec9f130d5902797adefac1/docs/TRADING_REVIEW_IMPORT_CONTRACT_DRAFT.md)·[replay 후보](https://github.com/refinvest-dev/context/blob/05113497520c9425d9ec9f130d5902797adefac1/docs/TRADING_REVIEW_IMPORT_REPLAY_DRAFT.md) | Create exact pin·Validate 확인·원 policy로 replay를 제안 | ADR-076 DRAFT 유지. 문서 merge/다른 Workflow 정책으로 자동 채택하지 않음 |
 | [ADR-083](https://github.com/refinvest-dev/context/blob/05113497520c9425d9ec9f130d5902797adefac1/docs/TRADING_REVIEW_BOOK_METADATA_POLICY.md) | ARCHIVED parent/Book의 metadata Get/List만 허용 | metadata read Guard를 Import 생성/replay의 write Guard로 재사용하지 않음 |
 
-이번 검토에서 새 VersionSet·profile·hash·error registry를 만들지 않는다. 정본/후보 대조를 새 제품 규칙으로 구현하려면 Context에서 해당 범위를 먼저 결정한다.
+후속 [ADR-084 Create 정책](https://github.com/refinvest-dev/context/blob/45473fb6f180cb2374e4b60ff1b2f9734edf8fab/docs/TRADING_REVIEW_IMPORT_CREATE_POLICY.md)이 Create의 좁은 범위를 확정했다. 위 source/기존 후보는 착수 당시 관측이며 IC-P02/03의 Create 부분에 정본이 우선한다. 새 VersionSet·profile·hash·error registry를 만들지 않고 Validate/Retry 등 나머지 ADR-076 후보는 유지한다.
 
 ## Command·Result와 Domain
 
@@ -125,20 +126,19 @@ carrier의 실제 관계/legacy 설치·모든 writer 참여는 아직 기술/�
 scope-first 경로와 무검토 혼용해 전체 삭제 정합성을 보장했다고 하지 않는다. 격리 fixture 성질과 전체 writer 증명을 구분한다.
 Scope 누락/종료·foreign pool·중첩을 오류로 거절하며 callback 안 비동기 DB 작업은 없다.
 
-## 먼저 확정할 좁은 결정
+## 채택한 정책과 남은 상세
 
-| ID | 쟁점과 권고 | 확정 위치/다음 영향 |
+| ID | 현재 결정 | 실제로 남은 조건 |
 |---|---|---|
-| CIS-G01 | 생성 exact pin과 원 policy replay를 함께 좁혀 검토. 생략 policy를 replay 때 새 current로 resolve하지 않는 IC-P02/03 방향을 권고 | Context 제품 의미. Validate/Retry 전체·registry 운영까지 자동 채택하지 않음. active 설명/legacy mapping·지원 profile과 전환 조건 명시 |
-| CIS-G02 | legacy A fingerprint 유지. parts는 BookID decimal→sourceTimezone→reviewTimezone→mode→resolved policy→reference 또는 빈 문자열 | 기존 source byte codec 보존. absent/null/empty reference·명시 policy와 동일 resolved policy의 동등성 및 원 pin 복구를 CIS-G01과 함께 확정 |
-| CIS-G03 | reference 길이: Kotlin String.length는 UTF-16 unit, OpenAPI maxLength와 Go len/rune 수는 다른 기준. Unicode scalar 수 기준을 우선 권고하되 현재 호환성 변화는 명시 | Context public/consumer 계약 결정 후 적용. Workflow ADR-082 budget을 Import에 그대로 적용하지 않음. trim/NFC·대소문자 정규화 없음 |
-| CIS-G04 | 신규 생성은 현재 ACTIVE parent·MVP 조합을 요구하는 기존 경계를 유지. known replay의 archive/terminal/raw-only·삭제 구분은 별도 표로 확정 | ADR-083 확대 금지. 현재 접근 가능한 원 Session receipt를 돌려주되 새 실행/업로드 권한을 만들지 않는 방향을 권고. generation>0 일괄 차단 금지 |
-| CIS-G05 | exact VersionSet의 승인/해석·실행 가능성 검증, currentJson 비공백만으로 충분하지 않음 | 실제 provider/profile·핀 원문/typed 검증·지원 집합과 legacy 누락 처리. Domain에서 임의 current/default 채우기 금지 |
-| CIS-G06 | request fence/carrier·부모/Session 잠금·멱등 Complete의 실제 binding과 오류 우선순위 | Go 상세 Store/fixture/전체 writer 검증. 최종 schema/history·단일 writer/ID 인계는 별도 운영 범위 |
+| CIS-G01 | 생성 immutable policy/exact VersionSet·원 policy/mapping으로 known replay 채택 | 원 legacy pin/binding과 승인 provider/profile·실제 경쟁/오류 수용 |
+| CIS-G02 | owner+operation+key와 legacy A·reference null/empty·명시/원 resolved policy 동등성 보존 | byte oracle·원 receipt/NULL/손상 복구, 기존 mapping 덮어쓰기 없음 |
+| CIS-G03 | 유효 Unicode scalar 최대 100·잘못된 UTF-8/단독 surrogate 거절·원문 보존 채택 | 실제 strict decoder·Core relay/Web·100/101/escape/combining/정상 U+FFFD 수용 |
+| CIS-G04 | 신규/replay 모두 ACTIVE parent. terminal/진전 상태·raw-only는 원 Session 복구만 허용, full 삭제 차단 | 현재 authority/owner/tombstone·scope 관계·실제 경합. archive 기존 Create 오류 호환 유지, 삭제 부작용 없음 |
+| CIS-G05 | 일관된 승인 snapshot을 반환하는 작은 provider·새 current/신규 실행 지원과 원 replay 분리 | 정확 manifest/typed 검증·legacy 누락·현재 cutover·Validate 후속 profile 차이 |
+| CIS-G06 | 외부 I/O/ID는 Tx 밖·fence/Guard 뒤 비교·Insert+Complete 같은 Tx·UNKNOWN 원 key 복구 보장 | 실제 capability/carrier·SQL/index·암묵 FK/unique graph·모든 writer·운영 인계 |
 
-G01/02/04는 하나의 Create 제품 선택 범위로 묶어 논의하는 것이 좋다. G03은 public Unicode 경계, G05/06은
-provider·저장 기술/legacy 증적을 포함한다. 같은 이름의 DRAFT를 한꺼번에 승인하거나 구현 중 조용히 정책을 바꾸지 않는다.
-계산 계약/미래 Validate 전체를 먼저 구현해야 Create의 순수 모델 검토를 할 수 있는 것은 아니다.
+위 채택 원칙은 재승인하지 않는다. G05/06의 물리 방법/증적과 CIS-A01~12는 남아 있다.
+실제 provider/Store·명시적 격리 구현 전환·수용은 정책 채택과 별개다. Validate/Retry/Upload·인증/HTTP·ADR-076 전체를 확대 채택하지 않는다.
 
 fingerprint A는 각 part의 UTF-8 byte 길이 ASCII decimal + NUL + 원 UTF-8 bytes를 누적한 SHA-256 hex다.
 [Core helper](https://github.com/refinvest-dev/core-api/blob/f7fe434a8d65d0d826d9750da0272cb04f8189a5/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/support/TradingRequestChecks.kt)를 기준으로 대조한다.
@@ -152,11 +152,11 @@ key/owner/trace/clock/새 ID는 payload parts에 추가하지 않는다. owner·
 | ID | 확인할 경계 |
 |---|---|
 | CIS-A01 | New의 RECEIVED/빈 slot·Run/Revision 부재·version/generation·UTC metadata, 잘못된 mode/zone/pin/ID·시각 거절 |
-| CIS-A02 | canonical positive decimal int64·2^53 초과 보존·key ASCII/길이, reference 100/101 및 supplementary 문자 경계 |
+| CIS-A02 | canonical positive decimal int64·2^53 초과 보존·key ASCII/길이, reference scalar 100/101·supplementary·invalid UTF-8/단독 surrogate 거절·정상 U+FFFD 보존 |
 | CIS-A03 | authority 매번 호출·Tx 밖·실패/취소 시 DB/ID/신규 pin 접수 없음. 실제 Member 권위는 별도 |
 | CIS-A04 | foreign/absent·Account/Book tombstone·ACTIVE/ARCHIVED·잘못된 부모 관계와 MVP 조합. metadata read 허용과 혼동하지 않음 |
 | CIS-A05 | 동일 key/payload 동시 생성은 Session 1개·mapping 1개. 다른 Book/입력은 conflict·추가 Session 없음 |
-| CIS-A06 | 생략/null/명시 policy·reference absent/null/empty·원문 Unicode/NFC/NFD의 byte oracle·원 pin으로 replay |
+| CIS-A06 | 생략/null/명시 policy·reference absent/null/empty·원문 Unicode/NFC/NFD·JSON escape 등가의 byte oracle·원 pin으로 replay |
 | CIS-A07 | resolver current 변경/장애·후발 승자 pin, legacy pin/mapping 누락·NULL resource·다른 owner/Book binding 손상 |
 | CIS-A08 | RECEIVED→VALIDATING/terminal로 진전한 Session의 원 receipt replay. 현재 삭제/권한·raw-only와 full 삭제 구분 |
 | CIS-A09 | Insert 후 Complete/부모 FK/commit 실패 전체 rollback, 부분 Result 미반환·부모 최신 pointer 비변경 |
@@ -164,14 +164,14 @@ key/owner/trace/clock/새 ID는 payload parts에 추가하지 않는다. owner·
 | CIS-A11 | missing/closed/foreign/nested Tx·callback 취소/panic cleanup, ID/pin provider I/O가 business Tx 밖임을 확인 |
 | CIS-A12 | 응답 유실·commit UNKNOWN은 원 key/권위 fence로 복구. SELECT 0건만으로 재접수/미접수 확정 금지 |
 
-[TR-ACC-IMPORT-001/004/007](https://github.com/refinvest-dev/context/blob/05113497520c9425d9ec9f130d5902797adefac1/docs/TRADING_REVIEW_ACCEPTANCE.md)과
-[정본 상태 전이](https://github.com/refinvest-dev/context/blob/05113497520c9425d9ec9f130d5902797adefac1/docs/TRADING_REVIEW_ACCEPTANCE.md#31-tradingimportsession)의
+[TR-ACC-IMPORT-001/004/007](https://github.com/refinvest-dev/context/blob/45473fb6f180cb2374e4b60ff1b2f9734edf8fab/docs/TRADING_REVIEW_ACCEPTANCE.md)과
+[정본 상태 전이](https://github.com/refinvest-dev/context/blob/45473fb6f180cb2374e4b60ff1b2f9734edf8fab/docs/TRADING_REVIEW_ACCEPTANCE.md#31-tradingimportsession)의
 생성/명시 Validate·timezone 부분만 연결한다. Create 격리 테스트로 dual-artifact/Compute/publication 전체 시나리오를 닫지 않는다.
 이번에는 SQL/DDL·DB/부하·HTTP/E2E·새 Go 테스트를 실행하지 않았다.
 
 ## 후속 진행 순서
 
-1. CIS-G01/02/04의 Create 한정 채택 범위와 G03 길이 의미를 Context에서 논의한다. 미채택 부분은 그대로 남긴다.
+1. Create 한정 정책은 ADR-084로 확정됐다. 원 pin/replay·scalar 100·ACTIVE parent를 재승인하지 않고 실제 provider/legacy·Store 조건과 남은 다른 후보를 구분한다.
 2. 승인된 pin profile/provider와 실제 Store 원자 경계·legacy 범위를 고정하고 명시적 격리 구현 전환을 정한다.
 3. New/생성 불변식 → 작은 Application/Store·조립 → 실제 PostgreSQL 수용/기존 회귀 순으로 구현한다.
 4. Get/List·Upload·Validate/Retry/Worker는 각각 후속 단위다. HTTP/권위/운영 인계는 별도 조건으로 유지한다.

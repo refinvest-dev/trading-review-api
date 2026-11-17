@@ -4,6 +4,8 @@
 
 ## CreateImportSession
 
+[ADR-084 Create 정책](https://github.com/refinvest-dev/context/blob/45473fb6f180cb2374e4b60ff1b2f9734edf8fab/docs/TRADING_REVIEW_IMPORT_CREATE_POLICY.md)과 [Go 연결](../../../engineering/IMPORT_CREATION_POLICY_REVIEW.md)이 아래 source 관측/미결 표기의 Create 부분보다 우선한다. Upload·Validate/Retry 전체는 해당 초안/후속 조건을 유지한다.
+
 목적: 검증된 owner의 현재 Book 아래 입력 의미·정책을 고정한 RECEIVED Session을 만든다. caller는 Core/Gateway 중계다.
 
 | Command 값 | 출처·규칙 |
@@ -12,7 +14,7 @@
 | SourceTimezone, ReviewTimezone | body 필수 IANA ID. filename·브라우저·Book에서 추론하지 않음 |
 | DeclaredPositionMode | body 필수. MVP ONE_WAY와 Book 조합 대조 |
 | DataPolicyVersion | optional nullable exact ID. 생략 시 선택한 immutable ID를 영속 pin |
-| ClientRequestReference | optional nullable, 현 schema 최대 100. 의미/길이 단위·fingerprint의 null/empty는 리뷰 |
+| ClientRequestReference | optional nullable·유효 Unicode scalar 최대 100. strict encoding·null/empty 동등성·원문 보존은 ADR-084 채택 |
 
 Result 우선안은 SessionID receipt다. 현재 full Session response는 별도 Get Query/view로 조립한다.
 owner/ID/createdAt/version/retention·masking·deletion 정책·계산 VersionSet은 client 입력으로 받지 않는다.
@@ -29,7 +31,7 @@ null policy를 나중 시점 current로 재해석하면 같은 원요청의 repl
 요청 fingerprint와 처음 resolve된 pin의 관계를 저장 설계에서 명시한다(현재 source는 resolved policy를 fingerprint에 넣음).
 
 absent/foreign 404, owned 삭제 410, 잘못된 zone/mode·지원 안 되는 version은 정본 safe 입력 오류다.
-ARCHIVED를 무조건 삭제로 매핑하는 기존 source는 Account/Book 잔여 정책과 대조하며 자동 채택하지 않는다.
+ADR-084는 신규/replay의 ACTIVE parent·archive 차단/기존 Create 오류 호환을 유지한다. 그 오류로 Tombstone/삭제 작업을 만들지 않으며 terminal/raw-only replay를 신규 실행으로 해석하지 않는다.
 commit 전 오류는 Session/mapping 전체 rollback, UNKNOWN은 같은 key 복구, commit 후 취소/조회 실패는 접수를 되돌리지 않는다.
 
 수용: 같은 key 동시 생성/다른 Book payload, replay 시 current policy 변경, 부모 삭제와 생성 경합,
