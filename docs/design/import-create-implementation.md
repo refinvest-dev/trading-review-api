@@ -8,7 +8,7 @@
 
 ## 선택한 다음 단위
 
-Account/Book 생성·단건/목록 이후, 현재 Book 아래 **빈 RECEIVED ImportSession과 원 command mapping을 같은 Tx로 만드는 능력**을 첫 구현 후보로 유지한다. pin/replay·길이·접근과 Tx 보장은 ADR-084로 확정됐고 아직 업무 코드는 없다.
+Account/Book 생성·단건/목록 이후, 현재 Book 아래 **빈 RECEIVED ImportSession과 원 command mapping을 같은 Tx로 만드는 능력**을 첫 구현 후보로 유지한다. pin/replay·길이·접근과 Tx 보장은 ADR-084로 확정됐고 [신규 RECEIVED Domain](../architecture/29-import-session-creation-model.md)·[단위/기존 회귀](../../engineering/IMPORT_SESSION_DOMAIN_VERIFICATION.md)를 구현·검증했다. Application/Store·실제 provider/HTTP는 아직 없다.
 작은 수직 단위로 Domain → Application/작은 Store → PostgreSQL/조립 → 격리 수용을 연결한다.
 모든 Domain이나 모든 Repository를 먼저 구현하는 순서를 택하지 않는다.
 
@@ -173,5 +173,5 @@ key/owner/trace/clock/새 ID는 payload parts에 추가하지 않는다. owner·
 
 1. Create 한정 정책은 ADR-084로 확정됐다. 원 pin/replay·scalar 100·ACTIVE parent를 재승인하지 않고 실제 provider/legacy·Store 조건과 남은 다른 후보를 구분한다.
 2. 승인된 pin profile/provider와 실제 Store 원자 경계·legacy 범위를 고정하고 명시적 격리 구현 전환을 정한다.
-3. New/생성 불변식 → 작은 Application/Store·조립 → 실제 PostgreSQL 수용/기존 회귀 순으로 구현한다.
+3. New/생성 불변식·분리된 CreationSnapshot·typed pin/복사와 단위/기존 회귀까지 구현했다. 범용 Restore/실제 provider·작은 Application/Store·조립 → 새 PostgreSQL 수용은 후속 범위다.
 4. Get/List·Upload·Validate/Retry/Worker는 각각 후속 단위다. HTTP/권위/운영 인계는 별도 조건으로 유지한다.
