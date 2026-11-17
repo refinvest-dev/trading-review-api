@@ -1,0 +1,359 @@
+package ownerquery_test
+
+import (
+	"context"
+	"errors"
+	"math"
+	"reflect"
+	"strconv"
+	"testing"
+	"time"
+
+	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
+	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/ownerquery"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+)
+
+type bookListReader struct {
+	read func(context.Context, account.OwnerID, account.ID, int64, int32) (persistence.BookListSnapshot, error)
+}
+
+func (r bookListReader) ListBooks(
+	ctx context.Context, owner account.OwnerID, parent account.ID, offset int64, size int32,
+) (persistence.BookListSnapshot, error) {
+	return r.read(ctx, owner, parent, offset, size)
+}
+
+func bookListItem(id int64) persistence.BookListItem {
+	return persistence.BookListItem{
+		Scope: book.Scope{
+			ID: book.ID(id), AccountID: 11, Owner: 7, Venue: "BINANCE", Status: account.Active,
+			ProductFamily: "LINEAR_PERPETUAL", PositionMode: "ONE_WAY", SettlementAsset: "USDT",
+		},
+		View: query.Book{
+			ID: strconv.FormatInt(id, 10), AccountID: "11", Venue: "BINANCE",
+			DisplayName: "원문 book", ProductFamily: "LINEAR_PERPETUAL", PositionMode: "ONE_WAY",
+			SettlementAsset: "USDT", ReviewTimezone: "Asia/Seoul", Status: "ACTIVE",
+			CreatedAt: time.Date(2026, 1, 1, 0, 0, 0, 123456000, time.UTC),
+		},
+	}
+}
+
+func bookListSnapshot() persistence.BookListSnapshot {
+	return persistence.BookListSnapshot{
+		ParentFound: true,
+		Parent:      account.Scope{ID: 11, Owner: 7, Venue: "BINANCE", Status: account.Active},
+		Items:       []persistence.BookListItem{bookListItem(19)},
+		Total:       1,
+	}
+}
+
+func bookListRequest() query.ListBooksQuery {
+	return query.ListBooksQuery{OwnerID: "7", AccountID: "11", Size: 20}
+}
+
+func bookListService(t *testing.T, snapshot persistence.BookListSnapshot) *app.BookListService {
+	t.Helper()
+
+	s, err := app.NewBookList(
+		func(ctx context.Context, fn func(context.Context, persistence.BookListReader) error) error {
+			reader := bookListReader{
+				read: func(context.Context, account.OwnerID, account.ID, int64, int32) (persistence.BookListSnapshot, error) {
+					return snapshot, nil
+				},
+			}
+			return fn(ctx, reader)
+		},
+		func(context.Context, account.OwnerID) error { return nil },
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return s
+}
+
+func TestListBooksRejectsInvalidInputBeforeAuthority(t *testing.T) {
+	cases := []string{
+		"owner", "parent empty", "parent zero", "parent leading zero", "parent plus", "parent overflow",
+		"negative page", "zero size", "large size", "offset overflow",
+	}
+
+	for _, mode := range cases {
+		t.Run(mode, func(t *testing.T) {
+			request := bookListRequest()
+			switch mode {
+			case "owner":
+				request.OwnerID = "07"
+			case "parent empty":
+				request.AccountID = ""
+			case "parent zero":
+				request.AccountID = "0"
+			case "parent leading zero":
+				request.AccountID = "011"
+			case "parent plus":
+				request.AccountID = "+11"
+			case "parent overflow":
+				request.AccountID = "9223372036854775808"
+			case "negative page":
+				request.Page = -1
+			case "zero size":
+				request.Size = 0
+			case "large size":
+				request.Size = 101
+			case "offset overflow":
+				request.Page, request.Size = math.MaxInt64, 100
+			}
+
+			s, _ := app.NewBookList(
+				func(context.Context, func(context.Context, persistence.BookListReader) error) error {
+					t.Fatal("invalid input reached Tx")
+					return nil
+				},
+				func(context.Context, account.OwnerID) error {
+					t.Fatal("invalid input reached authority")
+					return nil
+				},
+			)
+
+			result, err := s.Execute(context.Background(), request)
+			if !errors.Is(err, query.ErrInvalidArgument) || !reflect.DeepEqual(result, query.BookPage{}) {
+				t.Fatal(result, err)
+			}
+		})
+	}
+}
+
+func TestListBooksParentGuardPrecedesPageValidation(t *testing.T) {
+	cases := []struct {
+		name string
+		want error
+	}{
+		{"absent", query.ErrNotFound},
+		{"foreign", query.ErrNotFound},
+		{"tombstone", query.ErrDeleted},
+		{"purged proof", query.ErrDeleted},
+		{"pending", query.ErrDeleted},
+		{"failed", query.ErrDeleted},
+		{"wrong id", query.ErrUnavailable},
+		{"invalid generation", query.ErrUnavailable},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			snapshot := bookListSnapshot()
+			snapshot.Total = -1 // Guard errors must not be replaced by item/count failures.
+			switch tc.name {
+			case "absent":
+				snapshot.ParentFound = false
+			case "foreign":
+				snapshot.Parent.Owner = 8
+			case "tombstone":
+				snapshot.ParentDeleted = true
+			case "purged proof":
+				snapshot.ParentFound, snapshot.ParentDeleted = false, true
+			case "pending":
+				snapshot.Parent.Status, snapshot.Parent.Generation = account.DeletionPending, 1
+			case "failed":
+				snapshot.Parent.Status, snapshot.Parent.Generation = account.DeletionFailed, 1
+			case "wrong id":
+				snapshot.Parent.ID = 12
+			case "invalid generation":
+				snapshot.Parent.Status, snapshot.Parent.Generation = account.Archived, 1
+			}
+
+			result, err := bookListService(t, snapshot).Execute(context.Background(), bookListRequest())
+			if !errors.Is(err, tc.want) || !reflect.DeepEqual(result, query.BookPage{}) {
+				t.Fatal(result, err)
+			}
+		})
+	}
+}
+
+func TestListBooksArchivedMetadataAndEmptyPages(t *testing.T) {
+	for _, mode := range []string{"active", "archived parent", "archived book", "both archived", "empty", "maximum offset"} {
+		t.Run(mode, func(t *testing.T) {
+			snapshot := bookListSnapshot()
+			request := bookListRequest()
+			switch mode {
+			case "archived parent":
+				snapshot.Parent.Status = account.Archived
+			case "archived book":
+				snapshot.Items[0].Scope.Status = account.Archived
+				snapshot.Items[0].View.Status = "ARCHIVED"
+			case "both archived":
+				snapshot.Parent.Status = account.Archived
+				snapshot.Items[0].Scope.Status = account.Archived
+				snapshot.Items[0].View.Status = "ARCHIVED"
+			case "empty":
+				snapshot.Items, snapshot.Total = nil, 0
+				request.Size = 100
+			case "maximum offset":
+				snapshot.Items = nil
+				request.Page, request.Size = math.MaxInt64, 1
+			}
+
+			result, err := bookListService(t, snapshot).Execute(context.Background(), request)
+			if err != nil || result.Items == nil || result.Total != snapshot.Total ||
+				result.Page != request.Page || result.Size != request.Size || len(result.Items) != len(snapshot.Items) {
+				t.Fatal(result, err)
+			}
+		})
+	}
+}
+
+func TestListBooksRejectsCorruptPage(t *testing.T) {
+	modes := []string{
+		"negative total", "missing item", "excess item", "owner", "parent", "view parent", "view id",
+		"view venue", "view status", "view product", "view mode", "view asset", "scope product",
+		"deleted", "generation", "empty name", "empty zone", "zero time", "time range",
+		"duplicate", "duplicate different dates", "reversed ids", "reversed dates",
+	}
+
+	for _, mode := range modes {
+		t.Run(mode, func(t *testing.T) {
+			snapshot := bookListSnapshot()
+			item := &snapshot.Items[0]
+			switch mode {
+			case "negative total":
+				snapshot.Total = -1
+			case "missing item":
+				snapshot.Items = nil
+			case "excess item":
+				snapshot.Total = 0
+			case "owner":
+				item.Scope.Owner = 8
+			case "parent":
+				item.Scope.AccountID = 12
+			case "view parent":
+				item.View.AccountID = "12"
+			case "view id":
+				item.View.ID = "019"
+			case "view venue":
+				item.View.Venue = "other"
+			case "view status":
+				item.View.Status = "ARCHIVED"
+			case "view product":
+				item.View.ProductFamily = "SPOT"
+			case "view mode":
+				item.View.PositionMode = "HEDGE"
+			case "view asset":
+				item.View.SettlementAsset = "BTC"
+			case "scope product":
+				item.Scope.ProductFamily = "SPOT"
+			case "deleted":
+				item.Scope.Status, item.Scope.Generation = account.DeletionPending, 1
+			case "generation":
+				item.Scope.Generation = 1
+			case "empty name":
+				item.View.DisplayName = ""
+			case "empty zone":
+				item.View.ReviewTimezone = ""
+			case "zero time":
+				item.View.CreatedAt = time.Time{}
+			case "time range":
+				item.View.CreatedAt = time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)
+			case "duplicate", "duplicate different dates":
+				duplicate := bookListItem(19)
+				if mode == "duplicate different dates" {
+					duplicate.View.CreatedAt = duplicate.View.CreatedAt.Add(-time.Hour)
+				}
+				snapshot.Items = append(snapshot.Items, duplicate)
+				snapshot.Total = 2
+			case "reversed ids", "reversed dates":
+				second := bookListItem(20)
+				if mode == "reversed dates" {
+					second.View.CreatedAt = second.View.CreatedAt.Add(time.Hour)
+				}
+				snapshot.Items = append(snapshot.Items, second)
+				snapshot.Total = 2
+			}
+
+			result, err := bookListService(t, snapshot).Execute(context.Background(), bookListRequest())
+			if !errors.Is(err, query.ErrUnavailable) || !reflect.DeepEqual(result, query.BookPage{}) {
+				t.Fatal(result, err)
+			}
+		})
+	}
+}
+
+func TestListBooksFailureSuppressesResult(t *testing.T) {
+	marker := errors.New("original cause")
+	modes := []string{"authority", "authority cancels", "reader", "commit", "nil reader", "nil service", "cancelled", "nil run", "nil authority"}
+
+	for _, mode := range modes {
+		t.Run(mode, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			run := persistence.BookListTx(func(ctx context.Context, fn func(context.Context, persistence.BookListReader) error) error {
+				if mode == "authority" || mode == "authority cancels" || mode == "cancelled" {
+					t.Fatal("rejected authority/context reached Tx")
+				}
+				if mode == "nil reader" {
+					return fn(ctx, nil)
+				}
+
+				reader := bookListReader{read: func(context.Context, account.OwnerID, account.ID, int64, int32) (persistence.BookListSnapshot, error) {
+					if mode == "reader" {
+						return bookListSnapshot(), marker
+					}
+					return bookListSnapshot(), nil
+				}}
+				if err := fn(ctx, reader); err != nil {
+					return err
+				}
+				if mode == "commit" {
+					return marker
+				}
+				return nil
+			})
+			authorize := func(context.Context, account.OwnerID) error {
+				if mode == "authority" {
+					return marker
+				}
+				if mode == "authority cancels" {
+					cancel()
+				}
+				return nil
+			}
+			if mode == "nil run" {
+				run = nil
+			}
+			if mode == "nil authority" {
+				authorize = nil
+			}
+
+			service, err := app.NewBookList(run, authorize)
+			if mode == "nil run" || mode == "nil authority" {
+				if !errors.Is(err, query.ErrUnavailable) {
+					t.Fatal(err)
+				}
+				return
+			}
+			if mode == "nil service" {
+				service = nil
+			}
+			if mode == "cancelled" {
+				cancel()
+			}
+
+			result, err := service.Execute(ctx, bookListRequest())
+			if err == nil || !reflect.DeepEqual(result, query.BookPage{}) {
+				t.Fatal("partial success", result, err)
+			}
+			if mode == "authority" || mode == "reader" || mode == "commit" {
+				if !errors.Is(err, marker) {
+					t.Fatal("cause lost", err)
+				}
+			}
+			if mode == "cancelled" || mode == "authority cancels" {
+				if !errors.Is(err, context.Canceled) {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}
