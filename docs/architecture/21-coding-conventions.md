@@ -25,6 +25,94 @@ Aggregate의 의미 있는 필드는 각각 식별하기 쉽게 선언하며 긴
 - 주석은 이유·불변식·수명/원자 경계를 설명한다. 이름으로 읽히는 동작을 그대로 반복하지 않는다.
 - gofmt를 적용하되, 자동 정렬만으로 이름·응집도·실행 흐름의 가독성이 해결됐다고 보지 않는다.
 
+## 줄바꿈과 의미 단위
+
+**확정된 프로젝트 작성/리뷰 기준**이다. gofmt의 들여쓰기·정렬을 유지하면서 사람이 읽는 실행 단계와 값의 묶음을 드러낸다.
+이 기준은 새 코드와 수정하는 주변 코드부터 적용한다. 기존 전체 파일 재배치·새 lint 도입·모든 예제의 형식 일괄 변경을 요구하지 않는다.
+아래의 수치와 배치 선택은 Go 언어의 강제 규칙이 아니며, 빈 줄/행 길이의 자동 CI 검사가 이미 있다는 뜻도 아니다.
+
+### 빈 줄은 의미가 바뀔 때 한 개
+
+- 입력 검증 → 권한 확인 → 상태/멱등 판단 → 조회/변경 → 결과 조립처럼 실행 목적이 바뀌는 곳을 빈 줄 한 개로 구분한다.
+  이 순서를 모든 함수의 고정 블록으로 강제하지 않는다. 작은 함수는 하나의 묶음만 있어도 된다.
+- 한 호출과 바로 뒤 오류 검사는 붙인다. 자원을 얻는 호출·오류 검사·즉시 등록할 defer도 같은 정리 단위로 둔다.
+  빈 줄을 넣기 위해 defer를 뒤로 미루지 않는다.
+- 같은 목적의 guard clause·연속된 선언/계산/검증은 함께 둔다. owner와 pagination처럼 목적이 달라지면 분리한다.
+  모든 if·문장·닫는 중괄호·return 앞뒤에 빈 줄을 기계적으로 넣지 않는다.
+- 생성/초기화한 값과 첫 사용은 같은 의미 단위 안에서 가까이 둔다. 선언을 함수 맨 위에 모두 모으지 않는다.
+  반환 값 조립과 그 값을 반환하는 return은 함께 둘 수 있다.
+- 함수·타입 선언 사이는 빈 줄 한 개를 기본으로 한다. doc comment와 대상 선언 사이에는 빈 줄을 넣지 않는다.
+  struct 필드 사이는 실제 의미 그룹이 있을 때만 나누며 필드마다 빈 줄을 넣지 않는다.
+
+다음은 기존 ListAccounts callback의 흐름을 바탕으로 한 **배치 설명용 발췌**다.
+전체 함수·import·주변 값은 생략했다. 이 문서 반영만으로 현재 실행 코드를 재배치하거나 helper/API를 추가한 것은 아니다.
+
+```go
+snapshot, err := reader.ListAccounts(ctx, owner, offset, request.Size)
+if err != nil {
+	return err
+}
+
+items, err := accountListItems(snapshot, owner, offset, request.Size)
+if err != nil {
+	return err
+}
+
+result = query.AccountPage{
+	Items: items,
+	Page:  request.Page,
+	Size:  request.Size,
+	Total: snapshot.Total,
+}
+return nil
+```
+
+짧은 Reader 호출은 한 줄로 유지했고, 조회·반환 값 검증·결과 조립은 서로 구분했다.
+literal은 주요 필드를 세로로 읽을 수 있게 펼쳤다. 단순한 두 필드 literal까지 항상 여러 줄로 만들 필요는 없다.
+
+### 긴 조건식·literal·호출
+
+- 서로 다른 검증 목적을 긴 if 하나에 합치지 않는다. 목적별 if로 나누고, 재사용/독립 의미가 있는 경우 작은 검증 함수를 고려한다.
+  줄 수를 줄이거나 빈 줄 규칙을 맞추려는 이유만으로 helper/interface를 만들지 않는다.
+- 같은 목적의 조건식이 길면 비교 단위로 줄을 나눈다. Go의 세미콜론 삽입을 고려해 `||`·`&&`는 앞줄 끝에 둔다.
+  조건을 나누거나 helper로 옮길 때 short-circuit 평가 순서·부작용·오류 우선순위를 보존한다.
+  nil/size 검사를 뒤로 옮겨 dereference/division이 먼저 실행되게 만들지 않는다.
+- 긴 struct literal·함수 인자·signature는 중요한 필드/인자 또는 응집된 그룹이 보이도록 여러 줄로 나눈다.
+  multiline 인자/필드의 trailing comma와 `{` 배치는 Go 문법을 지키고 최종 gofmt를 적용한다.
+- 짧고 한 번에 읽히는 호출은 유지한다. 인자가 있다는 이유만으로 모두 한 줄에 하나씩 펼치지 않는다.
+  callback의 실행 흐름·오류/정리가 한 줄에 압축되면 본문을 여러 줄로 펼친다.
+- **약 100~120자는 검토 신호**다. 절대 상한·byte 제한이나 무조건 실패하는 lint 규칙이 아니다.
+  긴 import 경로·URL·문자열을 억지로 분할하거나 이름을 불명확하게 줄이지 않는다.
+
+아래는 같은 identity/metadata 검증 묶음의 줄 배치만 발췌한 예다. 실제 전체 검증을 이 세 조건으로 줄이라는 뜻이 아니다.
+
+```go
+if view.ID != strconv.FormatInt(int64(item.Scope.ID), 10) ||
+	view.Venue != item.Scope.Venue ||
+	view.Status != string(item.Scope.Status) {
+	return query.ErrUnavailable
+}
+
+return nil
+```
+
+### SQL·테스트·적용 범위
+
+- gofmt는 raw string 안의 SQL을 읽기 좋은 query 형태로 재배치하지 않는다. SQL은 CTE 사이, SELECT/FROM/WHERE/JOIN,
+  조건·정렬/페이지 경계를 드러낸다. Go 호출·인자·scan과 SQL 사이의 대응도 리뷰한다.
+- JSON/NDJSON·hash/서명 입력·외부 payload 등 **원문 bytes에 의미가 있는 문자열은 가독성을 이유로 개행을 바꾸지 않는다.**
+  SQL/raw string 자체 변경도 일반 Go 공백 변경과 구분하고 해당 의미/계약 검증 범위를 판단한다.
+- 테스트도 준비 → 실행 → 검증의 전환을 빈 줄로 구분한다. 고정된 세 블록이나 Given/When/Then 주석을 모두에게 강제하지 않는다.
+  table case의 관련 필드는 함께 두고, 긴 case/fixture/조건은 의미별로 펼친다. 자세한 검증 범위는 [26번](26-test-reference-docs.md)을 따른다.
+- 빈 줄과 짧은 주석으로도 주요 실행 흐름이 잘 읽히지 않으면 함수의 책임·중첩·이름을 함께 검토한다.
+  형식을 위해 오류 처리·검증 순서·수명 경계를 바꾸지 않는다.
+- 기존 코드 전체의 일괄 재배치는 별도 refactor 범위로 잡는다. 실제 적용 범위의 diff와 gofmt를 확인하고,
+  공백만 바뀌었는지 조건/추출·raw string 의미도 바뀌었는지에 따라 필요한 검사를 수행한다.
+
+근거: [Effective Go — Formatting](https://go.dev/doc/effective_go#formatting),
+[gofmt](https://pkg.go.dev/cmd/gofmt), [Go Specification — Semicolons](https://go.dev/ref/spec#Semicolons).
+gofmt/언어 구문과 이 문서의 의미 단위·줄 길이 검토 기준을 구분한다.
+
 ## Go 이름 표기와 import 별칭
 
 | 대상 | 기본 표기 | 예 |

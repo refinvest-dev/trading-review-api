@@ -8,6 +8,9 @@
 표준 testing과 table-driven test/subtest를 기본으로 한다. assertion/mock library를 선제 도입하지 않는다.
 test 이름은 Test대상_상황_기대처럼 실패 의도가 드러나게 정하고 Given/When/Then 의미를 코드로 읽을 수
 있게 한다. 이름/파일 형식을 맞추려고 중복 테스트나 거대한 공통 BaseTest를 만들지 않는다.
+준비 → 실행 → 검증의 의미가 바뀌는 곳은 빈 줄 한 개로 구분하고 각 호출과 오류 검사는 붙인다.
+모든 test에 Given/When/Then 주석이나 세 개의 고정 블록을 강제하지 않으며,
+table case/복합 fixture도 [21번 줄바꿈 규칙](21-coding-conventions.md#줄바꿈과-의미-단위)을 따른다.
 
 Domain은 `package book_test`처럼 외부 공개 동작 검증을 우선한다. private helper를 직접 확인할 실제
 이유가 있으면 같은 package 테스트도 허용한다. validate/field를 테스트 편의만으로 export하지 않는다.
