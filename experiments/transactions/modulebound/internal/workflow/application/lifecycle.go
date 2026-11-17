@@ -9,7 +9,11 @@ import (
 )
 
 func analysisTarget(t rc.Target) ac.Target {
-	return ac.Target{Actor: t.Actor, Account: t.Account, Book: t.Book}
+	return ac.Target{
+		Actor:   t.Actor,
+		Account: t.Account,
+		Book:    t.Book,
+	}
 }
 
 func Publish(ctx context.Context, within port.PublishTx, target rc.Target, generation int64, key string) error {
@@ -17,6 +21,7 @@ func Publish(ctx context.Context, within port.PublishTx, target rc.Target, gener
 		if err := records.Publish(ctx, target, generation, key+"-r"); err != nil {
 			return err
 		}
+
 		return analyses.Publish(ctx, analysisTarget(target), generation, key+"-a", key+"-r")
 	})
 }
@@ -26,10 +31,12 @@ func Delete(ctx context.Context, within port.DeleteTx, target rc.Target, request
 		if err := records.Begin(ctx, target, request); err != nil {
 			return err
 		}
+
 		count, err := analyses.Snapshot(ctx, analysisTarget(target), request)
 		if err != nil {
 			return err
 		}
+
 		return records.Seal(ctx, target, request, count)
 	})
 }

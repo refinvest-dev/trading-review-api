@@ -15,10 +15,13 @@ type AccountSnapshot struct {
 }
 
 type BookSnapshot struct {
-	Found, ParentFound, Deleted, ParentDeleted bool
-	Scope                                      book.Scope
-	Parent                                     account.Scope
-	View                                       ownerquery.Book
+	Found         bool
+	ParentFound   bool
+	Deleted       bool
+	ParentDeleted bool
+	Scope         book.Scope
+	Parent        account.Scope
+	View          ownerquery.Book
 }
 
 // OwnerReader returns each owner/parent/tombstone snapshot from a single DB statement.

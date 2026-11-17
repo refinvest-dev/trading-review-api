@@ -10,70 +10,89 @@ import (
 )
 
 func input(session string) rc.Input {
-	return rc.Input{Target: target, Session: session, Artifacts: [2]rc.ArtifactPin{{ID: session + "-a"}, {ID: session + "-b"}}}
+	return rc.Input{
+		Target:    target,
+		Session:   session,
+		Artifacts: [2]rc.ArtifactPin{{ID: session + "-a"}, {ID: session + "-b"}},
+	}
 }
+
 func setupInputs(t *testing.T) *harness {
 	t.Helper()
 	h := setup(t)
 	if _, err := h.pool.Exec(context.Background(), inputSchema); err != nil {
 		t.Fatal(err)
 	}
+
 	return h
 }
+
 func admit(in rc.Input, id string) action {
 	return func(ctx context.Context, r tradingrecord.Bound, a analysis.Bound) error {
 		return r.Importing.Admit(ctx, in, id)
 	}
 }
+
 func finishInput(ticket rc.Ticket) action {
 	return func(ctx context.Context, r tradingrecord.Bound, a analysis.Bound) error {
 		return r.Execution.Finish(ctx, ticket)
 	}
 }
+
 func claimAction(owner string, out chan<- rc.Ticket) action {
 	return func(ctx context.Context, r tradingrecord.Bound, a analysis.Bound) error {
 		ticket, ok, err := r.Dispatch.Claim(ctx, owner)
 		if err != nil {
 			return err
 		}
+
 		if !ok {
 			return rc.ErrLeaseLost
 		}
+
 		out <- ticket
 		return nil
 	}
 }
+
 func claim(t *testing.T, h *harness, owner string) rc.Ticket {
 	t.Helper()
 	out := make(chan rc.Ticket, 1)
 	if err := h.run(claimAction(owner, out)); err != nil {
 		t.Fatal(err)
 	}
+
 	return <-out
 }
+
 func deleteInputs(request string) action {
 	return func(ctx context.Context, r tradingrecord.Bound, a analysis.Bound) error {
 		if err := deletion(request)(ctx, r, a); err != nil {
 			return err
 		}
+
 		return r.Inventory.SnapshotDeletion(ctx, target, request)
 	}
 }
+
 func admitTwo(t *testing.T, h *harness) {
 	t.Helper()
 	if err := h.run(admit(input("s1"), "job1")); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := h.run(admit(input("s2"), "job2")); err != nil {
 		t.Fatal(err)
 	}
 }
+
 func inputSnapshot(t *testing.T, h *harness, request string, sessions, artifacts, runs int64) {
 	t.Helper()
 	equal(t, h, sessions, "SELECT sessions FROM iq_inventory WHERE request_id=$1", request)
 	equal(t, h, artifacts, "SELECT artifacts FROM iq_inventory WHERE request_id=$1", request)
 	equal(t, h, runs, "SELECT runs FROM iq_inventory WHERE request_id=$1", request)
 	equal(t, h, runs, "SELECT dispatches FROM iq_inventory WHERE request_id=$1", request)
+
 	for _, item := range []struct {
 		kind  string
 		count int64

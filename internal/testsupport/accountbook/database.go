@@ -36,5 +36,6 @@ INSERT INTO trading_books(id,account_id,owner_member_id,venue,display_name,produ
 	if err != nil {
 		t.Fatal("Account/Book fixture setup failed")
 	}
+
 	return db
 }

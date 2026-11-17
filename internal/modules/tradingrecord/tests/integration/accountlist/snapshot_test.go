@@ -17,6 +17,7 @@ type readCompletion struct {
 	page query.AccountPage
 	err  error
 }
+
 type runningRead struct {
 	result <-chan readCompletion
 	done   <-chan struct{}
@@ -33,11 +34,13 @@ func startRead(t *testing.T, h *harness, ctx context.Context) runningRead {
 		if err := scope.Scan(ctx, h.pool, "SELECT pg_backend_pid()", nil, &backend); err != nil {
 			return err
 		}
+
 		pid <- backend
 		return nil
 	})
 	go func() {
 		defer close(done)
+
 		page, err := service.Execute(ctx, request(0, 20))
 		result <- readCompletion{page, err}
 	}()
@@ -46,6 +49,7 @@ func startRead(t *testing.T, h *harness, ctx context.Context) runningRead {
 
 func awaitRead(t *testing.T, r runningRead) readCompletion {
 	t.Helper()
+
 	select {
 	case result := <-r.result:
 		select {
@@ -53,6 +57,7 @@ func awaitRead(t *testing.T, r runningRead) readCompletion {
 		case <-time.After(time.Second):
 			t.Fatal("reader goroutine not joined")
 		}
+
 		return result
 	case <-time.After(6 * time.Second):
 		t.Fatal("reader did not complete")
@@ -63,23 +68,29 @@ func awaitRead(t *testing.T, r runningRead) readCompletion {
 func waitBlocked(t *testing.T, h *harness, holder int32, r runningRead) {
 	t.Helper()
 	var reader int32
+
 	select {
 	case reader = <-r.pid:
 	case <-time.After(4 * time.Second):
 		t.Fatal("reader backend not reached")
 	}
+
 	ctx, cancel := context.WithTimeout(h.ctx, 4*time.Second)
 	defer cancel()
+
 	tick := time.NewTicker(10 * time.Millisecond)
 	defer tick.Stop()
+
 	for {
 		var blocked bool
 		if err := h.other.QueryRow(ctx, "SELECT $1::integer=ANY(pg_blocking_pids($2::integer))", holder, reader).Scan(&blocked); err != nil {
 			t.Fatal("blocker observation failed", err)
 		}
+
 		if blocked {
 			return
 		}
+
 		select {
 		case <-tick.C:
 		case <-ctx.Done():
@@ -101,11 +112,13 @@ CREATE VIEW trading_accounts AS SELECT a.* FROM account_rows a WHERE account_lis
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { _ = holder.Rollback(context.Background()) })
 	var pid int32
 	if err = holder.QueryRow(h.ctx, "SELECT pg_backend_pid() FROM (SELECT pg_advisory_xact_lock($1)) gate", key).Scan(&pid); err != nil {
 		t.Fatal(err)
 	}
+
 	return holder, pid
 }
 
@@ -114,6 +127,7 @@ func guardReadCleanup(t *testing.T, r runningRead, cancel context.CancelFunc, ho
 	t.Cleanup(func() {
 		cancel()
 		_ = holder.Rollback(context.Background())
+
 		select {
 		case <-r.done:
 		case <-time.After(5 * time.Second):
@@ -130,6 +144,7 @@ func TestAccountListSingleSnapshotDuringConcurrentWrites(t *testing.T) {
 			holder, pid := snapshotGate(t, h)
 			ctx, cancel := context.WithCancel(h.ctx)
 			defer cancel()
+
 			running := startRead(t, h, ctx)
 			guardReadCleanup(t, running, cancel, holder)
 			waitBlocked(t, h, pid, running)
@@ -149,19 +164,26 @@ VALUES(9007199254741002,$1,'BINANCE','concurrent','ACTIVE',$2,$2)`, owner, store
 					t.Fatal(err)
 				}
 			}
+
 			if err := holder.Rollback(h.ctx); err != nil {
 				t.Fatal(err)
 			}
+
 			old := awaitRead(t, running)
-			if old.err != nil || old.page.Total != 2 || !reflect.DeepEqual(ids(old.page), []string{"9223372036854775806", "9007199254741001"}) {
+			if old.err != nil ||
+				old.page.Total != 2 ||
+				!reflect.DeepEqual(ids(old.page), []string{"9223372036854775806", "9007199254741001"}) {
 				t.Fatal("mixed snapshot", old.page, old.err)
 			}
+
 			current, err := h.module(t, allowFixtureOwner)(h.ctx, request(0, 20))
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if mode == "insert" {
-				if current.Total != 3 || !reflect.DeepEqual(ids(current), []string{"9007199254741002", "9223372036854775806", "9007199254741001"}) {
+				if current.Total != 3 ||
+					!reflect.DeepEqual(ids(current), []string{"9007199254741002", "9223372036854775806", "9007199254741001"}) {
 					t.Fatal("new snapshot missed insert", current)
 				}
 			} else if current.Total != 1 || !reflect.DeepEqual(ids(current), []string{"9007199254741001"}) {
@@ -186,12 +208,14 @@ func TestAccountListCancellationClosesBlockedRead(t *testing.T) {
 				want = context.DeadlineExceeded
 			}
 			defer cancel()
+
 			running := startRead(t, h, ctx)
 			guardReadCleanup(t, running, cancel, holder)
 			waitBlocked(t, h, pid, running)
 			if mode == "cancel" {
 				cancel()
 			}
+
 			result := awaitRead(t, running)
 			if !errors.Is(result.err, want) || !reflect.DeepEqual(result.page, query.AccountPage{}) {
 				t.Fatal("cancelled read became success", result.page, result.err)
@@ -203,8 +227,10 @@ func TestAccountListCancellationClosesBlockedRead(t *testing.T) {
 			// eventual pool release instead of mistaking the transient stat for a leak.
 			releaseCtx, releaseCancel := context.WithTimeout(h.ctx, 4*time.Second)
 			defer releaseCancel()
+
 			tick := time.NewTicker(10 * time.Millisecond)
 			defer tick.Stop()
+
 			for h.pool.Stat().AcquiredConns() != 0 {
 				select {
 				case <-tick.C:
@@ -212,9 +238,11 @@ func TestAccountListCancellationClosesBlockedRead(t *testing.T) {
 					t.Fatal("cancelled read leaked connection")
 				}
 			}
+
 			if err := holder.Rollback(h.ctx); err != nil {
 				t.Fatal(err)
 			}
+
 			current, err := h.module(t, allowFixtureOwner)(h.ctx, request(0, 20))
 			if err != nil || current.Total != 1 {
 				t.Fatal("pool unusable after cancel", current, err)

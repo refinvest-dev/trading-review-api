@@ -35,7 +35,13 @@ type accountRow struct {
 }
 
 func (r accountRow) scope() account.Scope {
-	return account.Scope{ID: account.ID(r.ID), Owner: account.OwnerID(r.Owner), Venue: r.Venue, Status: r.Status, Generation: r.Generation}
+	return account.Scope{
+		ID:         account.ID(r.ID),
+		Owner:      account.OwnerID(r.Owner),
+		Venue:      r.Venue,
+		Status:     r.Status,
+		Generation: r.Generation,
+	}
 }
 
 type bookRow struct {
@@ -54,6 +60,7 @@ func failure(err error) error {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return context.DeadlineExceeded
 	}
+
 	return query.ErrUnavailable
 }
 
@@ -70,20 +77,30 @@ func (r *Reader) Account(ctx context.Context, owner account.OwnerID, id account.
 	if err := r.scope.Scan(ctx, r.pool, accountSQL, []any{int64(id), int64(owner)}, &readCommitted, &data, &deleted); err != nil {
 		return persistence.AccountSnapshot{}, failure(err)
 	}
+
 	if !readCommitted {
 		return persistence.AccountSnapshot{}, query.ErrUnavailable
 	}
+
 	result := persistence.AccountSnapshot{Deleted: deleted}
 	if len(data) == 0 || string(data) == "null" {
 		return result, nil
 	}
+
 	var row accountRow
 	if err := json.Unmarshal(data, &row); err != nil {
 		return persistence.AccountSnapshot{}, query.ErrUnavailable
 	}
+
 	result.Found = true
 	result.Scope = row.scope()
-	result.View = query.Account{ID: strconv.FormatInt(row.ID, 10), Venue: row.Venue, DisplayName: row.DisplayName, Status: string(row.Status), CreatedAt: row.CreatedAt}
+	result.View = query.Account{
+		ID:          strconv.FormatInt(row.ID, 10),
+		Venue:       row.Venue,
+		DisplayName: row.DisplayName,
+		Status:      string(row.Status),
+		CreatedAt:   row.CreatedAt,
+	}
 	return result, nil
 }
 
@@ -101,35 +118,71 @@ FROM (SELECT 1) seed LEFT JOIN b ON true LEFT JOIN a ON true`
 func (r *Reader) Book(ctx context.Context, owner account.OwnerID, id book.ID) (persistence.BookSnapshot, error) {
 	var data, parentData []byte
 	var readCommitted, deleted, parentDeleted bool
-	if err := r.scope.Scan(ctx, r.pool, bookSQL, []any{int64(id), int64(owner)}, &readCommitted, &data, &parentData, &deleted, &parentDeleted); err != nil {
+	if err := r.scope.Scan(
+		ctx,
+		r.pool,
+		bookSQL,
+		[]any{int64(id), int64(owner)},
+		&readCommitted,
+		&data,
+		&parentData,
+		&deleted,
+		&parentDeleted,
+	); err != nil {
 		return persistence.BookSnapshot{}, failure(err)
 	}
+
 	if !readCommitted {
 		return persistence.BookSnapshot{}, query.ErrUnavailable
 	}
+
 	result := persistence.BookSnapshot{Deleted: deleted, ParentDeleted: parentDeleted}
 	if len(data) == 0 || string(data) == "null" {
 		return result, nil
 	}
+
 	var row bookRow
 	if err := json.Unmarshal(data, &row); err != nil {
 		return persistence.BookSnapshot{}, query.ErrUnavailable
 	}
+
 	result.Found = true
-	result.Scope = book.Scope{ID: book.ID(row.ID), AccountID: account.ID(row.AccountID), Owner: account.OwnerID(row.Owner), Venue: row.Venue, Status: row.Status, Generation: row.Generation,
-		ProductFamily: row.ProductFamily, PositionMode: row.PositionMode, SettlementAsset: row.SettlementAsset}
+	result.Scope = book.Scope{
+		ID:              book.ID(row.ID),
+		AccountID:       account.ID(row.AccountID),
+		Owner:           account.OwnerID(row.Owner),
+		Venue:           row.Venue,
+		Status:          row.Status,
+		Generation:      row.Generation,
+		ProductFamily:   row.ProductFamily,
+		PositionMode:    row.PositionMode,
+		SettlementAsset: row.SettlementAsset,
+	}
 	if len(parentData) > 0 && string(parentData) != "null" {
 		var parent accountRow
 		if err := json.Unmarshal(parentData, &parent); err != nil {
 			return persistence.BookSnapshot{}, query.ErrUnavailable
 		}
+
 		result.ParentFound = true
 		result.Parent = parent.scope()
 	}
+
 	if row.ReviewTimezone == "" {
 		return persistence.BookSnapshot{}, query.ErrUnavailable
 	}
-	result.View = query.Book{ID: strconv.FormatInt(row.ID, 10), AccountID: strconv.FormatInt(row.AccountID, 10), Venue: row.Venue, DisplayName: row.DisplayName,
-		ProductFamily: row.ProductFamily, PositionMode: row.PositionMode, SettlementAsset: row.SettlementAsset, ReviewTimezone: row.ReviewTimezone, Status: string(row.Status), CreatedAt: row.CreatedAt}
+
+	result.View = query.Book{
+		ID:              strconv.FormatInt(row.ID, 10),
+		AccountID:       strconv.FormatInt(row.AccountID, 10),
+		Venue:           row.Venue,
+		DisplayName:     row.DisplayName,
+		ProductFamily:   row.ProductFamily,
+		PositionMode:    row.PositionMode,
+		SettlementAsset: row.SettlementAsset,
+		ReviewTimezone:  row.ReviewTimezone,
+		Status:          string(row.Status),
+		CreatedAt:       row.CreatedAt,
+	}
 	return result, nil
 }

@@ -8,7 +8,12 @@ import (
 )
 
 func TestBookReadRequiresConsistentCurrentParent(t *testing.T) {
-	parent := account.Scope{ID: 1, Owner: 2, Venue: "BINANCE", Status: account.Active}
+	parent := account.Scope{
+		ID:     1,
+		Owner:  2,
+		Venue:  "BINANCE",
+		Status: account.Active,
+	}
 	base := Scope{
 		ID:              3,
 		AccountID:       1,

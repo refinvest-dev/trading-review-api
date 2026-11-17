@@ -18,9 +18,13 @@ var (
 )
 
 type Options struct {
-	ReadHeaderTimeout, WriteTimeout, IdleTimeout, DrainTimeout, ForceJoinTimeout time.Duration
-	OnDrain                                                                      func()
-	ErrorLog                                                                     *log.Logger
+	ReadHeaderTimeout time.Duration
+	WriteTimeout      time.Duration
+	IdleTimeout       time.Duration
+	DrainTimeout      time.Duration
+	ForceJoinTimeout  time.Duration
+	OnDrain           func()
+	ErrorLog          *log.Logger
 }
 
 type requests struct {
@@ -37,32 +41,55 @@ func (r *requests) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
+
 	r.wg.Add(1)
 	r.mu.Unlock()
 	defer r.wg.Done()
+
 	r.handler.ServeHTTP(w, request)
 }
-func (r *requests) stop() { r.mu.Lock(); r.accepting = false; r.mu.Unlock() }
+
+func (r *requests) stop() {
+	r.mu.Lock()
+	r.accepting = false
+	r.mu.Unlock()
+}
 
 func Serve(ctx context.Context, listener net.Listener, handler http.Handler, options Options) error {
 	if listener == nil {
 		return ErrOptions
 	}
 	defer listener.Close()
+
 	if handler == nil || options.OnDrain == nil || options.ErrorLog == nil {
 		return ErrOptions
 	}
-	for _, v := range []time.Duration{options.ReadHeaderTimeout, options.WriteTimeout, options.IdleTimeout, options.DrainTimeout, options.ForceJoinTimeout} {
+
+	for _, v := range []time.Duration{
+		options.ReadHeaderTimeout,
+		options.WriteTimeout,
+		options.IdleTimeout,
+		options.DrainTimeout,
+		options.ForceJoinTimeout,
+	} {
 		if v <= 0 {
 			return ErrOptions
 		}
 	}
+
 	tracked := &requests{accepting: true, handler: handler}
-	server := &http.Server{Handler: tracked, ReadHeaderTimeout: options.ReadHeaderTimeout, WriteTimeout: options.WriteTimeout,
-		IdleTimeout: options.IdleTimeout, MaxHeaderBytes: 16 << 10, ErrorLog: options.ErrorLog}
+	server := &http.Server{
+		Handler:           tracked,
+		ReadHeaderTimeout: options.ReadHeaderTimeout,
+		WriteTimeout:      options.WriteTimeout,
+		IdleTimeout:       options.IdleTimeout,
+		MaxHeaderBytes:    16 << 10,
+		ErrorLog:          options.ErrorLog,
+	}
 	served := make(chan error, 1)
 	go func() { served <- server.Serve(listener) }()
 	var serveErr error
+
 	select {
 	case serveErr = <-served:
 		tracked.stop()
@@ -78,6 +105,7 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler, opt
 			_ = server.Close()
 			serveErr = ErrDrain
 		}
+
 		result := <-served
 		if serveErr == nil && !errors.Is(result, http.ErrServerClosed) {
 			serveErr = ErrServe
@@ -85,19 +113,26 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler, opt
 	}
 	// Admission is closed before Wait, so Add cannot race with a zero-count Wait.
 	joined := make(chan struct{})
-	go func() { tracked.wg.Wait(); close(joined) }()
+	go func() {
+		tracked.wg.Wait()
+		close(joined)
+	}()
 	timer := time.NewTimer(options.ForceJoinTimeout)
 	defer timer.Stop()
+
 	select {
 	case <-joined:
 	case <-timer.C:
 		return errors.Join(ErrUndrained, serveErr)
 	}
+
 	if serveErr != nil {
 		if errors.Is(serveErr, ErrDrain) {
 			return ErrDrain
 		}
+
 		return ErrServe
 	}
+
 	return nil
 }

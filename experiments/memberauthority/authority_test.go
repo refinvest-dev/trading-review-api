@@ -41,9 +41,11 @@ func load(t *testing.T) fixtures {
 	if err := decoder.Decode(&result); err != nil {
 		t.Fatal(err)
 	}
+
 	if result.SignatureValidationPerformed {
 		t.Fatal("fixture must not claim JWT validation")
 	}
+
 	return result
 }
 
@@ -67,6 +69,7 @@ func secret(t *testing.T) string {
 	if _, err := rand.Read(value[:]); err != nil {
 		t.Fatal(err)
 	}
+
 	return base64.RawURLEncoding.EncodeToString(value[:])
 }
 
@@ -82,7 +85,12 @@ func start(t *testing.T, handler http.HandlerFunc) *httptest.Server {
 func setup(t *testing.T) (*harness, string) {
 	t.Helper()
 	credential := secret(t)
-	h := &harness{fixture: load(t), active: true, revision: "1", credentials: map[string]bool{credential: true}}
+	h := &harness{
+		fixture:     load(t),
+		active:      true,
+		revision:    "1",
+		credentials: map[string]bool{credential: true},
+	}
 	h.server = start(t, h.handle)
 	return h, credential
 }
@@ -93,6 +101,7 @@ func (h *harness) handle(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
+
 	h.mu.Lock()
 	allowed := h.credentials[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
 	override := h.serve
@@ -101,14 +110,17 @@ func (h *harness) handle(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
+
 	if override != nil {
 		override(w, r)
 		return
 	}
+
 	if r.Header.Get("Content-Type") != "application/json" || r.Header.Get("Cache-Control") != "no-store" {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+
 	var request struct {
 		Delegation string `json:"delegation"`
 		Actor      string `json:"expectedActor"`
@@ -123,21 +135,26 @@ func (h *harness) handle(w http.ResponseWriter, r *http.Request) {
 	// Synthetic token lookup models a Core decision. No JWT signature/member DB is implemented here.
 	h.mu.Lock()
 	defer h.mu.Unlock()
+
 	active := h.active && request.Delegation == h.fixture.Expected.Delegation && request.Actor == h.fixture.Expected.Actor
 	base := h.fixture.Inactive
 	if active {
 		base = h.fixture.Active
 	}
+
 	reply := make(map[string]any, len(base))
+
 	for key, value := range base {
 		reply[key] = value
 	}
+
 	reply["checkId"] = request.CheckID
 	hash := sha256.Sum256([]byte(request.Delegation))
 	reply["tokenSha256"] = hex.EncodeToString(hash[:])
 	if active {
 		reply["policyRevision"] = h.revision
 	}
+
 	h.ids = append(h.ids, request.CheckID)
 	var body []byte
 	if h.mutate != nil {
@@ -145,20 +162,33 @@ func (h *harness) handle(w http.ResponseWriter, r *http.Request) {
 	} else {
 		body, _ = json.Marshal(reply)
 	}
+
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	if h.headers != nil {
 		h.headers(w.Header())
 	}
+
 	_, _ = w.Write(body)
 }
 
-func client(t *testing.T, h *harness, provider func(context.Context) (string, error), timeout time.Duration) *authority.Client {
+func client(
+	t *testing.T,
+	h *harness,
+	provider func(context.Context) (string, error),
+	timeout time.Duration,
+) *authority.Client {
 	t.Helper()
-	value, err := authority.New(authority.Options{Endpoint: h.server.URL + authority.Path, Transport: h.server.Client().Transport.(*http.Transport), Credential: provider, Timeout: timeout})
+	value, err := authority.New(authority.Options{
+		Endpoint:   h.server.URL + authority.Path,
+		Transport:  h.server.Client().Transport.(*http.Transport),
+		Credential: provider,
+		Timeout:    timeout,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(value.Close)
 	return value
 }
@@ -174,6 +204,7 @@ func TestFreshCheckNeverReusesPriorAllowOrDeny(t *testing.T) {
 	if err != nil || decision.MemberID != h.fixture.Expected.Subject {
 		t.Fatalf("initial allow: %v", err)
 	}
+
 	h.mu.Lock()
 	h.active = false
 	h.mu.Unlock()
@@ -181,6 +212,7 @@ func TestFreshCheckNeverReusesPriorAllowOrDeny(t *testing.T) {
 	if !errors.Is(err, authority.ErrDenied) || decision.MemberID != "" {
 		t.Fatal("prior allow bypassed new inactive decision")
 	}
+
 	h.mu.Lock()
 	h.active = true
 	h.revision = "2"
@@ -189,8 +221,10 @@ func TestFreshCheckNeverReusesPriorAllowOrDeny(t *testing.T) {
 	if err != nil || decision.PolicyRevision != "2" {
 		t.Fatal("prior deny hid current authority state")
 	}
+
 	h.mu.Lock()
 	defer h.mu.Unlock()
+
 	if h.calls.Load() != 3 || len(h.ids) != 3 || h.ids[0] == h.ids[1] || h.ids[1] == h.ids[2] {
 		t.Fatal("each probe needs a fresh TLS request and nonce")
 	}
@@ -199,6 +233,7 @@ func TestFreshCheckNeverReusesPriorAllowOrDeny(t *testing.T) {
 func TestActiveResponseMustMatchEveryRequestBinding(t *testing.T) {
 	h, key := setup(t)
 	c := client(t, h, fixed(key), time.Second)
+
 	for _, field := range []string{"checkId", "tokenSha256", "sub", "actor", "iss", "aud", "scope", "jti", "exp", "policyRevision"} {
 		t.Run(field, func(t *testing.T) {
 			h.mu.Lock()
@@ -208,6 +243,7 @@ func TestActiveResponseMustMatchEveryRequestBinding(t *testing.T) {
 				} else {
 					reply[field] = "substituted"
 				}
+
 				body, _ := json.Marshal(reply)
 				return body
 			}
@@ -247,12 +283,22 @@ func TestMalformedRepliesNeverBecomeAuthorityDecisions(t *testing.T) {
 			body, _ := json.Marshal(reply)
 			return body
 		}},
-		{"null active", func(reply map[string]any) []byte { reply["active"] = nil; body, _ := json.Marshal(reply); return body }},
+		{
+			"null active",
+			func(reply map[string]any) []byte {
+				reply["active"] = nil
+				body, _ := json.Marshal(reply)
+				return body
+			},
+		},
 		{"extra JSON", func(reply map[string]any) []byte {
 			body, _ := json.Marshal(reply)
 			return append(body, []byte(` {"active":true}`)...)
 		}},
-		{"body limit", func(map[string]any) []byte { return []byte(strings.Repeat("x", authority.MaxReplyBytes+1)) }},
+		{
+			"body limit",
+			func(map[string]any) []byte { return []byte(strings.Repeat("x", authority.MaxReplyBytes+1)) },
+		},
 		{"invalid date", func(reply map[string]any) []byte {
 			reply["checkedAt"] = "not-a-date"
 			body, _ := json.Marshal(reply)
@@ -264,11 +310,18 @@ func TestMalformedRepliesNeverBecomeAuthorityDecisions(t *testing.T) {
 			return body
 		}},
 		{"inactive null identity", func(reply map[string]any) []byte {
-			copy := map[string]any{"active": false, "checkId": reply["checkId"], "tokenSha256": reply["tokenSha256"], "checkedAt": reply["checkedAt"], "sub": nil}
+			copy := map[string]any{
+				"active":      false,
+				"checkId":     reply["checkId"],
+				"tokenSha256": reply["tokenSha256"],
+				"checkedAt":   reply["checkedAt"],
+				"sub":         nil,
+			}
 			body, _ := json.Marshal(copy)
 			return body
 		}},
 	}
+
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			h.mu.Lock()
@@ -291,6 +344,7 @@ func TestServiceCredentialRotationAndAuthorityFailureStayClosed(t *testing.T) {
 	if _, err := c.Check(context.Background(), h.fixture.Expected); err != nil {
 		t.Fatal(err)
 	}
+
 	h.mu.Lock()
 	h.credentials[next] = true
 	h.mu.Unlock()
@@ -298,24 +352,30 @@ func TestServiceCredentialRotationAndAuthorityFailureStayClosed(t *testing.T) {
 	if _, err := c.Check(context.Background(), h.fixture.Expected); err != nil {
 		t.Fatal("new credential did not work during overlap")
 	}
+
 	h.mu.Lock()
 	delete(h.credentials, old)
 	h.mu.Unlock()
 	if _, err := c.Check(context.Background(), h.fixture.Expected); err != nil {
 		t.Fatal("rotation changed actor binding")
 	}
+
 	current.Store(old)
-	if decision, err := c.Check(context.Background(), h.fixture.Expected); !errors.Is(err, authority.ErrUnavailable) || decision.MemberID != "" {
+	if decision, err := c.Check(context.Background(), h.fixture.Expected); !errors.Is(err, authority.ErrUnavailable) ||
+		decision.MemberID != "" {
 		t.Fatal("revoked service credential allowed a query")
 	}
+
 	current.Store(next)
 	h.mu.Lock()
 	h.serve = func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }
 	h.mu.Unlock()
 	calls := h.calls.Load()
-	if decision, err := c.Check(context.Background(), h.fixture.Expected); !errors.Is(err, authority.ErrUnavailable) || decision.MemberID != "" {
+	if decision, err := c.Check(context.Background(), h.fixture.Expected); !errors.Is(err, authority.ErrUnavailable) ||
+		decision.MemberID != "" {
 		t.Fatal("authority outage reused cached allow")
 	}
+
 	if h.calls.Load() != calls+1 {
 		t.Fatal("unexpected application retry")
 	}
@@ -324,7 +384,10 @@ func TestServiceCredentialRotationAndAuthorityFailureStayClosed(t *testing.T) {
 func TestRedirectCannotForwardCredentialsOrDelegation(t *testing.T) {
 	h, key := setup(t)
 	var leaked atomic.Int32
-	other := start(t, func(w http.ResponseWriter, r *http.Request) { leaked.Add(1); w.WriteHeader(http.StatusOK) })
+	other := start(t, func(w http.ResponseWriter, r *http.Request) {
+		leaked.Add(1)
+		w.WriteHeader(http.StatusOK)
+	})
 	h.mu.Lock()
 	h.serve = func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Location", other.URL+authority.Path)
@@ -334,14 +397,22 @@ func TestRedirectCannotForwardCredentialsOrDelegation(t *testing.T) {
 	transport := h.server.Client().Transport.(*http.Transport).Clone()
 	transport.TLSClientConfig.RootCAs = transport.TLSClientConfig.RootCAs.Clone()
 	transport.TLSClientConfig.RootCAs.AddCert(other.Certificate())
-	c, err := authority.New(authority.Options{Endpoint: h.server.URL + authority.Path, Transport: transport, Credential: fixed(key), Timeout: time.Second})
+	c, err := authority.New(authority.Options{
+		Endpoint:   h.server.URL + authority.Path,
+		Transport:  transport,
+		Credential: fixed(key),
+		Timeout:    time.Second,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(c.Close)
-	if decision, err := c.Check(context.Background(), h.fixture.Expected); !errors.Is(err, authority.ErrUnavailable) || decision.MemberID != "" {
+	if decision, err := c.Check(context.Background(), h.fixture.Expected); !errors.Is(err, authority.ErrUnavailable) ||
+		decision.MemberID != "" {
 		t.Fatal("redirect accepted")
 	}
+
 	if leaked.Load() != 0 {
 		t.Fatal("redirect leaked credential or delegation body")
 	}
@@ -350,22 +421,34 @@ func TestRedirectCannotForwardCredentialsOrDelegation(t *testing.T) {
 func TestCallerProxyIsNotUsedForAuthorityCredentials(t *testing.T) {
 	h, key := setup(t)
 	var proxied atomic.Int32
-	trap := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { proxied.Add(1); w.WriteHeader(http.StatusBadGateway) }))
+	trap := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxied.Add(1)
+		w.WriteHeader(http.StatusBadGateway)
+	}))
 	defer trap.Close()
+
 	proxyURL, err := url.Parse(trap.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	transport := h.server.Client().Transport.(*http.Transport).Clone()
 	transport.Proxy = func(*http.Request) (*url.URL, error) { return proxyURL, nil }
-	c, err := authority.New(authority.Options{Endpoint: h.server.URL + authority.Path, Transport: transport, Credential: fixed(key), Timeout: time.Second})
+	c, err := authority.New(authority.Options{
+		Endpoint:   h.server.URL + authority.Path,
+		Transport:  transport,
+		Credential: fixed(key),
+		Timeout:    time.Second,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(c.Close)
 	if _, err = c.Check(context.Background(), h.fixture.Expected); err != nil {
 		t.Fatal(err)
 	}
+
 	if proxied.Load() != 0 {
 		t.Fatal("authority credential went through caller proxy")
 	}
@@ -373,15 +456,24 @@ func TestCallerProxyIsNotUsedForAuthorityCredentials(t *testing.T) {
 
 func TestTLSFailureAndSecretGetterFailureExposeNoSecrets(t *testing.T) {
 	h, key := setup(t)
-	c, err := authority.New(authority.Options{Endpoint: h.server.URL + authority.Path, Credential: fixed(key), Timeout: time.Second})
+	c, err := authority.New(authority.Options{
+		Endpoint:   h.server.URL + authority.Path,
+		Credential: fixed(key),
+		Timeout:    time.Second,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer c.Close()
+
 	_, err = c.Check(context.Background(), h.fixture.Expected)
-	if !errors.Is(err, authority.ErrUnavailable) || strings.Contains(err.Error(), key) || strings.Contains(err.Error(), h.server.URL) || strings.Contains(err.Error(), h.fixture.Expected.Delegation) {
+	if !errors.Is(err, authority.ErrUnavailable) ||
+		strings.Contains(err.Error(), key) ||
+		strings.Contains(err.Error(), h.server.URL) ||
+		strings.Contains(err.Error(), h.fixture.Expected.Delegation) {
 		t.Fatal("TLS failure exposed secrets or accepted an untrusted certificate")
 	}
+
 	failed := client(t, h, func(context.Context) (string, error) { return "", errors.New("private-secret-marker") }, time.Second)
 	_, err = failed.Check(context.Background(), h.fixture.Expected)
 	if !errors.Is(err, authority.ErrUnavailable) || strings.Contains(err.Error(), "private-secret-marker") {
@@ -407,19 +499,27 @@ func TestCancellationAndRPCBudgetJoinCooperativeRequest(t *testing.T) {
 			if mode == "RPC timeout" {
 				budget = 250 * time.Millisecond
 			}
+
 			c := client(t, h, fixed(key), budget)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
+
 			done := make(chan error, 1)
-			go func() { _, err := c.Check(ctx, h.fixture.Expected); done <- err }()
+			go func() {
+				_, err := c.Check(ctx, h.fixture.Expected)
+				done <- err
+			}()
+
 			select {
 			case <-entered:
 			case <-time.After(2 * time.Second):
 				t.Fatal("authority request did not start")
 			}
+
 			if mode == "caller cancel" {
 				cancel()
 			}
+
 			select {
 			case err := <-done:
 				if mode == "caller cancel" && !errors.Is(err, context.Canceled) {
@@ -431,6 +531,7 @@ func TestCancellationAndRPCBudgetJoinCooperativeRequest(t *testing.T) {
 			case <-time.After(2 * time.Second):
 				t.Fatal("client request did not join")
 			}
+
 			select {
 			case <-exited:
 			case <-time.After(2 * time.Second):
@@ -443,6 +544,7 @@ func TestCancellationAndRPCBudgetJoinCooperativeRequest(t *testing.T) {
 func TestAmbiguousOrUnboundedResponseHeadersAreRejected(t *testing.T) {
 	h, key := setup(t)
 	c := client(t, h, fixed(key), time.Second)
+
 	for _, tc := range []struct {
 		name   string
 		change func(http.Header)
@@ -468,16 +570,32 @@ func TestAmbiguousOrUnboundedResponseHeadersAreRejected(t *testing.T) {
 
 func TestUnsafeEndpointAndTLSConfigurationAreRejected(t *testing.T) {
 	provider := fixed(secret(t))
-	for _, endpoint := range []string{"http://authority.invalid" + authority.Path, "https://name:secret@authority.invalid" + authority.Path, "https://authority.invalid" + authority.Path + "?token=secret", "https://authority.invalid/other"} {
-		if _, err := authority.New(authority.Options{Endpoint: endpoint, Credential: provider, Timeout: time.Second}); !errors.Is(err, authority.ErrConfig) {
+
+	for _, endpoint := range []string{
+		"http://authority.invalid" + authority.Path,
+		"https://name:secret@authority.invalid" + authority.Path,
+		"https://authority.invalid" + authority.Path + "?token=secret",
+		"https://authority.invalid/other",
+	} {
+		if _, err := authority.New(authority.Options{
+			Endpoint:   endpoint,
+			Credential: provider,
+			Timeout:    time.Second,
+		}); !errors.Is(err, authority.ErrConfig) {
 			t.Fatal("unsafe endpoint accepted")
 		}
 	}
+
 	h, key := setup(t)
 	transport := h.server.Client().Transport.(*http.Transport).Clone()
 	transport.TLSClientConfig = transport.TLSClientConfig.Clone()
 	transport.TLSClientConfig.InsecureSkipVerify = true
-	if _, err := authority.New(authority.Options{Endpoint: h.server.URL + authority.Path, Credential: fixed(key), Timeout: time.Second, Transport: transport}); !errors.Is(err, authority.ErrConfig) {
+	if _, err := authority.New(authority.Options{
+		Endpoint:   h.server.URL + authority.Path,
+		Credential: fixed(key),
+		Timeout:    time.Second,
+		Transport:  transport,
+	}); !errors.Is(err, authority.ErrConfig) {
 		t.Fatal("insecure TLS accepted")
 	}
 }

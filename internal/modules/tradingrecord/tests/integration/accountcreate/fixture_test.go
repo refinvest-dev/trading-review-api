@@ -24,7 +24,12 @@ const owner int64 = 9007199254740993
 var metadata = time.Date(2026, 11, 16, 1, 2, 3, 456789000, time.UTC)
 
 func request() command.Command {
-	return command.Command{OwnerID: "9007199254740993", Venue: "BINANCE", DisplayName: "한글 account", Key: "request-1"}
+	return command.Command{
+		OwnerID:     "9007199254740993",
+		Venue:       "BINANCE",
+		DisplayName: "한글 account",
+		Key:         "request-1",
+	}
 }
 
 type harness struct {
@@ -49,11 +54,21 @@ last_millisecond bigint NOT NULL CHECK(last_millisecond BETWEEN -1 AND 219902325
 CHECK(last_millisecond>=0 OR sequence=0));`); err != nil {
 		t.Fatal("creation fixture setup failed")
 	}
-	r, err := database.NewRunner(db.Pool, database.Options{CleanupTimeout: 3 * time.Second, ObserveCleanup: func(error) { t.Error("cleanup failed; details suppressed") }})
+
+	r, err := database.NewRunner(db.Pool, database.Options{
+		CleanupTimeout: 3 * time.Second,
+		ObserveCleanup: func(error) { t.Error("cleanup failed; details suppressed") },
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &harness{ctx: ctx, pool: db.Pool, other: db.Other, runner: r}
+
+	h := &harness{
+		ctx:    ctx,
+		pool:   db.Pool,
+		other:  db.Other,
+		runner: r,
+	}
 	h.ids.Store(1000)
 	return h
 }
@@ -67,32 +82,41 @@ func (s hookedStore) Claim(ctx context.Context, o account.OwnerID, key, fp strin
 	if err := s.hook("before claim"); err != nil {
 		return persistence.AccountCreationClaim{}, err
 	}
+
 	c, err := s.AccountCreationStore.Claim(ctx, o, key, fp)
 	if err == nil && c.New {
 		err = s.hook("claim")
 	}
+
 	return c, err
 }
+
 func (s hookedStore) Insert(ctx context.Context, a *account.Account) (*account.Account, error) {
 	saved, err := s.AccountCreationStore.Insert(ctx, a)
 	if err == nil {
 		err = s.hook("insert")
 	}
+
 	return saved, err
 }
+
 func (s hookedStore) Complete(ctx context.Context, o account.OwnerID, key string, id account.ID) error {
 	if err := s.hook("before complete"); err != nil {
 		return err
 	}
+
 	if err := s.AccountCreationStore.Complete(ctx, o, key, id); err != nil {
 		return err
 	}
+
 	return s.hook("complete")
 }
+
 func (s hookedStore) LoadByID(ctx context.Context, o account.OwnerID, id account.ID) (*account.Account, error) {
 	if err := s.hook("before load"); err != nil {
 		return nil, err
 	}
+
 	return s.AccountCreationStore.LoadByID(ctx, o, id)
 }
 
@@ -104,6 +128,7 @@ func (h *harness) service(t *testing.T, hook func(context.Context, *database.Sco
 			if hook != nil {
 				store = hookedStore{store, func(event string) error { return hook(ctx, scope, event) }}
 			}
+
 			return fn(ctx, store)
 		})
 	}
@@ -112,25 +137,31 @@ func (h *harness) service(t *testing.T, hook func(context.Context, *database.Sco
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return s
 }
+
 func (h *harness) exec(t *testing.T, query string, args ...any) {
 	t.Helper()
 	if _, err := h.pool.Exec(h.ctx, query, args...); err != nil {
 		t.Fatal("fixture mutation failed")
 	}
 }
+
 func (h *harness) count(t *testing.T, query string, args ...any) int64 {
 	t.Helper()
 	var n int64
 	if err := h.pool.QueryRow(h.ctx, query, args...).Scan(&n); err != nil {
 		t.Fatal("fixture count failed")
 	}
+
 	return n
 }
+
 func (h *harness) assertEmpty(t *testing.T) {
 	t.Helper()
-	if h.count(t, "SELECT count(*) FROM trading_accounts") != 2 || h.count(t, "SELECT count(*) FROM trading_idempotency") != 0 {
+	if h.count(t, "SELECT count(*) FROM trading_accounts") != 2 ||
+		h.count(t, "SELECT count(*) FROM trading_idempotency") != 0 {
 		t.Fatal("creation or mapping survived rollback")
 	}
 }
@@ -141,50 +172,76 @@ func TestAccountCreationModuleWithDurableSnowflake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	m, err := record.New(h.pool)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	checks, allocations := 0, 0
-	options := record.AccountCreationOptions{NextID: func(ctx context.Context) (int64, error) { allocations++; return generator.Next(ctx) }, Now: func() time.Time { return metadata.Add(789 * time.Nanosecond) },
+	options := record.AccountCreationOptions{
+		NextID: func(ctx context.Context) (int64, error) {
+			allocations++
+			return generator.Next(ctx)
+		},
+		Now: func() time.Time { return metadata.Add(789 * time.Nanosecond) },
 		AuthorizeOwner: func(_ context.Context, id string) error {
 			checks++
 			if id != request().OwnerID {
 				return errors.New("unexpected fixture owner")
 			}
+
 			return nil
-		}}
+		},
+	}
 	create, err := m.NewAccountCreator(h.runner, options)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	created, err := create(h.ctx, request())
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	replay, err := create(h.ctx, request())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created != replay || allocations != 1 || checks != 2 || created.Status != "ACTIVE" || created.DisplayName != request().DisplayName {
+
+	if created != replay ||
+		allocations != 1 ||
+		checks != 2 ||
+		created.Status != "ACTIVE" ||
+		created.DisplayName != request().DisplayName {
 		t.Fatalf("module replay mismatch %+v %+v", created, replay)
 	}
+
 	var stored time.Time
 	if err := h.pool.QueryRow(h.ctx, "SELECT created_at FROM trading_accounts WHERE id::text=$1", created.ID).Scan(&stored); err != nil {
 		t.Fatal(err)
 	}
+
 	if !created.CreatedAt.Equal(stored) || created.CreatedAt.Nanosecond()%1000 != 0 {
 		t.Fatal("Result does not use stored metadata")
 	}
-	if h.count(t, "SELECT count(*) FROM trading_accounts") != 3 || h.count(t, "SELECT count(*) FROM trading_idempotency WHERE resource_id IS NOT NULL") != 1 || h.count(t, "SELECT count(*) FROM trading_books") != 2 || h.count(t, "SELECT count(*) FROM trading_review_snowflake_nodes") != 1 {
+
+	if h.count(t, "SELECT count(*) FROM trading_accounts") != 3 ||
+		h.count(t, "SELECT count(*) FROM trading_idempotency WHERE resource_id IS NOT NULL") != 1 ||
+		h.count(t, "SELECT count(*) FROM trading_books") != 2 ||
+		h.count(t, "SELECT count(*) FROM trading_review_snowflake_nodes") != 1 {
 		t.Fatal("unexpected persisted effects")
 	}
+
 	denied := errors.New("fixture current authority denied")
 	options.AuthorizeOwner = func(context.Context, string) error { return denied }
 	blocked, _ := m.NewAccountCreator(h.runner, options)
-	if r, err := blocked(h.ctx, request()); !errors.Is(err, denied) || r != (command.Result{}) || allocations != 1 {
+	if r, err := blocked(h.ctx, request()); !errors.Is(err, denied) ||
+		r != (command.Result{}) ||
+		allocations != 1 {
 		t.Fatal("authority bypassed on replay")
 	}
+
 	options.AuthorizeOwner = nil
 	if _, err := m.NewAccountCreator(h.runner, options); !errors.Is(err, command.ErrUnavailable) {
 		t.Fatal("missing authority accepted")

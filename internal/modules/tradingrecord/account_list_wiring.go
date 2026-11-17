@@ -22,11 +22,13 @@ func (m *Module) NewAccountLister(runner *database.Runner, options AccountListOp
 	if m == nil || m.pool == nil || runner == nil || options.AuthorizeOwner == nil {
 		return nil, query.ErrUnavailable
 	}
+
 	run := func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error { return fn(ctx, reader.New(m.pool, scope)) })
 		if err != nil {
 			return errors.Join(query.ErrUnavailable, err)
 		}
+
 		return nil
 	}
 	s, err := service.NewAccountList(run, func(ctx context.Context, owner account.OwnerID) error {
@@ -35,5 +37,6 @@ func (m *Module) NewAccountLister(runner *database.Runner, options AccountListOp
 	if err != nil {
 		return nil, err
 	}
+
 	return s.Execute, nil
 }

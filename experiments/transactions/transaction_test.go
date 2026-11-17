@@ -14,11 +14,13 @@ import (
 
 func counts(t *testing.T, pool *pgxpool.Pool, key string, expected int) {
 	t.Helper()
+
 	for _, table := range []string{"operations", "records", "analyses", "ack_outbox"} {
 		var n int
 		if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM "+table+" WHERE key=$1", key).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
+
 		if n != expected {
 			t.Fatalf("%s: got %d rows, want %d", table, n, expected)
 		}
@@ -39,15 +41,19 @@ func TestTransactionCandidates(t *testing.T) {
 				} else {
 					fresh, err = records.Bind(scope).Start(ctx, key)
 				}
+
 				if err != nil || !fresh {
 					return err
 				}
+
 				if fail {
 					return errors.New("analysis fixture failed after record")
 				}
+
 				if mode == "explicit_scope" {
 					return analyses.Complete(ctx, scope, key)
 				}
+
 				return analyses.Bind(scope).Complete(ctx, key)
 			}
 			t.Run("same_tx_commit_and_idempotent_replay", func(t *testing.T) {
@@ -59,11 +65,13 @@ func TestTransactionCandidates(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
+
 				counts(t, db.Pool, "success", 1)
 				var a, b int64
 				if err := db.Pool.QueryRow(context.Background(), "SELECT r.txid,a.txid FROM records r JOIN analyses a USING(key) WHERE key='success'").Scan(&a, &b); err != nil {
 					t.Fatal(err)
 				}
+
 				if a != b {
 					t.Fatal("modules did not share the actual PostgreSQL transaction")
 				}
@@ -73,6 +81,7 @@ func TestTransactionCandidates(t *testing.T) {
 				if err == nil {
 					t.Fatal("expected failure")
 				}
+
 				counts(t, db.Pool, "failure", 0)
 			})
 			t.Run("callback_error_rolls_back_both_and_outbox", func(t *testing.T) {
@@ -81,11 +90,13 @@ func TestTransactionCandidates(t *testing.T) {
 					if err := perform(ctx, scope, "callback", false); err != nil {
 						return err
 					}
+
 					return cause
 				})
 				if !errors.Is(err, cause) {
 					t.Fatal("callback cause was lost")
 				}
+
 				counts(t, db.Pool, "callback", 0)
 			})
 			t.Run("uncommitted_results_are_not_visible", func(t *testing.T) {
@@ -93,27 +104,32 @@ func TestTransactionCandidates(t *testing.T) {
 					if err := perform(ctx, scope, "visibility", false); err != nil {
 						return err
 					}
+
 					counts(t, db.Other, "visibility", 0)
 					return nil
 				})
 				if err != nil {
 					t.Fatal(err)
 				}
+
 				counts(t, db.Pool, "visibility", 1)
 			})
 			t.Run("cancellation_after_writes_rolls_back", func(t *testing.T) {
 				parent, cancel := context.WithCancel(context.Background())
 				defer cancel()
+
 				err := runner.Run(parent, func(ctx context.Context, scope *txscope.Scope) error {
 					if err := perform(ctx, scope, "cancel", false); err != nil {
 						return err
 					}
+
 					cancel()
 					return nil
 				})
 				if !errors.Is(err, context.Canceled) {
 					t.Fatalf("expected cancellation, got %v", err)
 				}
+
 				counts(t, db.Pool, "cancel", 0)
 			})
 			t.Run("panic_rolls_back_and_preserves_value", func(t *testing.T) {
@@ -124,10 +140,12 @@ func TestTransactionCandidates(t *testing.T) {
 							t.Error("original panic not propagated")
 						}
 					}()
+
 					_ = runner.Run(context.Background(), func(ctx context.Context, scope *txscope.Scope) error {
 						if err := perform(ctx, scope, "panic", false); err != nil {
 							return err
 						}
+
 						panic(marker)
 					})
 					t.Error("panic was swallowed")
@@ -147,6 +165,7 @@ func TestTransactionCandidates(t *testing.T) {
 				if !errors.Is(err, txscope.ErrNoTx) {
 					t.Fatalf("expected missing Tx, got %v", err)
 				}
+
 				counts(t, db.Pool, "missing", 0)
 			})
 			t.Run("foreign_pool_is_rejected", func(t *testing.T) {
@@ -158,11 +177,13 @@ func TestTransactionCandidates(t *testing.T) {
 					} else {
 						_, err = foreign.Bind(scope).Start(ctx, "foreign")
 					}
+
 					return err
 				})
 				if !errors.Is(err, txscope.ErrForeignPool) {
 					t.Fatalf("expected pool identity rejection, got %v", err)
 				}
+
 				counts(t, db.Pool, "foreign", 0)
 			})
 			t.Run("escaped_scope_capability_and_context_are_closed", func(t *testing.T) {
@@ -176,18 +197,22 @@ func TestTransactionCandidates(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+
 				var late error
 				if mode == "explicit_scope" {
 					_, late = records.Start(context.Background(), saved, "escaped")
 				} else {
 					_, late = capability.Start(context.Background(), "escaped")
 				}
+
 				if !errors.Is(late, txscope.ErrClosed) {
 					t.Fatalf("escaped scope accepted: %v", late)
 				}
+
 				if err := runner.Run(savedContext, func(context.Context, *txscope.Scope) error { return nil }); !errors.Is(err, txscope.ErrClosed) {
 					t.Fatal("closed transaction context reused")
 				}
+
 				counts(t, db.Pool, "escaped", 0)
 			})
 		})

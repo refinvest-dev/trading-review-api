@@ -20,19 +20,28 @@ func NewOwnerQueries(pool *pgxpool.Pool, runner *database.Runner) (ownerquery.Qu
 	if runner == nil {
 		return nil, ownerquery.ErrUnavailable
 	}
+
 	records, err := tradingrecord.New(pool)
 	if err != nil {
 		return nil, err
 	}
+
 	return &ownerQueries{records: records, runner: runner}, nil
 }
 
 func queryError(err error) error {
-	for _, kind := range []error{context.Canceled, context.DeadlineExceeded, ownerquery.ErrInvalidArgument, ownerquery.ErrNotFound, ownerquery.ErrDeleted} {
+	for _, kind := range []error{
+		context.Canceled,
+		context.DeadlineExceeded,
+		ownerquery.ErrInvalidArgument,
+		ownerquery.ErrNotFound,
+		ownerquery.ErrDeleted,
+	} {
 		if errors.Is(err, kind) {
 			return kind
 		}
 	}
+
 	return ownerquery.ErrUnavailable
 }
 
@@ -46,6 +55,7 @@ func (q *ownerQueries) Account(ctx context.Context, request ownerquery.Request) 
 	if err != nil {
 		return ownerquery.Account{}, queryError(err)
 	}
+
 	return result, nil
 }
 
@@ -59,5 +69,6 @@ func (q *ownerQueries) Book(ctx context.Context, request ownerquery.Request) (ow
 	if err != nil {
 		return ownerquery.Book{}, queryError(err)
 	}
+
 	return result, nil
 }

@@ -15,6 +15,7 @@ func New(pool *pgxpool.Pool) (*Module, error) {
 	if pool == nil {
 		return nil, ownerquery.ErrUnavailable
 	}
+
 	return &Module{pool: pool}, nil
 }
 

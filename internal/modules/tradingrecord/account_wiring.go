@@ -23,23 +23,32 @@ type AccountCreationOptions struct {
 }
 
 func (m *Module) NewAccountCreator(runner *database.Runner, options AccountCreationOptions) (func(context.Context, command.Command) (command.Result, error), error) {
-	if m == nil || m.pool == nil || runner == nil || options.NextID == nil || options.Now == nil || options.AuthorizeOwner == nil {
+	if m == nil ||
+		m.pool == nil ||
+		runner == nil ||
+		options.NextID == nil ||
+		options.Now == nil ||
+		options.AuthorizeOwner == nil {
 		return nil, command.ErrUnavailable
 	}
+
 	tx := func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error { return fn(ctx, store.New(m.pool, scope)) })
 		if errors.Is(err, database.ErrCommitUnknown) {
 			return errors.Join(command.ErrOutcomeUnknown, err)
 		}
+
 		if err == nil {
 			return nil
 		}
+
 		for _, expected := range []error{command.ErrInvalidArgument, command.ErrConflict, command.ErrDeleted, command.ErrIntegrity,
 			command.ErrUnavailable, context.Canceled, context.DeadlineExceeded} {
 			if errors.Is(err, expected) {
 				return err
 			}
 		}
+
 		return errors.Join(command.ErrUnavailable, err)
 	}
 	s, err := service.New(tx,
@@ -53,5 +62,6 @@ func (m *Module) NewAccountCreator(runner *database.Runner, options AccountCreat
 	if err != nil {
 		return nil, err
 	}
+
 	return s.Execute, nil
 }

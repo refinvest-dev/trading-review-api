@@ -16,10 +16,18 @@ var (
 )
 
 // Command.OwnerID must come from a verified caller. A numeric string is not authority.
-type Command struct{ OwnerID, Venue, DisplayName, Key string }
+type Command struct {
+	OwnerID     string
+	Venue       string
+	DisplayName string
+	Key         string
+}
 
 // Result is current allowed metadata, not a frozen admission receipt or a domain snapshot.
 type Result struct {
-	ID, Venue, DisplayName, Status string
-	CreatedAt                      time.Time
+	ID          string
+	Venue       string
+	DisplayName string
+	Status      string
+	CreatedAt   time.Time
 }

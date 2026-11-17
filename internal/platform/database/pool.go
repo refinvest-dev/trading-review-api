@@ -19,10 +19,12 @@ func Open(ctx context.Context, url, applicationName string, maxConns int32) (*pg
 	if url == "" || applicationName == "" || maxConns < 1 {
 		return nil, ErrConnectionConfig
 	}
+
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, ErrConnectionConfig
 	}
+
 	cfg.MaxConns = maxConns
 	cfg.MinConns = 0
 	cfg.MinIdleConns = 0
@@ -31,13 +33,16 @@ func Open(ctx context.Context, url, applicationName string, maxConns int32) (*pg
 	if err != nil {
 		return nil, ErrConnectionConfig
 	}
+
 	if err = pool.Ping(ctx); err != nil {
 		pool.Close()
 		if cause := ctx.Err(); cause != nil {
 			return nil, errors.Join(ErrUnavailable, cause)
 		}
+
 		return nil, ErrUnavailable
 	}
+
 	return pool, nil
 }
 
@@ -50,9 +55,11 @@ func Readiness(ctx context.Context, pool *pgxpool.Pool, runner *Runner) error {
 AND current_setting('transaction_read_only')='off'`, nil, &ready); err != nil {
 			return err
 		}
+
 		if !ready {
 			return ErrNotReady
 		}
+
 		return nil
 	})
 }

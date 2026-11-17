@@ -30,6 +30,7 @@ func TestStalledBodyCannotOutliveTheAuthorityBudget(t *testing.T) {
 	if !errors.Is(err, authority.ErrUnavailable) || decision.MemberID != "" {
 		t.Fatal("partial/stalled body became an authority decision")
 	}
+
 	select {
 	case <-exited:
 	case <-time.After(2 * time.Second):

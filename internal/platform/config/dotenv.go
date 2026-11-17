@@ -17,14 +17,17 @@ func LoadWithDotEnv(role, path string, lookup func(string) (string, bool)) (Conf
 	if lookup == nil || path == "" {
 		return Config{Role: role}, fmt.Errorf("dotenv path and environment lookup required")
 	}
+
 	fileValues, err := readDotEnv(path)
 	if err != nil {
 		return Config{Role: role}, err
 	}
+
 	return Load(role, func(key string) (string, bool) {
 		if value, present := lookup(key); present {
 			return value, true
 		}
+
 		value, present := fileValues[key]
 		return value, present
 	})
@@ -35,17 +38,21 @@ func readDotEnv(path string) (map[string]string, error) {
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
+
 	if err != nil {
 		return nil, fmt.Errorf("dotenv file open failed")
 	}
+
 	data, readErr := io.ReadAll(io.LimitReader(file, maxDotEnvBytes+1))
 	closeErr := file.Close()
 	if readErr != nil || closeErr != nil {
 		return nil, fmt.Errorf("dotenv file read failed")
 	}
+
 	if len(data) > maxDotEnvBytes {
 		return nil, fmt.Errorf("dotenv file exceeds size limit")
 	}
+
 	return parseDotEnv(data)
 }
 
@@ -53,9 +60,11 @@ func parseDotEnv(data []byte) (map[string]string, error) {
 	if !utf8.Valid(data) || strings.IndexByte(string(data), 0) >= 0 {
 		return nil, fmt.Errorf("invalid dotenv encoding")
 	}
+
 	content := strings.TrimPrefix(string(data), "\uFEFF")
 	content = strings.ReplaceAll(content, "\r\n", "\n")
 	values := make(map[string]string)
+
 	for index, line := range strings.Split(content, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -64,6 +73,7 @@ func parseDotEnv(data []byte) (map[string]string, error) {
 		if strings.HasPrefix(line, "export ") || strings.HasPrefix(line, "export\t") {
 			line = strings.TrimSpace(line[len("export"):])
 		}
+
 		key, raw, assignment := strings.Cut(line, "=")
 		key = strings.TrimSpace(key)
 		_, duplicate := values[key]
@@ -72,8 +82,10 @@ func parseDotEnv(data []byte) (map[string]string, error) {
 			// Never include the line, key, value, path or an unsafe parser cause.
 			return nil, fmt.Errorf("invalid dotenv assignment at line %d", index+1)
 		}
+
 		values[key] = value
 	}
+
 	return values, nil
 }
 
@@ -81,11 +93,13 @@ func dotEnvKey(key string) bool {
 	if key == "" {
 		return false
 	}
+
 	for index, c := range key {
 		if c != '_' && !(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z') && !(index > 0 && c >= '0' && c <= '9') {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -94,6 +108,7 @@ func dotEnvValue(raw string) (string, bool) {
 	if value == "" {
 		return "", true
 	}
+
 	quote := value[0]
 	if quote != '\'' && quote != '"' {
 		for index, c := range value {
@@ -101,9 +116,12 @@ func dotEnvValue(raw string) (string, bool) {
 				return strings.TrimSpace(value[:index]), true
 			}
 		}
+
 		return value, true
 	}
+
 	var result strings.Builder
+
 	for index := 1; index < len(value); index++ {
 		c := value[index]
 		if c == quote {
@@ -115,6 +133,7 @@ func dotEnvValue(raw string) (string, bool) {
 			if index == len(value) {
 				return "", false
 			}
+
 			switch value[index] {
 			case 'n':
 				c = '\n'
@@ -128,7 +147,9 @@ func dotEnvValue(raw string) (string, bool) {
 				return "", false
 			}
 		}
+
 		result.WriteByte(c)
 	}
+
 	return "", false
 }

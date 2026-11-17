@@ -21,8 +21,11 @@ import (
 )
 
 const Path = "/internal/trading-review/v1/delegations/check"
+
 const Audience = "refinvest:trading-review:owner-query:v1"
+
 const Scope = "trading-review:owner:read"
+
 const MaxReplyBytes = 4096
 
 var (
@@ -87,12 +90,21 @@ type reply struct {
 
 func New(options Options) (*Client, error) {
 	endpoint, err := url.Parse(options.Endpoint)
-	if err != nil || endpoint.Scheme != "https" || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" || endpoint.EscapedPath() != Path || endpoint.ForceQuery {
+	if err != nil ||
+		endpoint.Scheme != "https" ||
+		endpoint.Hostname() == "" ||
+		endpoint.User != nil ||
+		endpoint.RawQuery != "" ||
+		endpoint.Fragment != "" ||
+		endpoint.EscapedPath() != Path ||
+		endpoint.ForceQuery {
 		return nil, ErrConfig
 	}
+
 	if options.Credential == nil || options.Timeout <= 0 || options.Timeout > 2*time.Second {
 		return nil, ErrConfig
 	}
+
 	base := options.Transport
 	if base == nil {
 		var ok bool
@@ -101,6 +113,7 @@ func New(options Options) (*Client, error) {
 			return nil, ErrConfig
 		}
 	}
+
 	transport := base.Clone()
 	transport.Proxy = nil
 	transport.DisableCompression = true
@@ -113,8 +126,13 @@ func New(options Options) (*Client, error) {
 	if config == nil {
 		config = &tls.Config{}
 	}
+
 	config = config.Clone()
-	if config.InsecureSkipVerify || (config.ServerName != "" && config.ServerName != endpoint.Hostname()) || (config.MaxVersion != 0 && config.MaxVersion < tls.VersionTLS12) {
+	if config.InsecureSkipVerify ||
+		(config.ServerName != "" &&
+			config.ServerName != endpoint.Hostname()) ||
+		(config.MaxVersion != 0 &&
+			config.MaxVersion < tls.VersionTLS12) {
 		return nil, ErrConfig
 	}
 	if config.MinVersion < tls.VersionTLS12 {
@@ -123,9 +141,18 @@ func New(options Options) (*Client, error) {
 	if config.RootCAs != nil {
 		config.RootCAs = config.RootCAs.Clone()
 	}
+
 	transport.TLSClientConfig = config
-	return &Client{endpoint: endpoint.String(), credential: options.Credential, transport: transport,
-		http: &http.Client{Transport: transport, Timeout: options.Timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	return &Client{
+		endpoint:   endpoint.String(),
+		credential: options.Credential,
+		transport:  transport,
+		http: &http.Client{
+			Transport:     transport,
+			Timeout:       options.Timeout,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+	}, nil
 }
 
 // Close releases idle connections after callers have joined. No background retry/cache is created.
@@ -152,36 +179,57 @@ func strictReply(data []byte) (reply, error) {
 	if err != nil || opening != json.Delim('{') {
 		return reply{}, ErrUnavailable
 	}
+
 	seen := map[string]bool{}
-	allowed := map[string]bool{"active": true, "checkId": true, "tokenSha256": true, "checkedAt": true, "sub": true, "actor": true, "iss": true, "aud": true, "scope": true, "jti": true, "exp": true, "policyRevision": true}
+	allowed := map[string]bool{
+		"active":         true,
+		"checkId":        true,
+		"tokenSha256":    true,
+		"checkedAt":      true,
+		"sub":            true,
+		"actor":          true,
+		"iss":            true,
+		"aud":            true,
+		"scope":          true,
+		"jti":            true,
+		"exp":            true,
+		"policyRevision": true,
+	}
+
 	for decoder.More() {
 		key, err := decoder.Token()
 		if err != nil {
 			return reply{}, ErrUnavailable
 		}
+
 		name, ok := key.(string)
 		if !ok || seen[name] || !allowed[name] {
 			return reply{}, ErrUnavailable
 		}
+
 		seen[name] = true
 		var value json.RawMessage
 		if decoder.Decode(&value) != nil {
 			return reply{}, ErrUnavailable
 		}
 	}
+
 	if _, err = decoder.Token(); err != nil {
 		return reply{}, ErrUnavailable
 	}
+
 	var extra any
 	if decoder.Decode(&extra) != io.EOF {
 		return reply{}, ErrUnavailable
 	}
+
 	decoder = json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	var result reply
 	if decoder.Decode(&result) != nil {
 		return reply{}, ErrUnavailable
 	}
+
 	result.present = len(seen)
 	return result, nil
 }
@@ -194,38 +242,51 @@ func (c *Client) Check(ctx context.Context, expected Expected) (decision Decisio
 			decision, err = Decision{}, parentErr
 		}
 	}()
+
 	if c == nil || c.http == nil || !validExpected(expected) {
 		return Decision{}, ErrUnavailable
 	}
+
 	if err := ctx.Err(); err != nil {
 		return Decision{}, err
 	}
 	// The trusted getter must cooperate; Context cannot forcibly stop an arbitrary callback.
 	probe, cancel := context.WithTimeout(ctx, c.http.Timeout)
 	defer cancel()
+
 	credential, err := c.credential(probe)
 	if err != nil {
 		return Decision{}, classifyContext(ctx)
 	}
+
 	if !credentialPattern.MatchString(credential) {
 		return Decision{}, ErrUnavailable
 	}
+
 	if err = probe.Err(); err != nil {
 		return Decision{}, classifyContext(ctx)
 	}
+
 	var nonce [16]byte
 	if _, err = rand.Read(nonce[:]); err != nil {
 		return Decision{}, ErrUnavailable
 	}
+
 	checkID := hex.EncodeToString(nonce[:])
-	body, err := json.Marshal(request{Delegation: expected.Delegation, ExpectedActor: expected.Actor, CheckID: checkID})
+	body, err := json.Marshal(request{
+		Delegation:    expected.Delegation,
+		ExpectedActor: expected.Actor,
+		CheckID:       checkID,
+	})
 	if err != nil {
 		return Decision{}, ErrUnavailable
 	}
+
 	req, err := http.NewRequestWithContext(probe, http.MethodPost, c.endpoint, bytes.NewReader(body))
 	if err != nil {
 		return Decision{}, ErrUnavailable
 	}
+
 	req.Header.Set("Authorization", "Bearer "+credential)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -235,47 +296,74 @@ func (c *Client) Check(ctx context.Context, expected Expected) (decision Decisio
 		return Decision{}, classifyContext(ctx)
 	}
 	defer response.Body.Close()
+
 	media, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
-	if response.StatusCode != http.StatusOK || err != nil || media != "application/json" || len(response.Header.Values("Content-Type")) != 1 ||
-		response.Header.Get("Cache-Control") != "no-store" || len(response.Header.Values("Cache-Control")) != 1 || response.Header.Get("Content-Encoding") != "" || response.ContentLength > MaxReplyBytes {
+	if response.StatusCode != http.StatusOK ||
+		err != nil ||
+		media != "application/json" ||
+		len(response.Header.Values("Content-Type")) != 1 ||
+		response.Header.Get("Cache-Control") != "no-store" ||
+		len(response.Header.Values("Cache-Control")) != 1 ||
+		response.Header.Get("Content-Encoding") != "" ||
+		response.ContentLength > MaxReplyBytes {
 		return Decision{}, ErrUnavailable
 	}
+
 	data, err := io.ReadAll(io.LimitReader(response.Body, MaxReplyBytes+1))
 	if err != nil {
 		return Decision{}, classifyContext(ctx)
 	}
+
 	if len(data) > MaxReplyBytes {
 		return Decision{}, ErrUnavailable
 	}
+
 	result, err := strictReply(data)
 	if err != nil {
 		return Decision{}, err
 	}
+
 	sum := sha256.Sum256([]byte(expected.Delegation))
 	checkedAt, err := time.Parse(time.RFC3339Nano, result.CheckedAt)
-	if err != nil || result.Active == nil || result.CheckID != checkID || result.TokenSHA256 != hex.EncodeToString(sum[:]) {
+	if err != nil ||
+		result.Active == nil ||
+		result.CheckID != checkID ||
+		result.TokenSHA256 != hex.EncodeToString(sum[:]) {
 		return Decision{}, ErrUnavailable
 	}
+
 	_, offset := checkedAt.Zone()
 	if offset != 0 {
 		return Decision{}, ErrUnavailable
 	}
+
 	if err := probe.Err(); err != nil {
 		return Decision{}, classifyContext(ctx)
 	}
+
 	if !*result.Active {
 		if result.present != 4 {
 			return Decision{}, ErrUnavailable
 		}
+
 		return Decision{}, ErrDenied
 	}
-	if result.Subject != expected.Subject || result.Actor != expected.Actor || result.Issuer != expected.Issuer || result.Audience != expected.Audience ||
-		result.Scope != expected.Scope || result.JTI != expected.JTI || result.ExpiresAt == nil || *result.ExpiresAt != expected.ExpiresAt || !positiveID(result.PolicyRevision) {
+	if result.Subject != expected.Subject ||
+		result.Actor != expected.Actor ||
+		result.Issuer != expected.Issuer ||
+		result.Audience != expected.Audience ||
+		result.Scope != expected.Scope ||
+		result.JTI != expected.JTI ||
+		result.ExpiresAt == nil ||
+		*result.ExpiresAt != expected.ExpiresAt ||
+		!positiveID(result.PolicyRevision) {
 		return Decision{}, ErrUnavailable
 	}
+
 	if err := probe.Err(); err != nil {
 		return Decision{}, classifyContext(ctx)
 	}
+
 	return Decision{MemberID: result.Subject, PolicyRevision: result.PolicyRevision}, nil
 }
 
@@ -283,5 +371,6 @@ func classifyContext(parent context.Context) error {
 	if err := parent.Err(); err != nil {
 		return err
 	}
+
 	return ErrUnavailable
 }
