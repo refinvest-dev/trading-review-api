@@ -6,13 +6,15 @@ import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingreco
 type ID int64
 
 type Scope struct {
-	ID                                           ID
-	AccountID                                    account.ID
-	Owner                                        account.OwnerID
-	Venue                                        string
-	Status                                       account.Status
-	Generation                                   int64
-	ProductFamily, PositionMode, SettlementAsset string
+	ID              ID
+	AccountID       account.ID
+	Owner           account.OwnerID
+	Venue           string
+	Status          account.Status
+	Generation      int64
+	ProductFamily   string
+	PositionMode    string
+	SettlementAsset string
 }
 
 func (s Scope) RequireRead(owner account.OwnerID, parent account.Scope) error {
@@ -34,9 +36,11 @@ func (s Scope) RequireRead(owner account.OwnerID, parent account.Scope) error {
 	if err := account.ValidateLifecycle(s.Status, s.Generation); err != nil {
 		return err
 	}
+
 	if err := parent.RequireRead(owner); err != nil {
 		return err
 	}
+
 	if s.Status == account.DeletionPending || s.Status == account.DeletionFailed {
 		return account.ErrDeleted
 	}

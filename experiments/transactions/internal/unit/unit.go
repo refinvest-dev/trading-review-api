@@ -17,10 +17,17 @@ type Unit struct {
 }
 
 func New(pool *pgxpool.Pool) *Unit {
-	return &Unit{runner: txscope.New(pool), records: record.New(pool), analyses: analysis.New(pool)}
+	return &Unit{
+		runner:   txscope.New(pool),
+		records:  record.New(pool),
+		analyses: analysis.New(pool),
+	}
 }
 
-func (u *Unit) Run(ctx context.Context, fn func(context.Context, record.Capability, analysis.Capability) error) error {
+func (u *Unit) Run(
+	ctx context.Context,
+	fn func(context.Context, record.Capability, analysis.Capability) error,
+) error {
 	return u.runner.Run(ctx, func(ctx context.Context, s *txscope.Scope) error {
 		return fn(ctx, u.records.Bind(s), u.analyses.Bind(s))
 	})

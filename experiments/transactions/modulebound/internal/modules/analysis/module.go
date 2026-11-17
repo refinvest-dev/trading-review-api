@@ -10,6 +10,7 @@ import (
 )
 
 type Module struct{ pool *pgxpool.Pool }
+
 type Bound struct {
 	Publication c.Publication
 	Deletion    c.Deletion
@@ -17,7 +18,12 @@ type Bound struct {
 }
 
 func New(pool *pgxpool.Pool) *Module { return &Module{pool: pool} }
+
 func (m *Module) Bind(scope *txscope.Scope, access rc.Access, control rc.Control) Bound {
 	service := application.New(postgres.New(m.pool, scope), access, control)
-	return Bound{Publication: service, Deletion: service, Cleanup: service}
+	return Bound{
+		Publication: service,
+		Deletion:    service,
+		Cleanup:     service,
+	}
 }

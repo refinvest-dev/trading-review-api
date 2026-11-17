@@ -27,13 +27,16 @@ func (s *Store) check(ctx context.Context) error {
 	if s == nil {
 		return database.ErrNoTx
 	}
+
 	var readCommitted bool
 	if err := s.scope.Scan(ctx, s.pool, `SELECT current_setting('transaction_isolation')='read committed'`, nil, &readCommitted); err != nil {
 		return err
 	}
+
 	if !readCommitted {
 		return command.ErrUnavailable
 	}
+
 	return nil
 }
 
@@ -41,19 +44,30 @@ func (s *Store) Lookup(ctx context.Context, owner account.OwnerID, key string) (
 	if err := s.check(ctx); err != nil {
 		return persistence.AccountCreationClaim{}, err
 	}
+
 	var id *int64
 	var fp string
-	err := s.scope.Scan(ctx, s.pool, `SELECT payload_fingerprint,resource_id FROM trading_idempotency
-WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 FOR UPDATE`, []any{int64(owner), operation, key}, &fp, &id)
+	err := s.scope.Scan(
+		ctx,
+		s.pool,
+		`SELECT payload_fingerprint,resource_id FROM trading_idempotency
+WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 FOR UPDATE`,
+		[]any{int64(owner), operation, key},
+		&fp,
+		&id,
+	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return persistence.AccountCreationClaim{New: true}, nil
 	}
+
 	if err != nil {
 		return persistence.AccountCreationClaim{}, err
 	}
+
 	if id == nil || *id <= 0 || len(fp) != 64 {
 		return persistence.AccountCreationClaim{}, command.ErrIntegrity
 	}
+
 	return persistence.AccountCreationClaim{AccountID: account.ID(*id), Fingerprint: fp}, nil
 }
 
@@ -61,11 +75,21 @@ func (s *Store) Claim(ctx context.Context, owner account.OwnerID, key, fingerpri
 	if err := s.check(ctx); err != nil {
 		return persistence.AccountCreationClaim{}, err
 	}
-	count, err := s.scope.Exec(ctx, s.pool, `INSERT INTO trading_idempotency(owner_member_id,operation_id,request_key,payload_fingerprint)
-VALUES($1,$2,$3,$4) ON CONFLICT(owner_member_id,operation_id,request_key) DO NOTHING`, int64(owner), operation, key, fingerprint)
+
+	count, err := s.scope.Exec(
+		ctx,
+		s.pool,
+		`INSERT INTO trading_idempotency(owner_member_id,operation_id,request_key,payload_fingerprint)
+VALUES($1,$2,$3,$4) ON CONFLICT(owner_member_id,operation_id,request_key) DO NOTHING`,
+		int64(owner),
+		operation,
+		key,
+		fingerprint,
+	)
 	if err != nil {
 		return persistence.AccountCreationClaim{}, err
 	}
+
 	if count == 1 {
 		return persistence.AccountCreationClaim{New: true, Fingerprint: fingerprint}, nil
 	}
@@ -74,6 +98,7 @@ VALUES($1,$2,$3,$4) ON CONFLICT(owner_member_id,operation_id,request_key) DO NOT
 	if err == nil && claim.New {
 		return persistence.AccountCreationClaim{}, command.ErrIntegrity
 	}
+
 	return claim, err
 }
 
@@ -81,13 +106,28 @@ func (s *Store) LoadByID(ctx context.Context, owner account.OwnerID, id account.
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
+
 	var row account.Snapshot
-	err := s.scope.Scan(ctx, s.pool, `SELECT id,owner_member_id,venue,display_name,status,deletion_generation,created_at,updated_at,version
-FROM trading_accounts WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`, []any{int64(id), int64(owner)},
-		&row.ID, &row.Owner, &row.Venue, &row.DisplayName, &row.Status, &row.DeletionGeneration, &row.CreatedAt, &row.UpdatedAt, &row.Version)
+	err := s.scope.Scan(
+		ctx,
+		s.pool,
+		`SELECT id,owner_member_id,venue,display_name,status,deletion_generation,created_at,updated_at,version
+FROM trading_accounts WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`,
+		[]any{int64(id), int64(owner)},
+		&row.ID,
+		&row.Owner,
+		&row.Venue,
+		&row.DisplayName,
+		&row.Status,
+		&row.DeletionGeneration,
+		&row.CreatedAt,
+		&row.UpdatedAt,
+		&row.Version,
+	)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
+
 	missing := errors.Is(err, pgx.ErrNoRows)
 	// Separate statement after the row lock: a deletion that committed while waiting is visible.
 	var deleted bool
@@ -95,16 +135,20 @@ FROM trading_accounts WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`, []any{int6
 WHERE owner_member_id=$1 AND target_type='TRADING_ACCOUNT' AND target_id=$2)`, []any{int64(owner), int64(id)}, &deleted); err != nil {
 		return nil, err
 	}
+
 	if deleted {
 		return nil, command.ErrDeleted
 	}
+
 	if missing {
 		return nil, command.ErrIntegrity
 	}
+
 	restored, err := account.Restore(row)
 	if err != nil {
 		return nil, errors.Join(command.ErrIntegrity, err)
 	}
+
 	return restored, nil
 }
 
@@ -112,24 +156,54 @@ func (s *Store) Insert(ctx context.Context, aggregate *account.Account) (*accoun
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
+
 	row, err := aggregate.Snapshot()
-	if err != nil || row.Status != account.Active || row.DeletionGeneration != 0 || row.Version != 0 || !row.CreatedAt.Equal(row.UpdatedAt) {
+	if err != nil ||
+		row.Status != account.Active ||
+		row.DeletionGeneration != 0 ||
+		row.Version != 0 ||
+		!row.CreatedAt.Equal(row.UpdatedAt) {
 		return nil, command.ErrIntegrity
 	}
+
 	var saved account.Snapshot
-	err = s.scope.Scan(ctx, s.pool, `INSERT INTO trading_accounts
+	err = s.scope.Scan(
+		ctx,
+		s.pool,
+		`INSERT INTO trading_accounts
 (id,owner_member_id,venue,display_name,status,deletion_generation,created_at,updated_at,version)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
 RETURNING id,owner_member_id,venue,display_name,status,deletion_generation,created_at,updated_at,version`,
-		[]any{int64(row.ID), int64(row.Owner), row.Venue, row.DisplayName, string(row.Status), row.DeletionGeneration, row.CreatedAt, row.UpdatedAt, row.Version},
-		&saved.ID, &saved.Owner, &saved.Venue, &saved.DisplayName, &saved.Status, &saved.DeletionGeneration, &saved.CreatedAt, &saved.UpdatedAt, &saved.Version)
+		[]any{
+			int64(row.ID),
+			int64(row.Owner),
+			row.Venue,
+			row.DisplayName,
+			string(row.Status),
+			row.DeletionGeneration,
+			row.CreatedAt,
+			row.UpdatedAt,
+			row.Version,
+		},
+		&saved.ID,
+		&saved.Owner,
+		&saved.Venue,
+		&saved.DisplayName,
+		&saved.Status,
+		&saved.DeletionGeneration,
+		&saved.CreatedAt,
+		&saved.UpdatedAt,
+		&saved.Version,
+	)
 	if err != nil {
 		return nil, err
 	}
+
 	restored, err := account.Restore(saved)
 	if err != nil {
 		return nil, errors.Join(command.ErrIntegrity, err)
 	}
+
 	return restored, nil
 }
 
@@ -137,16 +211,28 @@ func (s *Store) Complete(ctx context.Context, owner account.OwnerID, key string,
 	if err := s.check(ctx); err != nil {
 		return err
 	}
+
 	if id <= 0 {
 		return command.ErrIntegrity
 	}
-	n, err := s.scope.Exec(ctx, s.pool, `UPDATE trading_idempotency SET resource_id=$4
-WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 AND resource_id IS NULL`, int64(owner), operation, key, int64(id))
+
+	n, err := s.scope.Exec(
+		ctx,
+		s.pool,
+		`UPDATE trading_idempotency SET resource_id=$4
+WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 AND resource_id IS NULL`,
+		int64(owner),
+		operation,
+		key,
+		int64(id),
+	)
 	if err != nil {
 		return err
 	}
+
 	if n != 1 {
 		return command.ErrIntegrity
 	}
+
 	return nil
 }

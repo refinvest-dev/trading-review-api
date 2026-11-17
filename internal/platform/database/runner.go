@@ -43,6 +43,7 @@ func (s *Scope) check(pool *pgxpool.Pool) error {
 	if s.pool != pool {
 		return ErrForeignPool
 	}
+
 	return nil
 }
 
@@ -50,20 +51,30 @@ func (s *Scope) Exec(ctx context.Context, pool *pgxpool.Pool, query string, args
 	if err := s.check(pool); err != nil {
 		return 0, err
 	}
+
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
+
 	tag, err := s.tx.Exec(ctx, query, args...)
 	return tag.RowsAffected(), err
 }
 
-func (s *Scope) Scan(ctx context.Context, pool *pgxpool.Pool, query string, args []any, destinations ...any) error {
+func (s *Scope) Scan(
+	ctx context.Context,
+	pool *pgxpool.Pool,
+	query string,
+	args []any,
+	destinations ...any,
+) error {
 	if err := s.check(pool); err != nil {
 		return err
 	}
+
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+
 	return s.tx.QueryRow(ctx, query, args...).Scan(destinations...)
 }
 
@@ -87,11 +98,13 @@ func NewRunner(pool *pgxpool.Pool, options Options) (*Runner, error) {
 	if options.Isolation == "" {
 		options.Isolation = pgx.ReadCommitted
 	}
+
 	switch options.Isolation {
 	case pgx.ReadCommitted, pgx.RepeatableRead, pgx.Serializable:
 	default:
 		return nil, ErrInvalidConfig
 	}
+
 	return &Runner{pool: pool, options: options}, nil
 }
 
@@ -99,11 +112,17 @@ func commitFailure(err error) error {
 	if err == nil {
 		return nil
 	}
+
 	var server *pgconn.PgError
-	if errors.Is(err, pgx.ErrTxCommitRollback) || (errors.As(err, &server) &&
-		((len(server.Code) == 5 && server.Code[:2] == "23") || server.Code == "40001" || server.Code == "40P01")) {
+	if errors.Is(err, pgx.ErrTxCommitRollback) ||
+		(errors.As(err, &server) &&
+			((len(server.Code) == 5 &&
+				server.Code[:2] == "23") ||
+				server.Code == "40001" ||
+				server.Code == "40P01")) {
 		return err
 	}
+
 	return fmt.Errorf("%w: %w", ErrCommitUnknown, err)
 }
 
@@ -111,38 +130,47 @@ func (r *Runner) Run(ctx context.Context, fn func(context.Context, *Scope) error
 	if r == nil || r.pool == nil || r.options.ObserveCleanup == nil || fn == nil {
 		return ErrInvalidConfig
 	}
+
 	if previous, ok := ctx.Value(contextKey{}).(*Scope); ok {
 		if !previous.active.Load() {
 			return ErrClosed
 		}
+
 		return ErrNested
 	}
+
 	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: r.options.Isolation})
 	if err != nil {
 		return err
 	}
+
 	s := &Scope{pool: r.pool, tx: tx}
 	s.active.Store(true)
 	defer func() {
 		s.active.Store(false)
 		cleanup, cancel := context.WithTimeout(context.Background(), r.options.CleanupTimeout)
 		defer cancel()
+
 		rollbackErr := tx.Rollback(cleanup)
 		if rollbackErr != nil && !errors.Is(rollbackErr, pgx.ErrTxClosed) {
 			cleanupErr := fmt.Errorf("%w: %w", ErrRollbackCleanup, rollbackErr)
 			if cause := cleanup.Err(); cause != nil {
 				cleanupErr = errors.Join(cleanupErr, cause)
 			}
+
 			err = errors.Join(err, cleanupErr)
 			// Also runs during panic unwinding, without replacing the original panic.
 			r.options.ObserveCleanup(cleanupErr)
 		}
 	}()
+
 	if err = fn(context.WithValue(ctx, contextKey{}, s), s); err != nil {
 		return err
 	}
+
 	if err = ctx.Err(); err != nil {
 		return err
 	}
+
 	return commitFailure(tx.Commit(ctx))
 }

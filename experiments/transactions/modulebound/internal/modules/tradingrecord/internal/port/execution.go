@@ -12,10 +12,12 @@ type InputState struct {
 	ActiveRun  string
 	Artifacts  [2]ArtifactState
 }
+
 type ArtifactState struct {
 	Generation int64
 	Available  bool
 }
+
 type ExecutionStore interface {
 	Lock(context.Context, c.Target) (Fence, error)
 	LockInputs(context.Context, c.Input) (InputState, error)

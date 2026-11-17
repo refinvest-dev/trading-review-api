@@ -32,6 +32,7 @@ func (s *BookListService) Execute(ctx context.Context, request query.ListBooksQu
 	if s == nil || s.run == nil || s.authorize == nil {
 		return query.BookPage{}, query.ErrUnavailable
 	}
+
 	if err := ctx.Err(); err != nil {
 		return query.BookPage{}, err
 	}
@@ -56,6 +57,7 @@ func (s *BookListService) Execute(ctx context.Context, request query.ListBooksQu
 	if err := s.authorize(ctx, owner); err != nil {
 		return query.BookPage{}, err
 	}
+
 	if err := ctx.Err(); err != nil {
 		return query.BookPage{}, err
 	}
@@ -82,6 +84,7 @@ func (s *BookListService) Execute(ctx context.Context, request query.ListBooksQu
 		if snapshot.Parent.ID != account.ID(parentID) {
 			return query.ErrUnavailable
 		}
+
 		if err := accessError(snapshot.Parent.RequireRead(owner)); err != nil {
 			return err
 		}
@@ -132,9 +135,11 @@ func bookListItems(
 		if err := item.Scope.RequireRead(owner, snapshot.Parent); err != nil {
 			return nil, errors.Join(query.ErrUnavailable, err)
 		}
+
 		if _, duplicate := seenIDs[item.Scope.ID]; duplicate {
 			return nil, query.ErrUnavailable
 		}
+
 		seenIDs[item.Scope.ID] = struct{}{}
 
 		view := item.View

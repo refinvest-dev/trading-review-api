@@ -4,7 +4,9 @@ package account
 import "errors"
 
 type ID int64
+
 type OwnerID int64
+
 type Status string
 
 const (
@@ -34,6 +36,7 @@ func ValidateLifecycle(status Status, generation int64) error {
 	if generation < 0 {
 		return ErrInvalidState
 	}
+
 	switch status {
 	case Active, Archived:
 		if generation != 0 {
@@ -46,6 +49,7 @@ func ValidateLifecycle(status Status, generation int64) error {
 	default:
 		return ErrInvalidState
 	}
+
 	return nil
 }
 
@@ -56,11 +60,14 @@ func (s Scope) RequireRead(owner OwnerID) error {
 	if s.ID <= 0 || s.Venue != "BINANCE" {
 		return ErrInvalidState
 	}
+
 	if err := ValidateLifecycle(s.Status, s.Generation); err != nil {
 		return err
 	}
+
 	if s.Status == DeletionPending || s.Status == DeletionFailed {
 		return ErrDeleted
 	}
+
 	return nil
 }

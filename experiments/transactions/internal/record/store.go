@@ -18,6 +18,7 @@ func (s *Store) Start(ctx context.Context, scope *txscope.Scope, key string) (bo
 	if err != nil || n == 0 {
 		return false, err
 	}
+
 	_, err = scope.Exec(ctx, s.pool, "INSERT INTO records(key, txid) VALUES ($1, txid_current())", key)
 	return err == nil, err
 }
@@ -26,12 +27,14 @@ func (s *Store) Start(ctx context.Context, scope *txscope.Scope, key string) (bo
 type Capability interface {
 	Start(context.Context, string) (bool, error)
 }
+
 type bound struct {
 	store *Store
 	scope *txscope.Scope
 }
 
 func (s *Store) Bind(scope *txscope.Scope) Capability { return &bound{store: s, scope: scope} }
+
 func (b *bound) Start(ctx context.Context, key string) (bool, error) {
 	return b.store.Start(ctx, b.scope, key)
 }

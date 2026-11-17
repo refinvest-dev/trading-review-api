@@ -64,6 +64,7 @@ func (r *Reader) ListBooks(
 	if r == nil {
 		return persistence.BookListSnapshot{}, query.ErrUnavailable
 	}
+
 	if owner <= 0 || parentID <= 0 || offset < 0 || size < 1 || size > 100 {
 		return persistence.BookListSnapshot{}, query.ErrInvalidArgument
 	}
@@ -84,6 +85,7 @@ func (r *Reader) ListBooks(
 			if err := rows.Scan(&readCommitted, &parentData, &parentDeleted, &total, &itemData); err != nil {
 				return err
 			}
+
 			if !readCommitted || total < 0 {
 				return query.ErrUnavailable
 			}
@@ -95,6 +97,7 @@ func (r *Reader) ListBooks(
 				if err := json.Unmarshal(parentData, &row); err != nil {
 					return err
 				}
+
 				parent = row.scope()
 			}
 
@@ -102,6 +105,7 @@ func (r *Reader) ListBooks(
 				result.ParentDeleted != parentDeleted || result.Parent != parent) {
 				return query.ErrUnavailable
 			}
+
 			result.ParentFound, result.ParentDeleted, result.Parent = found, parentDeleted, parent
 			result.Total = total
 
@@ -109,6 +113,7 @@ func (r *Reader) ListBooks(
 				if seen {
 					return query.ErrUnavailable
 				}
+
 				sentinel = true
 			} else {
 				if sentinel || !found || parentDeleted || len(result.Items) >= int(size) {
@@ -152,6 +157,7 @@ func (r *Reader) ListBooks(
 		if err := rows.Err(); err != nil {
 			return err
 		}
+
 		if !seen {
 			return query.ErrUnavailable
 		}
@@ -162,6 +168,7 @@ func (r *Reader) ListBooks(
 		if cause := ctx.Err(); cause != nil {
 			err = errors.Join(cause, err)
 		}
+
 		return persistence.BookListSnapshot{}, errors.Join(query.ErrUnavailable, err)
 	}
 

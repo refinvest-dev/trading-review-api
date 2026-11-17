@@ -13,7 +13,11 @@ var (
 	ErrNoDeletion = errors.New("matching deletion request required")
 )
 
-type Target struct{ Actor, Account, Book string }
+type Target struct {
+	Actor   string
+	Account string
+	Book    string
+}
 
 type Access interface {
 	RequireRevision(context.Context, Target, int64, string) error

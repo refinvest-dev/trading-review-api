@@ -20,13 +20,24 @@ type Request struct{ OwnerID, ResourceID string }
 
 // Account and Book are value projections. They expose no domain, SQL or transaction types.
 type Account struct {
-	ID, Venue, DisplayName, Status string
-	CreatedAt                      time.Time
+	ID          string
+	Venue       string
+	DisplayName string
+	Status      string
+	CreatedAt   time.Time
 }
 
 type Book struct {
-	ID, AccountID, Venue, DisplayName, ProductFamily, PositionMode, SettlementAsset, ReviewTimezone, Status string
-	CreatedAt                                                                                               time.Time
+	ID              string
+	AccountID       string
+	Venue           string
+	DisplayName     string
+	ProductFamily   string
+	PositionMode    string
+	SettlementAsset string
+	ReviewTimezone  string
+	Status          string
+	CreatedAt       time.Time
 }
 
 // Queries is a transaction-bound read capability without commit or mutation authority.

@@ -10,6 +10,7 @@ import (
 )
 
 type Module struct{ pool *pgxpool.Pool }
+
 type Bound struct {
 	Access      c.Access
 	Control     c.Control
@@ -23,9 +24,20 @@ type Bound struct {
 }
 
 func New(pool *pgxpool.Pool) *Module { return &Module{pool: pool} }
+
 func (m *Module) Bind(scope *txscope.Scope) Bound {
 	store := postgres.New(m.pool, scope)
 	service := application.New(store)
 	execution := application.NewExecution(store, service)
-	return Bound{Access: service, Control: service, Publication: service, Deletion: service, Raw: service, Importing: execution, Dispatch: execution, Execution: execution, Inventory: execution}
+	return Bound{
+		Access:      service,
+		Control:     service,
+		Publication: service,
+		Deletion:    service,
+		Raw:         service,
+		Importing:   execution,
+		Dispatch:    execution,
+		Execution:   execution,
+		Inventory:   execution,
+	}
 }

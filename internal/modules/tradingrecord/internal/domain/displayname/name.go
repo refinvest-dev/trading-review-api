@@ -14,8 +14,10 @@ func Validate(value string) error {
 	if !utf8.ValidString(value) || strings.IndexByte(value, 0) >= 0 {
 		return ErrInvalid
 	}
+
 	if n := utf8.RuneCountInString(value); n < 1 || n > 100 {
 		return ErrInvalid
 	}
+
 	return nil
 }

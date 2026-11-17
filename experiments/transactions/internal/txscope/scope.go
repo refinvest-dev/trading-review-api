@@ -10,6 +10,7 @@ import (
 )
 
 type Scope = database.Scope
+
 type Runner = database.Runner
 
 var (
@@ -26,16 +27,20 @@ type Option func(*database.Options)
 func WithCleanupObserver(observer func(error)) Option {
 	return func(o *database.Options) { o.ObserveCleanup = observer }
 }
+
 func New(pool *pgxpool.Pool, options ...Option) *Runner {
 	config := database.Options{CleanupTimeout: 5 * time.Second, ObserveCleanup: func(error) {}}
+
 	for _, option := range options {
 		if option != nil {
 			option(&config)
 		}
 	}
+
 	runner, err := database.NewRunner(pool, config)
 	if err != nil {
 		panic(err)
 	}
+
 	return runner
 }

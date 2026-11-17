@@ -18,12 +18,14 @@ type ArtifactPin struct {
 	ID         string
 	Generation int64
 }
+
 type Input struct {
 	Target                            Target
 	Session                           string
 	BookGeneration, SessionGeneration int64
 	Artifacts                         [2]ArtifactPin
 }
+
 type Ticket struct {
 	Run, Owner string
 	Attempt    int64
@@ -37,12 +39,15 @@ type Importing interface {
 	DeleteArtifact(context.Context, Input, string) error
 	InvalidateSession(context.Context, Input) error
 }
+
 type Dispatch interface {
 	Claim(context.Context, string) (Ticket, bool, error)
 }
+
 type Execution interface {
 	Finish(context.Context, Ticket) error
 }
+
 type Inventory interface {
 	SnapshotDeletion(context.Context, Target, string) error
 }
