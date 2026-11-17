@@ -33,6 +33,8 @@
 명시한 구현 범위 안의 작은 함수마다 추가 승인을 요구하는 규칙은 아니다.
 문서/상태 변화는 지도·준비도·구현 현황의 해당 항목과 실제 증거를 갱신한다. 이 파일에 단계별 진행 문단을 계속 누적하지 않는다.
 
+CreateImportSession의 pin/원 replay·scalar 100·ACTIVE parent·Tx 보장은 Context ADR-084로 채택됐다. [범위/잔여 조건](docs/design/import-create-implementation.md)과 [정책 연결](engineering/IMPORT_CREATION_POLICY_REVIEW.md)을 따르고 과거 미채택 문구로 재승인하지 않는다. 실제 provider/Store·업무 구현 전환·Validate/Retry 전체·HTTP/운영은 별도다.
+
 ## 강제할 경계
 - Module First: tradingrecord, analysis, 상위 workflow. 불필요한 빈 패키지 생성 금지.
 - analysis는 tradingrecord 공개 contract만 사용한다. tradingrecord는 analysis를 import하지 않는다.

@@ -1,5 +1,7 @@
 # Import 통합 결정·잔여 조건 리뷰
 
+**Create 한정 후속 결정:** [ADR-084 Create 정책](https://github.com/refinvest-dev/context/blob/45473fb6f180cb2374e4b60ff1b2f9734edf8fab/docs/TRADING_REVIEW_IMPORT_CREATE_POLICY.md)이 Create pin·A/replay·scalar 100·ACTIVE parent·Tx 보장만 채택했다. 아래 source/미채택 표기의 나머지 IC-P02/03·Validate/Retry/Upload/HTTP·실제 구현/운영 수용은 유지한다. [현재 연결](../../engineering/IMPORT_CREATION_POLICY_REVIEW.md)을 따른다.
+
 상태: **구현 전 통합 리뷰**. 제품 정본 채택·물리 schema/SQL·운영 검증·업무 코드 완료가 아니다.
 기준: Go `dd3cf9867597e644256d0cd37e4f4bfdca03775b`, Context `7c7d6fbee0334e599bd72189a2f65c492e4064f3`, Core `d49a1d84b57d0fdb6d6c73cf48cf7057c0187ef1`, Compute `113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963`.
 [리뷰 기록](../../engineering/IMPORT_INTEGRATED_DESIGN_REVIEW.md)에서 변경 범위와 실제 검사/미실행을 확인한다.

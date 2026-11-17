@@ -4,7 +4,7 @@
 기준: Go `4301c8221dab9e117a2626c913ed54a1480dbf46`, Context `8351e18e83c981d0199d14c74b165233ce82bd21`, Core `8a537fa03ecd4ff14f2348acb6ff5a2c0a6e63c2`, Compute `113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963`.
 Domain 카드 다음 단계이며 새 업무 코드·DDL·OpenAPI·정책을 적용하지 않는다.
 
-현재 다음 구현 단위를 좁힌 [CreateImportSession 착수 범위](../import-create-implementation.md)를 먼저 확인한다. Create 한정 pin/replay·길이/Guard·Store 수용 조건을 구분하며 이 연결은 ADR-076 채택이나 업무 구현 승인이 아니다.
+[CreateImportSession 착수 범위](../import-create-implementation.md)와 [ADR-084 연결](../../../engineering/IMPORT_CREATION_POLICY_REVIEW.md)을 먼저 확인한다. Create pin/replay·scalar 100·ACTIVE parent·Tx 보장은 채택됐고 ADR-076 전체·실제 provider/Store/HTTP·업무 구현 전환은 별도다.
 
 ## 읽기와 범위
 

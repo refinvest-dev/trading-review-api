@@ -37,7 +37,7 @@
 | Account/Book | ownerquery·Domain 모델 + [CreateAccount](ACCOUNT_CREATION_VERIFICATION.md)·[CreateBook/Tx Store·replay](BOOK_CREATION_VERIFICATION.md) 격리 구현 | 실제 Member 권위/HTTP·전체 writer·UNKNOWN 복구·기존 DB 인계 |
 | Account 목록 | 작은 Query/Result·필수 권위 주입·Tx-bound Reader·동일 statement items/total·삭제 제외·row 수명 구현 | [격리 검증](ACCOUNT_LIST_VERIFICATION.md); 실제 authority/HTTP·ListBooks·대량 count/offset 성능·운영은 미완료 |
 | Book metadata/목록 | ADR-083 GetBook read Guard·작은 ListBooks Query/Result·parent/items/count 동일 statement·삭제 proof·Tx-bound 조립 구현 | [격리 검증](BOOK_METADATA_VERIFICATION.md); 실제 authority/HTTP·Core consumer·전체 writer/성능·운영은 미완료 |
-| Import 생성 착수 검토 | [CreateImportSession 범위](../docs/design/import-create-implementation.md)·[source 조사](IMPORT_CREATION_SCOPE_REVIEW.md) 작성. Import 업무 코드는 없음 | CIS-G01~06 결정/기술 조건·미실행 CIS-A01~12, 명시적 격리 구현 전환·실제 SQL/권위/운영 수용은 남음 |
+| Import 생성 정책/착수 | [Create 범위](../docs/design/import-create-implementation.md)·[ADR-084 채택 연결](IMPORT_CREATION_POLICY_REVIEW.md). Import 업무 코드는 없음 | 원 pin/replay·scalar 100·ACTIVE parent·Tx 보장은 확정. 실제 provider/Store·미실행 CIS-A01~12·명시 구현 전환·HTTP/운영 수용은 남음 |
 | 전반 가독성 | 기존 Go 112개 파일의 의미 단위 줄바꿈·조건/literal/callback·선언 배치 정리 | [검증 기록](CODE_LAYOUT_REFACTOR_VERIFICATION.md): 전체 129개 파일의 struct 필드 정규화 후 AST 일치·literal/주석 보존, 전체 로컬 회귀. 업무/HTTP 범위 확대 없음 |
 | 구조/Reader 경로 | Aggregate 자체 private field·account_wiring·Application/DB/통합 테스트 재배치. Reader는 adapter/outbound/postgres/ownerquery | [구조 회귀](ACCOUNT_CREATION_VERIFICATION.md#구조-리팩터링-회귀-검증) 범위, 기존 HTTP/운영 조건 유지 |
 | Scope Guard/queue | 격리 DB 실험에서 일부 경합/lease 검증 | 전체 production SQL·잠금 순서·삭제 inventory |
