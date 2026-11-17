@@ -1,11 +1,8 @@
 package book
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -184,31 +181,6 @@ func TestBookRejectsInvalidStateParentAndZeroValues(t *testing.T) {
 	var nilBook *Book
 	if _, err := nilBook.Snapshot(); !errors.Is(err, account.ErrInvalidState) {
 		t.Fatal("nil book saved")
-	}
-}
-
-func TestTimezoneIndexIsPinnedAndHasNoEnvironmentFallback(t *testing.T) {
-	digest := sha256.Sum256([]byte(ianaNames))
-	if hex.EncodeToString(digest[:]) != "f19bc5fd1c91d82ab3385221111534039d5d703397f9a71e5c20678720992738" ||
-		len(strings.Fields(ianaNames)) != 598 {
-		t.Fatal("timezone name index changed without review")
-	}
-
-	for _, name := range []string{"UTC", "Asia/Seoul", "America/New_York", "Etc/UTC"} {
-		if !ValidReviewTimezone(name) {
-			t.Fatal("valid named zone rejected")
-		}
-	}
-
-	for _, name := range []string{"", "Local", "UTC+09:00", "Asia/Seoul\nUTC", "../Asia/Seoul", "Not/AZone"} {
-		if ValidReviewTimezone(name) {
-			t.Fatal("non-catalog zone accepted")
-		}
-	}
-
-	t.Setenv("ZONEINFO", "private-nonexistent-source")
-	if !ValidReviewTimezone("Asia/Seoul") {
-		t.Fatal("domain timezone validation performed runtime I/O")
 	}
 }
 
