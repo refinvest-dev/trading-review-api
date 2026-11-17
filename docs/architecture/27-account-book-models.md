@@ -63,9 +63,9 @@ ARCHIVED/deletion 상태는 Restore할 수 있으나 새 생성·rename 허용�
 
 ## IANA timezone 이름
 
-[고정 이름 목록](../../internal/modules/tradingrecord/internal/domain/book/iana_names.txt)은 Go 1.27.3
+[고정 이름 목록](../../internal/modules/tradingrecord/internal/domain/timezone/iana_names.txt)은 Go 1.27.3
 GOROOT/lib/time/zoneinfo.zip의 entry 이름 598개만 추출한 것이다. offset/DST rule은 포함하지 않는다.
-go:embed로 컴파일해 Domain이 time.LoadLocation/파일/ZONEINFO/서버 Local에 의존하지 않는다.
+Book과 ImportSession이 실제 공유하는 domain/timezone leaf에서 go:embed로 컴파일해 Domain이 time.LoadLocation/파일/ZONEINFO/서버 Local에 의존하지 않는다. Book.ValidReviewTimezone은 기존 API를 같은 판정으로 위임한다.
 이름·alias 원문을 보존하며 Local·임의 고정 offset·없는 이름은 거절한다. 실제 Compute의 timezone rule은 변경하지 않는다.
 
 ```sh
