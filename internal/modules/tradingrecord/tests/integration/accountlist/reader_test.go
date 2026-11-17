@@ -24,9 +24,15 @@ func TestAccountListMetadataVisibilityAndPagination(t *testing.T) {
 	h.add(t, 9007199254740998, "DELETION_PENDING", storedTime)
 	h.add(t, 9007199254740999, "DELETION_FAILED", storedTime)
 	h.add(t, 9007199254741000, "ACTIVE", storedTime)
-	h.exec(t, `INSERT INTO trading_deleted_resources VALUES($1,'TRADING_ACCOUNT',9007199254741000,1),($2,'TRADING_ACCOUNT',9007199254740995,2),($1,'TRADING_BOOK',9007199254740996,3)`, owner, owner+1)
+	h.exec(
+		t,
+		`INSERT INTO trading_deleted_resources VALUES($1,'TRADING_ACCOUNT',9007199254741000,1),($2,'TRADING_ACCOUNT',9007199254740995,2),($1,'TRADING_BOOK',9007199254740996,3)`,
+		owner,
+		owner+1,
+	)
 	execute := h.module(t, allowFixtureOwner)
 	all := []string{"9007199254740997", "9223372036854775806", "9007199254740996", "9007199254740995"}
+
 	for _, tc := range []struct {
 		name string
 		page int64
@@ -38,9 +44,15 @@ func TestAccountListMetadataVisibilityAndPagination(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			result, err := execute(h.ctx, request(tc.page, tc.size))
-			if err != nil || result.Items == nil || result.Total != 4 || result.Page != tc.page || result.Size != tc.size || !reflect.DeepEqual(ids(result), tc.want) {
+			if err != nil ||
+				result.Items == nil ||
+				result.Total != 4 ||
+				result.Page != tc.page ||
+				result.Size != tc.size ||
+				!reflect.DeepEqual(ids(result), tc.want) {
 				t.Fatal(result, err)
 			}
+
 			for _, item := range result.Items {
 				expectedTime := storedTime
 				if item.ID == "9007199254740997" {
@@ -57,12 +69,18 @@ func TestAccountListMetadataVisibilityAndPagination(t *testing.T) {
 	}
 	// No incidental writes to either Aggregate; no idempotency/ID/job schema needed by the query.
 	var accounts, books, versionSum, generationSum int64
-	if err := h.pool.QueryRow(h.ctx, `SELECT count(*),sum(version),sum(deletion_generation) FROM trading_accounts`).Scan(&accounts, &versionSum, &generationSum); err != nil {
+	if err := h.pool.QueryRow(h.ctx, `SELECT count(*),sum(version),sum(deletion_generation) FROM trading_accounts`).Scan(
+		&accounts,
+		&versionSum,
+		&generationSum,
+	); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := h.pool.QueryRow(h.ctx, "SELECT count(*) FROM trading_books").Scan(&books); err != nil {
 		t.Fatal(err)
 	}
+
 	if accounts != 8 || books != 2 || versionSum != 0 || generationSum != 2 {
 		t.Fatal("query mutated fixture", accounts, books, versionSum, generationSum)
 	}
@@ -78,32 +96,39 @@ func TestAccountListEmptyOwnerAndAuthority(t *testing.T) {
 		if id != "77" {
 			t.Fatal(id)
 		}
+
 		return nil
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	for range 2 {
 		result, err := execute(h.ctx, query.ListAccountsQuery{OwnerID: "77", Size: 20})
 		if err != nil || result.Items == nil || len(result.Items) != 0 || result.Total != 0 {
 			t.Fatal(result, err)
 		}
 	}
+
 	if calls != 2 {
 		t.Fatal("authority not checked each time")
 	}
+
 	marker := errors.New("authority denied")
 	deny := h.module(t, func(context.Context, string) error { return marker })
 	result, err := deny(h.ctx, request(0, 20))
 	if !errors.Is(err, marker) || !reflect.DeepEqual(result, query.AccountPage{}) {
 		t.Fatal(result, err)
 	}
+
 	if _, err = m.NewAccountLister(h.runner, tradingrecord.AccountListOptions{}); !errors.Is(err, query.ErrUnavailable) {
 		t.Fatal("default allow", err)
 	}
+
 	if _, err = m.NewAccountLister(nil, tradingrecord.AccountListOptions{AuthorizeOwner: allowFixtureOwner}); !errors.Is(err, query.ErrUnavailable) {
 		t.Fatal(err)
 	}
+
 	var absent *tradingrecord.Module
 	if _, err = absent.NewAccountLister(h.runner, tradingrecord.AccountListOptions{AuthorizeOwner: allowFixtureOwner}); !errors.Is(err, query.ErrUnavailable) {
 		t.Fatal(err)
@@ -120,25 +145,34 @@ func TestAccountListRejectsScopeAndIsolationMismatch(t *testing.T) {
 	if err := read(adapter.New(h.pool, nil)); !errors.Is(err, database.ErrNoTx) {
 		t.Fatal(err)
 	}
+
 	err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
 		saved = scope
 		if err := read(adapter.New(h.other, scope)); !errors.Is(err, database.ErrForeignPool) {
 			t.Fatal(err)
 		}
+
 		_, err := h.module(t, allowFixtureOwner)(ctx, request(0, 20))
 		if !errors.Is(err, database.ErrNested) {
 			t.Fatal(err)
 		}
+
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if err := read(adapter.New(h.pool, saved)); !errors.Is(err, database.ErrClosed) {
 		t.Fatal(err)
 	}
+
 	for _, isolation := range []pgx.TxIsoLevel{pgx.RepeatableRead, pgx.Serializable} {
-		runner, _ := database.NewRunner(h.pool, database.Options{Isolation: isolation, CleanupTimeout: time.Second, ObserveCleanup: func(error) {}})
+		runner, _ := database.NewRunner(h.pool, database.Options{
+			Isolation:      isolation,
+			CleanupTimeout: time.Second,
+			ObserveCleanup: func(error) {},
+		})
 		err := runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
 			_, err := adapter.New(h.pool, scope).ListAccounts(ctx, account.OwnerID(owner), 0, 20)
 			return err
@@ -147,11 +181,17 @@ func TestAccountListRejectsScopeAndIsolationMismatch(t *testing.T) {
 			t.Fatal("unsupported isolation accepted", err)
 		}
 	}
+
 	for _, tc := range []struct {
 		owner  account.OwnerID
 		offset int64
 		size   int32
-	}{{0, 0, 20}, {account.OwnerID(owner), -1, 20}, {account.OwnerID(owner), 0, 0}, {account.OwnerID(owner), 0, 101}} {
+	}{
+		{0, 0, 20},
+		{account.OwnerID(owner), -1, 20},
+		{account.OwnerID(owner), 0, 0},
+		{account.OwnerID(owner), 0, 101},
+	} {
 		_, err := adapter.New(h.pool, nil).ListAccounts(h.ctx, tc.owner, tc.offset, tc.size)
 		if !errors.Is(err, query.ErrInvalidArgument) {
 			t.Fatal(err)
@@ -163,6 +203,7 @@ func TestAccountListRejectsDamagedStoredProjection(t *testing.T) {
 	for _, mode := range []string{"generation", "infinity", "zero id"} {
 		t.Run(mode, func(t *testing.T) {
 			h := setup(t)
+
 			switch mode {
 			case "generation":
 				h.exec(t, "UPDATE trading_accounts SET deletion_generation=1 WHERE owner_member_id=$1", owner)
@@ -171,10 +212,12 @@ func TestAccountListRejectsDamagedStoredProjection(t *testing.T) {
 			case "zero id":
 				h.add(t, 0, "ACTIVE", storedTime.Add(time.Hour))
 			}
+
 			result, err := h.module(t, allowFixtureOwner)(h.ctx, request(0, 20))
 			if !errors.Is(err, query.ErrUnavailable) || !reflect.DeepEqual(result, query.AccountPage{}) {
 				t.Fatal("damaged result returned", result, err)
 			}
+
 			if h.pool.Stat().AcquiredConns() != 0 {
 				t.Fatal("rows/connection leaked")
 			}
@@ -192,10 +235,13 @@ func TestAccountListCommitFailureSuppressesReadResult(t *testing.T) {
 	if err == nil || !reflect.DeepEqual(result, query.AccountPage{}) {
 		t.Fatal("commit failure became read success", result, err)
 	}
+
 	var count int
-	if err := h.pool.QueryRow(h.ctx, "SELECT count(*) FROM deferred_checks").Scan(&count); err != nil || count != 0 {
+	if err := h.pool.QueryRow(h.ctx, "SELECT count(*) FROM deferred_checks").Scan(&count); err != nil ||
+		count != 0 {
 		t.Fatal("fixture write not rolled back", err)
 	}
+
 	if _, err := h.module(t, allowFixtureOwner)(h.ctx, request(0, 20)); err != nil {
 		t.Fatal("pool unusable", err)
 	}
@@ -208,11 +254,14 @@ func TestAccountListDoesNotLockWriters(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback(context.Background())
+
 	if _, err = tx.Exec(h.ctx, "UPDATE trading_accounts SET display_name='uncommitted' WHERE owner_member_id=$1", owner); err != nil {
 		t.Fatal(err)
 	}
+
 	ctx, cancel := context.WithTimeout(h.ctx, 2*time.Second)
 	defer cancel()
+
 	result, err := h.module(t, allowFixtureOwner)(ctx, request(0, 20))
 	if err != nil || len(result.Items) != 1 || result.Items[0].DisplayName != "owner account" {
 		t.Fatal("read waited for writer or saw uncommitted value", result, err)

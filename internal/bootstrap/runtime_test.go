@@ -24,12 +24,14 @@ func runtimeConfig(t *testing.T, role string) config.Config {
 		if key == "TRADING_REVIEW_DATABASE_URL" {
 			return db.Pool.Config().ConnString(), true
 		}
+
 		return "", false
 	}
 	cfg, err := config.Load(role, lookup)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return cfg
 }
 
@@ -40,16 +42,23 @@ func TestAPIUsesRealDatabaseTransactionAndClosesPoolAfterShutdown(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		r.pool.Close()
 		t.Fatal(err)
 	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { defer close(done); done <- r.serve(ctx, listener) }()
+	go func() {
+		defer close(done)
+
+		done <- r.serve(ctx, listener)
+	}()
 	t.Cleanup(func() {
 		cancel()
+
 		select {
 		case <-done:
 		case <-time.After(3 * time.Second):
@@ -58,24 +67,29 @@ func TestAPIUsesRealDatabaseTransactionAndClosesPoolAfterShutdown(t *testing.T) 
 	})
 	client := &http.Client{Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}, Timeout: 3 * time.Second}
 	base := "http://" + listener.Addr().String()
+
 	for _, path := range []string{"/livez", "/readyz"} {
 		response, err := client.Get(base + path)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		body, _ := io.ReadAll(io.LimitReader(response.Body, 1024))
 		response.Body.Close()
 		if response.StatusCode != http.StatusOK || !strings.Contains(string(body), "ok") {
 			t.Fatalf("runtime probe failed: %s %d", path, response.StatusCode)
 		}
 	}
+
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
+
 	if r.pool.Stat().TotalConns() != 0 || !r.draining.Load() {
 		t.Fatal("runtime returned before resource closure")
 	}
+
 	if !strings.Contains(logs.String(), "draining") || strings.Contains(logs.String(), cfg.DatabaseURL) {
 		t.Fatal("missing lifecycle evidence or unsafe logs")
 	}
@@ -87,10 +101,13 @@ func TestReadinessFailsAfterDatabaseClosureWithoutDetails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	r.pool.Close()
 	response := httptest.NewRecorder()
 	r.handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/readyz", nil))
-	if response.Code != http.StatusServiceUnavailable || strings.Contains(response.Body.String(), "database") || strings.Contains(response.Body.String(), "postgres") {
+	if response.Code != http.StatusServiceUnavailable ||
+		strings.Contains(response.Body.String(), "database") ||
+		strings.Contains(response.Body.String(), "postgres") {
 		t.Fatal("dependency readiness/details incorrect")
 	}
 }
@@ -102,6 +119,7 @@ func TestWorkerIsLiveButNotReadyWithoutRegisteredJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer r.pool.Close()
+
 	for _, entry := range []struct {
 		path   string
 		status int
@@ -121,11 +139,13 @@ func TestStartupErrorDoesNotLogCredentialConfiguration(t *testing.T) {
 		if key == "TRADING_REVIEW_DATABASE_URL" {
 			return "postgres://name:" + secret + "@[invalid", true
 		}
+
 		return "", false
 	}
 	if code := Main(context.Background(), config.API, lookup, &logs); code != 1 {
 		t.Fatal("invalid database configuration started")
 	}
+
 	if strings.Contains(logs.String(), secret) || strings.Contains(logs.String(), "postgres://") {
 		t.Fatal("startup logging exposed credentials")
 	}

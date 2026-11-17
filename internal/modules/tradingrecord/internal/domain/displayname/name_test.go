@@ -12,6 +12,7 @@ func TestNameCharacterCountAndOriginalText(t *testing.T) {
 			t.Fatal("valid Unicode name rejected")
 		}
 	}
+
 	for _, value := range []string{"", strings.Repeat("😀", 101), "private\x00value", "private\xffvalue"} {
 		if err := Validate(value); !errors.Is(err, ErrInvalid) || strings.Contains(err.Error(), "private") {
 			t.Fatal("invalid name accepted or disclosed")

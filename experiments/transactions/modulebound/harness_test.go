@@ -16,7 +16,11 @@ import (
 	workflow "github.com/refinvest-dev/trading-review-api/experiments/transactions/modulebound/internal/workflow/application"
 )
 
-var target = rc.Target{Actor: "alice", Account: "a", Book: "b"}
+var target = rc.Target{
+	Actor:   "alice",
+	Account: "a",
+	Book:    "b",
+}
 
 // This test harness acts as bootstrap: only module roots know their own internals.
 type harness struct {
@@ -25,6 +29,7 @@ type harness struct {
 	records  *tradingrecord.Module
 	analyses *analysis.Module
 }
+
 type action func(context.Context, tradingrecord.Bound, analysis.Bound) error
 
 func setup(t *testing.T) *harness {
@@ -34,16 +39,27 @@ func setup(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &harness{pool: db.Pool, runner: txscope.New(db.Pool), records: tradingrecord.New(db.Pool), analyses: analysis.New(db.Pool)}
+
+	return &harness{
+		pool:     db.Pool,
+		runner:   txscope.New(db.Pool),
+		records:  tradingrecord.New(db.Pool),
+		analyses: analysis.New(db.Pool),
+	}
 }
 
-func (h *harness) execute(ctx context.Context, observe func(context.Context, *txscope.Scope) error, fn action) error {
+func (h *harness) execute(
+	ctx context.Context,
+	observe func(context.Context, *txscope.Scope) error,
+	fn action,
+) error {
 	return h.runner.Run(ctx, func(ctx context.Context, s *txscope.Scope) error {
 		if observe != nil {
 			if err := observe(ctx, s); err != nil {
 				return err
 			}
 		}
+
 		r := h.records.Bind(s)
 		a := h.analyses.Bind(s, r.Access, r.Control)
 		return fn(ctx, r, a)
@@ -75,7 +91,12 @@ func purge(request string) action {
 }
 
 func raw(ctx context.Context, r tradingrecord.Bound, a analysis.Bound) error {
-	return workflow.DeleteRaw(ctx, func(ctx context.Context, fn func(context.Context, rc.Raw) error) error { return fn(ctx, r.Raw) }, target, 0)
+	return workflow.DeleteRaw(
+		ctx,
+		func(ctx context.Context, fn func(context.Context, rc.Raw) error) error { return fn(ctx, r.Raw) },
+		target,
+		0,
+	)
 }
 
 func (h *harness) run(fn action) error { return h.execute(context.Background(), nil, fn) }
@@ -86,6 +107,7 @@ func number(t *testing.T, h *harness, query string, args ...any) int64 {
 	if err := h.pool.QueryRow(context.Background(), query, args...).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
+
 	return n
 }
 
@@ -98,6 +120,7 @@ func equal(t *testing.T, h *harness, want int64, query string, args ...any) {
 
 func snapshot(t *testing.T, h *harness, request string, want int64) {
 	t.Helper()
+
 	for _, query := range []string{
 		"SELECT record_count FROM mb_deletions WHERE id=$1",
 		"SELECT analysis_count FROM mb_deletions WHERE id=$1",
@@ -123,21 +146,25 @@ func start(t *testing.T, h *harness, fn action, hold <-chan struct{}) process {
 	done := make(chan error, 1)
 	go func() {
 		defer close(done)
+
 		done <- h.execute(ctx, func(ctx context.Context, s *txscope.Scope) error {
 			var pid int32
 			if err := s.Scan(ctx, h.pool, "SELECT pg_backend_pid()", nil, &pid); err != nil {
 				return err
 			}
+
 			pids <- pid
 			return nil
 		}, func(ctx context.Context, r tradingrecord.Bound, a analysis.Bound) error {
 			if err := fn(ctx, r, a); err != nil {
 				return err
 			}
+
 			close(ready)
 			if hold == nil {
 				return nil
 			}
+
 			select {
 			case <-hold:
 				return nil
@@ -148,25 +175,33 @@ func start(t *testing.T, h *harness, fn action, hold <-chan struct{}) process {
 	}()
 	t.Cleanup(func() {
 		cancel()
+
 		select {
 		case <-done:
 		case <-time.After(6 * time.Second):
 			t.Error("fixture transaction did not join")
 		}
 	})
+
 	select {
 	case pid := <-pids:
-		return process{pid: pid, ready: ready, done: done}
+		return process{
+			pid:   pid,
+			ready: ready,
+			done:  done,
+		}
 	case err := <-done:
 		t.Fatalf("transaction did not start: %v", err)
 	case <-ctx.Done():
 		t.Fatal("transaction startup timed out")
 	}
+
 	return process{}
 }
 
 func ready(t *testing.T, p process) {
 	t.Helper()
+
 	select {
 	case <-p.ready:
 	case err := <-p.done:
@@ -178,12 +213,14 @@ func ready(t *testing.T, p process) {
 
 func finish(t *testing.T, p process) error {
 	t.Helper()
+
 	select {
 	case err := <-p.done:
 		return err
 	case <-time.After(6 * time.Second):
 		t.Fatal("transaction completion timed out")
 	}
+
 	return fmt.Errorf("completion unavailable")
 }
 
@@ -192,16 +229,20 @@ func blocked(t *testing.T, h *harness, waiter, holder process) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+
 	ticker := time.NewTicker(5 * time.Millisecond)
 	defer ticker.Stop()
+
 	for {
 		var yes bool
 		if err := h.pool.QueryRow(ctx, "SELECT $2::int=ANY(pg_blocking_pids($1::int))", waiter.pid, holder.pid).Scan(&yes); err != nil {
 			t.Fatal(err)
 		}
+
 		if yes {
 			return
 		}
+
 		select {
 		case <-ticker.C:
 		case <-ctx.Done():

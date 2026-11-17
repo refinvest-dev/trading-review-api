@@ -16,7 +16,16 @@ import (
 var instant = time.Date(2026, 1, 1, 0, 0, 0, 123456000, time.UTC)
 
 func input() command.Command {
-	return command.Command{OwnerID: "11", AccountID: "9007199254740993", DisplayName: "한글 book", ProductFamily: "LINEAR_PERPETUAL", PositionMode: "ONE_WAY", SettlementAsset: "USDT", ReviewTimezone: "Asia/Seoul", Key: "request-1"}
+	return command.Command{
+		OwnerID:         "11",
+		AccountID:       "9007199254740993",
+		DisplayName:     "한글 book",
+		ProductFamily:   "LINEAR_PERPETUAL",
+		PositionMode:    "ONE_WAY",
+		SettlementAsset: "USDT",
+		ReviewTimezone:  "Asia/Seoul",
+		Key:             "request-1",
+	}
 }
 
 type fakeStore struct {
@@ -31,48 +40,82 @@ func (f *fakeStore) Lookup(context.Context, account.OwnerID, string) (persistenc
 	f.calls = append(f.calls, "lookup")
 	return f.lookup, nil
 }
+
 func (f *fakeStore) Claim(context.Context, account.OwnerID, string, string) (persistence.BookCreationClaim, error) {
 	f.calls = append(f.calls, "claim")
 	return f.claim, nil
 }
+
 func (f *fakeStore) LoadParentByID(context.Context, account.OwnerID, account.ID) (*account.Account, error) {
 	f.calls = append(f.calls, "parent")
 	return f.parent, f.parentErr
 }
+
 func (f *fakeStore) LoadByID(context.Context, account.OwnerID, book.ID) (*book.Book, error) {
 	f.calls = append(f.calls, "book")
 	return f.existing, nil
 }
+
 func (f *fakeStore) Insert(_ context.Context, b *book.Book) (*book.Book, error) {
 	f.calls = append(f.calls, "insert")
 	return b, nil
 }
+
 func (f *fakeStore) Complete(context.Context, account.OwnerID, string, book.ID) error {
 	f.calls = append(f.calls, "complete")
 	return f.writeErr
 }
+
 func fixture(t *testing.T) *fakeStore {
 	t.Helper()
-	parent, err := account.New(account.NewParams{ID: 9007199254740993, Owner: 11, Venue: "BINANCE", DisplayName: "parent"}, instant.Add(time.Hour))
+	parent, err := account.New(account.NewParams{
+		ID:          9007199254740993,
+		Owner:       11,
+		Venue:       "BINANCE",
+		DisplayName: "parent",
+	}, instant.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
-	existing, err := book.New(parent, book.NewParams{ID: 21, DisplayName: input().DisplayName, ProductFamily: "LINEAR_PERPETUAL", PositionMode: "ONE_WAY", SettlementAsset: "USDT", ReviewTimezone: "Asia/Seoul"}, instant)
+
+	existing, err := book.New(
+		parent,
+		book.NewParams{
+			ID:              21,
+			DisplayName:     input().DisplayName,
+			ProductFamily:   "LINEAR_PERPETUAL",
+			PositionMode:    "ONE_WAY",
+			SettlementAsset: "USDT",
+			ReviewTimezone:  "Asia/Seoul",
+		},
+		instant,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fakeStore{lookup: persistence.BookCreationClaim{New: true}, claim: persistence.BookCreationClaim{New: true}, parent: parent, existing: existing}
+
+	return &fakeStore{
+		lookup:   persistence.BookCreationClaim{New: true},
+		claim:    persistence.BookCreationClaim{New: true},
+		parent:   parent,
+		existing: existing,
+	}
 }
+
 func service(t *testing.T, f *fakeStore) (*Service, *int) {
 	t.Helper()
 	ids := 0
 	s, err := New(func(ctx context.Context, fn func(context.Context, persistence.BookCreationStore) error) error {
 		return fn(ctx, f)
 	},
-		func(context.Context) (book.ID, error) { ids++; return 22, nil }, func() time.Time { return instant }, func(context.Context, account.OwnerID) error { return nil })
+		func(context.Context) (book.ID, error) {
+			ids++
+			return 22, nil
+		}, func() time.Time { return instant }, func(context.Context, account.OwnerID) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return s, &ids
 }
 
@@ -81,18 +124,25 @@ func TestBookIdentityAndKeyCompatibility(t *testing.T) {
 	if got := fingerprint(original); got != "e28915c2d7f4e675f0f24e13607f3c219ad4fa6be58aa1485643bbde9c4e1308" {
 		t.Fatal(got)
 	}
-	for _, change := range []func(*command.Command){func(c *command.Command) { c.AccountID = "9007199254740994" }, func(c *command.Command) { c.DisplayName = " 한글 book" }, func(c *command.Command) { c.ReviewTimezone = "UTC" }} {
+
+	for _, change := range []func(*command.Command){
+		func(c *command.Command) { c.AccountID = "9007199254740994" },
+		func(c *command.Command) { c.DisplayName = " 한글 book" },
+		func(c *command.Command) { c.ReviewTimezone = "UTC" },
+	} {
 		changed := original
 		change(&changed)
 		if fingerprint(changed) == fingerprint(original) {
 			t.Fatal("binding collapsed")
 		}
 	}
+
 	for _, key := range []string{"A._~-9", strings.Repeat("a", 128)} {
 		if !validKey(key) {
 			t.Fatal("valid key rejected")
 		}
 	}
+
 	for _, key := range []string{"", "bad key", "한글", strings.Repeat("a", 129), "a/"} {
 		if validKey(key) {
 			t.Fatal("invalid key accepted")
@@ -109,6 +159,7 @@ func TestBookCreationSequenceAndCommitResult(t *testing.T) {
 			if mode == "complete failure" {
 				f.writeErr = cause
 			}
+
 			calls := 0
 			original := s.run
 			s.run = func(ctx context.Context, fn func(context.Context, persistence.BookCreationStore) error) error {
@@ -116,12 +167,14 @@ func TestBookCreationSequenceAndCommitResult(t *testing.T) {
 				if err := original(ctx, fn); err != nil {
 					return err
 				}
+
 				if mode == "preflight commit" && calls == 1 {
 					return cause
 				}
 				if mode == "final unknown" && calls == 2 {
 					return command.ErrOutcomeUnknown
 				}
+
 				return nil
 			}
 			result, err := s.Execute(context.Background(), input())
@@ -130,17 +183,27 @@ func TestBookCreationSequenceAndCommitResult(t *testing.T) {
 				if mode == "final unknown" {
 					want = command.ErrOutcomeUnknown
 				}
+
 				if !errors.Is(err, want) || result != (command.Result{}) {
 					t.Fatal(result, err)
 				}
+
 				if mode == "preflight commit" && *ids != 0 {
 					t.Fatal("allocation after failed preflight")
 				}
+
 				return
 			}
-			if err != nil || result.ID != "22" || result.AccountID != input().AccountID || result.Status != "ACTIVE" || !result.CreatedAt.Equal(instant) || *ids != 1 {
+
+			if err != nil ||
+				result.ID != "22" ||
+				result.AccountID != input().AccountID ||
+				result.Status != "ACTIVE" ||
+				!result.CreatedAt.Equal(instant) ||
+				*ids != 1 {
 				t.Fatal(result, err)
 			}
+
 			if strings.Join(f.calls, ",") != "lookup,parent,claim,parent,insert,complete" {
 				t.Fatal(f.calls)
 			}
@@ -149,13 +212,26 @@ func TestBookCreationSequenceAndCommitResult(t *testing.T) {
 }
 
 func TestBookReplayRevalidatesParentAndBook(t *testing.T) {
-	for _, mode := range []string{"active", "archived parent", "deleted parent", "invalid zone", "archived book", "deleted book", "wrong parent", "wrong zone", "conflict", "null mapping", "parent before conflict"} {
+	for _, mode := range []string{
+		"active",
+		"archived parent",
+		"deleted parent",
+		"invalid zone",
+		"archived book",
+		"deleted book",
+		"wrong parent",
+		"wrong zone",
+		"conflict",
+		"null mapping",
+		"parent before conflict",
+	} {
 		t.Run(mode, func(t *testing.T) {
 			f := fixture(t)
 			s, ids := service(t, f)
 			f.lookup = persistence.BookCreationClaim{BookID: 21, Fingerprint: fingerprint(input())}
 			want := error(nil)
 			cmd := input()
+
 			switch mode {
 			case "archived parent", "deleted parent", "parent before conflict":
 				state, _ := f.parent.Snapshot()
@@ -164,6 +240,7 @@ func TestBookReplayRevalidatesParentAndBook(t *testing.T) {
 					state.Status = account.DeletionPending
 					state.DeletionGeneration = 1
 				}
+
 				f.parent, _ = account.Restore(state)
 				want = command.ErrDeleted
 				if mode == "parent before conflict" {
@@ -188,6 +265,7 @@ func TestBookReplayRevalidatesParentAndBook(t *testing.T) {
 					state.Status = account.DeletionFailed
 					state.DeletionGeneration = 2
 				}
+
 				f.existing, _ = book.Restore(state)
 			case "conflict":
 				cmd.DisplayName = "different"
@@ -196,6 +274,7 @@ func TestBookReplayRevalidatesParentAndBook(t *testing.T) {
 				f.lookup.BookID = 0
 				want = command.ErrIntegrity
 			}
+
 			result, err := s.Execute(context.Background(), cmd)
 			if !errors.Is(err, want) || *ids != 0 {
 				t.Fatal(result, err)
@@ -207,6 +286,7 @@ func TestBookReplayRevalidatesParentAndBook(t *testing.T) {
 			} else if result != (command.Result{}) {
 				t.Fatal("failure exposed success")
 			}
+
 			if strings.Contains(strings.Join(f.calls, ","), "claim") {
 				t.Fatal("replay claimed again")
 			}
@@ -219,38 +299,60 @@ func TestBookRaceLoserUsesOriginalIdentity(t *testing.T) {
 	s, ids := service(t, f)
 	f.claim = persistence.BookCreationClaim{BookID: 21, Fingerprint: fingerprint(input())}
 	result, err := s.Execute(context.Background(), input())
-	if err != nil || result.ID != "21" || *ids != 1 || strings.Join(f.calls, ",") != "lookup,parent,claim,parent,book" {
+	if err != nil ||
+		result.ID != "21" ||
+		*ids != 1 ||
+		strings.Join(f.calls, ",") != "lookup,parent,claim,parent,book" {
 		t.Fatal(result, err, f.calls)
 	}
 }
 
 func TestBookInvalidInputAndAuthorityFailBeforeWork(t *testing.T) {
-	for _, change := range []func(*command.Command){func(c *command.Command) { c.OwnerID = "011" }, func(c *command.Command) { c.AccountID = "0" },
-		func(c *command.Command) { c.Key = "bad key" }, func(c *command.Command) { c.DisplayName = "" }, func(c *command.Command) { c.PositionMode = "HEDGE" }, func(c *command.Command) { c.SettlementAsset = "BTC" }} {
+	for _, change := range []func(*command.Command){
+		func(c *command.Command) { c.OwnerID = "011" },
+		func(c *command.Command) { c.AccountID = "0" },
+		func(c *command.Command) { c.Key = "bad key" },
+		func(c *command.Command) { c.DisplayName = "" },
+		func(c *command.Command) { c.PositionMode = "HEDGE" },
+		func(c *command.Command) { c.SettlementAsset = "BTC" },
+	} {
 		f := fixture(t)
 		s, ids := service(t, f)
 		cmd := input()
 		change(&cmd)
-		s.authorize = func(context.Context, account.OwnerID) error { t.Fatal("invalid input reached authority"); return nil }
-		if r, err := s.Execute(context.Background(), cmd); !errors.Is(err, command.ErrInvalidArgument) || r != (command.Result{}) || *ids != 0 || len(f.calls) != 0 {
+		s.authorize = func(context.Context, account.OwnerID) error {
+			t.Fatal("invalid input reached authority")
+			return nil
+		}
+		if r, err := s.Execute(context.Background(), cmd); !errors.Is(err, command.ErrInvalidArgument) ||
+			r != (command.Result{}) ||
+			*ids != 0 ||
+			len(f.calls) != 0 {
 			t.Fatal(r, err)
 		}
 	}
+
 	f := fixture(t)
 	s, ids := service(t, f)
 	denied := errors.New("authority denied")
 	s.authorize = func(context.Context, account.OwnerID) error { return denied }
-	if r, err := s.Execute(context.Background(), input()); !errors.Is(err, denied) || r != (command.Result{}) || *ids != 0 || len(f.calls) != 0 {
+	if r, err := s.Execute(context.Background(), input()); !errors.Is(err, denied) ||
+		r != (command.Result{}) ||
+		*ids != 0 ||
+		len(f.calls) != 0 {
 		t.Fatal(r, err)
 	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := s.Execute(ctx, input()); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
+
 	if _, err := New(nil, nil, nil, nil); !errors.Is(err, command.ErrUnavailable) {
 		t.Fatal(err)
 	}
+
 	var zero Service
 	if _, err := zero.Execute(context.Background(), input()); !errors.Is(err, command.ErrUnavailable) {
 		t.Fatal(err)

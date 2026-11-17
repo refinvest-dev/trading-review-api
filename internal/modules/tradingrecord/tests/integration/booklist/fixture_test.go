@@ -25,7 +25,9 @@ type harness struct {
 }
 
 const owner int64 = 9007199254740993
+
 const parentID int64 = 9223372036854775806
+
 const bookID int64 = 9223372036854775807
 
 var metadata = time.Date(2026, 1, 1, 0, 0, 0, 123456000, time.UTC)
@@ -49,7 +51,13 @@ func setup(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 
-	h := &harness{ctx: ctx, pool: db.Pool, other: db.Other, runner: runner, module: module}
+	h := &harness{
+		ctx:    ctx,
+		pool:   db.Pool,
+		other:  db.Other,
+		runner: runner,
+		module: module,
+	}
 	h.exec(t, "UPDATE trading_accounts SET created_at=$1,updated_at=$1", metadata)
 	h.exec(t, "UPDATE trading_books SET created_at=$1,updated_at=$1", metadata)
 	return h
@@ -81,6 +89,7 @@ func allowFixtureOwner(_ context.Context, id string) error {
 	if id != strconv.FormatInt(owner, 10) {
 		return query.ErrNotFound
 	}
+
 	return nil
 }
 
@@ -99,6 +108,7 @@ func (h *harness) lister(t *testing.T) func(context.Context, query.ListBooksQuer
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return execute
 }
 
@@ -114,6 +124,7 @@ func (h *harness) get(t *testing.T, id string) (query.Book, error) {
 	if err != nil {
 		return query.Book{}, err
 	}
+
 	return result, nil
 }
 
@@ -127,6 +138,7 @@ func (h *harness) service(t *testing.T, before func(context.Context, *database.S
 						return err
 					}
 				}
+
 				return fn(ctx, adapter.New(h.pool, scope))
 			})
 		},
@@ -137,13 +149,16 @@ func (h *harness) service(t *testing.T, before func(context.Context, *database.S
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return s
 }
 
 func ids(page query.BookPage) []string {
 	result := make([]string, 0, len(page.Items))
+
 	for _, item := range page.Items {
 		result = append(result, item.ID)
 	}
+
 	return result
 }

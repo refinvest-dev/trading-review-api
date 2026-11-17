@@ -21,7 +21,11 @@ type bookListReader struct {
 }
 
 func (r bookListReader) ListBooks(
-	ctx context.Context, owner account.OwnerID, parent account.ID, offset int64, size int32,
+	ctx context.Context,
+	owner account.OwnerID,
+	parent account.ID,
+	offset int64,
+	size int32,
 ) (persistence.BookListSnapshot, error) {
 	return r.read(ctx, owner, parent, offset, size)
 }
@@ -29,14 +33,26 @@ func (r bookListReader) ListBooks(
 func bookListItem(id int64) persistence.BookListItem {
 	return persistence.BookListItem{
 		Scope: book.Scope{
-			ID: book.ID(id), AccountID: 11, Owner: 7, Venue: "BINANCE", Status: account.Active,
-			ProductFamily: "LINEAR_PERPETUAL", PositionMode: "ONE_WAY", SettlementAsset: "USDT",
+			ID:              book.ID(id),
+			AccountID:       11,
+			Owner:           7,
+			Venue:           "BINANCE",
+			Status:          account.Active,
+			ProductFamily:   "LINEAR_PERPETUAL",
+			PositionMode:    "ONE_WAY",
+			SettlementAsset: "USDT",
 		},
 		View: query.Book{
-			ID: strconv.FormatInt(id, 10), AccountID: "11", Venue: "BINANCE",
-			DisplayName: "원문 book", ProductFamily: "LINEAR_PERPETUAL", PositionMode: "ONE_WAY",
-			SettlementAsset: "USDT", ReviewTimezone: "Asia/Seoul", Status: "ACTIVE",
-			CreatedAt: time.Date(2026, 1, 1, 0, 0, 0, 123456000, time.UTC),
+			ID:              strconv.FormatInt(id, 10),
+			AccountID:       "11",
+			Venue:           "BINANCE",
+			DisplayName:     "원문 book",
+			ProductFamily:   "LINEAR_PERPETUAL",
+			PositionMode:    "ONE_WAY",
+			SettlementAsset: "USDT",
+			ReviewTimezone:  "Asia/Seoul",
+			Status:          "ACTIVE",
+			CreatedAt:       time.Date(2026, 1, 1, 0, 0, 0, 123456000, time.UTC),
 		},
 	}
 }
@@ -44,14 +60,23 @@ func bookListItem(id int64) persistence.BookListItem {
 func bookListSnapshot() persistence.BookListSnapshot {
 	return persistence.BookListSnapshot{
 		ParentFound: true,
-		Parent:      account.Scope{ID: 11, Owner: 7, Venue: "BINANCE", Status: account.Active},
-		Items:       []persistence.BookListItem{bookListItem(19)},
-		Total:       1,
+		Parent: account.Scope{
+			ID:     11,
+			Owner:  7,
+			Venue:  "BINANCE",
+			Status: account.Active,
+		},
+		Items: []persistence.BookListItem{bookListItem(19)},
+		Total: 1,
 	}
 }
 
 func bookListRequest() query.ListBooksQuery {
-	return query.ListBooksQuery{OwnerID: "7", AccountID: "11", Size: 20}
+	return query.ListBooksQuery{
+		OwnerID:   "7",
+		AccountID: "11",
+		Size:      20,
+	}
 }
 
 func bookListService(t *testing.T, snapshot persistence.BookListSnapshot) *app.BookListService {
@@ -84,6 +109,7 @@ func TestListBooksRejectsInvalidInputBeforeAuthority(t *testing.T) {
 	for _, mode := range cases {
 		t.Run(mode, func(t *testing.T) {
 			request := bookListRequest()
+
 			switch mode {
 			case "owner":
 				request.OwnerID = "07"
@@ -177,6 +203,7 @@ func TestListBooksArchivedMetadataAndEmptyPages(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			snapshot := bookListSnapshot()
 			request := bookListRequest()
+
 			switch mode {
 			case "archived parent":
 				snapshot.Parent.Status = account.Archived
@@ -196,8 +223,12 @@ func TestListBooksArchivedMetadataAndEmptyPages(t *testing.T) {
 			}
 
 			result, err := bookListService(t, snapshot).Execute(context.Background(), request)
-			if err != nil || result.Items == nil || result.Total != snapshot.Total ||
-				result.Page != request.Page || result.Size != request.Size || len(result.Items) != len(snapshot.Items) {
+			if err != nil ||
+				result.Items == nil ||
+				result.Total != snapshot.Total ||
+				result.Page != request.Page ||
+				result.Size != request.Size ||
+				len(result.Items) != len(snapshot.Items) {
 				t.Fatal(result, err)
 			}
 		})
@@ -216,6 +247,7 @@ func TestListBooksRejectsCorruptPage(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			snapshot := bookListSnapshot()
 			item := &snapshot.Items[0]
+
 			switch mode {
 			case "negative total":
 				snapshot.Total = -1
@@ -260,6 +292,7 @@ func TestListBooksRejectsCorruptPage(t *testing.T) {
 				if mode == "duplicate different dates" {
 					duplicate.View.CreatedAt = duplicate.View.CreatedAt.Add(-time.Hour)
 				}
+
 				snapshot.Items = append(snapshot.Items, duplicate)
 				snapshot.Total = 2
 			case "reversed ids", "reversed dates":
@@ -267,6 +300,7 @@ func TestListBooksRejectsCorruptPage(t *testing.T) {
 				if mode == "reversed dates" {
 					second.View.CreatedAt = second.View.CreatedAt.Add(time.Hour)
 				}
+
 				snapshot.Items = append(snapshot.Items, second)
 				snapshot.Total = 2
 			}
@@ -281,7 +315,17 @@ func TestListBooksRejectsCorruptPage(t *testing.T) {
 
 func TestListBooksFailureSuppressesResult(t *testing.T) {
 	marker := errors.New("original cause")
-	modes := []string{"authority", "authority cancels", "reader", "commit", "nil reader", "nil service", "cancelled", "nil run", "nil authority"}
+	modes := []string{
+		"authority",
+		"authority cancels",
+		"reader",
+		"commit",
+		"nil reader",
+		"nil service",
+		"cancelled",
+		"nil run",
+		"nil authority",
+	}
 
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
@@ -296,18 +340,23 @@ func TestListBooksFailureSuppressesResult(t *testing.T) {
 					return fn(ctx, nil)
 				}
 
-				reader := bookListReader{read: func(context.Context, account.OwnerID, account.ID, int64, int32) (persistence.BookListSnapshot, error) {
-					if mode == "reader" {
-						return bookListSnapshot(), marker
-					}
-					return bookListSnapshot(), nil
-				}}
+				reader := bookListReader{
+					read: func(context.Context, account.OwnerID, account.ID, int64, int32) (persistence.BookListSnapshot, error) {
+						if mode == "reader" {
+							return bookListSnapshot(), marker
+						}
+
+						return bookListSnapshot(), nil
+					},
+				}
 				if err := fn(ctx, reader); err != nil {
 					return err
 				}
+
 				if mode == "commit" {
 					return marker
 				}
+
 				return nil
 			})
 			authorize := func(context.Context, account.OwnerID) error {
@@ -317,6 +366,7 @@ func TestListBooksFailureSuppressesResult(t *testing.T) {
 				if mode == "authority cancels" {
 					cancel()
 				}
+
 				return nil
 			}
 			if mode == "nil run" {
@@ -331,6 +381,7 @@ func TestListBooksFailureSuppressesResult(t *testing.T) {
 				if !errors.Is(err, query.ErrUnavailable) {
 					t.Fatal(err)
 				}
+
 				return
 			}
 			if mode == "nil service" {
@@ -344,6 +395,7 @@ func TestListBooksFailureSuppressesResult(t *testing.T) {
 			if err == nil || !reflect.DeepEqual(result, query.BookPage{}) {
 				t.Fatal("partial success", result, err)
 			}
+
 			if mode == "authority" || mode == "reader" || mode == "commit" {
 				if !errors.Is(err, marker) {
 					t.Fatal("cause lost", err)

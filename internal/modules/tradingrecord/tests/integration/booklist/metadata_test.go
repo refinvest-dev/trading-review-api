@@ -19,7 +19,12 @@ func TestBookMetadataReadMatrix(t *testing.T) {
 			t.Run(parentStatus+"/"+status, func(t *testing.T) {
 				h := setup(t)
 				h.exec(t, "UPDATE trading_accounts SET status=$1 WHERE id=$2", parentStatus, parentID)
-				h.exec(t, "UPDATE trading_books SET status=$1,latest_ledger_revision_id='4cf4eac1-e067-46e0-a028-392a5e899b5a' WHERE id=$2", status, bookID)
+				h.exec(
+					t,
+					"UPDATE trading_books SET status=$1,latest_ledger_revision_id='4cf4eac1-e067-46e0-a028-392a5e899b5a' WHERE id=$2",
+					status,
+					bookID,
+				)
 
 				page, err := h.lister(t)(h.ctx, request(0, 20))
 				if err != nil || page.Total != 1 || len(page.Items) != 1 {
@@ -35,9 +40,22 @@ func TestBookMetadataReadMatrix(t *testing.T) {
 				var gotStatus string
 				var generation, version int64
 				var pointer string
-				err = h.pool.QueryRow(h.ctx, "SELECT status,deletion_generation,version,latest_ledger_revision_id::text FROM trading_books WHERE id=$1", bookID).
-					Scan(&gotStatus, &generation, &version, &pointer)
-				if err != nil || gotStatus != status || generation != 0 || version != 0 || pointer != "4cf4eac1-e067-46e0-a028-392a5e899b5a" {
+				err = h.pool.QueryRow(
+					h.ctx,
+					"SELECT status,deletion_generation,version,latest_ledger_revision_id::text FROM trading_books WHERE id=$1",
+					bookID,
+				).
+					Scan(
+						&gotStatus,
+						&generation,
+						&version,
+						&pointer,
+					)
+				if err != nil ||
+					gotStatus != status ||
+					generation != 0 ||
+					version != 0 ||
+					pointer != "4cf4eac1-e067-46e0-a028-392a5e899b5a" {
 					t.Fatal("metadata read changed stored state", err)
 				}
 			})
@@ -86,7 +104,10 @@ func TestBookMetadataReadDoesNotPermitCreateOrReplay(t *testing.T) {
 			h := setup(t)
 			allocations := 0
 			creator, err := h.module.NewBookCreator(h.runner, tradingrecord.BookCreationOptions{
-				NextID:         func(context.Context) (int64, error) { allocations++; return 1001, nil },
+				NextID: func(context.Context) (int64, error) {
+					allocations++
+					return 1001, nil
+				},
 				Now:            func() time.Time { return metadata },
 				AuthorizeOwner: allowFixtureOwner,
 			})
@@ -99,15 +120,21 @@ func TestBookMetadataReadDoesNotPermitCreateOrReplay(t *testing.T) {
                 payload_fingerprint text NOT NULL,resource_id bigint,created_at timestamptz NOT NULL DEFAULT now(),
                 PRIMARY KEY(owner_member_id,operation_id,request_key))`)
 			cmd := create.Command{
-				OwnerID: strconv.FormatInt(owner, 10), AccountID: strconv.FormatInt(parentID, 10),
-				DisplayName: "created", ProductFamily: "LINEAR_PERPETUAL", PositionMode: "ONE_WAY",
-				SettlementAsset: "USDT", ReviewTimezone: "UTC", Key: "original-key",
+				OwnerID:         strconv.FormatInt(owner, 10),
+				AccountID:       strconv.FormatInt(parentID, 10),
+				DisplayName:     "created",
+				ProductFamily:   "LINEAR_PERPETUAL",
+				PositionMode:    "ONE_WAY",
+				SettlementAsset: "USDT",
+				ReviewTimezone:  "UTC",
+				Key:             "original-key",
 			}
 
 			created, err := creator(h.ctx, cmd)
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if mode == "archived parent" {
 				h.exec(t, "UPDATE trading_accounts SET status='ARCHIVED' WHERE id=$1", parentID)
 			}
@@ -118,6 +145,7 @@ func TestBookMetadataReadDoesNotPermitCreateOrReplay(t *testing.T) {
 			if _, err := h.get(t, created.ID); err != nil {
 				t.Fatal("metadata not allowed", err)
 			}
+
 			page, err := h.lister(t)(h.ctx, request(0, 20))
 			if err != nil || page.Total != 2 {
 				t.Fatal(page, err)
@@ -127,6 +155,7 @@ func TestBookMetadataReadDoesNotPermitCreateOrReplay(t *testing.T) {
 			if !errors.Is(err, create.ErrDeleted) || !reflect.DeepEqual(result, create.Result{}) || allocations != 1 {
 				t.Fatal("metadata permission changed creation replay", result, err, allocations)
 			}
+
 			if mode == "archived parent" {
 				cmd.Key = "new-key"
 				if _, err := creator(h.ctx, cmd); !errors.Is(err, create.ErrDeleted) {

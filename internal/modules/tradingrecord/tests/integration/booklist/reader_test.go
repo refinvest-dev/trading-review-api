@@ -110,7 +110,10 @@ func TestBookListAuthorityScopeAndIsolation(t *testing.T) {
 	h := setup(t)
 	calls := 0
 	execute, err := h.module.NewBookLister(h.runner, tradingrecord.BookListOptions{
-		AuthorizeOwner: func(ctx context.Context, id string) error { calls++; return allowFixtureOwner(ctx, id) },
+		AuthorizeOwner: func(ctx context.Context, id string) error {
+			calls++
+			return allowFixtureOwner(ctx, id)
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -121,15 +124,19 @@ func TestBookListAuthorityScopeAndIsolation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+
 	if calls != 2 {
 		t.Fatal("authority not checked each time")
 	}
+
 	if _, err := h.module.NewBookLister(h.runner, tradingrecord.BookListOptions{}); !errors.Is(err, query.ErrUnavailable) {
 		t.Fatal("default allow", err)
 	}
+
 	if _, err := h.module.NewBookLister(nil, tradingrecord.BookListOptions{AuthorizeOwner: allowFixtureOwner}); !errors.Is(err, query.ErrUnavailable) {
 		t.Fatal(err)
 	}
+
 	var absent *tradingrecord.Module
 	if _, err := absent.NewBookLister(h.runner, tradingrecord.BookListOptions{AuthorizeOwner: allowFixtureOwner}); !errors.Is(err, query.ErrUnavailable) {
 		t.Fatal(err)
@@ -149,21 +156,28 @@ func TestBookListAuthorityScopeAndIsolation(t *testing.T) {
 		if err := read(adapter.New(h.other, scope)); !errors.Is(err, database.ErrForeignPool) {
 			t.Fatal(err)
 		}
+
 		_, err := execute(ctx, request(0, 20))
 		if !errors.Is(err, database.ErrNested) {
 			t.Fatal(err)
 		}
+
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if err := read(adapter.New(h.pool, saved)); !errors.Is(err, database.ErrClosed) {
 		t.Fatal(err)
 	}
 
 	for _, isolation := range []pgx.TxIsoLevel{pgx.RepeatableRead, pgx.Serializable} {
-		runner, _ := database.NewRunner(h.pool, database.Options{Isolation: isolation, CleanupTimeout: time.Second, ObserveCleanup: func(error) {}})
+		runner, _ := database.NewRunner(h.pool, database.Options{
+			Isolation:      isolation,
+			CleanupTimeout: time.Second,
+			ObserveCleanup: func(error) {},
+		})
 		err := runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error { return read(adapter.New(h.pool, scope)) })
 		if !errors.Is(err, query.ErrUnavailable) {
 			t.Fatal("unsupported isolation", err)
@@ -176,6 +190,7 @@ func TestBookListRejectsDamageAndCommitFailure(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			h := setup(t)
 			service := h.service(t, nil)
+
 			switch mode {
 			case "generation":
 				h.exec(t, "UPDATE trading_books SET deletion_generation=1 WHERE id=$1", bookID)
@@ -194,11 +209,14 @@ func TestBookListRejectsDamageAndCommitFailure(t *testing.T) {
 			if err == nil || !reflect.DeepEqual(result, query.BookPage{}) {
 				t.Fatal("partial result", result, err)
 			}
+
 			if h.pool.Stat().AcquiredConns() != 0 {
 				t.Fatal("rows leaked")
 			}
+
 			var count int
-			if err := h.pool.QueryRow(h.ctx, "SELECT count(*) FROM deferred_checks").Scan(&count); err != nil || count != 0 {
+			if err := h.pool.QueryRow(h.ctx, "SELECT count(*) FROM deferred_checks").Scan(&count); err != nil ||
+				count != 0 {
 				t.Fatal("rollback failed", err)
 			}
 		})
@@ -212,15 +230,18 @@ func TestBookListDoesNotWaitForRowWriter(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback(context.Background())
+
 	if _, err = tx.Exec(h.ctx, "UPDATE trading_accounts SET status='ARCHIVED' WHERE id=$1", parentID); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err = tx.Exec(h.ctx, "UPDATE trading_books SET display_name='uncommitted' WHERE id=$1", bookID); err != nil {
 		t.Fatal(err)
 	}
 
 	ctx, cancel := context.WithTimeout(h.ctx, 2*time.Second)
 	defer cancel()
+
 	result, err := h.lister(t)(ctx, request(0, 20))
 	if err != nil || len(result.Items) != 1 || result.Items[0].DisplayName != "owner book" {
 		t.Fatal(result, err)

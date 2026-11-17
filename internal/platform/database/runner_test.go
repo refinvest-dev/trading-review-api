@@ -15,11 +15,22 @@ import (
 
 func TestRunnerRequiresValidCleanupAndExplicitObservation(t *testing.T) {
 	db := postgres.Open(t)
-	for _, options := range []Options{{}, {CleanupTimeout: time.Second}, {ObserveCleanup: func(error) {}}, {CleanupTimeout: time.Second, ObserveCleanup: func(error) {}, Isolation: "unsupported"}} {
+
+	for _, options := range []Options{
+		{},
+		{CleanupTimeout: time.Second},
+		{ObserveCleanup: func(error) {}},
+		{
+			CleanupTimeout: time.Second,
+			ObserveCleanup: func(error) {},
+			Isolation:      "unsupported",
+		},
+	} {
 		if _, err := NewRunner(db.Pool, options); !errors.Is(err, ErrInvalidConfig) {
 			t.Fatalf("invalid configuration accepted: %v", err)
 		}
 	}
+
 	if _, err := NewRunner(nil, Options{CleanupTimeout: time.Second, ObserveCleanup: func(error) {}}); !errors.Is(err, ErrInvalidConfig) {
 		t.Fatal("nil pool accepted")
 	}
@@ -32,27 +43,33 @@ func TestRunnerOverridesSessionIsolationDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err = conn.Exec(context.Background(), "SET default_transaction_isolation='serializable'"); err != nil {
 		t.Fatal(err)
 	}
+
 	conn.Release()
 	runner, err := NewRunner(db.Pool, Options{CleanupTimeout: time.Second, ObserveCleanup: func(error) {}})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	err = runner.Run(context.Background(), func(ctx context.Context, s *Scope) error {
 		var isolation string
 		if err := s.Scan(ctx, db.Pool, "SHOW transaction_isolation", nil, &isolation); err != nil {
 			return err
 		}
+
 		if isolation != "read committed" {
 			t.Errorf("wrong default isolation: %s", isolation)
 		}
+
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if err = Readiness(context.Background(), db.Pool, runner); err != nil {
 		t.Fatal(err)
 	}
@@ -63,8 +80,13 @@ func TestCommitOutcomeClassificationIsConservative(t *testing.T) {
 		err     error
 		unknown bool
 	}{
-		{pgx.ErrTxCommitRollback, false}, {&pgconn.PgError{Code: "23503"}, false}, {&pgconn.PgError{Code: "40001"}, false},
-		{&pgconn.PgError{Code: "40P01"}, false}, {&pgconn.PgError{Code: "40003"}, true}, {io.ErrUnexpectedEOF, true}, {context.Canceled, true},
+		{pgx.ErrTxCommitRollback, false},
+		{&pgconn.PgError{Code: "23503"}, false},
+		{&pgconn.PgError{Code: "40001"}, false},
+		{&pgconn.PgError{Code: "40P01"}, false},
+		{&pgconn.PgError{Code: "40003"}, true},
+		{io.ErrUnexpectedEOF, true},
+		{context.Canceled, true},
 	} {
 		result := commitFailure(tc.err)
 		if errors.Is(result, ErrCommitUnknown) != tc.unknown || !errors.Is(result, tc.err) {
@@ -79,14 +101,17 @@ func TestReadinessRejectsReadOnlyDatabaseSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err = conn.Exec(context.Background(), "SET default_transaction_read_only=on"); err != nil {
 		t.Fatal(err)
 	}
+
 	conn.Release()
 	runner, err := NewRunner(db.Pool, Options{CleanupTimeout: time.Second, ObserveCleanup: func(error) {}})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if err = Readiness(context.Background(), db.Pool, runner); !errors.Is(err, ErrNotReady) {
 		t.Fatalf("read-only database reported ready: %v", err)
 	}

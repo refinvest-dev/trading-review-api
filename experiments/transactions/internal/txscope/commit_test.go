@@ -25,8 +25,10 @@ func TestServerRollbackIsNotUnknown(t *testing.T) {
 	if !errors.Is(err, pgx.ErrTxCommitRollback) || errors.Is(err, txscope.ErrCommitUnknown) {
 		t.Fatalf("explicit rollback misclassified: %v", err)
 	}
+
 	var n int
-	if err := db.Pool.QueryRow(context.Background(), "SELECT count(*) FROM operations WHERE key='duplicate'").Scan(&n); err != nil || n != 0 {
+	if err := db.Pool.QueryRow(context.Background(), "SELECT count(*) FROM operations WHERE key='duplicate'").Scan(&n); err != nil ||
+		n != 0 {
 		t.Fatal("aborted transaction persisted a row")
 	}
 }
@@ -41,8 +43,10 @@ func TestDeferredConstraintFailureIsNotUnknown(t *testing.T) {
 	if !errors.As(err, &server) || server.Code != "23503" || errors.Is(err, txscope.ErrCommitUnknown) {
 		t.Fatalf("deferred constraint misclassified: %v", err)
 	}
+
 	var n int
-	if err := db.Pool.QueryRow(context.Background(), "SELECT count(*) FROM deferred_checks").Scan(&n); err != nil || n != 0 {
+	if err := db.Pool.QueryRow(context.Background(), "SELECT count(*) FROM deferred_checks").Scan(&n); err != nil ||
+		n != 0 {
 		t.Fatal("rejected commit persisted a row")
 	}
 }
@@ -52,6 +56,7 @@ func TestMissingScopeDoesNotNeedDatabase(t *testing.T) {
 	if _, err := s.Exec(context.Background(), nil, "SELECT 1"); !errors.Is(err, txscope.ErrNoTx) {
 		t.Fatal("missing scope must fail before I/O")
 	}
+
 	if _, err := new(txscope.Scope).Exec(context.Background(), nil, "SELECT 1"); !errors.Is(err, txscope.ErrClosed) {
 		t.Fatal("zero scope must fail before I/O")
 	}

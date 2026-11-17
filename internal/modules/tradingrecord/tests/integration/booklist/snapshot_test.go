@@ -34,21 +34,28 @@ func startRead(t *testing.T, h *harness, ctx context.Context) runningRead {
 		if err := scope.Scan(ctx, h.pool, "SELECT pg_backend_pid()", nil, &backend); err != nil {
 			return err
 		}
+
 		pid <- backend
 		return nil
 	})
 
 	go func() {
 		defer close(done)
+
 		page, err := service.Execute(ctx, request(0, 20))
 		result <- completion{page: page, err: err}
 	}()
 
-	return runningRead{result: result, done: done, pid: pid}
+	return runningRead{
+		result: result,
+		done:   done,
+		pid:    pid,
+	}
 }
 
 func awaitRead(t *testing.T, r runningRead) completion {
 	t.Helper()
+
 	select {
 	case result := <-r.result:
 		select {
@@ -56,6 +63,7 @@ func awaitRead(t *testing.T, r runningRead) completion {
 		case <-time.After(time.Second):
 			t.Fatal("reader goroutine not joined")
 		}
+
 		return result
 	case <-time.After(6 * time.Second):
 		t.Fatal("reader did not complete")
@@ -66,6 +74,7 @@ func awaitRead(t *testing.T, r runningRead) completion {
 func waitBlocked(t *testing.T, h *harness, holder int32, r runningRead) {
 	t.Helper()
 	var reader int32
+
 	select {
 	case reader = <-r.pid:
 	case <-time.After(4 * time.Second):
@@ -74,6 +83,7 @@ func waitBlocked(t *testing.T, h *harness, holder int32, r runningRead) {
 
 	ctx, cancel := context.WithTimeout(h.ctx, 4*time.Second)
 	defer cancel()
+
 	tick := time.NewTicker(10 * time.Millisecond)
 	defer tick.Stop()
 
@@ -83,6 +93,7 @@ func waitBlocked(t *testing.T, h *harness, holder int32, r runningRead) {
 		if err != nil {
 			t.Fatal("blocker observation failed", err)
 		}
+
 		if blocked {
 			return
 		}
@@ -98,6 +109,7 @@ func waitBlocked(t *testing.T, h *harness, holder int32, r runningRead) {
 func rollbackFixture(tx pgx.Tx) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
+
 	_ = tx.Rollback(ctx)
 }
 
@@ -106,6 +118,7 @@ func rollbackFixture(tx pgx.Tx) {
 func snapshotGate(t *testing.T, h *harness, relation string) (pgx.Tx, int32) {
 	t.Helper()
 	base := ""
+
 	switch relation {
 	case "trading_accounts":
 		base = "account_rows"
@@ -114,6 +127,7 @@ func snapshotGate(t *testing.T, h *harness, relation string) (pgx.Tx, int32) {
 	default:
 		t.Fatal("unsupported fixture relation")
 	}
+
 	key := time.Now().UnixNano()
 	quotedRelation := pgx.Identifier{relation}.Sanitize()
 	quotedBase := pgx.Identifier{base}.Sanitize()
@@ -128,6 +142,7 @@ func snapshotGate(t *testing.T, h *harness, relation string) (pgx.Tx, int32) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { rollbackFixture(holder) })
 
 	var pid int32
@@ -135,6 +150,7 @@ func snapshotGate(t *testing.T, h *harness, relation string) (pgx.Tx, int32) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return holder, pid
 }
 
@@ -143,6 +159,7 @@ func guardReadCleanup(t *testing.T, r runningRead, cancel context.CancelFunc, ho
 	t.Cleanup(func() {
 		cancel()
 		rollbackFixture(holder)
+
 		select {
 		case <-r.done:
 		case <-time.After(5 * time.Second):
@@ -158,6 +175,7 @@ func TestBookListParentSnapshotDuringDeletion(t *testing.T) {
 			holder, pid := snapshotGate(t, h, "trading_accounts")
 			ctx, cancel := context.WithCancel(h.ctx)
 			defer cancel()
+
 			running := startRead(t, h, ctx)
 			guardReadCleanup(t, running, cancel, holder)
 			waitBlocked(t, h, pid, running)
@@ -174,10 +192,12 @@ func TestBookListParentSnapshotDuringDeletion(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+
 				if mode == "purged proof" {
 					if _, err := writer.Exec(h.ctx, "DELETE FROM trading_books WHERE account_id=$1", parentID); err != nil {
 						t.Fatal(err)
 					}
+
 					if _, err := writer.Exec(h.ctx, "DELETE FROM account_rows WHERE id=$1", parentID); err != nil {
 						t.Fatal(err)
 					}
@@ -188,15 +208,19 @@ func TestBookListParentSnapshotDuringDeletion(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+
 			if err := writer.Commit(h.ctx); err != nil {
 				t.Fatal(err)
 			}
+
 			if err := holder.Rollback(h.ctx); err != nil {
 				t.Fatal(err)
 			}
 
 			old := awaitRead(t, running)
-			if old.err != nil || old.page.Total != 1 || !reflect.DeepEqual(ids(old.page), []string{"9223372036854775807"}) {
+			if old.err != nil ||
+				old.page.Total != 1 ||
+				!reflect.DeepEqual(ids(old.page), []string{"9223372036854775807"}) {
 				t.Fatal("parent/items/count mixed snapshots", old.page, old.err)
 			}
 
@@ -210,23 +234,30 @@ func TestBookListParentSnapshotDuringDeletion(t *testing.T) {
 
 func TestBookListChildSnapshotDuringWrites(t *testing.T) {
 	modes := []string{"insert", "book tombstone", "book deleting", "book archived", "parent deleting"}
+
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
 			h := setup(t)
 			holder, pid := snapshotGate(t, h, "trading_books")
 			ctx, cancel := context.WithCancel(h.ctx)
 			defer cancel()
+
 			running := startRead(t, h, ctx)
 			guardReadCleanup(t, running, cancel, holder)
 			waitBlocked(t, h, pid, running)
 
 			switch mode {
 			case "insert":
-				_, err := h.other.Exec(h.ctx, `INSERT INTO book_rows(
+				_, err := h.other.Exec(
+					h.ctx,
+					`INSERT INTO book_rows(
                     id,account_id,owner_member_id,venue,display_name,product_family,position_mode,
                     settlement_asset,review_timezone,status,created_at,updated_at
                 ) VALUES(9007199254741001,$1,$2,'BINANCE','concurrent','LINEAR_PERPETUAL','ONE_WAY','USDT','UTC','ACTIVE',$3,$3)`,
-					parentID, owner, metadata.Add(time.Hour))
+					parentID,
+					owner,
+					metadata.Add(time.Hour),
+				)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -247,23 +278,30 @@ func TestBookListChildSnapshotDuringWrites(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+
 			if err := holder.Rollback(h.ctx); err != nil {
 				t.Fatal(err)
 			}
 
 			old := awaitRead(t, running)
-			if old.err != nil || old.page.Total != 1 || len(old.page.Items) != 1 || old.page.Items[0].Status != "ACTIVE" {
+			if old.err != nil ||
+				old.page.Total != 1 ||
+				len(old.page.Items) != 1 ||
+				old.page.Items[0].Status != "ACTIVE" {
 				t.Fatal("child/items/count mixed snapshots", old.page, old.err)
 			}
 
 			current, err := h.lister(t)(h.ctx, request(0, 20))
+
 			switch mode {
 			case "parent deleting":
 				if !errors.Is(err, query.ErrDeleted) || !reflect.DeepEqual(current, query.BookPage{}) {
 					t.Fatal(current, err)
 				}
 			case "insert":
-				if err != nil || current.Total != 2 || !reflect.DeepEqual(ids(current), []string{"9007199254741001", "9223372036854775807"}) {
+				if err != nil ||
+					current.Total != 2 ||
+					!reflect.DeepEqual(ids(current), []string{"9007199254741001", "9223372036854775807"}) {
 					t.Fatal(current, err)
 				}
 			case "book archived":
@@ -316,8 +354,10 @@ func TestBookListCancellationReturnsNoPartialPage(t *testing.T) {
 
 			releaseCtx, releaseCancel := context.WithTimeout(h.ctx, 4*time.Second)
 			defer releaseCancel()
+
 			tick := time.NewTicker(10 * time.Millisecond)
 			defer tick.Stop()
+
 			for h.pool.Stat().AcquiredConns() != 0 {
 				select {
 				case <-tick.C:
@@ -329,6 +369,7 @@ func TestBookListCancellationReturnsNoPartialPage(t *testing.T) {
 			if err := holder.Rollback(h.ctx); err != nil {
 				t.Fatal(err)
 			}
+
 			current, err := h.lister(t)(h.ctx, request(0, 20))
 			if err != nil || current.Total != 1 {
 				t.Fatal("pool unusable after cancellation", current, err)

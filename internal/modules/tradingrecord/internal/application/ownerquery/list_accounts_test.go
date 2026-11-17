@@ -22,17 +22,49 @@ type listReader struct {
 func (r listReader) ListAccounts(ctx context.Context, o account.OwnerID, offset int64, size int32) (persistence.AccountListSnapshot, error) {
 	return r.read(ctx, o, offset, size)
 }
+
 func listItem(id int64) persistence.AccountListItem {
-	return persistence.AccountListItem{Scope: account.Scope{ID: account.ID(id), Owner: 7, Venue: "BINANCE", Status: account.Active}, View: query.Account{ID: strconv.FormatInt(id, 10), Venue: "BINANCE", DisplayName: "원문", Status: "ACTIVE", CreatedAt: time.Date(2026, 1, 1, 0, 0, 0, 123456000, time.UTC)}}
+	return persistence.AccountListItem{
+		Scope: account.Scope{
+			ID:     account.ID(id),
+			Owner:  7,
+			Venue:  "BINANCE",
+			Status: account.Active,
+		},
+		View: query.Account{
+			ID:          strconv.FormatInt(id, 10),
+			Venue:       "BINANCE",
+			DisplayName: "원문",
+			Status:      "ACTIVE",
+			CreatedAt:   time.Date(2026, 1, 1, 0, 0, 0, 123456000, time.UTC),
+		},
+	}
 }
+
 func listRequest() query.ListAccountsQuery {
-	return query.ListAccountsQuery{OwnerID: "7", Page: 0, Size: 20}
+	return query.ListAccountsQuery{
+		OwnerID: "7",
+		Page:    0,
+		Size:    20,
+	}
 }
 
 func TestListAccountsRejectsInputsBeforeAuthorityAndTx(t *testing.T) {
-	for _, mode := range []string{"empty owner", "zero owner", "negative owner", "leading zero", "plus owner", "owner overflow", "negative page", "zero size", "large size", "offset overflow"} {
+	for _, mode := range []string{
+		"empty owner",
+		"zero owner",
+		"negative owner",
+		"leading zero",
+		"plus owner",
+		"owner overflow",
+		"negative page",
+		"zero size",
+		"large size",
+		"offset overflow",
+	} {
 		t.Run(mode, func(t *testing.T) {
 			request := listRequest()
+
 			switch mode {
 			case "empty owner":
 				request.OwnerID = ""
@@ -56,10 +88,14 @@ func TestListAccountsRejectsInputsBeforeAuthorityAndTx(t *testing.T) {
 				request.Page = math.MaxInt64
 				request.Size = 100
 			}
+
 			s, _ := app.NewAccountList(func(context.Context, func(context.Context, persistence.AccountListReader) error) error {
 				t.Fatal("invalid input reached Tx")
 				return nil
-			}, func(context.Context, account.OwnerID) error { t.Fatal("invalid input reached authority"); return nil })
+			}, func(context.Context, account.OwnerID) error {
+				t.Fatal("invalid input reached authority")
+				return nil
+			})
 			result, err := s.Execute(context.Background(), request)
 			if !errors.Is(err, query.ErrInvalidArgument) || !reflect.DeepEqual(result, query.AccountPage{}) {
 				t.Fatal(result, err)
@@ -78,24 +114,42 @@ func TestListAccountsPaginationAndAuthority(t *testing.T) {
 	}{
 		{"first", 0, 1, 2, []persistence.AccountListItem{listItem(9)}},
 		{"last", 1, 1, 2, []persistence.AccountListItem{listItem(8)}},
-		{"empty", 0, 100, 0, nil}, {"out of range", 2, 1, 2, nil}, {"maximum offset", math.MaxInt64, 1, 2, nil},
+		{"empty", 0, 100, 0, nil},
+		{"out of range", 2, 1, 2, nil},
+		{"maximum offset", math.MaxInt64, 1, 2, nil},
 		{"safe multiplication", math.MaxInt64 / 100, 100, 0, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
-			reader := listReader{func(_ context.Context, owner account.OwnerID, offset int64, size int32) (persistence.AccountListSnapshot, error) {
-				if owner != 7 || offset != tc.page*int64(tc.size) || size != tc.size || calls != 1 {
-					t.Fatal("wrong read inputs/authority ordering")
-				}
-				return persistence.AccountListSnapshot{Items: tc.items, Total: tc.total}, nil
-			}}
+			reader := listReader{
+				func(_ context.Context, owner account.OwnerID, offset int64, size int32) (persistence.AccountListSnapshot, error) {
+					if owner != 7 || offset != tc.page*int64(tc.size) || size != tc.size || calls != 1 {
+						t.Fatal("wrong read inputs/authority ordering")
+					}
+
+					return persistence.AccountListSnapshot{Items: tc.items, Total: tc.total}, nil
+				},
+			}
 			s, _ := app.NewAccountList(func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
 				return fn(ctx, reader)
-			}, func(context.Context, account.OwnerID) error { calls++; return nil })
+			}, func(context.Context, account.OwnerID) error {
+				calls++
+				return nil
+			})
+
 			for range 2 {
 				calls = 0
-				result, err := s.Execute(context.Background(), query.ListAccountsQuery{OwnerID: "7", Page: tc.page, Size: tc.size})
-				if err != nil || result.Items == nil || result.Page != tc.page || result.Size != tc.size || result.Total != tc.total || len(result.Items) != len(tc.items) {
+				result, err := s.Execute(context.Background(), query.ListAccountsQuery{
+					OwnerID: "7",
+					Page:    tc.page,
+					Size:    tc.size,
+				})
+				if err != nil ||
+					result.Items == nil ||
+					result.Page != tc.page ||
+					result.Size != tc.size ||
+					result.Total != tc.total ||
+					len(result.Items) != len(tc.items) {
 					t.Fatal(result, err)
 				}
 			}
@@ -104,10 +158,29 @@ func TestListAccountsPaginationAndAuthority(t *testing.T) {
 }
 
 func TestListAccountsRejectsCorruptProjection(t *testing.T) {
-	for _, mode := range []string{"negative total", "missing item", "excess item", "owner", "scope id", "view id", "view venue", "view status", "archived generation", "deleted", "empty name", "zero time", "future time", "duplicate", "duplicate different dates", "reversed ids", "reversed dates"} {
+	for _, mode := range []string{
+		"negative total",
+		"missing item",
+		"excess item",
+		"owner",
+		"scope id",
+		"view id",
+		"view venue",
+		"view status",
+		"archived generation",
+		"deleted",
+		"empty name",
+		"zero time",
+		"future time",
+		"duplicate",
+		"duplicate different dates",
+		"reversed ids",
+		"reversed dates",
+	} {
 		t.Run(mode, func(t *testing.T) {
 			snapshot := persistence.AccountListSnapshot{Items: []persistence.AccountListItem{listItem(9)}, Total: 1}
 			item := &snapshot.Items[0]
+
 			switch mode {
 			case "negative total":
 				snapshot.Total = -1
@@ -156,10 +229,13 @@ func TestListAccountsRejectsCorruptProjection(t *testing.T) {
 				snapshot.Items = append(snapshot.Items, second)
 				snapshot.Total = 2
 			}
+
 			s, _ := app.NewAccountList(func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
-				return fn(ctx, listReader{func(context.Context, account.OwnerID, int64, int32) (persistence.AccountListSnapshot, error) {
-					return snapshot, nil
-				}})
+				return fn(ctx, listReader{
+					func(context.Context, account.OwnerID, int64, int32) (persistence.AccountListSnapshot, error) {
+						return snapshot, nil
+					},
+				})
 			}, func(context.Context, account.OwnerID) error { return nil })
 			result, err := s.Execute(context.Background(), listRequest())
 			if !errors.Is(err, query.ErrUnavailable) || !reflect.DeepEqual(result, query.AccountPage{}) {
@@ -171,16 +247,32 @@ func TestListAccountsRejectsCorruptProjection(t *testing.T) {
 
 func TestListAccountsFailureNeverReturnsPartialSuccess(t *testing.T) {
 	marker := errors.New("original failure")
-	for _, mode := range []string{"authority", "authority cancels", "reader", "commit", "unknown commit", "nil reader", "nil service", "cancelled", "nil run", "nil authority"} {
+
+	for _, mode := range []string{
+		"authority",
+		"authority cancels",
+		"reader",
+		"commit",
+		"unknown commit",
+		"nil reader",
+		"nil service",
+		"cancelled",
+		"nil run",
+		"nil authority",
+	} {
 		t.Run(mode, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			reader := listReader{func(context.Context, account.OwnerID, int64, int32) (persistence.AccountListSnapshot, error) {
-				if mode == "reader" {
-					return persistence.AccountListSnapshot{Items: []persistence.AccountListItem{listItem(9)}, Total: 1}, marker
-				}
-				return persistence.AccountListSnapshot{}, nil
-			}}
+
+			reader := listReader{
+				func(context.Context, account.OwnerID, int64, int32) (persistence.AccountListSnapshot, error) {
+					if mode == "reader" {
+						return persistence.AccountListSnapshot{Items: []persistence.AccountListItem{listItem(9)}, Total: 1}, marker
+					}
+
+					return persistence.AccountListSnapshot{}, nil
+				},
+			}
 			run := persistence.AccountListTx(func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
 				if mode == "authority" || mode == "authority cancels" || mode == "cancelled" {
 					t.Fatal("rejected authority/cancel reached Tx")
@@ -188,12 +280,15 @@ func TestListAccountsFailureNeverReturnsPartialSuccess(t *testing.T) {
 				if mode == "nil reader" {
 					return fn(ctx, nil)
 				}
+
 				if err := fn(ctx, reader); err != nil {
 					return err
 				}
+
 				if mode == "commit" || mode == "unknown commit" {
 					return marker
 				}
+
 				return nil
 			})
 			authorize := func(context.Context, account.OwnerID) error {
@@ -203,6 +298,7 @@ func TestListAccountsFailureNeverReturnsPartialSuccess(t *testing.T) {
 				if mode == "authority cancels" {
 					cancel()
 				}
+
 				return nil
 			}
 			if mode == "nil run" {
@@ -211,11 +307,13 @@ func TestListAccountsFailureNeverReturnsPartialSuccess(t *testing.T) {
 			if mode == "nil authority" {
 				authorize = nil
 			}
+
 			s, constructErr := app.NewAccountList(run, authorize)
 			if mode == "nil run" || mode == "nil authority" {
 				if !errors.Is(constructErr, query.ErrUnavailable) {
 					t.Fatal(constructErr)
 				}
+
 				return
 			}
 			if mode == "nil service" {
@@ -224,10 +322,12 @@ func TestListAccountsFailureNeverReturnsPartialSuccess(t *testing.T) {
 			if mode == "cancelled" {
 				cancel()
 			}
+
 			result, err := s.Execute(ctx, listRequest())
 			if err == nil || !reflect.DeepEqual(result, query.AccountPage{}) {
 				t.Fatal("partial success", result, err)
 			}
+
 			if mode == "authority" || mode == "reader" || mode == "commit" || mode == "unknown commit" {
 				if !errors.Is(err, marker) {
 					t.Fatal("cause lost", err)

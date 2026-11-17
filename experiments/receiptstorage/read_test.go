@@ -9,11 +9,16 @@ import (
 
 func TestBoundedPagesRequireLiveSamePoolScope(t *testing.T) {
 	h := setup(t)
+
 	for _, inc := range []string{"inc-a", "inc-b", "inc-c"} {
 		key := h.key
 		key.tag = inc
-		mustRun(t, h, func(ctx context.Context, s store) error { _, err := s.admit(ctx, 1, key, inc); return err })
+		mustRun(t, h, func(ctx context.Context, s store) error {
+			_, err := s.admit(ctx, 1, key, inc)
+			return err
+		})
 	}
+
 	var captured store
 	var callbackCtx context.Context
 	mustRun(t, h, func(ctx context.Context, s store) error {
@@ -23,16 +28,20 @@ func TestBoundedPagesRequireLiveSamePoolScope(t *testing.T) {
 		if err != nil {
 			return err
 		}
+
 		if len(first) != 2 || first[0] != "inc-a" || first[1] != "inc-b" {
 			t.Error("bounded stable page mismatch")
 		}
+
 		next, err := s.page(ctx, first[1], 2)
 		if err != nil {
 			return err
 		}
+
 		if len(next) != 1 || next[0] != "inc-c" {
 			t.Error("bounded cursor page mismatch")
 		}
+
 		_, err = (store{pool: h.other, scope: s.scope}).page(ctx, "", 1)
 		requireError(t, err, database.ErrForeignPool)
 		_, err = s.page(ctx, "", 0)
@@ -70,29 +79,35 @@ func TestReadOnlyRowsCloseAfterEarlyExitReturnsConnection(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if !rows.Next() {
 			rows.Close()
 			t.Fatal("missing fixture row")
 		}
+
 		var inc string
 		if err := rows.Scan(&inc); err != nil {
 			rows.Close()
 			t.Fatal(err)
 		}
+
 		rows.Close()
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
 		}
+
 		if h.pool.Stat().AcquiredConns() != 0 {
 			t.Fatal("early Rows.Close did not return connection")
 		}
 	}
+
 	ctx, cancel := context.WithCancel(h.ctx)
 	cancel()
 	rows, err := h.pool.Query(ctx, "SELECT incarnation FROM rs_slot LIMIT 2")
 	if rows != nil {
 		rows.Close()
 	}
+
 	requireError(t, err, context.Canceled)
 	if h.pool.Stat().AcquiredConns() != 0 {
 		t.Fatal("cancelled read leaked connection")
