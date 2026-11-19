@@ -54,6 +54,11 @@ type AnalyticsVersions struct {
 	VersionSetHash                     string
 }
 
+// ValidPins validates structure only; registration/hash approval belongs to the provider.
+func ValidPins(policy Policy, versions Versions) bool {
+	return policy.valid() && versions.valid()
+}
+
 func (p Policy) valid() bool {
 	return validVersion(p.DataPolicyVersion) &&
 		validVersion(p.RetentionPolicy) &&
