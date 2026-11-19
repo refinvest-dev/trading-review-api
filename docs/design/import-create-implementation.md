@@ -6,6 +6,8 @@
 [Import 전체 설계](importing-usecases/README.md)의 첫 Create만 대상으로 한다.
 [현재 구현 현황](../../engineering/IMPLEMENTATION_STATUS.md)과 [이번 조사 기록](../../engineering/IMPORT_CREATION_SCOPE_REVIEW.md)을 함께 읽는다.
 
+승인 provider 후속의 공급/legacy 읽기 규칙은 [채택한 ADR-0003](../adr/0003-manifest-backed-import-pins.md)·[상세 설계/구현 전 gate](import-pin-provider.md)에서 확인한다. 실제 provider/manifest·legacy 수용이 완료된 것은 아니다.
+
 ## 선택한 다음 단위
 
 Account/Book 생성·단건/목록 이후, 현재 Book 아래 **빈 RECEIVED ImportSession과 원 command mapping을 같은 Tx로 만드는 능력**을 첫 구현 단위로 삼았다. pin/replay·길이·접근과 Tx 보장은 ADR-084로 확정됐고 [신규 RECEIVED Domain](../architecture/29-import-session-creation-model.md)·[단위/기존 회귀](../../engineering/IMPORT_SESSION_DOMAIN_VERIFICATION.md)를 구현·검증했다. [Application/Store·pin codec·조립과 PostgreSQL 검증](../../engineering/IMPORT_CREATION_VERIFICATION.md)을 후속 구현했다. 실제 승인 provider/HTTP는 아직 없다.

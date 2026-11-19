@@ -62,6 +62,9 @@ codec은 raw JSON을 재직렬화하지 않는다. 중복/알 수 없는 key·�
 선택 Analytics nil·명시 empty terms map을 보존한다. policy 저장 column의 100자 제한은 Store에서 검사하며 공개 VersionIdentifier 200자 입력 제한과 구분한다.
 신규 profile은 실제 지원하는 기존 저장 제약도 만족해야 한다. 원 replay는 오늘 registry/current/새 실행 가능성을 다시 요구하지 않는다.
 
+승인 근거/manifest 공급과 legacy decode는 [ADR-0003](../adr/0003-manifest-backed-import-pins.md)·[상세 설계](../design/import-pin-provider.md)를 따른다.
+공급 방식은 채택됐고 실제 provider/manifest·형식별 vector/legacy decoder는 아직 없다. 파일 checksum·현재 decoder 미지원만으로 내부 identity 승인/손상 판정을 대체하지 않는다.
+
 ## 원 receipt와 Guard
 
 command의 Aggregate/receipt 로드는 Store다. 순수 상세 Query용 Reader를 만들지 않는다.

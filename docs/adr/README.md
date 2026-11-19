@@ -6,6 +6,7 @@ context ADR을 복제하거나 대체하지 않는다. 제품 의미를 바꾸�
 | ADR | 상태·범위 |
 |---|---|
 | [0001 Transaction-bound capabilities](0001-transaction-bound-capabilities.md) | 구현 방향 채택. production Runner/API/Worker 구현·배포 완료는 아님 |
+| [0003 Manifest 기반 Import pin 공급](0003-manifest-backed-import-pins.md) | 공급/조립·legacy 읽기 경계 채택. 실제 provider·manifest/DB 수용은 후속 |
 
 결정 상태와 실제 코드/환경 검증 범위를 구분한다. 이후 구현이 불일치하면 결정 변경 또는 구현
 수정 근거를 남기며 미검증 제약을 조용히 삭제하지 않는다.
