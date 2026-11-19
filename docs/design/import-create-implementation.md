@@ -1,14 +1,14 @@
 # CreateImportSession 격리 구현 착수 범위
 
 검토일: 2026-11-17. Go 기준 `5a398b9a1293fb6c90190f4cbb15005924c956e6`, Context `05113497520c9425d9ec9f130d5902797adefac1`, Core `f7fe434a8d65d0d826d9750da0272cb04f8189a5`.
-**상태: [ADR-084 Create 정책](https://github.com/refinvest-dev/context/blob/45473fb6f180cb2374e4b60ff1b2f9734edf8fab/docs/TRADING_REVIEW_IMPORT_CREATE_POLICY.md)으로 Create 한정 정책은 채택됐다. 구체 provider/Store·업무 구현 전환·HTTP/운영 수용은 별도다.**
+**상태: [ADR-084 Create 정책](https://github.com/refinvest-dev/context/blob/45473fb6f180cb2374e4b60ff1b2f9734edf8fab/docs/TRADING_REVIEW_IMPORT_CREATE_POLICY.md)으로 Create 한정 정책은 채택됐다. [in-process Application/Store·조립](../architecture/30-import-creation-admission.md)까지 격리 구현했다. 실제 승인 registry/authority·HTTP/운영 수용은 별도다.**
 [정책 연결·재검토](../../engineering/IMPORT_CREATION_POLICY_REVIEW.md)에서 실제 검사/미실행을 확인한다.
 [Import 전체 설계](importing-usecases/README.md)의 첫 Create만 대상으로 한다.
 [현재 구현 현황](../../engineering/IMPLEMENTATION_STATUS.md)과 [이번 조사 기록](../../engineering/IMPORT_CREATION_SCOPE_REVIEW.md)을 함께 읽는다.
 
 ## 선택한 다음 단위
 
-Account/Book 생성·단건/목록 이후, 현재 Book 아래 **빈 RECEIVED ImportSession과 원 command mapping을 같은 Tx로 만드는 능력**을 첫 구현 후보로 유지한다. pin/replay·길이·접근과 Tx 보장은 ADR-084로 확정됐고 [신규 RECEIVED Domain](../architecture/29-import-session-creation-model.md)·[단위/기존 회귀](../../engineering/IMPORT_SESSION_DOMAIN_VERIFICATION.md)를 구현·검증했다. Application/Store·실제 provider/HTTP는 아직 없다.
+Account/Book 생성·단건/목록 이후, 현재 Book 아래 **빈 RECEIVED ImportSession과 원 command mapping을 같은 Tx로 만드는 능력**을 첫 구현 단위로 삼았다. pin/replay·길이·접근과 Tx 보장은 ADR-084로 확정됐고 [신규 RECEIVED Domain](../architecture/29-import-session-creation-model.md)·[단위/기존 회귀](../../engineering/IMPORT_SESSION_DOMAIN_VERIFICATION.md)를 구현·검증했다. [Application/Store·pin codec·조립과 PostgreSQL 검증](../../engineering/IMPORT_CREATION_VERIFICATION.md)을 후속 구현했다. 실제 승인 provider/HTTP는 아직 없다.
 작은 수직 단위로 Domain → Application/작은 Store → PostgreSQL/조립 → 격리 수용을 연결한다.
 모든 Domain이나 모든 Repository를 먼저 구현하는 순서를 택하지 않는다.
 
@@ -39,7 +39,7 @@ V3의 `trading_normalization_active_session_uq`는 **한 Session의 active Norma
 
 ## Command·Result와 Domain
 
-설명용 내부 Command 필드 후보다. HTTP body에 OwnerID를 허용하거나 아래 타입을 실제로 생성한 것이 아니다.
+아래 내부 Command/Result는 [실제 contract](../../internal/modules/tradingrecord/contract/importcreate/create.go)와 대응한다. HTTP body에 OwnerID를 허용하는 DTO가 아니다.
 
 ```go
 type Command struct {
@@ -65,7 +65,7 @@ Domain에는 typed ID, 명시 시각·현재 부모의 검증된 값·승인된 
 - New와 private validate는 신규 RECEIVED 불변식을 검사한다. ID·owner/Book·MVP mode·timezone·pin/정책·시각/동시성 값을 명시한다.
 - Restore는 실제 저장 상태의 재조립이다. 신규 New의 기본값으로 손상/legacy 누락을 채우지 않는다.
 - 기존 ACCEPTED/VALIDATING Session replay를 지원하려고 RECEIVED 전용 모델에 Run/Artifact/Revision을 없던 것으로 복원하지 않는다.
-  첫 Create의 known replay는 필요한 owner/parent·생성 pin·현재 lifecycle와 mapping을 읽는 **bounded 전용 값**을 우선 검토한다.
+  첫 Create의 known replay는 필요한 owner/parent·생성 pin·현재 lifecycle와 mapping을 읽는 **bounded 전용 값**으로 구현했다.
   이를 전체 Aggregate 복원이나 Session 상세 Query 완료로 표시하지 않는다. 전체 Restore는 각 상태의 실제 필수 관계를 지원할 때 추가한다.
 - Artifact·NormalizationRun의 빈 패키지/더미 interface·업무 전이는 선제 생성하지 않는다. optional/mutable 값은 경계에서 복사한다.
 
@@ -105,7 +105,7 @@ module root는 조립만 하고 Domain/Application이 Module handle·기술 Scop
 | Insert·Complete | 새 RECEIVED row와 원 claim/resource 연결을 같은 실제 Tx로 저장 |
 
 일반 Update/SaveAll/forUpdate bool은 필요하지 않다. Reader는 후속 순수 조회용이며 command replay용 로드는 Store 책임이다.
-메서드 서명·typed receipt/error와 private row는 실제 소비자 구현 시 구체화한다. public contract에 pgx/Scope/Domain을 노출하지 않는다.
+실제 메서드 서명·typed receipt/error·SQL은 [30번 구현 설명](../architecture/30-import-creation-admission.md)과 연결된 source에서 확인한다. public contract에 pgx/Scope/Domain을 노출하지 않는다.
 
 ```text
 입력/현재 authority 검증
@@ -138,14 +138,14 @@ Scope 누락/종료·foreign pool·중첩을 오류로 거절하며 callback 안
 | CIS-G06 | 외부 I/O/ID는 Tx 밖·fence/Guard 뒤 비교·Insert+Complete 같은 Tx·UNKNOWN 원 key 복구 보장 | 실제 capability/carrier·SQL/index·암묵 FK/unique graph·모든 writer·운영 인계 |
 
 위 채택 원칙은 재승인하지 않는다. G05/06의 물리 방법/증적과 CIS-A01~12는 남아 있다.
-실제 provider/Store·명시적 격리 구현 전환·수용은 정책 채택과 별개다. Validate/Retry/Upload·인증/HTTP·ADR-076 전체를 확대 채택하지 않는다.
+Application/Store·codec/조립과 명시한 격리 수용은 구현했다. 실제 승인 registry/provider·전체 writer/운영 수용은 별개다. Validate/Retry/Upload·인증/HTTP·ADR-076 전체를 확대 채택하지 않는다.
 
 fingerprint A는 각 part의 UTF-8 byte 길이 ASCII decimal + NUL + 원 UTF-8 bytes를 누적한 SHA-256 hex다.
 [Core helper](https://github.com/refinvest-dev/core-api/blob/f7fe434a8d65d0d826d9750da0272cb04f8189a5/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/support/TradingRequestChecks.kt)를 기준으로 대조한다.
 key/owner/trace/clock/새 ID는 payload parts에 추가하지 않는다. owner·operation은 namespace다.
 전체 VersionSet JSON을 기존 Create fingerprint에 새로 넣거나 normalization logical SHA를 재사용하지 않는다.
 
-## 미실행 수용 계획
+## 수용 계획과 현재 증거
 
 아래 CIS-A는 이 문서의 로컬 계획 ID다. 정본 TR-ACC를 새로 정의하거나 실행 성공으로 표시하지 않는다.
 
@@ -167,11 +167,11 @@ key/owner/trace/clock/새 ID는 payload parts에 추가하지 않는다. owner·
 [TR-ACC-IMPORT-001/004/007](https://github.com/refinvest-dev/context/blob/45473fb6f180cb2374e4b60ff1b2f9734edf8fab/docs/TRADING_REVIEW_ACCEPTANCE.md)과
 [정본 상태 전이](https://github.com/refinvest-dev/context/blob/45473fb6f180cb2374e4b60ff1b2f9734edf8fab/docs/TRADING_REVIEW_ACCEPTANCE.md#31-tradingimportsession)의
 생성/명시 Validate·timezone 부분만 연결한다. Create 격리 테스트로 dual-artifact/Compute/publication 전체 시나리오를 닫지 않는다.
-이번에는 SQL/DDL·DB/부하·HTTP/E2E·새 Go 테스트를 실행하지 않았다.
+착수 조사 당시에는 실행하지 않았으며 후속 [실제 Create 검증](../../engineering/IMPORT_CREATION_VERIFICATION.md)에서 CIS-A01~12의 수행 부분과 남은 조건을 구분한다. 전체 CIS/TR-ACC 종료나 HTTP/E2E 성공을 뜻하지 않는다.
 
 ## 후속 진행 순서
 
 1. Create 한정 정책은 ADR-084로 확정됐다. 원 pin/replay·scalar 100·ACTIVE parent를 재승인하지 않고 실제 provider/legacy·Store 조건과 남은 다른 후보를 구분한다.
 2. 승인된 pin profile/provider와 실제 Store 원자 경계·legacy 범위를 고정하고 명시적 격리 구현 전환을 정한다.
-3. New/생성 불변식·분리된 CreationSnapshot·typed pin/복사와 단위/기존 회귀까지 구현했다. 범용 Restore/실제 provider·작은 Application/Store·조립 → 새 PostgreSQL 수용은 후속 범위다.
+3. New/생성 Snapshot·Application/작은 Store·pin codec·조립·격리 PostgreSQL 검증까지 구현했다. 범용 Restore·실제 승인 registry/legacy 지원·전체 writer/UNKNOWN·HTTP 수용은 후속 범위다.
 4. Get/List·Upload·Validate/Retry/Worker는 각각 후속 단위다. HTTP/권위/운영 인계는 별도 조건으로 유지한다.

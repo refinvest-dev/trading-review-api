@@ -33,6 +33,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [조립과 실행](docs/architecture/09-composition.md) | 생성자·API/Worker handle·자원 수명 |
 | [실행 기반](docs/architecture/16-runtime-foundation.md) | 현재 cmd/config/logging/DB/health/drain 구현·실행 방법 |
 | [Import 생성 모델](docs/architecture/29-import-session-creation-model.md) | 신규 RECEIVED·typed pin·creation Snapshot·공유 timezone·미구현 경계 |
+| [Import 접수/원 replay](docs/architecture/30-import-creation-admission.md) | in-process Application·Tx Store·pin codec·현재 Guard·동시성/rollback·필수 provider 경계 |
 | [Account/Book 조회](docs/architecture/17-account-book-owner-queries.md) | 실제 module binding·소유자/parent/tombstone snapshot·남은 정책 |
 | [의존 규칙](docs/architecture/10-dependency-rules.md) | 허용 import·위반 예시·리뷰 기준 |
 | [도메인과 계약](docs/architecture/02-domain-contracts.md) | Aggregate·Port·Facade·Publication |
