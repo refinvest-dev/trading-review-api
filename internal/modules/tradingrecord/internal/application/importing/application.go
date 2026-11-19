@@ -1,0 +1,216 @@
+package importing
+
+import (
+	"context"
+	"strconv"
+	"time"
+
+	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+)
+
+type Service struct {
+	run        persistence.ImportCreationTx
+	selectPins pinport.Select
+	nextID     func(context.Context) (importing.ID, error)
+	now        func() time.Time
+	authorize  func(context.Context, account.OwnerID) error
+}
+
+func New(
+	run persistence.ImportCreationTx,
+	selectPins pinport.Select,
+	nextID func(context.Context) (importing.ID, error),
+	now func() time.Time,
+	authorize func(context.Context, account.OwnerID) error,
+) (*Service, error) {
+	if run == nil || selectPins == nil || nextID == nil || now == nil || authorize == nil {
+		return nil, command.ErrUnavailable
+	}
+
+	return &Service{
+		run:        run,
+		selectPins: selectPins,
+		nextID:     nextID,
+		now:        now,
+		authorize:  authorize,
+	}, nil
+}
+
+func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Result, error) {
+	if s == nil ||
+		s.run == nil ||
+		s.selectPins == nil ||
+		s.nextID == nil ||
+		s.now == nil ||
+		s.authorize == nil {
+		return command.Result{}, command.ErrUnavailable
+	}
+
+	if err := ctx.Err(); err != nil {
+		return command.Result{}, err
+	}
+
+	cmd.DataPolicyVersion = copyString(cmd.DataPolicyVersion)
+	cmd.ClientRequestReference = copyString(cmd.ClientRequestReference)
+	owner, parentID, err := validate(cmd)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	if err := s.authorize(ctx, owner); err != nil {
+		return command.Result{}, err
+	}
+
+	if err := ctx.Err(); err != nil {
+		return command.Result{}, err
+	}
+
+	var result command.Result
+	var replayed bool
+	err = s.run(ctx, func(ctx context.Context, store persistence.ImportCreationStore) error {
+		if store == nil {
+			return command.ErrUnavailable
+		}
+
+		claim, err := store.Lookup(ctx, owner, cmd.Key)
+		if err != nil {
+			return err
+		}
+
+		if err := parentGuard(ctx, store, owner, parentID); err != nil {
+			return err
+		}
+
+		if claim.New {
+			return nil
+		}
+
+		replayed = true
+		result, err = replay(ctx, store, owner, parentID, cmd, claim)
+		return err
+	})
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	if replayed {
+		return result, nil
+	}
+
+	// A preflight miss is advisory. Approval and durable ID allocation are outside the business Tx.
+	pins, err := s.selectPins(ctx, copyString(cmd.DataPolicyVersion))
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	if !importing.ValidPins(pins.Policy, pins.Versions) || pins.VersionsJSON == "" ||
+		(cmd.DataPolicyVersion != nil && pins.Policy.DataPolicyVersion != *cmd.DataPolicyVersion) {
+		return command.Result{}, command.ErrIntegrity
+	}
+
+	if err := ctx.Err(); err != nil {
+		return command.Result{}, err
+	}
+
+	id, err := s.nextID(ctx)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	if id <= 0 {
+		return command.Result{}, command.ErrIntegrity
+	}
+
+	at := s.now()
+
+	err = s.run(ctx, func(ctx context.Context, store persistence.ImportCreationStore) error {
+		if store == nil {
+			return command.ErrUnavailable
+		}
+
+		claim, err := store.AcquireFence(ctx, owner, cmd.Key)
+		if err != nil {
+			return err
+		}
+
+		parent, err := store.LoadParentByBookID(ctx, owner, parentID)
+		if err != nil {
+			return err
+		}
+
+		if err := validParent(parent, owner, parentID); err != nil {
+			return err
+		}
+
+		if !claim.New {
+			result, err = replay(ctx, store, owner, parentID, cmd, claim)
+			return err
+		}
+
+		session, err := importing.New(parent, importing.NewParams{
+			ID:                   id,
+			SourceTimezone:       cmd.SourceTimezone,
+			ReviewTimezone:       cmd.ReviewTimezone,
+			DeclaredPositionMode: cmd.DeclaredPositionMode,
+			Policy:               pins.Policy,
+			Versions:             pins.Versions,
+		}, at)
+		if err != nil {
+			// Caller input was validated; failures here concern supplied identity/pins/time/parent.
+			return command.ErrIntegrity
+		}
+
+		saved, err := store.Insert(ctx, session, pins.VersionsJSON)
+		if err != nil {
+			return err
+		}
+
+		if err := validateInserted(saved, session, pins.VersionsJSON); err != nil {
+			return err
+		}
+
+		fp := fingerprint(cmd, pins.Policy.DataPolicyVersion)
+		if err := store.Complete(ctx, owner, cmd.Key, id, fp); err != nil {
+			return err
+		}
+
+		result = command.Result{SessionID: strconv.FormatInt(int64(id), 10)}
+		return nil
+	})
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	return result, nil
+}
+
+func parentGuard(
+	ctx context.Context,
+	store persistence.ImportCreationStore,
+	owner account.OwnerID,
+	id book.ID,
+) error {
+	parent, err := store.LoadParentByBookID(ctx, owner, id)
+	if err != nil {
+		return err
+	}
+
+	return validParent(parent, owner, id)
+}
+
+func validParent(parent *book.Book, owner account.OwnerID, id book.ID) error {
+	state, err := parent.Snapshot()
+	if err != nil || state.ID != id || state.Owner != owner {
+		return command.ErrIntegrity
+	}
+	if state.Status != account.Active {
+		return command.ErrDeleted
+	}
+
+	return nil
+}

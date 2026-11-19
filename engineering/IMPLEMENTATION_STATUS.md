@@ -1,10 +1,10 @@
 # Trading Review Go 현재 구현 상태
 
-기준일:2026-11-17. **이 문서는 실제 코드와 증적의 진입점**이다. CreateAccount·CreateBook 저장과 Account/Book metadata 단건·목록을 격리 구현·검증했으며 HTTP/운영 연결은 남아 있다.
+기준일:2026-11-19. **이 문서는 실제 코드와 증적의 진입점**이다. CreateAccount·CreateBook 저장과 Account/Book metadata 단건·목록, CreateImportSession 접수/원 replay를 격리 구현·검증했으며 HTTP/운영 연결은 남아 있다.
 제품 정책은 Context, 설계 작성/결정/미결 조건은 [준비도](DESIGN_READINESS.md), 업무 자료는 [읽기 지도](../docs/design/README.md)를 따른다.
 설계/PR merge·기존 기술 CI를 실제 새 업무 구현/배포·운영 수용으로 해석하지 않는다.
 
-## 현재 진행: 설계 재검토와 Account/Book 격리 구현
+## 현재 진행: 설계 재검토와 기능별 격리 구현
 
 주요 업무의 Domain·Use Case/API·저장/Worker·Port/SQL·수용 계획은 작성/리뷰돼 있다.
 [CreateAccount](ACCOUNT_CREATION_VERIFICATION.md)·[CreateBook 검증](BOOK_CREATION_VERIFICATION.md)의 명시 범위에서 생성/replay 경로를 구현했다. 다음 범위는 관련 미결 정책/계약·기술/운영 조건을 구분해 선택하며 다른 업무/HTTP/운영 연결로 자동 확대하지 않는다.
@@ -37,7 +37,7 @@
 | Account/Book | ownerquery·Domain 모델 + [CreateAccount](ACCOUNT_CREATION_VERIFICATION.md)·[CreateBook/Tx Store·replay](BOOK_CREATION_VERIFICATION.md) 격리 구현 | 실제 Member 권위/HTTP·전체 writer·UNKNOWN 복구·기존 DB 인계 |
 | Account 목록 | 작은 Query/Result·필수 권위 주입·Tx-bound Reader·동일 statement items/total·삭제 제외·row 수명 구현 | [격리 검증](ACCOUNT_LIST_VERIFICATION.md); 실제 authority/HTTP·ListBooks·대량 count/offset 성능·운영은 미완료 |
 | Book metadata/목록 | ADR-083 GetBook read Guard·작은 ListBooks Query/Result·parent/items/count 동일 statement·삭제 proof·Tx-bound 조립 구현 | [격리 검증](BOOK_METADATA_VERIFICATION.md); 실제 authority/HTTP·Core consumer·전체 writer/성능·운영은 미완료 |
-| Import 생성 Domain | [신규 RECEIVED 모델](../docs/architecture/29-import-session-creation-model.md)·typed pin·creation Snapshot·단위/기존 회귀 구현 | [검증 범위](IMPORT_SESSION_DOMAIN_VERIFICATION.md): 전체 Restore·provider/Application/Store·현재 Guard/권위·실제 Import SQL/HTTP·CIS-A05~12·운영은 미구현/미실행 |
+| Import 생성/원 replay | [신규 RECEIVED Domain](../docs/architecture/29-import-session-creation-model.md)·[Application/Tx Store·codec·조립](../docs/architecture/30-import-creation-admission.md)·현재 parent Guard·Insert/Complete 원자성 구현 | [격리 PostgreSQL 검증](IMPORT_CREATION_VERIFICATION.md): 실제 승인 registry/authority·전체 Restore·전체 writer/carrier/실제 UNKNOWN·strict HTTP/Core relay·migration/운영은 남음 |
 | 전반 가독성 | 기존 Go 112개 파일의 의미 단위 줄바꿈·조건/literal/callback·선언 배치 정리 | [검증 기록](CODE_LAYOUT_REFACTOR_VERIFICATION.md): 전체 129개 파일의 struct 필드 정규화 후 AST 일치·literal/주석 보존, 전체 로컬 회귀. 업무/HTTP 범위 확대 없음 |
 | 구조/Reader 경로 | Aggregate 자체 private field·account_wiring·Application/DB/통합 테스트 재배치. Reader는 adapter/outbound/postgres/ownerquery | [구조 회귀](ACCOUNT_CREATION_VERIFICATION.md#구조-리팩터링-회귀-검증) 범위, 기존 HTTP/운영 조건 유지 |
 | Scope Guard/queue | 격리 DB 실험에서 일부 경합/lease 검증 | 전체 production SQL·잠금 순서·삭제 inventory |
