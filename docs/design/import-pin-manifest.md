@@ -73,5 +73,5 @@ scalar와 UTF-8 bytes를 혼용하지 않는다. outer Schema의 maxLength는 sc
 ## 검증 범위
 
 envelope shape·참조/선택/자원 제한은 예시·변형 사례로 정적 검증한다. 이는 provider/Compute/DB 수용이 아니다.
-ADR-085로 계산 규칙을 확정했지만 신규 고정 vector·실제 승인 근거·원 출처 carrier·legacy DB inventory가 확인되기 전 production provider 활성화는 열린 gate다.
+ADR-085 계산 규칙과 [신규 고정 vector](../../engineering/IMPORT_PIN_VECTOR_REVIEW.md)는 확정/독립 검증됐다. [출처 관계](import-pin-physical-storage.md)·[artifact 공급](import-pin-artifact-supply.md)은 기술 우선안이며 실제 승인 근거·FK/SQL·legacy DB inventory/consumer 수용 전 production provider 활성화는 열린 gate다.
 [검토 기록](../../engineering/IMPORT_PIN_MANIFEST_REVIEW.md)에서 실제 수행 범위를 확인한다.

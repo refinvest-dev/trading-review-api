@@ -79,7 +79,7 @@ legacy decoder는 신규 선택 승인 provider/현재 availability를 의존하
 
 ## 구현 전 고정할 항목
 
-아래는 공급/수용 체크리스트다. hash projection·초기 profile·terms 사전 고정·최소 출처·실패 정책은 ADR-085로 확정됐다. 새 vector·정확 carrier/승인 evidence·legacy 실측과 runtime 수용은 아직 필요하다.
+아래는 공급/수용 체크리스트다. hash projection·초기 profile·terms 사전 고정·최소 출처·실패 정책은 ADR-085로 확정됐다. 신규 vector는 작성/독립 검증했고 [물리 carrier](import-pin-physical-storage.md)·[공급 artifact](import-pin-artifact-supply.md)는 기술 우선안이다. 실제 SQL/승인 evidence·legacy 실측과 runtime 수용은 아직 필요하다.
 
 1. 공급 파일 schema/encoding·불변 artifact 식별/검증·필수/선택 field와 unknown/duplicate 처리.
 2. byte/개수/depth·map 제한과 초과 동작. ADR-082 수치를 근거 없이 복제하지 않음.
