@@ -46,7 +46,7 @@ Create 이전/이후에 고정되는 값의 정확 경계를 먼저 확인한다
 | [Core 설정](https://github.com/refinvest-dev/core-api/blob/a25422c12a781d854713defc2f9cf4169aed70e2/app/src/main/kotlin/com/refinvest/core/config/TradingVersionConfiguration.kt) | 설정 JSON 필수 필드·hash 형태 등을 검사하고 다시 직렬화해 반환 | 실제 hash/배포 지원 승인 증거로 복사하지 않음 |
 | [Core Create](https://github.com/refinvest-dev/core-api/blob/a25422c12a781d854713defc2f9cf4169aed70e2/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/importsession/create/CreateTradingImportSessionService.kt) | 고정 정책 V1·신규 분기의 currentJson 저장 | Go ADR-084 원 policy replay와 구분. 기존 저장 원문은 DB의 실제 값을 조사 |
 | [Compute versions](https://github.com/refinvest-dev/compute-api/blob/113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963/src/refinvest/trading_review/versions.py) | normalization/reconstruction이 합쳐진 실행 VersionSet과 정확 지원 비교 | Session의 nested pin과 JSON을 그대로 복사/alias하지 않음 |
-| [Go 조립](../../internal/modules/tradingrecord/import_wiring.go) | 필수 ResolvePins·구조 codec·안전한 오류 경계 | 실제 승인 provider·release 지원 근거는 후속 |
+| [Go 조립](../../internal/modules/tradingrecord/importing.go) | 필수 ResolvePins·구조 codec·안전한 오류 경계 | 실제 승인 provider·release 지원 근거는 후속 |
 
 Core nested pin → Compute 실행 projection의 필드·digest·hash 대응을 고정해야 한다.
 기존 계산/result/input hash codec은 서로 다르므로 하나의 새 JSON hash로 통합하지 않는다.

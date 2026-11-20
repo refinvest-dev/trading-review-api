@@ -37,7 +37,7 @@
 | Account/Book | ownerquery·Domain 모델 + [CreateAccount](ACCOUNT_CREATION_VERIFICATION.md)·[CreateBook/Tx Store·replay](BOOK_CREATION_VERIFICATION.md) 격리 구현 | 실제 Member 권위/HTTP·전체 writer·UNKNOWN 복구·기존 DB 인계 |
 | Account 목록 | 작은 Query/Result·필수 권위 주입·Tx-bound Reader·동일 statement items/total·삭제 제외·row 수명 구현 | [격리 검증](ACCOUNT_LIST_VERIFICATION.md); 실제 authority/HTTP·ListBooks·대량 count/offset 성능·운영은 미완료 |
 | Book metadata/목록 | ADR-083 GetBook read Guard·작은 ListBooks Query/Result·parent/items/count 동일 statement·삭제 proof·Tx-bound 조립 구현 | [격리 검증](BOOK_METADATA_VERIFICATION.md); 실제 authority/HTTP·Core consumer·전체 writer/성능·운영은 미완료 |
-| 모듈 조립 정책 | [ADR-0004](../docs/adr/0004-explicit-module-composition.md) 명시적 DI·root 공개 API/internal composition·기능별 파일·수명 확정 | [검토 기록](COMPOSITION_POLICY_REVIEW.md). 기존 root wiring은 미이전이며 새 package/DI 도구·runtime 동작 변경 없음 |
+| 모듈 조립 정책 | [ADR-0004](../docs/adr/0004-explicit-module-composition.md) 명시적 DI·root 공개 API/internal composition·기능별 파일·수명 확정 | [정책 검토](COMPOSITION_POLICY_REVIEW.md) 후 [기존 TR 조립 이전/회귀](COMPOSITION_REFACTOR_VERIFICATION.md) 적용. 새 DI 도구·HTTP/Worker·DB 동작 활성화 없음 |
 | Import pin 확정 정책 | [ADR-085 적용](../docs/design/import-pin-policy-adoption.md)의 신규 JCS projection·초기 Normalizer/Reconstruction·terms snapshot·같은 Tx의 원 출처/실패 확정 | [검토 기록](IMPORT_PIN_POLICY_ADOPTION.md). [신규 vector](IMPORT_PIN_VECTOR_REVIEW.md)의 독립 검증·[원 출처/terms 논리 계약](../docs/design/import-pin-provenance-storage.md)은 작성. [물리 저장/Tx·공급 설계](IMPORT_PIN_STORAGE_REVIEW.md)는 기술 우선안. 실제 Go/Compute consumer·FK/SQL·artifact schema/예산/신뢰·provider/legacy/운영 수용은 미구현/미실행 |
 | Import pin provider/legacy | [ADR-0003](../docs/adr/0003-manifest-backed-import-pins.md)의 불변 manifest 공급·승인/legacy 읽기 규칙 채택 | [상세 설계](../docs/design/import-pin-provider.md)·[재검토](IMPORT_PIN_PROVIDER_REVIEW.md). [파일 계약/구조 Schema](../docs/design/import-pin-manifest.md)·[bridge/hash 조사](../docs/design/import-pin-compute-mapping.md)는 작성/정적 검증. 실제 provider/승인 manifest·정본 component vector·legacy DB inventory/decoder는 미구현/미실행 |
 | Import 생성/원 replay | [신규 RECEIVED Domain](../docs/architecture/29-import-session-creation-model.md)·[Application/Tx Store·codec·조립](../docs/architecture/30-import-creation-admission.md)·현재 parent Guard·Insert/Complete 원자성 구현 | [격리 PostgreSQL 검증](IMPORT_CREATION_VERIFICATION.md): 실제 승인 registry/authority·전체 Restore·전체 writer/carrier/실제 UNKNOWN·strict HTTP/Core relay·migration/운영은 남음 |
@@ -56,9 +56,9 @@
 
 ## 현재 코드와 증거
 
-- [CreateBook 검증](BOOK_CREATION_VERIFICATION.md), [Book 조립](../internal/modules/tradingrecord/book_wiring.go)
+- [CreateBook 검증](BOOK_CREATION_VERIFICATION.md), [Book 조립](../internal/modules/tradingrecord/book.go)
 
-- [CreateAccount 검증](ACCOUNT_CREATION_VERIFICATION.md), [module 조립](../internal/modules/tradingrecord/account_wiring.go)
+- [CreateAccount 검증](ACCOUNT_CREATION_VERIFICATION.md), [module 조립](../internal/modules/tradingrecord/account.go)
 - [runtime](../internal/bootstrap/runtime.go), [config](../internal/platform/config/config.go)
 - [Runner](../internal/platform/database/runner.go), [module](../internal/modules/tradingrecord/module.go),
   [ownerquery bridge](../internal/bootstrap/ownerqueries.go)

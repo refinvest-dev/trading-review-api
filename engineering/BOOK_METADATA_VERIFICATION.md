@@ -14,7 +14,7 @@ metadata 한정 범위를 구현했다. [착수 범위](../docs/design/book-list
 | [Application](../internal/modules/tradingrecord/internal/application/ownerquery/list_books.go) | canonical owner/parent·pagination/overflow, Tx 밖 필수 authority, parent Guard 우선, item/total 무결성, commit 뒤 Result |
 | [목록 Port](../internal/modules/tradingrecord/internal/port/outbound/persistence/book_list.go) | parent Found/Deleted/Scope + bounded item/total snapshot, 작은 BookListReader/Tx. 모듈 공개 계약에 Domain/pgx 노출 없음 |
 | [PostgreSQL Reader](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/list_books.go) | parent/삭제 proof·visible items/count를 단일 statement로 획득. nullable JSON row를 private int64/time 타입으로 decode, Scope.ReadRows 사용 |
-| [module 조립](../internal/modules/tradingrecord/book_list_wiring.go) | 같은 pool/Runner Scope와 필수 AuthorizeOwner, 작은 실행 함수. default allow/HTTP mount/새 giant Facade 없음 |
+| [module 조립](https://github.com/refinvest-dev/trading-review-api/blob/e0edf30a0342d70f231faae1e1660023312b2292/internal/modules/tradingrecord/book_list_wiring.go) | 같은 pool/Runner Scope와 필수 AuthorizeOwner, 작은 실행 함수. default allow/HTTP mount/새 giant Facade 없음 |
 
 기존 GetBook Application/Reader는 변경하지 않고 새 정책을 적용한 read Guard를 소비한다. 두 단건 Queries/OwnerReader interface도 확장하지 않았다.
 Domain Guard/그 테스트·bootstrap의 archive 기대값만 기존 Go 파일에서 변경했고, 다른 기존 Go 파일 116개는 보존했다.

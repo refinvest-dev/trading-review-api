@@ -8,7 +8,7 @@
 
 ## 문제
 
-Create의 [현재 조립](../../internal/modules/tradingrecord/import_wiring.go)은 필수 ResolvePins callback을 받지만 실제 승인 구현은 없다.
+Create의 [현재 조립](../../internal/modules/tradingrecord/importing.go)은 필수 ResolvePins callback을 받지만 실제 승인 구현은 없다.
 Core의 설정 JSON 구조 검사를 그대로 복사하면 등록/identity/Compute 지원을 증명하지 못한다.
 신규 승인 조건을 원 receipt replay에 다시 요구하면 지원 종료·provider 장애 시 이미 접수한 Session을 복구하지 못한다.
 

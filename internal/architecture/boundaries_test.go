@@ -51,6 +51,28 @@ func violations(path string, imports []string) []string {
 		parts := strings.Split(path, "/")
 		if len(parts) > 3 && strings.HasPrefix(path, "internal/modules/") {
 			self := "internal/modules/" + parts[2] + "/"
+
+			composition := self + "internal/composition/"
+			inComposition := strings.HasPrefix(path, composition)
+			if len(parts) == 4 && strings.HasPrefix(local, self+"internal/") &&
+				!strings.HasPrefix(local, composition) && local != strings.TrimSuffix(composition, "/") {
+				found = append(found, "module root bypasses internal composition")
+			}
+			if strings.HasPrefix(path, self+"internal/") && name == module+strings.TrimSuffix(self, "/") {
+				found = append(found, "module implementation imports its root")
+			}
+			if inComposition && (local == "internal/bootstrap" || strings.HasPrefix(local, "internal/bootstrap/")) {
+				found = append(found, "module composition imports bootstrap")
+			}
+			if inComposition && strings.HasPrefix(local, "internal/modules/") &&
+				!strings.HasPrefix(local, self) && !strings.Contains(local, "/contract/") {
+				found = append(found, "composition imports another module implementation")
+			}
+			if strings.HasPrefix(path, self+"internal/") && !inComposition &&
+				(local == strings.TrimSuffix(composition, "/") || strings.HasPrefix(local, composition)) {
+				found = append(found, "implementation imports composition")
+			}
+
 			if strings.Contains(path, "/domain/") &&
 				strings.HasPrefix(name, module) &&
 				!strings.HasPrefix(local, self+"internal/domain/") {

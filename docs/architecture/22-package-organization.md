@@ -136,8 +136,8 @@ leaf package는 실제 cycle 원인을 검토한 뒤 도입한다. common/util/s
 
 현재 PostgreSQL 구현은 `adapter/outbound/postgres/account`와 `postgres/ownerquery`다.
 Port의 `persistence`는 역할 계약으로 유지한다. `application/account/create.go`에 생성 Use Case,
-현재 모듈 root의 `account_wiring.go`에 생성 조립, `account_list_wiring.go`에 목록 조립, `tests/integration/accountcreate`에 교차 계층 검증이 있다.
-[확정 조립 정책](09-composition.md)에 따른 목표는 internal/composition/account.go의 기능별 연결과 root의 얇은 위임이다. 현재 코드는 아직 이동하지 않았다.
+현재 root의 `account.go`는 생성/목록 Options와 공개 함수를 제공하고 `internal/composition/account.go`가 실제 Store/Reader·Application을 연결한다.
+`tests/integration/accountcreate`의 기존 교차 계층 검증 위치는 유지한다. [정책 적용/회귀](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)에서 이동 범위를 확인한다.
 기존 ownerquery도 PostgreSQL 구현이며 별도 저장 방식이어서 persistence 경로를 사용했던 것은 아니다.
 현재 코드 상대 링크는 새 경로로 연결한다. 과거 고정 commit permalink와 실행 결과는 당시 증거로 보존한다.
 검증 범위는 [CreateAccount 기록](../../engineering/ACCOUNT_CREATION_VERIFICATION.md#구조-리팩터링-회귀-검증)을 따른다.

@@ -60,7 +60,7 @@ internal이 없으므로 import 검사로 bootstrap→workflow application/adapt
 module.go는 파일명이며 패키지 경계를 만드는 특별한 Go 기능은 아니다. 같은 디렉터리의 공개
 Go 식별자는 외부에 노출되므로 root package를 composition API로만 제한한다.
 [ADR-0004](../adr/0004-explicit-module-composition.md)에 따라 상세 연결은 자기 internal/composition으로 분리하고 root는 얇게 위임한다.
-Account/Book/Import별 파일을 기본으로 하며 현재 root wiring의 실제 이전은 후속이다. 폴더를 추가한 사실과 정책 확정을 구분한다.
+Account/Book/Import별 파일을 기본으로 하며 현재 tradingrecord의 root/내부 조립은 [이전/회귀 기록](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)에 따라 적용했다. 다른 목표 폴더를 모두 생성한 것은 아니다.
 중첩 internal은 모듈 외 접근을 제한하지만 같은 모듈 내 계층 역전은 별도 검사해야 한다.
 
 ## 기능 파일 배치 예시

@@ -3,6 +3,17 @@ package importcreate
 
 import "errors"
 
+// PinProfile is trusted composition input, not a public HTTP request or approval proof.
+// Its registration, exact hashes/digests and support must be approved in one snapshot.
+type PinProfile struct {
+	DataPolicyVersion     string
+	RetentionPolicy       string
+	MaskingPolicyVersion  string
+	EvidenceRetention     string
+	DeletionPolicyVersion string
+	VersionSetJSON        string
+}
+
 type Command struct {
 	// OwnerID must come from a verified caller; its numeric value is not authority.
 	OwnerID                string

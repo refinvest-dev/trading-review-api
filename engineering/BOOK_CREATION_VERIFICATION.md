@@ -13,7 +13,7 @@ Core에 없는 부모·자식 metadata 시각 비교를 제거했다. HTTP·실�
 | [요청 identity](../internal/modules/tradingrecord/internal/application/book/identity.go) | owner+createTradingBook+key, Core 순서의 6개 fingerprint 입력·byte-length/NUL/SHA-256 |
 | [Store/Tx port](../internal/modules/tradingrecord/internal/port/outbound/persistence/book_creation.go) | 실제 소비하는 Lookup/Claim·parent/Book Load·Insert/Complete와 작은 Tx 함수 |
 | [PostgreSQL](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/book/store.go) | 동일 Scope·namespace/parent/Book 순서, 현재 tombstone·관계, RETURNING·NULL/완료 0건 처리 |
-| [module 조립](../internal/modules/tradingrecord/book_wiring.go) | Runner binding·필수 ID/clock/authority 능력, business commit UNKNOWN 분류. 함수 값 반환, route 미연결 |
+| [module 조립](https://github.com/refinvest-dev/trading-review-api/blob/e0edf30a0342d70f231faae1e1660023312b2292/internal/modules/tradingrecord/book_wiring.go) | Runner binding·필수 ID/clock/authority 능력, business commit UNKNOWN 분류. 함수 값 반환, route 미연결 |
 | [Book Domain](../internal/modules/tradingrecord/internal/domain/book/book.go)·[zone](../internal/modules/tradingrecord/internal/domain/book/timezone.go) | 자체 시각 불변식·생성/복원·참조 복사 유지, parent 시각 비교 제거·실제 Application 소비를 위한 ValidReviewTimezone 제공 |
 
 Aggregate struct 우선·직접 private field·얕은 기능 package·unit 인접/통합 테스트 별도 배치 기준을 따른다.

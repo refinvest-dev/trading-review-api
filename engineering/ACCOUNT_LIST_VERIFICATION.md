@@ -12,7 +12,7 @@
 | [Application](../internal/modules/tradingrecord/internal/application/ownerquery/list_accounts.go) | canonical owner·page/size·checked offset, 매번 authority 확인, 작은 Tx-bound Reader 사용, 결과 무결성 확인, commit 성공 뒤에만 Result 반환 |
 | [목록 Port](../internal/modules/tradingrecord/internal/port/outbound/persistence/account_list.go) | AccountListReader·AccountListTx·Scope와 View를 가진 작은 조회 snapshot. Aggregate/pgx 노출 없음 |
 | [PostgreSQL Reader](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/list_accounts.go) | owner/ACTIVE·ARCHIVED/tombstone의 동일 visible CTE에서 items와 count, 최종 명시 정렬·NULL sentinel·bounded scan |
-| [module 조립](../internal/modules/tradingrecord/account_list_wiring.go) | 같은 pool/Runner Scope와 필수 AuthorizeOwner. default allow·자동 HTTP mount·새 giant Facade 없음 |
+| [module 조립](https://github.com/refinvest-dev/trading-review-api/blob/e0edf30a0342d70f231faae1e1660023312b2292/internal/modules/tradingrecord/account_list_wiring.go) | 같은 pool/Runner Scope와 필수 AuthorizeOwner. default allow·자동 HTTP mount·새 giant Facade 없음 |
 | [Scope.ReadRows](../internal/platform/database/rows.go) | live/matching Scope 검사, 동기 callback, 모든 exit의 Close, callback 오류와 Rows.Err 보존. Scope/rows를 callback 밖으로 보관하거나 병렬 사용하지 않음 |
 
 기존 OwnerReader/Queries의 두 단건 interface를 확장하지 않았다. 같은 ownerquery Reader가 새 소비자 interface도 만족한다.

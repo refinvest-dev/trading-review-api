@@ -8,9 +8,9 @@
 | source | 확인 |
 |---|---|
 | [module.go](../internal/modules/tradingrecord/module.go) | Module·pool·New와 Account/Book 단건 Tx-bound Bind가 함께 있음 |
-| [Account 생성](../internal/modules/tradingrecord/account_wiring.go)·[목록](../internal/modules/tradingrecord/account_list_wiring.go) | 일반 이름의 파일은 생성만 담당하고 목록은 operation별 별도 파일. 파일 기준 혼재 |
-| [Book 생성](../internal/modules/tradingrecord/book_wiring.go)·[목록](../internal/modules/tradingrecord/book_list_wiring.go) | 동일한 배치. 생성 Store/ID/clock과 query Reader의 실제 의존성은 서로 다름 |
-| [Import 조립](../internal/modules/tradingrecord/import_wiring.go) | pin/ID 준비·Tx-bound Store·안전한 오류 연결. 실제 승인 provider/HTTP는 미연결 |
+| [Account 생성](https://github.com/refinvest-dev/trading-review-api/blob/b666b86b6b211057abc2e212787cb8fa2b16240d/internal/modules/tradingrecord/account_wiring.go)·[목록](https://github.com/refinvest-dev/trading-review-api/blob/b666b86b6b211057abc2e212787cb8fa2b16240d/internal/modules/tradingrecord/account_list_wiring.go) | 일반 이름의 파일은 생성만 담당하고 목록은 operation별 별도 파일. 파일 기준 혼재 |
+| [Book 생성](https://github.com/refinvest-dev/trading-review-api/blob/b666b86b6b211057abc2e212787cb8fa2b16240d/internal/modules/tradingrecord/book_wiring.go)·[목록](https://github.com/refinvest-dev/trading-review-api/blob/b666b86b6b211057abc2e212787cb8fa2b16240d/internal/modules/tradingrecord/book_list_wiring.go) | 동일한 배치. 생성 Store/ID/clock과 query Reader의 실제 의존성은 서로 다름 |
+| [Import 조립](https://github.com/refinvest-dev/trading-review-api/blob/b666b86b6b211057abc2e212787cb8fa2b16240d/internal/modules/tradingrecord/import_wiring.go) | pin/ID 준비·Tx-bound Store·안전한 오류 연결. 실제 승인 provider/HTTP는 미연결 |
 | [bootstrap ownerquery](../internal/bootstrap/ownerqueries.go) | 같은 Tx scope에서 Module.Bind. Tx별 capability 수명을 보존해야 함 |
 | [의존 검사](../internal/architecture/boundaries_test.go) | 현재 production 직접 import 검사 존재. 새 composition 경계 전용 음성 사례/실제 이동 회귀는 추가하지 않음 |
 
