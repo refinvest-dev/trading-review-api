@@ -130,6 +130,21 @@ DB Open·승인 manifest 읽기 같은 I/O는 명시적인 준비 단계에서 d
 ctx 취소만으로 join을 대체하지 않는다. 기존 ErrUndrained 정책처럼 사용 중 자원을 먼저 닫지 않고 실패를 관측한다.
 API/Worker의 start/stop은 bootstrap의 명시 실행 경로가 소유한다. 일반 생성 함수를 호출한 사실만으로 새 route/job을 활성화하지 않는다.
 
+## Platform 분리
+
+| package | 기술 책임 | 맡지 않는 업무 |
+|---|---|---|
+| database | pool/Tx/executor·자원 수명 | 어떤 Book을 잠글지/발행할지 |
+| computehttp | transport·deadline·수신 크기 제한 | normalization/analytics 상태 의미·retry 허용 판단 |
+| security | 서명/issuer/audience 검증 기술 | Account/Book 접근 허용 정책 |
+| identity | ID 생성 알고리즘 | BookID의 업무 의미·소유권 |
+| observability/logging | span/metric/log 기술 | payload 노출 허용 정책의 임의 완화 |
+
+검증한 토큰의 actor는 inbound에서 Command로 변환하며 Application/Domain은 JWT library나 구체 verifier를 의존하지 않는다.
+Worker identity를 사용자 JWT 보관으로 대체하지 않는다. Compute 재시도 허용·attempt 의미는 해당 Adapter/Application 정책에 남긴다.
+이 책임은 상세 조립의 내부 이동 후에도 유지한다. 생성자는 기본적으로 concrete 타입을 반환하고 내부 capability accessor는 작은 contract 반환을 허용한다.
+Module/Deps에 요청 Context·Tx를 장기 보관하거나 mutable runtime을 복사해 공유하지 않는다.
+
 ## API와 Worker handle
 
 모듈 root는 내부 handler를 감싼 http.Handler 또는 명시 route 목록, bounded Worker 실행 handle을 필요한 소비자에게 제공할 수 있다.
