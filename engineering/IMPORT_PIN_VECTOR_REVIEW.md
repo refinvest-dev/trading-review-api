@@ -26,3 +26,10 @@ PreparedPinSelection/NativeOrigin·CreationReceipt/LegacyReadProof·PinnedTermsS
 고정 vector의 외부 metadata LF/CRLF에서도 Node/Python 검증이 동일하게 통과했고 canonical string/bytes/hash는 변경하지 않았다.
 선행 integration 분류와 consumer snapshot 반영 순서를 지켜야 한다. integration #62의 snapshot/smoke CI 실패 로그에서 기존 Web OpenAPI·Core 문서 미전파를 확인했다. Core #145·Web #48 반영 뒤 재확인해야 한다. Context preview는 새 분류가 main에 반영되기 전 보류하며 실패를 성공으로 표시하지 않는다.
 문서 링크/anchor·고정 source·허용 변경 범위·환경/사용자 파일 20개 hash를 검사한다. 로컬 검사 helper/로그는 integration ignored 산출물이며 제품 정본으로 복제/커밋하지 않는다.
+
+## 선행 전파 후속 확인
+
+위 integration #62의 실패/보류는 당시 snapshot 상태의 기록이다. 후속 확인에서 Core #145·Web #48·integration #62의 병합과 로컬 main 반영을 확인했다.
+Core merge `33b0b1f1089d1ec776d92ae24ef2fdc975002ac6`, Web merge `79b11966c37717f8683a124325f40a990cb28197`, integration merge `306f08eed5977e2a8b3ddeca06f9e36cc6611875`가 기준이다.
+새 분류를 사용한 read-only 전파 plan은 통과했고 [Context vector PR](https://github.com/refinvest-dev/context/pull/85)을 생성했다. 현재 Context preview 보류 조건은 해소됐다.
+이 확인은 vector consumer snapshot의 실제 apply·E2E/배포 수용을 뜻하지 않는다. 반영 순서는 Context vector → 이 Go 문서이며, 각 PR의 정확 head CI와 실제 후속 snapshot을 따로 확인한다.
