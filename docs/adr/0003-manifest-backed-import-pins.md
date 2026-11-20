@@ -4,6 +4,8 @@
 [Context ADR-084 보완](https://github.com/refinvest-dev/context/blob/42f1b51f8fb75e84063f8c5ef110052f6655861a/docs/TRADING_REVIEW_IMPORT_CREATE_POLICY.md)은 제품 정본이며 이 ADR은 공급/조립의 기술 방법을 정한다.
 실제 provider·manifest 파일·runtime 설정·DB 호환성/운영 수용을 구현/검증했다는 뜻은 아니다.
 
+신규 승인 profile의 hash/초기 단계·terms snapshot·원 출처/실패는 [Context ADR-085 적용](../design/import-pin-policy-adoption.md)으로 확정됐다. 이 기술 ADR의 manifest 공급과 함께 따르며 실제 구현/수용은 별도다.
+
 ## 문제
 
 Create의 [현재 조립](../../internal/modules/tradingrecord/import_wiring.go)은 필수 ResolvePins callback을 받지만 실제 승인 구현은 없다.

@@ -33,6 +33,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [조립과 실행](docs/architecture/09-composition.md) | 생성자·API/Worker handle·자원 수명 |
 | [실행 기반](docs/architecture/16-runtime-foundation.md) | 현재 cmd/config/logging/DB/health/drain 구현·실행 방법 |
 | [Import 생성 모델](docs/architecture/29-import-session-creation-model.md) | 신규 RECEIVED·typed pin·creation Snapshot·공유 timezone·미구현 경계 |
+| [Import pin 정책 적용](docs/design/import-pin-policy-adoption.md) | Context ADR-085 신규 hash·초기 profile/terms·원 승인 출처·실제 수용 분리 |
 | [Import manifest/Compute 대응](docs/design/import-pin-manifest.md) | envelope schema·예산/선택·원문 보존·지원 bridge/hash 차이·승인 gate |
 | [Import 승인 provider/legacy](docs/design/import-pin-provider.md) | ADR-0003 불변 manifest·승인 근거·명시 legacy decoder·구현 전 schema/vector gate |
 | [Import 접수/원 replay](docs/architecture/30-import-creation-admission.md) | in-process Application·Tx Store·pin codec·현재 Guard·동시성/rollback·필수 provider 경계 |
