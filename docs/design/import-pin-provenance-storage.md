@@ -1,7 +1,7 @@
 # Import pin 원 출처 저장·terms 공급 계약
 
-상태: [ADR-085 정본](https://github.com/refinvest-dev/context/blob/6055e02513e9aa66968d9187feeb61bee10b8aa8/docs/TRADING_VERSIONING.md#22-신규-import-normalization-pin-hash-규칙)에 따른 **구현 전 논리 저장/공급 계약**이다. 실제 DTO/Port·SQL/migration은 아직 적용하지 않았다.
-[정책 적용](import-pin-policy-adoption.md)과 [신규 고정 vector](https://github.com/refinvest-dev/context/blob/6055e02513e9aa66968d9187feeb61bee10b8aa8/fixtures/trading-import-pins/README.md)를 함께 읽는다. vector는 hash identity만 검증하며 실제 terms/registry/배포 승인이 아니다.
+상태: [ADR-085 정본](https://github.com/refinvest-dev/context/blob/840b3122c7c470f593186e53614eb2045009deaa/docs/TRADING_VERSIONING.md#22-신규-import-normalization-pin-hash-규칙)에 따른 **구현 전 논리 저장/공급 계약**이다. 실제 DTO/Port·SQL/migration은 아직 적용하지 않았다.
+[정책 적용](import-pin-policy-adoption.md)과 [신규 고정 vector](https://github.com/refinvest-dev/context/blob/840b3122c7c470f593186e53614eb2045009deaa/fixtures/trading-import-pins/README.md)를 함께 읽는다. vector는 hash identity만 검증하며 실제 terms/registry/배포 승인이 아니다.
 
 ## 소유권과 값
 
@@ -76,6 +76,6 @@ DB에 참조가 있다는 사실만으로 Object 부재 방지·purge/adoption �
 
 ## 다음 구현 전 검증
 
-IPR-A03의 hash oracle은 [신규 vector](https://github.com/refinvest-dev/context/blob/6055e02513e9aa66968d9187feeb61bee10b8aa8/fixtures/trading-import-pins/README.md)로 구체화했다. production Go hasher/Compute 검증 소비자는 아직 없다.
+IPR-A03의 hash oracle은 [신규 vector](https://github.com/refinvest-dev/context/blob/840b3122c7c470f593186e53614eb2045009deaa/fixtures/trading-import-pins/README.md)로 구체화했다. production Go hasher/Compute 검증 소비자는 아직 없다.
 다음은 NativeOrigin/LegacyReadProof·terms snapshot의 실제 내부 값/저장 관계·공급 artifact 계약, FK/유일/불변성·rollback/UNKNOWN·삭제 경합·실제 inventory를 좁혀 확정하는 작업이다.
 이는 확정 정책을 다시 승인받는 단계가 아니라 물리/소비자 계약과 증거를 만드는 단계다. provider/migration/HTTP를 자동 활성화하지 않는다.

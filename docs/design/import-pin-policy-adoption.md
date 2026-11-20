@@ -59,7 +59,7 @@ Analytics 포함/null의 기존 raw pin을 정규화해 새 Normalization hash�
 |---|---|
 | 의미·projection·초기 scope·terms·출처/실패 정책 | ADR-085로 확정. 과거 미결 문구 때문에 재승인하지 않음 |
 | manifest envelope schema/예산/선택 | 기존 파일 계약 유지. shape example은 synthetic이며 새 승인 hash vector가 아님 |
-| 정본 고정 vector | [신규 oracle](https://github.com/refinvest-dev/context/blob/6055e02513e9aa66968d9187feeb61bee10b8aa8/fixtures/trading-import-pins/README.md): 5 pin/15 projection-byte-hash·동등 표현/거절·Node/Python 검증. production 지원 승인 아님 |
+| 정본 고정 vector | [신규 oracle](https://github.com/refinvest-dev/context/blob/840b3122c7c470f593186e53614eb2045009deaa/fixtures/trading-import-pins/README.md): 5 pin/15 projection-byte-hash·동등 표현/거절·Node/Python 검증. production 지원 승인 아님 |
 | 출처/terms carrier | 최소 의미 정보는 확정. 정확 DTO/저장 관계·SQL/FK/원자성/legacy 범위는 구현 전 설계/검증 |
 | 실제 승인/배포 지원 | 신뢰된 evidence/불변 digest·Compute bridge·실제 terms 조합 검증 필요 |
 | 운영/consumer | authority/HTTP·실제 UNKNOWN·전체 writer·기존 DB/ID/단일 writer·부하/복구 gate 유지 |

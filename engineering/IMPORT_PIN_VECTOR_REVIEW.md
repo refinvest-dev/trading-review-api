@@ -1,7 +1,7 @@
 # ADR-085 hash vector와 출처/terms 계약 검토
 
-기준일: 2026-11-20. Context `6055e02513e9aa66968d9187feeb61bee10b8aa8`, Go 검토 전 `5dd2a242055b27de62872730045a0735c0740681`, integration 선행 map `0fde1b462aa3f709d49a39acf34301015799b143`를 기준으로 한다.
-[정본 vector](https://github.com/refinvest-dev/context/blob/6055e02513e9aa66968d9187feeb61bee10b8aa8/fixtures/trading-import-pins/README.md)·[채택 정책](../docs/design/import-pin-policy-adoption.md)·[원 출처/terms 논리 계약](../docs/design/import-pin-provenance-storage.md)을 연결했다.
+기준일: 2026-11-20. Context `840b3122c7c470f593186e53614eb2045009deaa`, Go 검토 전 `5dd2a242055b27de62872730045a0735c0740681`, integration 선행 map `0fde1b462aa3f709d49a39acf34301015799b143`를 기준으로 한다.
+[정본 vector](https://github.com/refinvest-dev/context/blob/840b3122c7c470f593186e53614eb2045009deaa/fixtures/trading-import-pins/README.md)·[채택 정책](../docs/design/import-pin-policy-adoption.md)·[원 출처/terms 논리 계약](../docs/design/import-pin-provenance-storage.md)을 연결했다.
 
 ## 실제 결과
 
@@ -23,5 +23,6 @@ PreparedPinSelection/NativeOrigin·CreationReceipt/LegacyReadProof·PinnedTermsS
 ## 남은 조건
 
 실제 Go/Compute vector consumer·신뢰된 승인/terms artifact 계약·원 출처/legacy proof 물리 carrier/SQL/FK/경합·실제 DB inventory·HTTP/운영 수용은 남아 있다.
-선행 integration 분류와 consumer snapshot 반영 순서를 지켜야 한다. 기존 snapshot/CI 실패와 새 vector 결과를 구분하며 확인 전 성공으로 표시하지 않는다.
+고정 vector의 외부 metadata LF/CRLF에서도 Node/Python 검증이 동일하게 통과했고 canonical string/bytes/hash는 변경하지 않았다.
+선행 integration 분류와 consumer snapshot 반영 순서를 지켜야 한다. integration #62의 snapshot/smoke CI 실패 로그에서 기존 Web OpenAPI·Core 문서 미전파를 확인했다. Core #145·Web #48 반영 뒤 재확인해야 한다. Context preview는 새 분류가 main에 반영되기 전 보류하며 실패를 성공으로 표시하지 않는다.
 문서 링크/anchor·고정 source·허용 변경 범위·환경/사용자 파일 20개 hash를 검사한다. 로컬 검사 helper/로그는 integration ignored 산출물이며 제품 정본으로 복제/커밋하지 않는다.
