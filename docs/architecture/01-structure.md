@@ -22,6 +22,7 @@ internal/
         revision/                  # published revision projection
         lifecycle/                 # guard, pointers, deletion/reprocessing participation
       internal/
+        composition/               # 기능별 상세 조립; root는 공개 API로 위임
         domain/{account,book,importing,ledger,deletion,reprocessing}/
         application/{account,book,importing,normalization,publication,lifecycle}/
         port/inbound/              # 기능별 Use Case + Command/Result
@@ -32,6 +33,7 @@ internal/
       module.go
       contract/lifecycle/           # workflow가 필요한 취소/purge/staging/publication
       internal/
+        composition/               # 실제 조립 구현 시 생성
         domain/{run,result}/
         application/{admission,execution,publication,query,lifecycle}/
         port/inbound/
@@ -57,6 +59,8 @@ internal이 없으므로 import 검사로 bootstrap→workflow application/adapt
 
 module.go는 파일명이며 패키지 경계를 만드는 특별한 Go 기능은 아니다. 같은 디렉터리의 공개
 Go 식별자는 외부에 노출되므로 root package를 composition API로만 제한한다.
+[ADR-0004](../adr/0004-explicit-module-composition.md)에 따라 상세 연결은 자기 internal/composition으로 분리하고 root는 얇게 위임한다.
+Account/Book/Import별 파일을 기본으로 하며 현재 root wiring의 실제 이전은 후속이다. 폴더를 추가한 사실과 정책 확정을 구분한다.
 중첩 internal은 모듈 외 접근을 제한하지만 같은 모듈 내 계층 역전은 별도 검사해야 한다.
 
 ## 기능 파일 배치 예시
@@ -91,7 +95,8 @@ Use Case마다 반드시 한 디렉터리를 만들지 않는다. account/book �
 | adapter/inbound | HTTP/Worker 입력 변환 | wire DTO/tick → Command |
 | adapter/outbound | DB/Compute/Storage 변환 | port 모델 ↔ 외부 모델 |
 | contract | 다른 업무 모듈이 소비하는 최소 능력 | 내부 타입 없는 DTO/오류 |
-| module.go | 자기 내부 생성과 공개 capability 제공 | composition deps/runtime handle |
+| module.go 등 모듈 root | 공개 조립 API·Options·작은 capability 제공, 내부 조립 위임 | composition deps/runtime handle |
+| 자기 internal/composition | 자기 Application/Adapter·Tx 함수의 구체 연결 | 명시 의존성·작은 capability; 업무 판단 없음 |
 | bootstrap | 공통 자원 생성, 모듈 연결·수명 | API/Worker 실행 환경 |
 | platform | 공통 기술 실행 | DB/HTTP transport/security/logging |
 

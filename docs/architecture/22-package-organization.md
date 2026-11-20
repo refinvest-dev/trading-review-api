@@ -29,6 +29,7 @@ package 경계이므로 단순 탐색용 하위 폴더를 추가해도 접근성
 | outbound adapter | 구체 구현 기술/연동 대상→필요한 기능 | postgres/ownerquery, postgres/publication, compute, s3 |
 | contract | 다른 모듈이 실제 소비하는 작은 capability | ownerquery, revision, lifecycle |
 | platform | 업무 의미 없는 기술 책임 | database, computehttp, httpserver, config |
+| 자기 internal/composition | 응집된 업무 기능의 내부 조립 | account.go, book.go, importing.go; 계층/operation마다 package 생성 없음 |
 
 `persistence`, `storage`는 역할이다. Port에는 필요한 능력을, Adapter에는 postgres/s3처럼 구현 대상을
 표현한다. compute/tradingrecord 같은 외부 시스템·모듈 경계 이름도 적절하다. worker는 실행 입력의 역할을
@@ -111,8 +112,10 @@ leaf package는 실제 cycle 원인을 검토한 뒤 도입한다. common/util/s
 
 ## Naming·depth·Port와 Adapter 대응
 
-- 파일은 create.go·store.go·account_wiring.go처럼 package 안의 책임을 표현한다. 관련 Command/Result/오류마다 파일을 강제하지 않는다.
-- module.go는 모듈 root의 공개 조립 진입점이며 계층별 생성 규칙이 아니다. root의 파일은 기능별 조립 단위로 나누고 Use Case마다 무조건 추가하지 않는다.
+- 파일은 create.go·store.go처럼 package 안의 책임을 표현한다. 관련 Command/Result/오류마다 파일을 강제하지 않는다.
+- [ADR-0004](../adr/0004-explicit-module-composition.md)에 따라 module.go/root는 공개 조립 API, 자기 internal/composition은 상세 연결을 담당한다. 계층마다 Module을 만들지 않는다.
+- composition 파일은 account.go·book.go처럼 기능별로 묶고 Create/List/Get마다 나누지 않는다. 별도 책임이 커질 때 import_admission.go·import_execution.go로 분리한다.
+- root 공개 표면이 커지면 account.go·book.go로 나눌 수 있지만 상세 wiring은 내부에 둔다. 단일 거대 module.go·operation별 root wiring은 강제하지 않는다.
 - package는 짧은 소문자 단어를 쓴다. domain/book에서 book.Book과 book.New를 사용한다.
 - 다른 계층의 book package를 같이 import하면 domainbook/bookapp/bookhttp 등 필요한 alias로 구분한다.
 - port/outbound/persistence/book_store.go가 커지면 소비 capability에 따라 persistence/book 같은
@@ -133,7 +136,8 @@ leaf package는 실제 cycle 원인을 검토한 뒤 도입한다. common/util/s
 
 현재 PostgreSQL 구현은 `adapter/outbound/postgres/account`와 `postgres/ownerquery`다.
 Port의 `persistence`는 역할 계약으로 유지한다. `application/account/create.go`에 생성 Use Case,
-모듈 root의 `account_wiring.go`에 조립, `tests/integration/accountcreate`에 교차 계층 검증을 둔다.
+현재 모듈 root의 `account_wiring.go`에 생성 조립, `account_list_wiring.go`에 목록 조립, `tests/integration/accountcreate`에 교차 계층 검증이 있다.
+[확정 조립 정책](09-composition.md)에 따른 목표는 internal/composition/account.go의 기능별 연결과 root의 얇은 위임이다. 현재 코드는 아직 이동하지 않았다.
 기존 ownerquery도 PostgreSQL 구현이며 별도 저장 방식이어서 persistence 경로를 사용했던 것은 아니다.
 현재 코드 상대 링크는 새 경로로 연결한다. 과거 고정 commit permalink와 실행 결과는 당시 증거로 보존한다.
 검증 범위는 [CreateAccount 기록](../../engineering/ACCOUNT_CREATION_VERIFICATION.md#구조-리팩터링-회귀-검증)을 따른다.
