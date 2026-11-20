@@ -1,6 +1,7 @@
 # Import pin 원 출처 저장·terms 공급 계약
 
 상태: [ADR-085 정본](https://github.com/refinvest-dev/context/blob/8a2cc2302d5b58bf2fa2ce23d2d1c4cb0e21e3fc/docs/TRADING_VERSIONING.md#22-신규-import-normalization-pin-hash-규칙)에 따른 **구현 전 논리 저장/공급 계약**이다. 실제 DTO/Port·SQL/migration은 아직 적용하지 않았다.
+[물리 관계/Tx 우선안](import-pin-physical-storage.md)·[artifact/terms 공급](import-pin-artifact-supply.md)·[검토 기록](../../engineering/IMPORT_PIN_STORAGE_REVIEW.md)으로 상세화했다.
 [정책 적용](import-pin-policy-adoption.md)과 [신규 고정 vector](https://github.com/refinvest-dev/context/blob/8a2cc2302d5b58bf2fa2ce23d2d1c4cb0e21e3fc/fixtures/trading-import-pins/README.md)를 함께 읽는다. vector는 hash identity만 검증하며 실제 terms/registry/배포 승인이 아니다.
 
 ## 소유권과 값
@@ -77,5 +78,5 @@ DB에 참조가 있다는 사실만으로 Object 부재 방지·purge/adoption �
 ## 다음 구현 전 검증
 
 IPR-A03의 hash oracle은 [신규 vector](https://github.com/refinvest-dev/context/blob/8a2cc2302d5b58bf2fa2ce23d2d1c4cb0e21e3fc/fixtures/trading-import-pins/README.md)로 구체화했다. production Go hasher/Compute 검증 소비자는 아직 없다.
-다음은 NativeOrigin/LegacyReadProof·terms snapshot의 실제 내부 값/저장 관계·공급 artifact 계약, FK/유일/불변성·rollback/UNKNOWN·삭제 경합·실제 inventory를 좁혀 확정하는 작업이다.
+Session 종속 Origin·metadata archive·native 표시/지연 FK 후보와 공급/legacy 경계를 후속 설계했다. 다음은 artifact exact schema/예산·신뢰 경로·실제 inventory/설치 근거와 FK/유일/불변성·rollback/UNKNOWN·삭제 경합의 검증이다.
 이는 확정 정책을 다시 승인받는 단계가 아니라 물리/소비자 계약과 증거를 만드는 단계다. provider/migration/HTTP를 자동 활성화하지 않는다.
