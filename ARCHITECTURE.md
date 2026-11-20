@@ -30,7 +30,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [작성 규칙](docs/architecture/21-coding-conventions.md) | New/Restore/validate·getter·전이·이벤트·계층별 공통화 |
 | [Package 기준](docs/architecture/22-package-organization.md) | 역할별 Port·구현별 Adapter·파일/패키지 분리 판단 |
 | [구조와 계층](docs/architecture/01-structure.md) | 폴더·허용 의존·모듈 조립 |
-| [조립과 실행](docs/architecture/09-composition.md) | 생성자·API/Worker handle·자원 수명 |
+| [조립과 실행](docs/architecture/09-composition.md) | [ADR-0004](docs/adr/0004-explicit-module-composition.md) 명시적 DI·root/내부 composition·기능별 파일·객체/Tx 수명. 기존 wiring 이동은 후속 |
 | [실행 기반](docs/architecture/16-runtime-foundation.md) | 현재 cmd/config/logging/DB/health/drain 구현·실행 방법 |
 | [Import 생성 모델](docs/architecture/29-import-session-creation-model.md) | 신규 RECEIVED·typed pin·creation Snapshot·공유 timezone·미구현 경계 |
 | [Import 원 출처/terms 계약](docs/design/import-pin-provenance-storage.md) | 논리 값·[물리 관계/Tx](docs/design/import-pin-physical-storage.md)·[artifact 공급](docs/design/import-pin-artifact-supply.md)·native/legacy·실제 수용 gate |
@@ -61,8 +61,9 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [이관](engineering/MIGRATION_PLAN.md) | 기존 DB·계약 전파·구현 단계 |
 
 ## 재검토 결과
-1. 모듈 root의 공개 조립 API가 내부 adapter를 생성해 공개 runtime handle을 반환한다.
-   module.go는 조립 진입점 관례이며 기능별 wiring 파일로 나눌 수 있다. 접근/계층 의존 통제와는 별개다.
+1. 모듈 root의 공개 조립 API는 자기 internal/composition에 상세 연결을 위임하고 필요한 함수/capability를 반환한다.
+   [ADR-0004](docs/adr/0004-explicit-module-composition.md)의 확정 정책이며 현재 root wiring 이동은 후속이다.
+   module.go는 조립 진입점 관례이고 기능별 내부 파일을 기본으로 한다. 접근/계층 의존 통제와는 별개다.
    bootstrap은 내부 HTTP/Worker 패키지를 직접 연결하지 않는다.
 2. 모듈 간 API는 작은 capability로 노출한다. 거대한 Facade 인터페이스 하나로 합치지 않는다.
 3. Book latestRevision/latestAnalysis 포인터는 TradingRecord가 소유한다. Analysis 발행과

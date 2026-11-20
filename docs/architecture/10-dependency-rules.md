@@ -13,7 +13,8 @@ module.go는 조립 코드이며 계층 의존성을 선언/강제하는 빌드 
 |---|---|
 | cmd | bootstrap, 진입에 필요한 표준 라이브러리 |
 | bootstrap | 모듈/workflow root composition, public contract, platform, 자원 소유/종료용 SDK handle |
-| 모듈 root | 자기 internal, 자기 contract, public 상대 contract(Analysis만 Record), platform·composition 기술 |
+| 모듈 root | 자기 internal/composition, 자기 contract, public 상대 contract(Analysis만 Record), platform·조립 기술. 기존 자기 internal 직접 연결은 전환 전 현재 상태 |
+| 자기 internal/composition | 자기 domain/port/application/adapter/contract·platform/필요 SDK·허용된 상대 public contract. 자기 root/bootstrap 금지 |
 | domain | 표준 순수 라이브러리, 자기 모듈 domain의 비순환 타입 |
 | port | 자기 domain, 자기 port의 작은 공용 모델, contract 직접 사용을 선택한 DTO |
 | application | 자기 domain/port, 자기 contract, 허용된 상대 contract |
@@ -42,6 +43,8 @@ I/O 부재를 검토한 명시 allowlist로 관리한다. application의 공통 
 | Record Store→Analysis table | 저장 소유권 위반 | 공개 capability + 같은 Tx |
 | contract DTO→내부 Aggregate alias | 내부 타입 유출 | 명시적 projection 복사 |
 | 업무 코드→모듈 root Module handle | 모든 기능 접근 가능 | 작은 public contract 주입 |
+| domain/application/port/contract/adapter→composition | 조립 의존 역전·내부 객체 탐색 | 소비자 Port/함수 주입 |
+| composition→자기 root/bootstrap | 순환 import·소유 책임 역전 | root에서 내부 함수에 필요한 의존성만 전달 |
 
 ## 리뷰에서 확인할 항목
 
@@ -58,6 +61,9 @@ I/O 부재를 검토한 명시 allowlist로 관리한다. application의 공통 
 정의한다. 전체 간접 graph/build-tag/향후 업무 모듈 검사가 완료된 것은 아니다. bootstrap의 SDK
 handle은 pool 생성·보관·종료에 한정하며 SQL/업무 판단이나 business contract의 SDK 노출을 허용하지 않는다.
 [Tx 실험](../../engineering/TRANSACTION_SPIKE.md)의 실제 compiler negative fixture도 유지한다.
+
+[ADR-0004](../adr/0004-explicit-module-composition.md)의 새 composition 방향은 정책으로 확정했다. 현재 root wiring은 아직 이전하지 않았으며
+adapter→composition·composition→root/bootstrap 전용 음성 사례/실제 이동 회귀는 후속 코드 정리에서 보완한다. 문서 추가를 검사 coverage 확대로 표시하지 않는다.
 
 ## Go 인터페이스 허용 범위
 

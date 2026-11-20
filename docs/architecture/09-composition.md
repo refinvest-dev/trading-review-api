@@ -1,104 +1,152 @@
 # 모듈 조립과 실행 경계
 
-## 의존 연결 순서
+상태: [ADR-0004](../adr/0004-explicit-module-composition.md)의 **확정 조립 정책**이다. 명시적 생성자/함수 주입과 모듈별 내부 composition을 채택했다.
+현재 root wiring·Bind의 코드는 아직 이동하지 않았다. [검토 기록](../../engineering/COMPOSITION_POLICY_REVIEW.md)에서 현재 source와 후속 전환을 구분한다.
+
+## 조립과 업무 실행
+
+조립은 Application·Adapter·기술 자원을 만들고 의존성을 연결해 호출 가능한 함수/capability를 준비하는 작업이다.
+예를 들어 `NewAccountCreator` 호출은 Create 함수를 만들고, 반환 함수에 Command를 전달해야 실제 Account 생성이 실행된다.
+ID generator의 `Next` 메서드 값을 전달하는 것과 `Next(ctx)`로 지금 ID를 할당하는 것도 구분한다.
+
+조립 코드에는 생성자 호출·필수 의존성 검사·타입/안전한 오류 변환·Tx 함수 binding을 둔다.
+Create/replay 선택·fingerprint·소유권/Guard·상태 전이·retry/ACK 판단은 해당 Application/Domain/Adapter 책임이다.
+조립 package가 모든 계층을 import할 수 있다는 이유로 업무 판단을 옮기지 않는다.
+
+## 책임과 의존 연결 순서
 
 ```text
 cmd/api 또는 cmd/worker
-  → bootstrap
-      → platform 공통 자원
-      → tradingrecord.New(...)
-      → analysis.New(..., Record의 작은 공개 capability들)
-      → workflow.New(..., Record/Analysis 공개 capability들)
+  → bootstrap: config/logging·pool/Runner·필요 기술 자원·프로세스 수명
+      → tradingrecord root: 공개 조립 API
+          → 자기 internal/composition: Store/Reader·Application·handler/worker 연결
+      → analysis root: Record의 작은 공개 capability를 받아 자기 내부 조립
+      → workflow root/Tx bridge: Record/Analysis 공개 capability를 같은 scope로 연결
 ```
 
-TradingRecord→Analysis의 역방향 import와 호출은 금지한다. callback 등록으로 역호출을 숨기지 않는다.
-Analysis→Record contract, Workflow→두 contract 방향만 허용한다. 모듈에서 bootstrap을 import하지 않는다.
-API/Worker 프로세스는 같은 업무 구현을 사용하지만 각자 시작에 필요한 adapter만 생성한다.
-
-## module.go와 접근·의존성 통제
-
-`module.go`는 특별한 빌드 파일이 아니라 모듈 root package의 일반 Go 소스다. 의존성을 연결하는 공개
-조립 API를 두는 관례이며 `account_wiring.go`처럼 응집된 기능별 파일로 나눌 수 있다. 파일 이름을 바꿔도
-같은 package의 코드는 같은 역할을 한다. 계층마다 Module 객체나 module.go를 생성하지 않는다.
-
-중첩 internal로 내부 구현을 숨겼으므로 bootstrap이 사용할 공개 조립 API는 모듈 쪽에 필요하다.
-그 안에서 Store·Tx 함수·Application을 조립하고 필요한 함수/작은 capability만 반환한다.
-Application이 root Module handle을 받아 의존성을 찾거나 adapter를 직접 생성하지 않는다.
-
-| 수단 | 통제 범위 |
-|---|---|
-| exported/unexported | package 밖에서 사용할 선언 |
-| 중첩 internal | 부모 디렉토리 트리 밖에서 내부 package를 import하는 것 |
-| Architecture Test/CI | Domain→Adapter 등 금지된 계층/모듈 의존 |
-| module.go·wiring | 객체 생성·연결. 위 접근/import 제한을 자동 강제하지 않음 |
-| go.mod | 서비스의 Go module·외부 의존성. 업무 계층별 의존 허용 목록이 아님 |
-
-현재 직접 import 검사의 범위와 잔여 조건은 [의존 규칙](10-dependency-rules.md)을 따른다.
-공통 자원 생성/종료는 bootstrap, 업무 내부 조립은 module root, 각 객체의 검증/초기화는 New가 맡는다.
-
-## 생성자·의존성 주입
-
-- 생성자는 설정 검증과 객체 연결을 수행하고 Worker goroutine을 자동 시작하지 않는다.
-- pool/HTTP transport/logger는 bootstrap이 생성하고 종료 책임을 가진다.
-- 모듈 root의 module.go·기능별 wiring이 자기 내부 Store/Use Case/handler를 생성한다. 상대 capability만 business dependency로 받는다.
-- 공개 Deps는 외부에서 지정 가능한 타입만 사용한다. 내부 구체 타입을 인자로 요구하지 않는다.
-- Deps를 전역 service locator로 사용하지 않는다. 각 Use Case에는 필요한 능력만 주입한다.
-- composition에 pool 같은 기술 타입을 전달하는 것과 application port에 pgx를 노출하는 것을 구분한다.
-- reflection 기반 DI 컨테이너나 init 부수효과는 도입하지 않는다.
-
-## API handle
-
-모듈 root는 내부 handler를 감싼 http.Handler 또는 명시적인 route 목록을 composition에 제공한다.
-최종 router 선택은 구현 시 결정한다. 여러 모듈을 단순 prefix mount하면 workflow/모듈 간 리소스
-경로가 겹칠 수 있으므로 method+path의 소유권을 bootstrap에서 한 번 검증한다.
-공개 Core path와 내부 Go path가 같다고 가정하지 않고 context의 신규 계약으로 확정한다.
-health/readiness/metrics는 runtime 기술 endpoint이며 모듈 business contract가 아니다.
-
-## Worker handle
-
-공개 Worker 실행 handle은 bounded lifecycle과 오류 반환을 제공한다. 어떤 tick을 호출할지는
-Worker adapter가 결정하고 실제 상태 변경은 application을 거친다. bootstrap은 내부 poll service를
-직접 실행하지 않는다. Workflow Worker는 모듈 공개 lifecycle capability를 사용한다.
-공통 scheduler를 도입하더라도 lease/dispatch/ACK의 업무 상태는 각 모듈이 소유한다.
-
-종료 순서: 신규 요청/claim 중단 → 제한된 drain → worker/HTTP 종료 → 공통 자원 종료.
-시작 중 일부 구성 실패 시 이미 연 자원을 역순으로 정리한다. API 설정 검증이 사용하지 않는
-Worker의 모든 외부 의존을 요구하지 않도록 실행 역할별 필수 설정을 구분한다.
-
-## Platform 분리
-
-| package | 기술 책임 | 맡지 않는 업무 |
+| 위치 | 소유 책임 | 두지 않는 책임 |
 |---|---|---|
-| database | pool/Tx/executor·자원 수명 | 어떤 Book을 잠글지/발행할지 |
-| computehttp | transport·deadline·응답 크기 제한 도구 | normalization/analytics 상태 의미·retry 허용 판단 |
-| security | 서명/issuer/audience 검증·기술적 검증 결과 | Account/Book 접근 허용 |
-| identity | ID 생성 알고리즘 | BookID의 의미·소유권 |
-| observability/logging | span/metric/log 도구 | payload 노출 허용 정책의 임의 완화 |
+| cmd | signal·bootstrap 호출·exit | 업무 객체별 직접 생성 |
+| bootstrap | 공통 자원 생성/종료·역할별 실행·모듈 간 연결 | 모듈 internal import·업무 SQL/권한 판단 |
+| 모듈 root | 공개 Module/Options·작은 조립/binding API | 상세 Store/Service 연결 코드 누적·업무 Use Case 실행 |
+| 자기 internal/composition | 자기 내부 객체와 Tx 함수 연결·조립 경계 변환 | root/다른 모듈 내부 참조·업무 의사결정 |
+| 각 객체의 New | 자신의 필수 의존성/설정 검증·초기화 | 전역 container 조회·Worker 자동 시작 |
 
-토큰 검증 결과는 inbound에서 자기 Command actor로 변환한다. application/domain이 JWT library나
-platform/security의 구체 타입에 결합하지 않는다. worker identity는 사용자 JWT를 저장해 대체하지 않는다.
-Compute transport의 네트워크 재시도는 멱등성/attempt 의미를 아는 adapter/application 정책으로 제한한다.
+TradingRecord→Analysis 역방향 import/호출은 금지한다. Analysis→Record contract, Workflow→두 contract 방향을 유지한다.
+API/Worker는 같은 업무 구현을 사용하면서 자기 역할에 필요한 Adapter만 생성한다. 사용하지 않는 job/manifest를 무조건 요구하지 않는다.
 
-## Go 수명 규칙
+## 목표 폴더와 파일 분리
 
-생성자는 기본적으로 concrete *Module을 반환하고 내부 capability accessor만 공개 contract로
-제한할 수 있다. *Interface/typed nil 의존성을 전달하지 않는다. Module/Deps를 복사해 mutable
-runtime을 공유하거나 request Context를 필드에 저장하지 않는다.
-프로세스 shutdown은 cancel만 호출하는 것으로 완료하지 않고 goroutine join 뒤 pool을 닫는다.
-핸들러가 실제 요청을 받기 전에 필수 dependency·route 충돌을 검증한다.
+```text
+tradingrecord/
+  module.go                    # Module·New·작은 공개 조립 진입점
+  contract/
+  internal/
+    composition/
+      account.go               # Account 생성·목록의 실제 조립
+      book.go                  # Book 생성·목록의 실제 조립
+      importing.go             # Import 조립
+      ownerquery.go            # 기존 Account/Book 단건 Tx binding
+    domain/
+    application/
+    port/
+    adapter/
+```
 
-## Tx별 모듈 binding 후보
+표시는 목표 소유권이다. 이번에 빈 package/파일을 생성하지 않는다. Analysis에도 실제 조립을 구현할 때 같은 기준을 적용한다.
 
-[Tx-bound 조립](14-transaction-bound-composition.md)은 root의 Bind가 같은 scope로 자기
-Store/Service를 만들고 Workflow에는 작업별 작은 capability만 넘기는 후보를 구체화한다.
-[실험](../../engineering/SCOPE_GUARD_SPIKE.md)에서 nested internal 은닉·공개 constructor 소비·
-교차 rollback을 확인했다. 이후 [ADR-0001](../adr/0001-transaction-bound-capabilities.md)로
-방향·수명·복구 규칙을 채택했으며 production binding API/관측 설정과 환경 검증은 포팅 단계다.
+1. 첫 파일 분리는 **응집된 업무 책임**을 따른다. Account/Book/Import를 기본 단위로 하고 Create/List마다 파일을 만들지 않는다.
+2. Reader/Store·서로 다른 Tx 함수는 각각 유지한다. 같은 파일에 생성·조회 조립을 함께 둔다고 저장 계약/트랜잭션을 합치지 않는다.
+3. 한 기능의 조립이 커지고 독립된 admission/execution/publication 책임이 확인되면 같은 package의 `import_admission.go`, `import_execution.go`로 나눈다.
+4. `account.go`가 생성만 담당하면 생성만 있는 현재 범위를 설명한다. 같은 Account 목록을 이유 없이 `일반 wiring` 밖의 별도 규칙으로 분류하지 않는다.
+5. composition 디렉토리에 다시 `account/wiring/create` 같은 계층을 만들지 않는다. 독립 package가 필요하면 [22번](22-package-organization.md)의 의존/공개 API/변환 비용 기준을 검토한다.
+6. root 공개 API가 커지면 `account.go`, `book.go`처럼 공개 표면만 분리한다. 모든 코드를 한 module.go에 몰거나 operation별 root wiring을 늘리지 않는다.
+7. `composition`이 이미 역할을 표현하므로 내부 파일은 `account.go`를 기본으로 한다. `account_list_wiring.go` 같은 이름을 자동 생성하지 않는다.
 
-## 현재 runtime 구현
+기존 `ownerquery`는 Account/Book을 함께 다루는 실제 capability와 Tx별 수명 때문에 별도 조립 책임이다. SQL SELECT나 `list`라는 명칭만으로 분리하지 않는다.
+파일 수/줄 수는 검토 신호이며 hard limit이 아니다. 큰 거대 파일과 과도한 operation별 파일 분리 모두 피한다.
 
-[실행 기반](16-runtime-foundation.md)은 cmd→bootstrap→platform과 자원 수명을 구현했다. bootstrap이
-pool handle을 보관하며 database가 기술 SQL을 실행한다. HTTP는 표준 ServeMux를 사용한다.
-[17번](17-account-book-owner-queries.md)의 실제 module.New/Bind와 in-process ownerquery도 존재한다.
-업무 HTTP route/Worker job은 미연결이다. API DB readiness와 Worker standby의 의미,
-drain/join deadline 및 fatal ErrUndrained 경계는 16번 문서를 따른다.
+## root 공개 API와 Go package 경계
+
+`module.go`는 일반 Go 소스 파일명이다. public 식별자와 nested internal, architecture 검사로 공개 범위/의존성을 통제한다.
+모듈 외부 bootstrap에는 root 조립 API만 제공하고, Domain/Application/Adapter는 root Module이나 내부 composer를 의존성 탐색기로 받지 않는다.
+
+```text
+허용: root → internal/composition → 자기 application/adapter/port/domain
+금지: internal/composition → 자기 root 또는 bootstrap
+금지: domain/application/port/contract/adapter → internal/composition
+금지: 외부 bootstrap → 모듈 internal/composition
+```
+
+Go에서 다른 package의 타입에 메서드를 추가할 수 없으므로 기존 Module 메서드를 단순히 하위 폴더로 이동하지 않는다.
+root에 공개 메서드를 남겨 내부의 일반 조립 함수로 위임한다. 내부 함수는 root 타입을 인자로 받지 않는다.
+public Options는 root가 소유하고 내부에는 필요한 값/함수를 명시 전달한다. 작은 기존 contract는 직접 재사용하며 동일 DTO/interface를 기계적으로 두 벌 만들지 않는다.
+내부 DTO/Domain을 공개 alias로 노출하거나 interface{}·reflection container로 변환 비용을 숨기지 않는다.
+
+Domain/Application의 소비 능력은 기존 Port/함수다. 각 계층용 Module·공통 부모·전체 Use Case를 담는 거대한 Deps/registry를 만들지 않는다.
+composition의 export는 부모 root가 호출하기 위한 내부 package API일 수 있다. export 여부 자체가 외부 접근/승인 증거는 아니다.
+의존 허용표와 검사 범위는 [10번](10-dependency-rules.md)을 함께 따른다.
+
+## DI 방식과 오류 경계
+
+현재 기본은 일반 생성자·작은 소비자 interface·함수 주입이다. Fx/Dig·Wire generator·reflection DI·전역 service locator를 새로 도입하지 않는다.
+`init()`의 자동 등록/DB 연결·Context를 통한 서비스 탐색도 조립 경로로 쓰지 않는다. 이 규칙은 표준 JSON codec 등의 reflection 일반 사용을 금지하는 뜻은 아니다.
+다른 DI 도구의 재검토 조건/대안은 ADR-0004에 둔다. 도구 채택 여부와 모듈/업무 경계를 같은 결정으로 묶지 않는다.
+
+필수 의존성/지원 구성 누락은 조립 실패다. permissive authority·가짜 ID·current/default pin을 임의 생성하지 않는다.
+module boundary의 기술 오류를 안전한 operation 오류로 변환하는 위치는 composition에 둘 수 있다. Application의 업무 오류 판정이나 외부 HTTP code mapping을 대신하지 않는다.
+Domain/Application에는 pgx/pool/Scope를 주입하지 않는다. 조립용 기술 API가 pool/Runner/Scope를 받는 것과 business contract 노출을 구분한다.
+
+## 객체와 Tx 수명
+
+| 대상 | 수명/소유 규칙 |
+|---|---|
+| pool/HTTP transport/logger | bootstrap이 생성·공유·최종 종료. 모듈이 빌려 쓴 자원을 임의 Close하지 않음 |
+| ID generator/immutable provider | 검증한 구성에 따라 프로세스 수명으로 공유 가능. 원 pin/ID 업무 정책 소유자는 별도 |
+| Application/handler | 공유 의존성만 보유하면 재사용 가능. 요청 Command/결과·요청 Context/Tx를 field에 누적하지 않음 |
+| Command/Result/Aggregate | 요청 또는 업무 처리의 명시 scope. 공유 mutable runtime 상태로 사용하지 않음 |
+| Tx-bound Store/Reader/capability | 실제 Tx callback 안에서 새로 binding. 종료된 scope를 보관/재사용하지 않음 |
+
+모든 Service를 singleton으로 만들거나 모든 의존성을 시작 시 생성할 필요는 없다. 기존 `Module.Bind(scope)`처럼 Service도 Tx별로 만들 수 있다.
+동일한 method set이라도 조회 Reader와 command Store의 권한·오류/Guard 계약은 각각 보존한다.
+
+```text
+시작: Application에 run 함수 연결
+호출: run → Runner의 실제 Tx 시작 → 같은 scope의 Store 생성
+      → callback 동기 실행 → Commit/Rollback → capability 만료
+```
+
+Run/Binding 함수는 callback 밖에 pgx.Tx를 보관하지 않는다. 중첩 Runner·pool fallback·callback 내부 비동기 DB 작업은 금지한다.
+durable ID/manifest·Storage/Compute 준비는 업무 Tx 밖이다. commit UNKNOWN·취소/panic/cleanup은 [ADR-0001](../adr/0001-transaction-bound-capabilities.md)의 분류/복구를 유지한다.
+교차 Workflow도 같은 실제 scope로 각 모듈의 공개 capability를 바인딩한다. Workflow application이 composition이나 상대 Repository를 직접 호출하지 않는다.
+
+## 준비·시작·종료
+
+객체 연결과 자원 I/O 준비·실행 시작을 구분한다. 조립 생성자에서 Worker goroutine을 몰래 시작하거나 migration·동적 전역 등록을 수행하지 않는다.
+DB Open·승인 manifest 읽기 같은 I/O는 명시적인 준비 단계에서 deadline/오류/Close 책임을 드러낸다. [ADR-0003](../adr/0003-manifest-backed-import-pins.md)의 provider 준비를 생략하는 뜻은 아니다.
+구성 실패 시 이미 만든 자원을 역순으로 정리하며 아직 소유하지 않은 자원은 닫지 않는다.
+
+정상 종료는 신규 요청/claim admission 중단 → bounded drain·Worker 중단 → handler/goroutine join → pool 등 공유 자원 Close 순서다.
+ctx 취소만으로 join을 대체하지 않는다. 기존 ErrUndrained 정책처럼 사용 중 자원을 먼저 닫지 않고 실패를 관측한다.
+API/Worker의 start/stop은 bootstrap의 명시 실행 경로가 소유한다. 일반 생성 함수를 호출한 사실만으로 새 route/job을 활성화하지 않는다.
+
+## API와 Worker handle
+
+모듈 root는 내부 handler를 감싼 http.Handler 또는 명시 route 목록, bounded Worker 실행 handle을 필요한 소비자에게 제공할 수 있다.
+bootstrap은 각 모듈의 method+path 충돌과 수명을 연결한다. public Core path와 내부 Go path가 같다고 가정하지 않는다.
+HTTP/Worker는 같은 Application 규칙을 거치며 Worker가 Repository를 직접 호출하는 우회 경로를 만들지 않는다.
+공통 scheduler도 lease/dispatch/ACK 업무 상태를 소유하지 않는다. Workflow의 진행 상태는 기존 업무 모듈에 남긴다.
+
+## 현재 코드와 전환 검증
+
+현재 root의 module.go·account_wiring.go·account_list_wiring.go·book_wiring.go·book_list_wiring.go·import_wiring.go는 동작하는 기존 조립 위치다.
+새 정책은 이 배치를 목표로 승인한 것이 아니라 후속 정리 기준이다. 기존 root의 직접 Application/Adapter import는 전환 전 현재 상태로 구분한다.
+이번 문서 반영으로 코드가 이동하거나 새 package/검사 coverage가 추가된 것은 아니다.
+
+후속 리팩터링은 공개 Options/함수 서명과 current owner/Guard·replay·ID·오류·Tx 수명을 유지하며 root를 얇게 바꾸고 내부 composition에 기능별로 연결한다.
+아키텍처 검사는 adapter→composition·composition→root/bootstrap 및 모듈 은닉을 다루는 음성 사례를 보완한다. 전체 format/vet/unit/race·관련 PostgreSQL 회귀를 실행한다.
+이동만으로 HTTP/권위/provider·실제 DB 운영 수용이 완료됐다고 하지 않는다.
+
+[실행 기반](16-runtime-foundation.md)의 cmd→bootstrap·pool/Runner·ServeMux·health/drain은 구현돼 있다.
+[단건 ownerquery](17-account-book-owner-queries.md)와 생성/목록 in-process 조립은 존재하며 업무 HTTP route/Worker job은 미연결이다.
+역사적 기술 실험은 [Tx-bound 조립](14-transaction-bound-composition.md)·[모듈/Guard 증거](../../engineering/SCOPE_GUARD_SPIKE.md)를 해당 source/수행 범위로 읽는다.
