@@ -1,12 +1,12 @@
 # ADR-085 hash vector와 출처/terms 계약 검토
 
-기준일: 2026-11-20. Context `840b3122c7c470f593186e53614eb2045009deaa`, Go 검토 전 `5dd2a242055b27de62872730045a0735c0740681`, integration 선행 map `0fde1b462aa3f709d49a39acf34301015799b143`를 기준으로 한다.
-[정본 vector](https://github.com/refinvest-dev/context/blob/840b3122c7c470f593186e53614eb2045009deaa/fixtures/trading-import-pins/README.md)·[채택 정책](../docs/design/import-pin-policy-adoption.md)·[원 출처/terms 논리 계약](../docs/design/import-pin-provenance-storage.md)을 연결했다.
+기준일: 2026-11-20. Context `8a2cc2302d5b58bf2fa2ce23d2d1c4cb0e21e3fc`, Go 검토 전 `5dd2a242055b27de62872730045a0735c0740681`, integration 선행 map `0fde1b462aa3f709d49a39acf34301015799b143`를 기준으로 한다.
+[정본 vector](https://github.com/refinvest-dev/context/blob/8a2cc2302d5b58bf2fa2ce23d2d1c4cb0e21e3fc/fixtures/trading-import-pins/README.md)·[채택 정책](../docs/design/import-pin-policy-adoption.md)·[원 출처/terms 논리 계약](../docs/design/import-pin-provenance-storage.md)을 연결했다.
 
 ## 실제 결과
 
-Node 생성기로 5개 pin의 15 projection/canonical JSON/UTF-8 hex/SHA-256을 고정하고 Python의 별도 UTF-16 정렬·string 처리·hashlib로 저장값을 검증했다.
-동등 표현 2개·component 독립성/전파 관계 3개·거절 입력 24개도 통과했다. 24개는 중복/형식/자기 hash/composite/잘못된 projection·Unicode와 mutable/공백/control 값 등을 포함한다.
+Node 생성기로 6개 pin의 18 projection/canonical JSON/UTF-8 hex/SHA-256을 고정하고 Python의 별도 UTF-16 정렬·string 처리·hashlib로 저장값을 검증했다.
+동등 표현 3개·component 독립성/전파 관계 3개·거절 입력 24개도 통과했다. 24개는 중복/형식/자기 hash/composite/잘못된 projection·Unicode와 mutable/공백/control 값 등을 포함한다.
 기존 Context normalization identity·Analytics 정적 계약도 통과했다. 기존 RefResolver deprecation warning과 실제 실패를 구분했다.
 integration 선행 분류는 14개 map·13개 publish 회귀가 로컬 통과했다. 새 경로가 없거나 일부만 있어도 허용하고, exact 파일 외 backup/nested 파일은 계속 거절한다.
 Context fixture 전파가 자동 apply됐거나 E2E가 성공한 결과는 아니다. 생성기/검증기는 계약 전용이며 production Go hasher/Compute/등록 승인 테스트가 아니다.

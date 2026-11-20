@@ -56,7 +56,7 @@ inputSetHash가 정상 계산됐다고 내부 component hash까지 검증된 것
 
 ## 남은 gate와 다음 순서
 
-1. [ADR-085 신규 고정 vector](https://github.com/refinvest-dev/context/blob/840b3122c7c470f593186e53614eb2045009deaa/fixtures/trading-import-pins/README.md)의 Node/Python 검증을 연결했다. 기존 input/result/flat hash와 vector는 유지하며 실제 Go/Compute consumer 구현은 후속이다.
+1. [ADR-085 신규 고정 vector](https://github.com/refinvest-dev/context/blob/8a2cc2302d5b58bf2fa2ce23d2d1c4cb0e21e3fc/fixtures/trading-import-pins/README.md)의 Node/Python 검증을 연결했다. 기존 input/result/flat hash와 vector는 유지하며 실제 Go/Compute consumer 구현은 후속이다.
 2. 초기 Normalizer/Reconstruction·nonempty 지원 catalog/실제 terms snapshot의 구체 profile을 정본/Compute와 대조하고 실제 지원을 입증한다. 정책 범위는 ADR-085를 따른다.
 3. 승인 근거 artifact·배포 digest의 신뢰된 전달/검증 방법과 read-only legacy DB inventory 범위를 확정한다.
 4. 위 근거가 갖춰진 최소 profile로 provider를 구현하고 startup/자원/오류·원 replay·실제 Compute 수용을 검증한다.
