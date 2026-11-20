@@ -71,6 +71,8 @@ legacy decoder는 신규 선택 승인 provider/현재 availability를 의존하
 현재 Go codec은 모르는 형식을 안전한 Integrity 오류로 중단한다. 지원 형식 조사·내부 진단 분류/호환 decoder 추가는 미구현이며
 이 문서로 오류 처리가 달라졌다고 주장하지 않는다. 기존 public 오류 catalog를 유지하고 raw metadata/driver/provider 원문을 노출하지 않는다.
 
+[manifest 파일 계약/예산/선택](import-pin-manifest.md)과 [Compute bridge/hash·source inventory](import-pin-compute-mapping.md)를 후속 구체화했다. Schema/합성 예시는 구조 검증용이며 실제 component hash/승인·legacy DB inventory는 아직 없다.
+
 ## 구현 전 고정할 항목
 
 다음은 정책 재승인 대상이 아니라 실제 provider 코드를 쓰기 전에 완결할 파일/수용 계약이다.

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "manifestID": "example-manifest-v1",
+  "defaultProfileID": "example-policy-v1",
+  "policyBindings": {
+    "TRADING_DATA_POLICY_V1": "example-policy-v1"
+  },
+  "profiles": [
+    {
+      "profileID": "example-policy-v1",
+      "policy": {
+        "dataPolicyVersion": "TRADING_DATA_POLICY_V1",
+        "retentionPolicy": "TRADING_RETENTION_V1",
+        "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+        "evidenceRetention": "BOOK_LIFECYCLE",
+        "deletionPolicyVersion": "TRADING_DELETION_V1"
+      },
+      "versionSetJSON": "{\n  \"normalizer\": {\n    \"sourceDialectVersionsByArtifactRole\": {\n      \"TRADE_HISTORY\": \"TRADE_V1\",\n      \"POSITION_HISTORY\": \"POSITION_V1\"\n    },\n    \"adapterVersion\": \"ADAPTER_V1\",\n    \"normalizerVersion\": \"NORMALIZER_V1\",\n    \"canonicalSchemaVersion\": \"CANONICAL_V1\",\n    \"implementationDigest\": \"digest-normalizer-example\",\n    \"versionSetHash\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"\n  },\n  \"reconstruction\": {\n    \"instrumentTermsVersionByInstrument\": {\n      \"instrument-example\": \"TERMS_V1\"\n    },\n    \"reconstructionPolicyVersion\": \"RECONSTRUCTION_V1\",\n    \"reconciliationVersion\": \"RECONCILIATION_V1\",\n    \"reviewUnitSchemaVersion\": \"REVIEW_UNIT_V1\",\n    \"evidenceSchemaVersion\": \"EVIDENCE_V1\",\n    \"implementationDigest\": \"digest-reconstruction-example\",\n    \"versionSetHash\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"\n  },\n  \"versionSetHash\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"\n}",
+      "approvalEvidenceSha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ]
+}
