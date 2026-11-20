@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Import pin manifest envelope V1 — shape only, not approval",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "manifestID",
+    "defaultProfileID",
+    "policyBindings",
+    "profiles"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "type": "integer"
+    },
+    "manifestID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "not": {
+        "pattern": "[^A-Za-z0-9._-]"
+      }
+    },
+    "defaultProfileID": {
+      "$ref": "#/$defs/profileID"
+    },
+    "policyBindings": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 16,
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/profileID"
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/profile"
+      }
+    }
+  },
+  "$defs": {
+    "profileID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "not": {
+        "pattern": "[^A-Za-z0-9._-]"
+      }
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profileID",
+        "policy",
+        "versionSetJSON",
+        "approvalEvidenceSha256"
+      ],
+      "properties": {
+        "profileID": {
+          "$ref": "#/$defs/profileID"
+        },
+        "policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dataPolicyVersion",
+            "retentionPolicy",
+            "maskingPolicyVersion",
+            "evidenceRetention",
+            "deletionPolicyVersion"
+          ],
+          "properties": {
+            "dataPolicyVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "retentionPolicy": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "maskingPolicyVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "evidenceRetention": {
+              "const": "BOOK_LIFECYCLE"
+            },
+            "deletionPolicyVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "versionSetJSON": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32768
+        },
+        "approvalEvidenceSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

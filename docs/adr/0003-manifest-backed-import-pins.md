@@ -24,7 +24,7 @@ Core의 설정 JSON 구조 검사를 그대로 복사하면 등록/identity/Comp
 
 manifest envelope의 schema 식별자와 파일 checksum은 공급 파일용 metadata다. public request/저장 VersionSet/fingerprint에 새 필드를 넣지 않는다.
 실제 manifest schema·UTF-8/중복 key·크기/개수 제한·선택/오류 예제는 provider 구현 전에 [상세 설계의 gate](../design/import-pin-provider.md#구현-전-고정할-항목)로 고정한다.
-이번 ADR은 임의 수치나 새 환경변수명을 활성화하지 않는다.
+초기 파일 schema/예산/선택의 기술 값은 후속 [파일 계약 V1](../design/import-pin-manifest.md)에 고정했다. 실제 loader·환경변수/readiness·production 승인은 활성화하지 않는다.
 
 ## 조립과 실패
 
