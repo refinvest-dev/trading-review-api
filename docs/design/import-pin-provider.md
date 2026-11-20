@@ -5,12 +5,14 @@
 [Create 접수 구현](../architecture/30-import-creation-admission.md)은 존재하며 실제 승인 provider/manifest·legacy decoder 확장은 아직 없다.
 [검토 기록](../../engineering/IMPORT_PIN_PROVIDER_REVIEW.md)의 고정 source와 미실행 범위를 함께 읽는다.
 
+제품 후속의 다섯 항목은 [ADR-085 적용](import-pin-policy-adoption.md)으로 확정했다. 신규 hash·초기 profile·terms·출처/실패의 의미는 재논의하지 않고 고정 vector/저장 상세와 실제 수용을 이어간다.
+
 ## 정한 범위
 
 신규는 검증한 불변 배포 manifest에서 정책/exact VersionSet과 지원 근거를 하나로 선택한다.
-`.env`는 경로/선택 설정을 공급하고 Domain/Application은 파일/env를 읽지 않는다. 초기에는 원격 registry·새 table·hot reload가 없다.
+`.env`는 경로/선택 설정을 공급하고 Domain/Application은 파일/env를 읽지 않는다. 초기에는 원격 registry·동적 registry table·hot reload가 없다. 신규 원 승인 출처의 저장 carrier는 ADR-085 최소 의미에 맞춰 별도 설계한다.
 Core는 초기 중계, Go는 TR pin 선택·상태, Compute는 실제 exact 실행 지원을 소유한다.
-manifest envelope의 식별자/checksum을 existing wire/hash/Session 저장 형식에 추가하지 않는다.
+manifest envelope를 existing wire/hash/저장 VersionSet JSON에 삽입하지 않는다. 원 접수 출처 연결은 별도의 저장 계약으로 보존한다.
 
 | 경로 | 사용하는 근거 | 호출/검증 |
 |---|---|---|
@@ -75,7 +77,7 @@ legacy decoder는 신규 선택 승인 provider/현재 availability를 의존하
 
 ## 구현 전 고정할 항목
 
-다음은 정책 재승인 대상이 아니라 실제 provider 코드를 쓰기 전에 완결할 파일/수용 계약이다.
+아래는 공급/수용 체크리스트다. hash projection·초기 profile·terms 사전 고정·최소 출처·실패 정책은 ADR-085로 확정됐다. 새 vector·정확 carrier/승인 evidence·legacy 실측과 runtime 수용은 아직 필요하다.
 
 1. 공급 파일 schema/encoding·불변 artifact 식별/검증·필수/선택 field와 unknown/duplicate 처리.
 2. byte/개수/depth·map 제한과 초과 동작. ADR-082 수치를 근거 없이 복제하지 않음.

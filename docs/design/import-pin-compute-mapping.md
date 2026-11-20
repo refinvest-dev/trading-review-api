@@ -39,7 +39,7 @@ Session에 Analytics가 있더라도 normalization projection으로 임의 삭�
 
 기존 vector의 component c/d/e 반복 hash는 input identity byte 검증용 synthetic 값이라고 정본이 명시한다.
 inputSetHash가 정상 계산됐다고 내부 component hash까지 검증된 것은 아니다. 원 vector는 보존하고 신규 승인 vector로 재명명/복사하지 않는다.
-일반 JSON 직렬화에서 hash 필드를 뺀 값을 새로운 정본으로 추정하지 않는다. self hash 포함/제외·composite 범위·단계별 codec을 Context에서 정확히 고정해야 한다.
+일반 JSON 직렬화에서 hash 필드를 뺀 값을 새로운 정본으로 추정하지 않는다. self hash 포함/제외·composite 범위·scoped JCS 규칙은 ADR-085로 확정했으며 신규 고정 vector/실제 검증 소비자는 후속이다.
 
 ## source/fixture legacy inventory
 
@@ -52,10 +52,12 @@ inputSetHash가 정상 계산됐다고 내부 component hash까지 검증된 것
 이는 repository source/fixture inventory다. 실제 DB를 조회하거나 모든 legacy 행이 이 형태라고 확인하지 않았다.
 현재 strict codec 미지원과 실제 손상을 구분하는 정책은 유지한다. 여기서 새로운 permissive decoder나 자동 backfill을 추가하지 않는다.
 
+신규 계산/초기 scope·terms/출처 규칙은 [ADR-085 적용](import-pin-policy-adoption.md)으로 확정됐다. 위 source 관측과 과거 정책/shape vector는 실제 새 지원 증거가 아니다.
+
 ## 남은 gate와 다음 순서
 
-1. Context에 nested component/composite hash projection·canonical codec·고정 vector의 정확한 범위를 보완한다. 기존 input/result/flat hash를 재정의하지 않는다.
-2. Create pin과 실행 terms/Analytics projection의 적용 범위·승인 profile을 정본/실제 Compute와 대조한다.
+1. Context ADR-085의 확정한 nested projection/JCS 규칙으로 신규 고정 vector·독립 검증을 작성한다. 기존 input/result/flat hash와 vector를 재정의하지 않는다.
+2. 초기 Normalizer/Reconstruction·nonempty 지원 catalog/실제 terms snapshot의 구체 profile을 정본/Compute와 대조하고 실제 지원을 입증한다. 정책 범위는 ADR-085를 따른다.
 3. 승인 근거 artifact·배포 digest의 신뢰된 전달/검증 방법과 read-only legacy DB inventory 범위를 확정한다.
 4. 위 근거가 갖춰진 최소 profile로 provider를 구현하고 startup/자원/오류·원 replay·실제 Compute 수용을 검증한다.
 
