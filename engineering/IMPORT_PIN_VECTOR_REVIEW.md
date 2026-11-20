@@ -1,7 +1,7 @@
 # ADR-085 hash vector와 출처/terms 계약 검토
 
-기준일: 2026-11-20. Context `9426f68ffc65d53328ea3b3083470bd54dc78fc6`, Go 검토 전 `5dd2a242055b27de62872730045a0735c0740681`, integration 선행 map `0fde1b462aa3f709d49a39acf34301015799b143`를 기준으로 한다.
-[정본 vector](https://github.com/refinvest-dev/context/blob/9426f68ffc65d53328ea3b3083470bd54dc78fc6/fixtures/trading-import-pins/README.md)·[채택 정책](../docs/design/import-pin-policy-adoption.md)·[원 출처/terms 논리 계약](../docs/design/import-pin-provenance-storage.md)을 연결했다.
+기준일: 2026-11-20. Context `6055e02513e9aa66968d9187feeb61bee10b8aa8`, Go 검토 전 `5dd2a242055b27de62872730045a0735c0740681`, integration 선행 map `0fde1b462aa3f709d49a39acf34301015799b143`를 기준으로 한다.
+[정본 vector](https://github.com/refinvest-dev/context/blob/6055e02513e9aa66968d9187feeb61bee10b8aa8/fixtures/trading-import-pins/README.md)·[채택 정책](../docs/design/import-pin-policy-adoption.md)·[원 출처/terms 논리 계약](../docs/design/import-pin-provenance-storage.md)을 연결했다.
 
 ## 실제 결과
 
