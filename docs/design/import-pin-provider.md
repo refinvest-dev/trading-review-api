@@ -75,6 +75,8 @@ legacy decoder는 신규 선택 승인 provider/현재 availability를 의존하
 
 [manifest 파일 계약/예산/선택](import-pin-manifest.md)과 [Compute bridge/hash·source inventory](import-pin-compute-mapping.md)를 후속 구체화했다. Schema/합성 예시는 구조 검증용이며 실제 component hash/승인·legacy DB inventory는 아직 없다.
 
+[ADR-085 신규 vector](https://github.com/refinvest-dev/context/blob/9426f68ffc65d53328ea3b3083470bd54dc78fc6/fixtures/trading-import-pins/README.md)와 [원 출처/terms 논리 계약](import-pin-provenance-storage.md)을 후속 작성했다. 현재 source의 실제 구현/미구현은 검토 기록을 따른다.
+
 ## 구현 전 고정할 항목
 
 아래는 공급/수용 체크리스트다. hash projection·초기 profile·terms 사전 고정·최소 출처·실패 정책은 ADR-085로 확정됐다. 새 vector·정확 carrier/승인 evidence·legacy 실측과 runtime 수용은 아직 필요하다.

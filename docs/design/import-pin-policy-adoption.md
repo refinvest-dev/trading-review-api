@@ -59,12 +59,12 @@ Analytics 포함/null의 기존 raw pin을 정규화해 새 Normalization hash�
 |---|---|
 | 의미·projection·초기 scope·terms·출처/실패 정책 | ADR-085로 확정. 과거 미결 문구 때문에 재승인하지 않음 |
 | manifest envelope schema/예산/선택 | 기존 파일 계약 유지. shape example은 synthetic이며 새 승인 hash vector가 아님 |
-| 정본 고정 vector | 정확 projection/canonical bytes/예상 hash·독립 검증을 신규 산출물로 작성해야 함 |
+| 정본 고정 vector | [신규 oracle](https://github.com/refinvest-dev/context/blob/9426f68ffc65d53328ea3b3083470bd54dc78fc6/fixtures/trading-import-pins/README.md): 5 pin/15 projection-byte-hash·동등 표현/거절·Node/Python 검증. production 지원 승인 아님 |
 | 출처/terms carrier | 최소 의미 정보는 확정. 정확 DTO/저장 관계·SQL/FK/원자성/legacy 범위는 구현 전 설계/검증 |
 | 실제 승인/배포 지원 | 신뢰된 evidence/불변 digest·Compute bridge·실제 terms 조합 검증 필요 |
 | 운영/consumer | authority/HTTP·실제 UNKNOWN·전체 writer·기존 DB/ID/단일 writer·부하/복구 gate 유지 |
 
 기존 Compute bridge는 exact 필드/terms를 비교하지만 nested component/composite hash를 재계산하지 않는다.
 새 검증 소비자를 구현/수용하기 전 기존 bridge 성공을 ADR-085 지원 증거로 표시하지 않는다.
-다음 작업은 신규 정본 vector와 원 출처/terms의 구체 저장·공급 계약이다. actual provider/route/Worker를 활성화하는 단계가 아니다.
+[원 출처/terms 논리 계약](import-pin-provenance-storage.md)을 작성했다. 다음은 실제 내부 값/물리 관계·공급 artifact·legacy inventory와 수용을 구체화하는 단계다. actual provider/route/Worker를 활성화하는 단계가 아니다.
 [검토 기록](../../engineering/IMPORT_PIN_POLICY_ADOPTION.md)에서 실제 검사와 미실행 범위를 확인한다.
