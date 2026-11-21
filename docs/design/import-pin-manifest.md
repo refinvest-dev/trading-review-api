@@ -57,7 +57,7 @@ scalar와 UTF-8 bytes를 혼용하지 않는다. outer Schema의 maxLength는 sc
 
 파일 읽기/전 profile의 구조 검증 → 중복/참조/정책/예산 확인 → 정본 identity 검증 → 신뢰된 승인 근거/배포 지원 확인 → 불변 snapshot 조립 순서다.
 파일/approval 근거의 digest 참조를 실제 신뢰한 공급물과 대조한다. manifest의 자기 선언만으로 외부 근거를 발견/승인했다고 표시하지 않는다.
-승인 근거 artifact의 전달·검증 형태와 ADR-085의 신규 component/composite 정본 vector는 [대응 검토](import-pin-compute-mapping.md)의 남은 gate다.
+승인 근거/terms/release의 Schema·예산·참조는 [payload V1](import-pin-supply-contract.md), 외부 신뢰 입력과 검증 순서는 [release 계약](import-pin-release-verification.md)을 따른다. 정본 vector는 고정됐으며 실제 artifact/지원 근거·provider 수용은 [대응 검토](import-pin-compute-mapping.md)의 남은 gate다.
 근거를 확인할 수 없으면 provider 조립은 실패하며 Schema 통과만으로 ResolvePins를 연결하지 않는다.
 
 | 상황 | 내부 의미/처리 |
@@ -73,5 +73,5 @@ scalar와 UTF-8 bytes를 혼용하지 않는다. outer Schema의 maxLength는 sc
 ## 검증 범위
 
 envelope shape·참조/선택/자원 제한은 예시·변형 사례로 정적 검증한다. 이는 provider/Compute/DB 수용이 아니다.
-ADR-085 계산 규칙과 [신규 고정 vector](../../engineering/IMPORT_PIN_VECTOR_REVIEW.md)는 확정/독립 검증됐다. [출처 관계](import-pin-physical-storage.md)·[artifact 공급](import-pin-artifact-supply.md)은 기술 우선안이며 실제 승인 근거·FK/SQL·legacy DB inventory/consumer 수용 전 production provider 활성화는 열린 gate다.
+ADR-085 계산 규칙과 [신규 고정 vector](../../engineering/IMPORT_PIN_VECTOR_REVIEW.md)는 확정/독립 검증됐다. [출처 관계](import-pin-physical-storage.md)는 기술 우선안이고 [artifact 공급 payload](import-pin-supply-contract.md)·[신뢰 검증 계약](import-pin-release-verification.md)은 고정/정적 검증했다. 실제 승인 근거·FK/SQL·legacy DB inventory/consumer 수용 전 production provider 활성화는 열린 gate다.
 [검토 기록](../../engineering/IMPORT_PIN_MANIFEST_REVIEW.md)에서 실제 수행 범위를 확인한다.

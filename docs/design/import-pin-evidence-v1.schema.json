@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Import pin approval evidence V1 — assertions require external trust",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "evidenceID",
+    "profileID",
+    "pinHashSpecificationVersion",
+    "policy",
+    "versionSetJSON",
+    "termsSnapshot",
+    "buildBindings",
+    "supportReportSha256"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "evidenceID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "not": {
+        "pattern": "[^A-Za-z0-9._-]"
+      }
+    },
+    "profileID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "not": {
+        "pattern": "[^A-Za-z0-9._-]"
+      }
+    },
+    "pinHashSpecificationVersion": {
+      "const": "TRADING_IMPORT_NORMALIZATION_PIN_HASH_V1"
+    },
+    "policy": {
+      "$ref": "import-pin-manifest-v1.schema.json#/$defs/profile/properties/policy"
+    },
+    "versionSetJSON": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32768
+    },
+    "termsSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshotID",
+        "sha256"
+      ],
+      "properties": {
+        "snapshotID": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "not": {
+            "pattern": "[^A-Za-z0-9._-]"
+          }
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "buildBindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "producerArtifactSha256",
+        "readerArtifactSha256",
+        "computeArtifactSha256"
+      ],
+      "properties": {
+        "producerArtifactSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "readerArtifactSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "computeArtifactSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "supportReportSha256": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

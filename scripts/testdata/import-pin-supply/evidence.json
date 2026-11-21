@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "evidenceID": "synthetic-evidence-v1",
+  "profileID": "synthetic-profile-v1",
+  "pinHashSpecificationVersion": "TRADING_IMPORT_NORMALIZATION_PIN_HASH_V1",
+  "policy": {
+    "dataPolicyVersion": "TRADING_DATA_POLICY_V1",
+    "retentionPolicy": "TRADING_RETENTION_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "evidenceRetention": "BOOK_LIFECYCLE",
+    "deletionPolicyVersion": "TRADING_DELETION_V1"
+  },
+  "versionSetJSON": "{\n  \"normalizer\": {\n    \"sourceDialectVersionsByArtifactRole\": {\n      \"TRADE_HISTORY\": \"TRADE_V1\",\n      \"POSITION_HISTORY\": \"POSITION_V1\"\n    },\n    \"adapterVersion\": \"ADAPTER_V1\",\n    \"normalizerVersion\": \"NORMALIZER_V1\",\n    \"canonicalSchemaVersion\": \"CANONICAL_V1\",\n    \"implementationDigest\": \"sha256:5365a9a6f58e36d53976342339052380bf93749d57eee783b497eba6531cd3f5\",\n    \"versionSetHash\": \"191d60cd24fba92e0dd319c98d67112c38d0b069c911d2d308bc6342c84df952\"\n  },\n  \"reconstruction\": {\n    \"instrumentTermsVersionByInstrument\": {\n      \"instrument-example\": \"TERMS_V1\"\n    },\n    \"reconstructionPolicyVersion\": \"RECONSTRUCTION_V1\",\n    \"reconciliationVersion\": \"RECONCILIATION_V1\",\n    \"reviewUnitSchemaVersion\": \"REVIEW_V1\",\n    \"evidenceSchemaVersion\": \"EVIDENCE_V1\",\n    \"implementationDigest\": \"sha256:4503fdb899248ae17f010ee2337e6910b10fdae6e02f1984e8d04bf3cac00cfb\",\n    \"versionSetHash\": \"3b936e903889916d90cc17da8d90a1723c486554546f0e5892496dc3229048e7\"\n  },\n  \"versionSetHash\": \"30a3584775b4e265dd8da65a77fb05249374114cb7c2d12492e10666ab434253\"\n}",
+  "termsSnapshot": {
+    "snapshotID": "synthetic-terms-v1",
+    "sha256": "fef2bf10077afcd5f6ea75bd2b254a532b99ad8fb6747da2056fb11d6f0f46f0"
+  },
+  "buildBindings": {
+    "producerArtifactSha256": "ce5c03c89ab01abfaeb5e5a1fecfed37a03e4e93a3ff9ef8e92b0d2708c282e7",
+    "readerArtifactSha256": "4810a4b12828dce9c366f6648ae8a31377c6129b6925ea81903ed81d53d5ffc7",
+    "computeArtifactSha256": "bebfbac63d0cdb0cc250c5697c9580de440ba6a67e1c328765e84a5cef6ace96"
+  },
+  "supportReportSha256": "5079cc8fe11a9b69121cf3ab6d389384264c88525b578b1a235b39ca35062022"
+}

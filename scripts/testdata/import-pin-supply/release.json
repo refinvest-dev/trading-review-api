@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "releaseID": "synthetic-release-v1",
+  "manifestSha256": "7067200ed31dfc8c125b05c524bb1f6e104e3021e057fe2258da7bb47b3416e7",
+  "profiles": [
+    {
+      "profileID": "synthetic-profile-v1",
+      "approvalEvidenceSha256": "0508a90a0456a1fb76ab87e44e5bbfcc3d1ff67fccc0f50465bceaa0ed4ea81e",
+      "termsSnapshot": {
+        "snapshotID": "synthetic-terms-v1",
+        "sha256": "fef2bf10077afcd5f6ea75bd2b254a532b99ad8fb6747da2056fb11d6f0f46f0"
+      }
+    }
+  ]
+}
