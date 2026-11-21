@@ -10,7 +10,7 @@ Compute `34dd189b458e379522014b68ef0a051e771b00d8`의 실제 `SUPPORTED_VERSION_
 신규 ADR-085 N/R hash를 계산하고 source bridge에 대조했다. 값은 [source-candidate.json](../../engineering/import-pin-readiness/source-candidate.json)에 보관한다.
 이는 source 대응을 재현하는 감사 자료다. 새 Context golden vector·지원 catalog·manifest·approval evidence가 아니다.
 두 역할의 semantic implementationDigest는 현재 bridge가 요구하는 동일 supported 값으로 고정했다. flat engine hash/기존 vector는 바꾸지 않았다.
-신규 hash는 기존 Python reference checker로 계산/검증했다. **실제 Go hasher 구현의 증거는 아직 없다.**
+이 source 후보는 Python reference checker로 계산/검증한 관측이다. 후속 [Go identity 격리 구현/공식 oracle 검증](../../engineering/IMPORT_PIN_IDENTITY_VERIFICATION.md)을 수행했다. 실제 runtime provider/승인 공급과는 구분한다.
 
 | 검토 항목 | 실제 관측 | 승인/구현 전에 남은 것 |
 |---|---|---|
@@ -57,7 +57,7 @@ input identity의 hashSpecificationVersion과 신규 승인 pin의 hash rule은 
 | 3. 실제 소비자 provider/Store 연결 | 검증한 snapshot·원 출처·archive 입력과 receipt의 작은 값/능력을 기존 접수 Tx에 연결 | 실제 공급 근거·지원 profile·원 receipt/형식별 decoder/예산을 연결 범위에 맞춰 검증. 모듈/신뢰 경계를 우회하지 않음 |
 | 4. 기존 DB/HTTP·운영 인계 | 확정 target의 설치/upgrade·legacy proof·권위/consumer/전체 writer·backup/차단·배포 실행물 수용 | target/history·최소 권한·Core TR writer 중단/복구 증거 전 실제 서비스 활성화 금지 |
 
-**바로 다음 최소 단위는 1번**이다. 제품 hash 규칙/공급 Schema를 다시 논의하는 단계가 아니다.
-구현 시점에 참조 소비자·격리 위치·오류/자원 수명을 짧게 확정하고 코드와 공식 oracle을 함께 검증한다.
-현재 Python 관측 성공을 Go 구현 완료로 표시하지 않는다. 2번의 실제 SQL 검증·3/4번 연결은 이번 작업에 포함하지 않았다.
+1번은 [experiments/importpinidentity](../../experiments/importpinidentity/README.md)에서 공식 oracle을 소비하는 Go 격리 구현으로 수행했다. runtime/provider·legacy는 연결하지 않았다.
+**다음 최소 단위는 2번 Origin/archive의 IPS-A 격리 SQL 검증**이다. 제품 hash 규칙/공급 Schema를 재논의하는 단계가 아니다.
+1번 실험 성공을 2번 실제 SQL 검증·3/4번 연결/운영 완료로 표시하지 않는다.
 실제 legacy가 없는 신규 설치로 확인되면 역사 행별 proof 설치는 불필요할 수 있으나, schema authority·ID/backup·정상 replay 불변식은 유지한다.

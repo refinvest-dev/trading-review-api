@@ -140,6 +140,17 @@ class SupplyContractTests(unittest.TestCase):
         self.reject("terms-map", lambda: supply.verify_pin(json.dumps(changed)))
         self.reject("duplicate-key", lambda: supply.verify_pin('{"normalizer":{},"normalizer":{}}'))
 
+    def test_digest_length_is_not_a_version_id_limit(self):
+        pin = json.loads(Bundle().manifest["profiles"][0]["versionSetJSON"])
+        normalizer = pin["normalizer"]
+        normalizer["implementationDigest"] = "d" * 201
+        normalizer["versionSetHash"] = supply.digest(supply.canonical({k: v for k, v in normalizer.items() if k != "versionSetHash"}).encode())
+        pin["versionSetHash"] = supply.digest(supply.canonical({k: pin[k] for k in ("normalizer", "reconstruction")}).encode())
+
+        self.assertEqual(pin, supply.verify_pin(json.dumps(pin)))
+        normalizer["adapterVersion"] = "v" * 201
+        self.reject("text", lambda: supply.verify_pin(json.dumps(pin)))
+
     def test_utf16_order_and_no_unicode_normalization(self):
         self.assertEqual('{"\U0001f600":"a","\ue000":"b"}', supply.canonical({'\ue000': 'b', '\U0001f600': 'a'}))
         self.assertNotEqual(supply.canonical({'x': '\u00e9'}), supply.canonical({'x': 'e\u0301'}))

@@ -87,6 +87,7 @@ snapshotID가 달라도 같은 `(instrumentId, instrumentTermsVersion)`은 decim
 
 root=1, object/array마다 +1로 container depth를 센다. string에 들어 있는 VersionSet JSON은 별도로 검사한다.
 Schema maxLength는 Unicode scalar이며 아래 UTF-8 byte 한도를 대신하지 않는다. 모든 한도를 동시에 만족해야 한다.
+implementationDigest는 version ID의 200-scalar 상한과 구분한다. nonempty exact text·원 pin의 32 KiB 한도를 적용하며 실제 digest/Domain·지원 승인은 별도다.
 
 | 대상 | 원문 byte 상한 | depth / 개수·문자열 |
 |---|---:|---|

@@ -126,8 +126,9 @@ def validate_shape(value: dict, validator: Draft202012Validator) -> None:
         raise InvalidSupply("shape") from None
 
 
-def immutable_text(value: object, maximum: int = 200, *, version: bool = True) -> None:
-    require(isinstance(value, str) and 1 <= len(value) <= maximum, "text")
+def immutable_text(value: object, maximum: int | None = 200, *, version: bool = True) -> None:
+    require(isinstance(value, str) and len(value) >= 1, "text")
+    require(maximum is None or len(value) <= maximum, "text")
     require(value.strip() == value and not any(unicodedata.category(c) == "Cc" for c in value), "text")
     if version:
         require(value.lower() not in {"latest", "current"}, "text")
@@ -165,7 +166,8 @@ def verify_pin(text: str) -> dict:
             elif key == "versionSetHash":
                 require(isinstance(value, str) and SHA.fullmatch(value) is not None, "pin-shape")
             else:
-                immutable_text(value, version=key != "implementationDigest")
+                immutable_text(value, maximum=None if key == "implementationDigest" else 200,
+                               version=key != "implementationDigest")
         projection = {key: value for key, value in node.items() if key != "versionSetHash"}
         require(digest(canonical(projection).encode("utf-8")) == node["versionSetHash"], "pin-hash")
     require(isinstance(pin["versionSetHash"], str) and SHA.fullmatch(pin["versionSetHash"]) is not None, "pin-shape")
