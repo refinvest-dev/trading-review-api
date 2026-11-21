@@ -34,6 +34,7 @@ python -B scripts/test-import-pin-supply.py
 고정 예제는 profile 1개·artifact 4개·원문 합계 5005 bytes의 binding/Schema/세 hash/예상 wire 검사를 통과했다.
 회귀 method 9개와 각 subtest의 정상/거절·경계 검사를 통과했다. 정확한 사례는 [fixture 지도](../scripts/testdata/import-pin-supply/README.md)를 따른다.
 16개 profile/공유 snapshot·128개 catalog의 정상 입력과 비default evidence 누락/129개 catalog·동일 snapshotID의 다른 SHA 거절을 포함한다.
+최종 리뷰에서 snapshot ID만 바꿔 같은 instrument/version에 다른 descriptor를 결속할 수 있는 경우를 추가 검토했다. release 전체의 instrument/version→8개 실제 필드 exact 일치를 강제하고, 서로 다른 snapshot ID를 사용한 충돌 거절도 회귀로 검증했다.
 UTF-16 key 정렬·NFC/NFD 구분·LF/CRLF 원 bytes 변조도 검증했다.
 Context oracle 전체의 정상 pin 6개·동등 표현 3개·거절 24개를 새 static checker에 교차 적용해 통과했다. Context의 Node `--check`와 독립 Python 검증(18개 projection-byte-hash·관계 3개)도 통과했다. source/vector는 재작성하지 않았다.
 초기 staging 검사는 기존 manifest Schema 복사 누락으로 실패했고, 이를 보완한 검사에서는 release의 중첩 terms ref 때문에 depth 3이 정상 예제를 거절했다.

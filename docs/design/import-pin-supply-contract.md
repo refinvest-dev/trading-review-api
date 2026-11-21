@@ -79,6 +79,7 @@ scope가 현재 [InstrumentDescriptor 기본 venue/product](https://github.com/r
 
 release 파일은 default·policyBindings·build override를 제공하지 않는다. 모든 profile을 검증하며 기본 profile만 골라 나머지 오류를 무시하지 않는다.
 같은 content SHA는 공유할 수 있다. 한 release 안에서 같은 snapshotID/evidenceID가 서로 다른 SHA를 주장하면 거절한다.
+snapshotID가 달라도 같은 `(instrumentId, instrumentTermsVersion)`은 decimal 원문을 포함한 8개 descriptor 필드가 exact 일치해야 한다.
 배포 이력 전체에서 ID 불변성은 신뢰된 공급 pipeline/audit가 검증할 조건이며 이 정적 fixture 검사가 과거 release 목록을 조사한 것은 아니다.
 누락/미참조 artifact·dangling 참조도 거절한다. 참조는 SHA/ID이며 임의 URL·파일 경로로 해석하지 않는다.
 

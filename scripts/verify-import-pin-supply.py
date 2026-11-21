@@ -231,6 +231,7 @@ def verify_bundle(artifacts: dict[str, bytes], trusted_release_sha256: str,
     result = {}
     snapshot_ids = {}
     evidence_ids = {}
+    descriptor_bindings = {}
     for profile in manifest["profiles"]:
         profile_id = profile["profileID"]
         binding = release_profiles[profile_id]
@@ -247,8 +248,11 @@ def verify_bundle(artifacts: dict[str, bytes], trusted_release_sha256: str,
         require(snapshot_ids.setdefault(ref["snapshotID"], ref["sha256"]) == ref["sha256"], "terms-binding")
         snapshot = load(ref["sha256"], "terms")
         require(snapshot["snapshotID"] == ref["snapshotID"], "terms-binding")
-        result[profile_id] = {"versionSetJSON": profile["versionSetJSON"],
-                              "wireTerms": verify_terms(snapshot, pins[profile_id])}
+        wire_terms = verify_terms(snapshot, pins[profile_id])
+        for descriptor in wire_terms:
+            identity = (descriptor["instrumentId"], descriptor["instrumentTermsVersion"])
+            require(descriptor_bindings.setdefault(identity, descriptor) == descriptor, "terms-binding")
+        result[profile_id] = {"versionSetJSON": profile["versionSetJSON"], "wireTerms": wire_terms}
     require(used == set(artifacts), "inventory")
     return result
 

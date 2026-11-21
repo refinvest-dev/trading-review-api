@@ -30,7 +30,7 @@ python -B scripts/test-import-pin-supply.py
 - profile/default/policy·evidence 원 pin 문자열·release closure/ID 참조 불일치와 unknown field.
 - terms 중복/누락·version 불일치·초기 scope·decimal 숫자/지수/음수/0·정수 표기.
 - 외부 release anchor·측정 build·독립 report 불일치, 원 bytes LF/CRLF 변조·미참조/누락 artifact·2 MiB 초과.
-- 16개 profile/공유 terms dedup와 non-default 누락, 128개 catalog/129개 거절, 동일 snapshotID의 다른 SHA 거절.
+- 16개 profile/공유 terms dedup와 non-default 누락, 128개 catalog/129개 거절, 동일 snapshotID의 다른 SHA·동일 instrument/version의 다른 descriptor 거절.
 - component/composite hash·신규 Analytics/null/empty terms 거절, UTF-16 정렬·NFC/NFD 구분.
 
 mutation helper는 **심층 부정 테스트에서만** manifest/evidence/release SHA를 다시 결속한다. runtime loader가 supplied expected SHA를 다시 만드는 동작의 예시가 아니다.

@@ -213,6 +213,18 @@ class SupplyContractTests(unittest.TestCase):
         artifacts = {supply.digest(value): value for value in values}
         self.reject("terms-binding", lambda: supply.verify_bundle(artifacts, supply.digest(raw(bundle.release)), bundle.expected["actualBuilds"], set(bundle.expected["verifiedSupportReports"])))
 
+        # Giving the second snapshot a new ID must not permit conflicting actual terms
+        # for an already declared (instrumentId, instrumentTermsVersion).
+        terms2["snapshotID"] = "different-snapshot"
+        evidence2["termsSnapshot"] = {"snapshotID": terms2["snapshotID"], "sha256": supply.digest(raw(terms2))}
+        evidence2_sha = supply.digest(raw(evidence2))
+        bundle.manifest["profiles"][1]["approvalEvidenceSha256"] = evidence2_sha
+        bundle.release["profiles"][1].update(approvalEvidenceSha256=evidence2_sha, termsSnapshot=evidence2["termsSnapshot"])
+        bundle.release["manifestSha256"] = supply.digest(raw(bundle.manifest))
+        values = [raw(bundle.manifest), raw(bundle.release), raw(bundle.evidence), raw(bundle.terms), raw(evidence2), raw(terms2)]
+        artifacts = {supply.digest(value): value for value in values}
+        self.reject("terms-binding", lambda: supply.verify_bundle(artifacts, supply.digest(raw(bundle.release)), bundle.expected["actualBuilds"], set(bundle.expected["verifiedSupportReports"])))
+
     def test_external_anchor_and_original_bytes(self):
         artifacts, expected = supply.fixture_inputs()
         def verify(values, anchor=expected["releaseSha256"]):
