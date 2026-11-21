@@ -66,5 +66,5 @@ Analytics 포함/null의 기존 raw pin을 정규화해 새 Normalization hash�
 
 기존 Compute bridge는 exact 필드/terms를 비교하지만 nested component/composite hash를 재계산하지 않는다.
 새 검증 소비자를 구현/수용하기 전 기존 bridge 성공을 ADR-085 지원 증거로 표시하지 않는다.
-[원 출처/terms 논리 계약](import-pin-provenance-storage.md)을 작성했다. [물리 관계/Tx](import-pin-physical-storage.md)·[artifact 공급 경계](import-pin-artifact-supply.md)를 기술 우선안으로 상세화했다. 다음은 exact schema/예산/신뢰·legacy inventory와 실제 SQL/consumer 수용이다. actual provider/route/Worker를 활성화하는 단계가 아니다.
+[원 출처/terms 논리 계약](import-pin-provenance-storage.md)을 작성했다. [물리 관계/Tx](import-pin-physical-storage.md)·[artifact 공급 경계](import-pin-artifact-supply.md)를 기술 우선안으로 상세화했다. [payload Schema/예산](import-pin-supply-contract.md)·[release 신뢰 입력/검증](import-pin-release-verification.md)과 [정적 검증](../../engineering/IMPORT_PIN_SUPPLY_CONTRACT_REVIEW.md)을 후속 고정했다. 실제 신뢰 공급/지원 보고서·legacy inventory와 실제 SQL/consumer 수용은 남아 있다. actual provider/route/Worker를 활성화하는 단계가 아니다.
 [검토 기록](../../engineering/IMPORT_PIN_POLICY_ADOPTION.md)에서 실제 검사와 미실행 범위를 확인한다.
