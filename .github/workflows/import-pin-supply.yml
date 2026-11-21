@@ -1,0 +1,26 @@
+name: Import pin supply contract
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  supply-contract:
+    name: Static import pin supply contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install static verifier dependencies
+        run: python -m pip install --disable-pip-version-check -r scripts/requirements-import-pin-supply.txt
+      - name: Verify fixed synthetic artifact bytes and bindings
+        run: python -B scripts/verify-import-pin-supply.py
+      - name: Verify rejection and resource boundaries
+        run: python -B scripts/test-import-pin-supply.py

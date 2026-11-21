@@ -1,0 +1,2 @@
+# Same verifier dependency as Context import-pin-hash CI.
+jsonschema==4.23.0

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "snapshotID": "synthetic-terms-v1",
+  "scope": {
+    "venue": "BINANCE",
+    "productFamily": "LINEAR_PERPETUAL",
+    "positionMode": "ONE_WAY"
+  },
+  "instruments": [
+    {
+      "instrumentId": "instrument-example",
+      "venueSymbol": "EXAMPLEUSDT",
+      "settlementAsset": "USDT",
+      "quantityStep": "0.0100",
+      "priceTick": "0.100",
+      "contractMultiplier": "1.00",
+      "settlementPrecision": 8,
+      "instrumentTermsVersion": "TERMS_V1"
+    }
+  ]
+}

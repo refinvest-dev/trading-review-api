@@ -1,0 +1,25 @@
+{
+  "notice": "SYNTHETIC CONTRACT TEST INPUTS ONLY; no trusted release, measured build or executed support report.",
+  "releaseSha256": "88b40a88c46b3bb82bb7b204fdb7ef18f71df0fa3c81ff1c73b7abd979590bb4",
+  "actualBuilds": {
+    "producerArtifactSha256": "ce5c03c89ab01abfaeb5e5a1fecfed37a03e4e93a3ff9ef8e92b0d2708c282e7",
+    "readerArtifactSha256": "4810a4b12828dce9c366f6648ae8a31377c6129b6925ea81903ed81d53d5ffc7",
+    "computeArtifactSha256": "bebfbac63d0cdb0cc250c5697c9580de440ba6a67e1c328765e84a5cef6ace96"
+  },
+  "verifiedSupportReports": [
+    "5079cc8fe11a9b69121cf3ab6d389384264c88525b578b1a235b39ca35062022"
+  ],
+  "wireTerms": [
+    {
+      "instrumentId": "instrument-example",
+      "venueSymbol": "EXAMPLEUSDT",
+      "settlementAsset": "USDT",
+      "quantityStep": "0.0100",
+      "priceTick": "0.100",
+      "contractMultiplier": "1.00",
+      "settlementPrecision": 8,
+      "instrumentTermsVersion": "TERMS_V1"
+    }
+  ],
+  "versionSetHash": "30a3584775b4e265dd8da65a77fb05249374114cb7c2d12492e10666ab434253"
+}
