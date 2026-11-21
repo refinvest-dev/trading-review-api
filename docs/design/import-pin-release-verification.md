@@ -81,5 +81,5 @@ loader는 읽은 bytes 자체를 검증·보관하여 재개방/파일 교체로
 실행 지원 종료와 receipt 손상을 혼동하지 않는다. 실제 source/형식이 입증되지 않은 legacy를 새 evidence로 자동 승인/재작성하지 않는다.
 조립 실패·신규 policy 미지원·저장 손상/형식 미지원·취소/UNKNOWN은 [기존 오류 경계](import-pin-artifact-supply.md#내부-오류와-자원-계약)를 유지한다.
 
-다음 구현은 실제 지원 후보/보고서와 legacy DB inventory, Origin/archive의 FK·Tx·삭제/복원 수용을 증거로 범위를 선택한다.
+[지원 후보/관측·구현 순서](import-pin-support-candidate.md)와 [legacy inventory 절차](import-pin-legacy-inventory.md)를 후속 구체화했다. 실제 승인 근거·행별 proof/운영 인계는 남아 있으며, 그 전에 신규 identity와 Origin SQL의 격리 검증을 진행할 수 있다.
 이 문서와 [정적 fixture CI](../../.github/workflows/import-pin-supply.yml)는 provider/runtime·HTTP·운영 인계 승인이 아니다.
