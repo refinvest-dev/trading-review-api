@@ -35,6 +35,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Import 생성 모델](docs/architecture/29-import-session-creation-model.md) | 신규 RECEIVED·typed pin·creation Snapshot·공유 timezone·미구현 경계 |
 | [Import 원 출처/terms 계약](docs/design/import-pin-provenance-storage.md) | 논리 값·[물리 관계/Tx](docs/design/import-pin-physical-storage.md)·[artifact 공급](docs/design/import-pin-artifact-supply.md)·native/legacy·실제 수용 gate |
 | [Import pin 정책 적용](docs/design/import-pin-policy-adoption.md) | Context ADR-085 신규 hash·초기 profile/terms·원 승인 출처·실제 수용 분리 |
+| [Import 지원 후보/legacy](docs/design/import-pin-support-candidate.md) | source bridge/terms·실제 승인과의 차이·[로컬 read-only 조사](engineering/import-pin-readiness/README.md)·다음 Go identity 격리 구현 범위 |
 | [Import 공급 payload/신뢰](docs/design/import-pin-supply-contract.md) | evidence/terms/release Schema·원 bytes/자원 예산·외부 trust/build/report·정적 fixture CI. 실제 지원/provider와 분리 |
 | [Import manifest/Compute 대응](docs/design/import-pin-manifest.md) | envelope schema·예산/선택·원문 보존·지원 bridge/hash 차이·승인 gate |
 | [Import 승인 provider/legacy](docs/design/import-pin-provider.md) | ADR-0003 불변 manifest·승인 근거·명시 legacy decoder·구현 전 schema/vector gate |

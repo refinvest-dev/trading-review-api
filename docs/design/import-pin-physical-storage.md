@@ -149,5 +149,5 @@ receipt에 필요한 역사 metadata 손상과 실행할 actual terms/과거 bin
 | IPS-A09 | raw-only 보존/full 삭제·shared artifact 참조 adoption 대 GC·late write·암묵 잠금 경합 |
 | IPS-A10 | backup/history·Origin/metadata 손상·tombstone 복원 후 접근 차단, 실제 설치/upgrade 리허설 |
 
-다음은 artifact별 exact schema/예산·신뢰된 공급 경로와 실제 legacy inventory/설치 조건을 좁히고, 이 관계 후보의 격리 SQL 검증 범위를 정하는 것이다.
+[공급 payload V1](import-pin-supply-contract.md)·[source 후보/격리 순서](import-pin-support-candidate.md)·[legacy 조사 절차](import-pin-legacy-inventory.md)를 후속 고정/관측했다. 실제 승인 신뢰 공급·행별 inventory/설치 조건은 남아 있다. 이 관계 후보의 IPS-A 격리 SQL 수용과 실제 인계 DB 적용은 구분한다.
 provider·Port 변경·migration·HTTP를 이 문서만으로 활성화하지 않는다.
