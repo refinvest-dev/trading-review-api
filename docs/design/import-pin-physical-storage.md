@@ -1,6 +1,6 @@
 # Import pin 출처의 물리 저장·Tx 설계
 
-상태: ADR-085의 [논리 계약](import-pin-provenance-storage.md)을 구체화한 **Go 기술 우선안**이다. 아래 관계·제약은 migration에 적용하거나 PostgreSQL에서 실행하지 않았다.
+상태: ADR-085의 [논리 계약](import-pin-provenance-storage.md)을 구체화한 **Go 기술 우선안**이다. 후속 [Origin SQL 실험](../../engineering/IMPORT_PIN_ORIGIN_SQL_VERIFICATION.md)에서 일부 관계/원자성/경합을 test-only PostgreSQL fixture로 검증했다. 실제 migration/Store에 적용하지 않았다.
 제품 의미는 [Context Versioning §2.2](https://github.com/refinvest-dev/context/blob/61f29035bbb1547af0be4a6d98a1f99f600d4828/docs/TRADING_VERSIONING.md#22-신규-import-normalization-pin-hash-규칙)가 정본이다.
 [공급물 계약](import-pin-artifact-supply.md), [조사·검증 기록](../../engineering/IMPORT_PIN_STORAGE_REVIEW.md)을 함께 읽는다.
 
@@ -61,10 +61,10 @@ manifest/evidence/terms가 같은 archive를 참조할 수 있으나 digest만�
 선택한 참조 역할과 schema는 provider/원 receipt decoder가 검사한다. generic artifact FK는 해당 payload의 의미까지 증명하지 않는다.
 동일 digest INSERT 충돌은 단순 성공으로 삼지 않고 기존 byte_count와 bytes를 대조한다. 다른 bytes면 안전하게 중단하며 기존 row를 UPDATE하지 않는다.
 artifact를 읽어 사용하는 경계에서 bytes·digest·schema/참조 일관성을 검증한다. receipt 경로가 actual terms payload까지 읽어 신규 실행 승인을 다시 검사하는 뜻은 아니다.
-pgcrypto 설치를 가정하지 않으며 실제 SQL hash/제약 방법은 후속 검증한다.
+pgcrypto 설치를 가정하지 않는다. 후속 fixture에서는 native sha256(bytea) CHECK와 원 bytes 대조를 검증했다. 실제 target/권한·저장/읽기/설치 방법의 채택은 별도다.
 
 Origin→각 artifact의 FK는 삭제 제한을 기본 후보로 둔다. 참조 중 artifact를 수정/제거하는 경로는 두지 않는다.
-GC가 필요하면 참조 adoption과 같은 DB row 잠금/삭제 순서를 따르게 하고 경합을 검사한다. refcount나 `NOT EXISTS` 관측 하나로 실제 무참조를 확정하지 않는다.
+GC가 필요하면 참조 adoption과 같은 DB row 잠금/삭제 순서를 따른다. 후속 fixture에서는 row lock 뒤 새 문장으로 참조를 재확인하고, DO NOTHING과 row lock 사이 삭제 gap을 known-abort/명시 재시도로 처리하는 경합을 검증했다. 실제 전체 writer 순서는 남아 있다. refcount나 `NOT EXISTS` 관측 하나로 실제 무참조를 확정하지 않는다.
 최초 구현에서 별도 자동 GC·신규 TTL을 활성화할 필요는 없다. 실제 보존/정리 범위는 기존 lifecycle과 설치/복원 계획으로 확인한다.
 
 공유 가능한 것은 검토한 공개 terms·서비스 배포 metadata뿐이다. 사용자 거래·owner별 선택/binding은 Origin/Session에 남기고 다른 owner에 노출하지 않는다.
@@ -134,7 +134,7 @@ receipt에 필요한 역사 metadata 손상과 실행할 actual terms/과거 bin
 
 ## 실행해야 할 수용 항목
 
-아래 IPS-A는 설계 계획 ID이며 이번에는 실행하지 않았다. 기존 [IPR-A/CIS-A](import-pin-provider.md#수용-계획)와 연결하며 정본 TR-ACC 완료를 대신하지 않는다.
+아래 IPS-A는 전체 수용 계획 ID다. 후속 [검증 기록의 IPS별 상태](../../engineering/IMPORT_PIN_ORIGIN_SQL_VERIFICATION.md#ips-a-수용-범위)에서 실제 fixture 성공/부분 검증·미실행을 구분한다. 기존 [IPR-A/CIS-A](import-pin-provider.md#수용-계획)와 연결하며 정본 TR-ACC 완료를 대신하지 않는다.
 
 | ID | 실제 검증 조건 |
 |---|---|
