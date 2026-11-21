@@ -58,6 +58,7 @@ input identity의 hashSpecificationVersion과 신규 승인 pin의 hash rule은 
 | 4. 기존 DB/HTTP·운영 인계 | 확정 target의 설치/upgrade·legacy proof·권위/consumer/전체 writer·backup/차단·배포 실행물 수용 | target/history·최소 권한·Core TR writer 중단/복구 증거 전 실제 서비스 활성화 금지 |
 
 1번은 [experiments/importpinidentity](../../experiments/importpinidentity/README.md)에서 공식 oracle을 소비하는 Go 격리 구현으로 수행했다. runtime/provider·legacy는 연결하지 않았다.
-**다음 최소 단위는 2번 Origin/archive의 IPS-A 격리 SQL 검증**이다. 제품 hash 규칙/공급 Schema를 재논의하는 단계가 아니다.
-1번 실험 성공을 2번 실제 SQL 검증·3/4번 연결/운영 완료로 표시하지 않는다.
+2번도 [Origin/archive SQL 실험](../../engineering/IMPORT_PIN_ORIGIN_SQL_VERIFICATION.md)에서 FK·bytes·원자성/replay·GC 경합의 일부를 검증했다. 전체 IPS-A 완료는 아니다.
+**다음 최소 단위는 A06의 실제 commit 응답 유실/UNKNOWN 복구 검증**이다. 제품 hash 규칙/공급 Schema를 재논의하는 단계가 아니다.
+1/2번 fixture 실험을 3/4번 business 연결·실제 전체 SQL/운영 완료로 표시하지 않는다.
 실제 legacy가 없는 신규 설치로 확인되면 역사 행별 proof 설치는 불필요할 수 있으나, schema authority·ID/backup·정상 replay 불변식은 유지한다.
