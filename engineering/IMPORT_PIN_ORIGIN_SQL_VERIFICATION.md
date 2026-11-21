@@ -61,11 +61,11 @@ native archive SHA CHECK는 PostgreSQL 내장 함수로 검증했으며 extensio
 | A03 | bytes/count/native SHA·충돌 재대조·불변성·파일 경계 일부 검증 | 실제 payload/aggregate 예산·저장 읽기/heap·production adapter와 권한 |
 | A04 | checkpoint/지연 FK commit 실패·같은 Tx·commit 뒤 결과의 fixture 검증 | 실제 Application/Store/public ingress·모든 writer/장애 수용 |
 | A05 | same key/현재 candidate 부재에도 원 native receipt 유지 일부 검증 | 실제 authority/Guard·legacy reader·정책/retired decoder 연결 |
-| A06 | 실제 commit 응답 유실/UNKNOWN **미실행** | 원 namespace/fence 복구·in-flight/유실·새 connection의 miss를 미확정으로 유지하는 실제 장애 시험 |
+| A06 | 초기 실험에서는 미실행. 후속 [UNKNOWN 격리 검증](IMPORT_PIN_UNKNOWN_RECOVERY_VERIFICATION.md)에서 retained native fixture의 실제 transport/원 fence 복구 성공 | 실제 Store/namespace 수명·삭제/legacy·TLS/proxy/운영 장애 수용 |
 | A07 | NULL/직접 writer negative control만 실행 | 실제 target/producer·행별 legacy proof·미지원/손상/복원 reader |
 | A08 | terms 식별/원 version map 참조의 fixture 대조만 실행 | 실제 전체 catalog·descriptor/Compute exact 소비·중복/지원 수용 |
 | A09 | raw/full fixture block/purge·shared adoption/GC SQL 일부 검증 | 실제 Generation/Tombstone·control/closure·Object/key/grant 부재·전체 lock graph |
 | A10 | backup/history/설치·복원 **미실행** | target·migration authority·backup restore/tombstone 재적용·실제 upgrade 리허설 |
 
-다음 최소 단위는 A06의 실제 commit 응답 유실/UNKNOWN 복구를 같은 소유권/namespace로 검증하는 것이다.
+이 초기 기록의 다음 단위였던 A06은 후속 [원 namespace UNKNOWN 복구](IMPORT_PIN_UNKNOWN_RECOVERY_VERIFICATION.md)에서 fixture 범위로 검증했다. 초기 42 pass를 후속 54 pass와 혼합하지 않는다.
 복원/설치·실제 계약/Port/Store/provider 연결은 남은 표의 gate와 함께 별도 범위로 진행한다. 이 실험을 전체 Origin SQL 수용·배포 승인으로 확대하지 않는다.
