@@ -36,6 +36,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Import 생성 모델](docs/architecture/29-import-session-creation-model.md) | 신규 RECEIVED·typed pin·creation Snapshot·공유 timezone·미구현 경계 |
 | [Import 원 출처/terms 계약](docs/design/import-pin-provenance-storage.md) | 논리 값·[물리 관계/Tx](docs/design/import-pin-physical-storage.md)·[artifact 공급](docs/design/import-pin-artifact-supply.md)·native/legacy·실제 수용 gate |
 | [Import pin 정책 적용](docs/design/import-pin-policy-adoption.md) | Context ADR-085 신규 hash·초기 profile/terms·원 승인 출처·실제 수용 분리 |
+| [Import pin runtime 연결 설계](docs/design/import-pin-runtime-integration.md) | config 후보·startup/readiness 우선안·원 receipt·실제 build/authority/DB/ID gate. [source 리뷰/미실행](engineering/IMPORT_PIN_RUNTIME_READINESS_REVIEW.md) |
 | [Import pin local installer](docs/architecture/34-import-pin-installer.md) | Linux/Windows FD/handle 기준 접근·승인 record Schema/예산·exact verifier·명시적 조립. [검증/잔여 IPI](engineering/IMPORT_PIN_INSTALLER_VERIFICATION.md) |
 | [Import pin 설치·승인 정책](docs/adr/0005-protected-import-pin-installation.md) | [local 공급·exact 승인 record·실제 build/실패 정책](docs/design/import-pin-installation-policy.md) 확정. [검토/미구현 범위](engineering/IMPORT_PIN_INSTALLATION_POLICY_REVIEW.md) |
 | [Import pin 공급 provider](docs/architecture/33-import-pin-provider.md) | 전체 Schema/예산/신뢰 검증·불변 policy 선택·명시적 준비 조립. [검증/잔여 범위](engineering/IMPORT_PIN_PROVIDER_VERIFICATION.md) |
