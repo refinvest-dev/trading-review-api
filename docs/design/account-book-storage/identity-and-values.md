@@ -1,6 +1,6 @@
 # T04/T05: ID 발급·seed·metadata·Unicode·timezone
 
-상태: **상세 권장안·미채택·운영/새 업무 SQL 미검증**. [제품 값 후보](https://github.com/refinvest-dev/context/blob/affcdbc667cf3d5720a9495627bb3e921b0b7f64/docs/TRADING_REVIEW_ACCOUNT_BOOK_VALUE_REVIEW_DRAFT.md),
+상태: **T04 중 정상 Next/명시 준비 분리는 [ADR-0006](../../adr/0006-explicit-snowflake-state-provisioning.md)으로 채택·코드 미반영**. 나머지 T04 registry/물리 seed·T05는 상세 권장안·미채택·운영/새 업무 SQL 미검증이다. [제품 값 후보](https://github.com/refinvest-dev/context/blob/affcdbc667cf3d5720a9495627bb3e921b0b7f64/docs/TRADING_REVIEW_ACCOUNT_BOOK_VALUE_REVIEW_DRAFT.md),
 [실행한 로컬 비교](../../../engineering/ACCOUNT_BOOK_MODEL_VERIFICATION.md#t04t05-값-표현의-로컬-비교-증거),
 [ADR-0002](../../adr/0002-durable-snowflake-allocation.md)를 연결한다. Source는 Core `6a4f11ca1228a803c9b1eccf334eaa2220ee3551`,
 Go `70eb89c7c88bf4880cf3366302f9d0a0e16a6f70`다. 아래 seed/수명 요구는 실제 DB에서 실행한 결과가 아니다.
@@ -30,9 +30,7 @@ Core local generator는 메모리/@Synchronized이고 Go는 node row에 per-ID �
 legacy state 누락의 자동 초기화를 혼동하지 않는다. ADR의 "검증된 신규 namespace에서만 초기화" 운영 gate가
 현 코드에 runtime 모드/registry 검증으로 이미 강제돼 있는 것은 아니다.
 
-우선 수정 검토안은 **검증된 초기화와 정상 발급 분리**다. legacy/reserved node의 row 부재/reset을 신규로
-취급하지 않도록 정상 발급 경로는 fail closed하고 초기화는 검증된 별도 단계로 제한하는 방향이다. 현재 매번 INSERT하는
-코드에 권한만 조정하면 충분하다고 하지 않는다. 구체 API/권한/DDL·기존 테스트/호환성은 구현 전 확정한다.
+**검증된 준비와 정상 발급 분리**는 [35번 계약](../../architecture/35-snowflake-allocation-lifecycle.md)으로 확정했다. 정상 Next는 기존 row만 발급하고 missing row에는 ErrState를 반환한다. 최초 설치/seed는 별도 권한의 insert-only이며 이미 있는 state는 덮어쓰지 않는다. 현재 매번 INSERT하는 코드에 권한만 조정하면 충분하지 않다. 유효 과거 state reset/restore는 값만으로 검출할 수 없으며 실제 권한·상한·복구 수용이 남아 있다. 운영 도구/API/DDL은 후속 범위다.
 이 문서는 allocator를 수정하거나 새 seed script/migration·config/credential을 생성하지 않는다.
 
 | 준비 증거 | 필요한 판정 |
