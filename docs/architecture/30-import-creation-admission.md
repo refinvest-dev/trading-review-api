@@ -87,6 +87,10 @@ Domain의 metadata instant는 UTC로 보존하고 Store가 명시 시각을 전�
 UNKNOWN이면 부분 SessionID를 반환하지 않는다. 같은 key의 fence/영속 receipt로 재조회하며 새 key/ID 재접수를 복구로 간주하지 않는다.
 SELECT miss만으로 이전 Tx rollback을 확정하지 않는다. HTTP status/code/trace 변환과 실제 장애 중 ingress 복구는 아직 없다.
 
+## Native 소비자 계약 후속
+
+[확정 계약](../design/import-pin-consumer-contract.md)은 PinnedValues/PreparedSelection·원 receipt를 분리하고, Insert/Complete의 출처 binding과 준비 실패 후 replay-only fence 확인·miss rollback/오류 우선순위를 정의한다. 위 본문의 현재 Selection/Store/조립 source는 아직 변경하지 않았다. [재검토 기록](../../engineering/IMPORT_PIN_CONSUMER_POLICY_REVIEW.md)의 IPC-A는 미실행이며 실제 연결 범위를 별도로 명시한다.
+
 ## 검증 한계와 다음 단위
 
 [실제 PostgreSQL 검사](../../engineering/IMPORT_CREATION_VERIFICATION.md)는 동시 same key·다른 Book conflict·parent lock 대기·rollback·원 receipt replay를 검증한다.

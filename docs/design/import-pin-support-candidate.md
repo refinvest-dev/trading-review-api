@@ -60,6 +60,7 @@ input identity의 hashSpecificationVersion과 신규 승인 pin의 hash rule은 
 1번은 [experiments/importpinidentity](../../experiments/importpinidentity/README.md)에서 공식 oracle을 소비하는 Go 격리 구현으로 수행했다. runtime/provider·legacy는 연결하지 않았다.
 2번도 [Origin/archive SQL 실험](../../engineering/IMPORT_PIN_ORIGIN_SQL_VERIFICATION.md)에서 FK·bytes·원자성/replay·GC 경합의 일부를 검증했다. 전체 IPS-A 완료는 아니다.
 A06도 후속 [실제 UNKNOWN 복구 실험](../../engineering/IMPORT_PIN_UNKNOWN_RECOVERY_VERIFICATION.md)에서 retained native fixture의 응답 유실/in-flight·원 fence 복구를 검증했다. 실제 namespace 수명/삭제·운영 수용까지 완료한 것은 아니다.
-**다음 최소 단위는 3번 진입 전 기존 Selection/command Store/원 receipt의 provenance 전달 값·능력과 격리 연결 수용 범위 확정**이다. 제품 hash 규칙/공급 Schema를 재논의하거나 실제 승인 공급물이 준비됐다고 가정하지 않는다.
+[소비자 계약](import-pin-consumer-contract.md)으로 provenance 전달 값·능력·실패/replay 규칙과 IPC-A 수용 범위를 확정했다. source는 미적용이다.
+**다음 최소 단위는 소비자 계약의 1번, 필요한 값·순수 생성/복사/binding 검증과 기존 조립 입출력 변경 범위부터 명시해 구현**하는 것이다. 제품 hash/공급 Schema 재논의·실제 승인 공급물 준비 완료로 해석하지 않는다.
 1/2번 fixture 실험을 3/4번 business 연결·실제 전체 SQL/운영 완료로 표시하지 않는다.
 실제 legacy가 없는 신규 설치로 확인되면 역사 행별 proof 설치는 불필요할 수 있으나, schema authority·ID/backup·정상 replay 불변식은 유지한다.
