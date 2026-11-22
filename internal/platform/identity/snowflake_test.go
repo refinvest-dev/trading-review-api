@@ -25,6 +25,12 @@ func TestPureAllocationErrorPrioritizesUncertaintyAndHidesDriverCauses(t *testin
 		t.Fatal("raw driver cause escaped")
 	}
 
+	if got := allocationError(errors.Join(private, ErrState)); got != ErrState {
+		t.Fatal("state error leaked private cause")
+	}
+	if got := allocationError(errors.Join(ErrState, database.ErrRollbackCleanup)); got != ErrUncertain {
+		t.Fatal("missing state hid cleanup uncertainty")
+	}
 	if got := allocationError(context.Canceled); got != context.Canceled {
 		t.Fatal("known cancellation lost")
 	}

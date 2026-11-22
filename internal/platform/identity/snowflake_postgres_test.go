@@ -52,6 +52,7 @@ func setup(t *testing.T) postgres.Database {
 
 func TestPostgresSnowflakePersistsAcrossInstancesAndReturnsCommittedIDs(t *testing.T) {
 	db := setup(t)
+	prepareState(t, db, 17, -1, 0)
 	g := generator(t, db.Pool, 17, 3*time.Second)
 	first, err := g.Next(context.Background())
 	if err != nil || first <= 0 {
@@ -70,6 +71,7 @@ func TestPostgresSnowflakePersistsAcrossInstancesAndReturnsCommittedIDs(t *testi
 		t.Fatal("restart reused a durable ID", err)
 	}
 
+	prepareState(t, db, 18, -1, 0)
 	other, err := generator(t, db.Pool, 18, 3*time.Second).Next(context.Background())
 	if err != nil || other == first || other == second {
 		t.Fatal("node bits collided")
@@ -78,6 +80,7 @@ func TestPostgresSnowflakePersistsAcrossInstancesAndReturnsCommittedIDs(t *testi
 
 func TestPostgresSnowflakeSameNodeConcurrencyIsCoordinated(t *testing.T) {
 	db := setup(t)
+	prepareState(t, db, 19, -1, 0)
 	generators := []*identity.Snowflake{
 		generator(t, db.Pool, 19, 3*time.Second),
 		generator(t, db.Other, 19, 3*time.Second),
@@ -145,6 +148,7 @@ func TestPostgresSnowflakeRejectsClockRollbackAndMissingStateWithoutFallback(t *
 
 func TestPostgresSnowflakeRejectsNestedTxAndBoundsLockWait(t *testing.T) {
 	db := setup(t)
+	prepareState(t, db, 23, -1, 0)
 	r := runner(t, db.Pool)
 	g, err := identity.NewSnowflake(db.Pool, r, 23, time.Second)
 	if err != nil {
@@ -230,30 +234,118 @@ func TestPostgresSnowflakeCanceledCallAndForeignRunnerReturnNoID(t *testing.T) {
 	}
 }
 
+// prepareState is a test fixture action. Production construction and Next do not
+// create this row; a test must declare which state its scenario starts from.
+func prepareState(t *testing.T, db postgres.Database, node, millis, sequence int64) {
+	t.Helper()
+	if _, err := db.Pool.Exec(context.Background(), `INSERT INTO trading_review_snowflake_nodes VALUES($1,$2,$3)`, node, millis, sequence); err != nil {
+		t.Fatal("owned state fixture provisioning failed")
+	}
+}
+
 func TestPostgresSnowflakeCommitFailureDoesNotExposeUncommittedID(t *testing.T) {
 	db := setup(t)
-	_, err := db.Pool.Exec(context.Background(), `CREATE TABLE allowed_nodes(node_id smallint PRIMARY KEY);
-ALTER TABLE trading_review_snowflake_nodes ADD CONSTRAINT node_commit_gate FOREIGN KEY(node_id) REFERENCES allowed_nodes(node_id) DEFERRABLE INITIALLY DEFERRED`)
+	prepareState(t, db, 27, -1, 0)
+	// The sequence is a test-only, nontransactional observation of a deferred
+	// UPDATE trigger. It proves we reached commit, even though the row rolls back.
+	_, err := db.Pool.Exec(context.Background(), `CREATE SEQUENCE allocation_commit_observed;
+CREATE FUNCTION reject_allocation_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM nextval('allocation_commit_observed');
+    RAISE EXCEPTION 'fixture deferred update failure' USING ERRCODE='23514';
+END $$;
+CREATE CONSTRAINT TRIGGER allocation_commit_gate AFTER UPDATE ON trading_review_snowflake_nodes
+DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_allocation_commit();`)
 	if err != nil {
-		t.Fatal("deferred commit fixture failed")
+		t.Fatal("deferred update fixture failed")
 	}
 
 	g := generator(t, db.Pool, 27, time.Second)
 	if id, err := g.Next(context.Background()); id != 0 || !errors.Is(err, identity.ErrUnavailable) {
 		t.Fatal("failed commit exposed an ID", err)
 	}
-
-	var count int
-	if err := db.Other.QueryRow(context.Background(), `SELECT count(*) FROM trading_review_snowflake_nodes`).Scan(&count); err != nil ||
-		count != 0 {
-		t.Fatal("failed allocation did not roll back")
+	var called bool
+	if err := db.Other.QueryRow(context.Background(), `SELECT is_called FROM allocation_commit_observed`).Scan(&called); err != nil || !called {
+		t.Fatal("test never reached deferred UPDATE/commit", err)
 	}
-
-	if _, err := db.Pool.Exec(context.Background(), `INSERT INTO allowed_nodes VALUES(27)`); err != nil {
-		t.Fatal("commit gate setup failed")
+	var millis, sequence int64
+	if err := db.Other.QueryRow(context.Background(), `SELECT last_millisecond,sequence FROM trading_review_snowflake_nodes WHERE node_id=27`).Scan(&millis, &sequence); err != nil || millis != -1 || sequence != 0 {
+		t.Fatal("failed UPDATE/commit changed prepared state", err)
 	}
-
+	if _, err := db.Pool.Exec(context.Background(), `DROP TRIGGER allocation_commit_gate ON trading_review_snowflake_nodes`); err != nil {
+		t.Fatal("commit gate removal failed")
+	}
 	if id, err := g.Next(context.Background()); id <= 0 || err != nil {
 		t.Fatal("allocator did not recover after known rollback", err)
+	}
+}
+
+func TestPostgresSnowflakeMissingAndDeletedStateRemainMissing(t *testing.T) {
+	db := setup(t)
+	g := generator(t, db.Pool, 31, time.Second)
+	assertMissing := func(g *identity.Snowflake) {
+		t.Helper()
+		if id, err := g.Next(context.Background()); id != 0 || err != identity.ErrState {
+			t.Fatal("missing state initialized or misclassified", err)
+		}
+		var count int
+		if err := db.Other.QueryRow(context.Background(), `SELECT count(*) FROM trading_review_snowflake_nodes`).Scan(&count); err != nil || count != 0 {
+			t.Fatal("allocator recreated state", err)
+		}
+	}
+	assertMissing(g)
+	prepareState(t, db, 31, -1, 0)
+	if id, err := g.Next(context.Background()); id <= 0 || err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Pool.Exec(context.Background(), `DELETE FROM trading_review_snowflake_nodes WHERE node_id=31`); err != nil {
+		t.Fatal(err)
+	}
+	assertMissing(g)
+	assertMissing(generator(t, db.Other, 31, time.Second))
+}
+
+func TestPostgresSnowflakeAdvancesSeedWithoutAttemptingInsert(t *testing.T) {
+	db := setup(t)
+	var millis int64
+	if err := db.Pool.QueryRow(context.Background(), `SELECT floor(extract(epoch FROM clock_timestamp())*1000)::bigint-1704067200000-60000`).Scan(&millis); err != nil {
+		t.Fatal(err)
+	}
+	prepareState(t, db, 33, millis, 4095)
+	if _, err := db.Pool.Exec(context.Background(), `CREATE FUNCTION reject_allocator_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'fixture forbids insert' USING ERRCODE='42501'; END $$;
+CREATE TRIGGER no_allocator_insert BEFORE INSERT ON trading_review_snowflake_nodes
+FOR EACH ROW EXECUTE FUNCTION reject_allocator_insert();`); err != nil {
+		t.Fatal(err)
+	}
+	// Prove the fixture actually forbids INSERT, including ON CONFLICT paths.
+	if _, err := db.Pool.Exec(context.Background(), `INSERT INTO trading_review_snowflake_nodes VALUES(33,-1,0) ON CONFLICT(node_id) DO NOTHING`); err == nil {
+		t.Fatal("insert gate did not reject")
+	}
+	g := generator(t, db.Pool, 33, time.Second)
+	id, err := g.Next(context.Background())
+	seedID := millis<<22 | 33<<12 | 4095
+	if err != nil || id <= seedID {
+		t.Fatal("normal allocation attempted INSERT or regressed seed", err)
+	}
+	var committed int64
+	if err := db.Other.QueryRow(context.Background(), `SELECT (last_millisecond<<22)|(node_id::bigint<<12)|sequence::bigint FROM trading_review_snowflake_nodes WHERE node_id=33`).Scan(&committed); err != nil || committed != id {
+		t.Fatal("seed advancement not committed", err)
+	}
+}
+
+func TestPostgresSnowflakeSkippedUpdateReturnsNoID(t *testing.T) {
+	db := setup(t)
+	prepareState(t, db, 34, -1, 0)
+	if _, err := db.Pool.Exec(context.Background(), `CREATE FUNCTION skip_allocator_update() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;
+CREATE TRIGGER skip_update BEFORE UPDATE ON trading_review_snowflake_nodes FOR EACH ROW EXECUTE FUNCTION skip_allocator_update();`); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := generator(t, db.Pool, 34, time.Second).Next(context.Background()); id != 0 || err != identity.ErrState {
+		t.Fatal("zero-row update returned ID", err)
+	}
+	var millis int64
+	if err := db.Other.QueryRow(context.Background(), `SELECT last_millisecond FROM trading_review_snowflake_nodes WHERE node_id=34`).Scan(&millis); err != nil || millis != -1 {
+		t.Fatal("skipped update altered state", err)
 	}
 }

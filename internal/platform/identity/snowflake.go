@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -84,7 +85,8 @@ func next(node int64, previous state, wallMillis int64) (state, int64, error) {
 }
 
 // Next commits allocation before returning. Call outside the business transaction; gaps are intentional.
-// A missing state table is an error, never an in-memory/random/UUID fallback.
+// The node must be explicitly provisioned. A missing row is ErrState; this
+// method never initializes, seeds or repairs it and never falls back to another ID source.
 func (g *Snowflake) Next(ctx context.Context) (int64, error) {
 	if g == nil || g.pool == nil || g.runner == nil {
 		return 0, ErrInvalidConfig
@@ -95,11 +97,6 @@ func (g *Snowflake) Next(ctx context.Context) (int64, error) {
 
 	var id int64
 	err := g.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-		if _, err := scope.Exec(ctx, g.pool, `INSERT INTO trading_review_snowflake_nodes(node_id,last_millisecond,sequence)
-VALUES($1,-1,0) ON CONFLICT(node_id) DO NOTHING`, g.node); err != nil {
-			return err
-		}
-
 		var previous state
 		var isolation string
 		if err := scope.Scan(
@@ -112,6 +109,9 @@ FROM trading_review_snowflake_nodes WHERE node_id=$1 FOR UPDATE`,
 			&previous.sequence,
 			&isolation,
 		); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrState
+			}
 			return err
 		}
 

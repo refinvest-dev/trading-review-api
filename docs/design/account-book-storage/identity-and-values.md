@@ -1,6 +1,6 @@
 # T04/T05: ID 발급·seed·metadata·Unicode·timezone
 
-상태: **T04 중 정상 Next/명시 준비 분리는 [ADR-0006](../../adr/0006-explicit-snowflake-state-provisioning.md)으로 채택·코드 미반영**. 나머지 T04 registry/물리 seed·T05는 상세 권장안·미채택·운영/새 업무 SQL 미검증이다. [제품 값 후보](https://github.com/refinvest-dev/context/blob/affcdbc667cf3d5720a9495627bb3e921b0b7f64/docs/TRADING_REVIEW_ACCOUNT_BOOK_VALUE_REVIEW_DRAFT.md),
+상태: **T04 중 정상 Next/명시 준비 분리는 [ADR-0006](../../adr/0006-explicit-snowflake-state-provisioning.md)으로 채택·정상 Next 격리 구현/검증**. 나머지 T04 registry/물리 seed·T05는 상세 권장안·미채택·운영/새 업무 SQL 미검증이다. [제품 값 후보](https://github.com/refinvest-dev/context/blob/affcdbc667cf3d5720a9495627bb3e921b0b7f64/docs/TRADING_REVIEW_ACCOUNT_BOOK_VALUE_REVIEW_DRAFT.md),
 [실행한 로컬 비교](../../../engineering/ACCOUNT_BOOK_MODEL_VERIFICATION.md#t04t05-값-표현의-로컬-비교-증거),
 [ADR-0002](../../adr/0002-durable-snowflake-allocation.md)를 연결한다. Source는 Core `6a4f11ca1228a803c9b1eccf334eaa2220ee3551`,
 Go `70eb89c7c88bf4880cf3366302f9d0a0e16a6f70`다. 아래 seed/수명 요구는 실제 DB에서 실행한 결과가 아니다.
@@ -26,12 +26,13 @@ Core local generator는 메모리/@Synchronized이고 Go는 node row에 per-ID �
 
 ## T04: node row 초기화와 seed/복구
 
-현재 Next는 table을 만들지 않지만 **missing node row에는 INSERT(-1,0)** 한다. missing schema의 실패와
-legacy state 누락의 자동 초기화를 혼동하지 않는다. ADR의 "검증된 신규 namespace에서만 초기화" 운영 gate가
-현 코드에 runtime 모드/registry 검증으로 이미 강제돼 있는 것은 아니다.
+현재 Next는 table/row를 만들지 않고 기존 row만 잠금 조회한다. missing node에는 ID=0·ErrState,
+missing table/권한 장애에는 ErrUnavailable이며 자동 (-1,0) 재생성은 제거했다.
+[35번 계약](../../architecture/35-snowflake-allocation-lifecycle.md)과 [실제 검증/잔여 범위](../../../engineering/SNOWFLAKE_ALLOCATION_VERIFICATION.md)를 따른다.
 
-**검증된 준비와 정상 발급 분리**는 [35번 계약](../../architecture/35-snowflake-allocation-lifecycle.md)으로 확정했다. 정상 Next는 기존 row만 발급하고 missing row에는 ErrState를 반환한다. 최초 설치/seed는 별도 권한의 insert-only이며 이미 있는 state는 덮어쓰지 않는다. 현재 매번 INSERT하는 코드에 권한만 조정하면 충분하지 않다. 유효 과거 state reset/restore는 값만으로 검출할 수 없으며 실제 권한·상한·복구 수용이 남아 있다. 운영 도구/API/DDL은 후속 범위다.
-이 문서는 allocator를 수정하거나 새 seed script/migration·config/credential을 생성하지 않는다.
+최초 설치/seed는 별도 권한의 insert-only이며 이미 있는 state는 덮어쓰지 않는 정책이다. 운영 도구/API/DDL은 미구현이다.
+유효 과거 state reset/restore는 현재 값만으로 검출할 수 없으며 실제 권한·상한·복구 수용이 남아 있다.
+아래 registry/legacy seed 요구는 이번 fixture의 명시 준비 성공으로 충족됐다고 보지 않는다.
 
 | 준비 증거 | 필요한 판정 |
 |---|---|
