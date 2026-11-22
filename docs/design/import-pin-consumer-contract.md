@@ -1,6 +1,6 @@
 # Import pin 소비자 계약 — 준비·저장·원 receipt
 
-상태: **Go 내부 구현 정책 확정(2026-11-22), source 미적용**. 사용자 재검토/확정 요청에 따라 신규 준비와 원 receipt의 분리,
+상태: **Go 내부 구현 정책 확정(2026-11-22), 1번 값/순수 binding만 격리 구현**. [실제 source/검증 범위](../architecture/31-import-pin-values.md)를 따르며 Create/Store/provider는 미연결이다. 사용자 재검토/확정 요청에 따라 신규 준비와 원 receipt의 분리,
 동일 Tx 저장·준비 실패 뒤 replay-only 확인을 확정했다. [검토 기록](../../engineering/IMPORT_PIN_CONSUMER_POLICY_REVIEW.md)은 현재 코드와 검증 공백을 구분한다.
 제품 정책은 [ADR-084 Create](https://github.com/refinvest-dev/context/blob/61f29035bbb1547af0be4a6d98a1f99f600d4828/docs/TRADING_REVIEW_IMPORT_CREATE_POLICY.md)와
 [ADR-085/Versioning §2.2](https://github.com/refinvest-dev/context/blob/61f29035bbb1547af0be4a6d98a1f99f600d4828/docs/TRADING_VERSIONING.md#22-신규-import-normalization-pin-hash-규칙)가 정본이다.
@@ -22,8 +22,8 @@
 
 ## 값과 소유권
 
-아래 기본 이름과 책임을 구현 기준으로 사용한다. 현재 `Selection`을 이미 개명했거나 DTO를 생성한 것은 아니다.
-정확한 accessor/인자 struct·field 선언은 실제 소비자 변경에서 정하며, 역할을 합치거나 invariant를 느슨하게 바꾸지 않는다.
+아래 기본 이름/책임을 따른 값과 순수 binding은 [31번](../architecture/31-import-pin-values.md)에 구현했다. 기존 `Selection`·Create/receipt는 개명하거나 전환하지 않았다.
+후속 Store/조립 인자 형태는 실제 소비자 변경에서 정하며, 역할을 합치거나 invariant를 느슨하게 바꾸지 않는다.
 
 | 값 | 내용·소유권 | 포함하지 않는 것 |
 |---|---|---|
@@ -158,10 +158,10 @@ root 공개 조립은 [ADR-0004](../adr/0004-explicit-module-composition.md)의 
 | 3 | 실제 신뢰된 provider·release/terms·필요한 입증 legacy와 환경 연결 | 실제 artifact/build/report/Compute exact·형식별 reader·환경별 장애 증거 |
 | 4 | 확정 target DB·HTTP/운영 인계 | migration authority/history·최소 권한·전체 writer/삭제 control·backup restore·단일 TR writer 인계·consumer 수용 |
 
-첫 다음 작업은 1번의 범위를 정리하고 구현하는 것이다. 이 문서 확정으로 2~4번을 자동 승인/완료 처리하지 않는다.
+1번의 값/순수 binding은 [격리 검증](../../engineering/IMPORT_PIN_VALUES_VERIFICATION.md)을 수행했다. 다음은 2번의 실제 Create/Store/receipt·조립/오류 경계 연결 범위를 명시하는 것이다. 전체 공급/legacy/운영 수용까지 완료한 것은 아니다.
 contract/constructor의 형식 선택은 구현에서 정할 수 있지만 타입 역할·동일 Tx·오류/replay 보장은 구현 편의로 바꾸지 않는다.
 
-아래 IPC-A는 **이번 문서에서 새로 정의한 미실행 수용 계획**이다. 기존 [identity](../../engineering/IMPORT_PIN_IDENTITY_VERIFICATION.md)·
+아래 IPC-A는 **전체 소비자 수용 계획**이다. [값 검증 기록의 IPC별 상태](../../engineering/IMPORT_PIN_VALUES_VERIFICATION.md#ipc-a별-범위)에서 이번 부분 검증/미실행을 구분한다. 기존 [identity](../../engineering/IMPORT_PIN_IDENTITY_VERIFICATION.md)·
 [Origin SQL](../../engineering/IMPORT_PIN_ORIGIN_SQL_VERIFICATION.md)·[UNKNOWN 실험](../../engineering/IMPORT_PIN_UNKNOWN_RECOVERY_VERIFICATION.md)의 성공을 이 연결의 완료로 집계하지 않는다.
 
 | ID | 구현 후 확인할 성질 |
