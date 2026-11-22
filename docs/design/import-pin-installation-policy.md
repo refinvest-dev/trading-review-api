@@ -2,7 +2,7 @@
 
 상태: **ADR-0005 채택 정책(2026-11-22)**. [ADR](../adr/0005-protected-import-pin-installation.md)의 실제 파일 공급과
 승인 입력·검증 실패·다음 구현 범위를 정의한다. 기존 [공급 V1](import-pin-supply-contract.md)·[release 신뢰](import-pin-release-verification.md)·
-[불변 provider](../architecture/33-import-pin-provider.md)를 변경하지 않는다. installer 구현/운영 수용은 아직 없다.
+[불변 provider](../architecture/33-import-pin-provider.md)를 변경하지 않는다. 후속 [local installer 격리 구현](../architecture/34-import-pin-installer.md)과 [IPI별 실제 검증](../../engineering/IMPORT_PIN_INSTALLER_VERIFICATION.md)을 수행했다. 실제 승인 공급/운영 수용은 남아 있다.
 
 ## 공급 단위와 파일 경계
 
@@ -45,7 +45,7 @@ runtime은 보고서 원문을 해석하지 않고 보호된 **approval record V
 이는 새로운 제품 API/DB registry가 아니라 배포 조립 전용 파일이다. artifact 디렉터리와 분리된 보호 경로에서 읽는다.
 파일이 스스로 제공하는 SHA/`approved` bool은 그 파일의 권위를 입증하지 않는다. 발행/수정 권한과 감사 근거가 외부 신뢰의 출발점이다.
 
-V1의 필수 필드와 의미를 다음으로 고정한다. 실제 JSON Schema/decoder는 다음 격리 구현에서 이 표에 맞춰 작성한다.
+V1의 필수 필드와 의미를 다음으로 고정한다. [JSON Schema V1](import-pin-approval-v1.schema.json)과 [strict decoder](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/approval.go)를 이 표에 맞춰 격리 구현했다.
 
 | 필드 | 내용 |
 |---|---|

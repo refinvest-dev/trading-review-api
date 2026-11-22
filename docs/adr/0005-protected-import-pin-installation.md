@@ -2,7 +2,7 @@
 
 상태: **Go 기술 정책 채택(2026-11-22)**. 사용자 재검토·확정 요청에 따라 ADR-0003의 배포 공급과
 [33번 provider](../architecture/33-import-pin-provider.md)의 외부 입력을 구체화했다.
-installer 코드·실제 승인 release·운영 활성화를 완료했다는 뜻은 아니다.
+정책 채택 자체가 구현/운영 완료 증거는 아니다. 후속 [local installer 격리 구현](../architecture/34-import-pin-installer.md)·[실제 IPI 검증](../../engineering/IMPORT_PIN_INSTALLER_VERIFICATION.md)은 명시한 범위이며 실제 승인 release·운영 활성화는 남아 있다.
 제품 정본 [ADR-085 적용](../design/import-pin-policy-adoption.md)과 [원 receipt 계약](../design/import-pin-consumer-contract.md)을 유지한다.
 
 ## 문제

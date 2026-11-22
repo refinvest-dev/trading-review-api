@@ -60,7 +60,7 @@ repository 파일·Python을 읽지 않는다. `python -B scripts/generate-impor
 배포 승인 artifact 자체를 실행 binary에 embed하지 않는다. evidence가 그 binary SHA를 참조하면 순환 commitment가 생긴다.
 
 Schema validator는 [jsonschema/v6 v6.0.3](https://pkg.go.dev/github.com/santhosh-tekuri/jsonschema/v6@v6.0.3)의
-Draft 2020-12 구현을 고정했다. compiler에는 생성한 네 resource와 SDK의 내장 metaschema만 사용하며,
+Draft 2020-12 구현을 고정했다. compiler에는 생성한 resource와 SDK의 내장 metaschema만 사용하며, 후속 [34번 installer](34-import-pin-installer.md)는 별도 approval Schema까지 총 다섯 개를 사용한다.
 외부 URL/file loader는 명시적으로 거절한다. [라이브러리 source](https://github.com/santhosh-tekuri/jsonschema/tree/v6.0.3)를 참조한다.
 Schema 전에 UTF-8/BOM·decoded 중복 key·surrogate·trailing JSON·depth·literal 숫자/개수 예산을 검사한다.
 float64로 precision/금액을 변환하거나 거대한 exponent를 연산하지 않는다.
@@ -88,6 +88,6 @@ generic Schema가 settlementAsset 문자열을 허용한다는 사실을 현재 
 
 ## 연결 전 남은 범위
 
-실제 승인 artifact/지원 report·측정 실행물과 보호된 installer, config/env·readiness/startup·HTTP/Worker 연결은 별도다.
+local installer의 격리 구현은 [34번](34-import-pin-installer.md)을 따른다. 실제 승인 artifact/지원 report·측정 실행물과 보호된 운영 설치, config/env·readiness/startup·HTTP/Worker 연결은 별도다.
 legacy 행별 proof/decoder·대상 DB history/migration·전체 writer/UNKNOWN/삭제/복원 수용·Core TR writer 중단/운영 인계도 완료하지 않았다.
 이번 provider 검증은 in-process Create/전용 PostgreSQL에 연결한 범위이며 서비스 E2E나 운영 승인으로 확대하지 않는다.
