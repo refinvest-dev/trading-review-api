@@ -2,15 +2,15 @@
 
 상태: **Go 기술 정책 채택(2026-11-23)**. 사용자 재검토·정책 확정 요청에 따른다.
 [ADR-0002](0002-durable-snowflake-allocation.md)의 Snowflake 형식·durable per-ID Tx는 유지하고
-정상 Next의 자동 missing-row 초기화 부분을 대체한다. 코드·SQL/운영 인계 수용은 아직 수행하지 않았다.
+정상 Next의 자동 missing-row 초기화 부분을 대체한다. 정상 Next/오류·명시 fixture·소비자 회귀는 [격리 구현/검증](../../engineering/SNOWFLAKE_ALLOCATION_VERIFICATION.md)했다. 운영 SQL/인계 수용은 미실행이다.
 제품 ID·기존 UUID/참조·public wire/hash는 변경하지 않는다.
 
 ## 문제
 
-현재 Next는 node row가 없으면 (-1,0)을 INSERT한 뒤 발급한다. 이는 검증된 신규 namespace와
+정책 채택 당시 Next는 node row가 없으면 (-1,0)을 INSERT한 뒤 발급했다. 이는 검증된 신규 namespace와
 삭제/누락/불완전한 복원 상태를 구분하지 못한다. 항상 중복이 발생한다는 뜻은 아니지만 이전 발급 상한을
 잃은 상태에서 시각 진행에만 의존해 재개하는 것은 충분한 보장이 아니다.
-startup의 row 존재 검사나 일반 발급 계정의 권한 조정만으로 현재 INSERT 동작과 reset/restore 조건이 해결되지 않는다.
+startup의 row 존재 검사나 일반 발급 계정의 권한 조정만으로 이 INSERT 동작과 reset/restore 조건이 해결되지는 않는다.
 
 ## 결정
 
@@ -42,7 +42,8 @@ INSERT 제거는 **missing row의 자동 재생성**을 막는 변경이다. val
 
 ## 구현 순서
 
-첫 코드 단위는 Next 자동 INSERT 제거·missing row 안전한 분류·기존 signature와 오류 우선 보존,
-명시적 test fixture state·실제 PostgreSQL 발급/rollback·호출자 오류 계약 회귀로 한정한다.
+첫 코드 단위에서 Next 자동 INSERT 제거·missing row 안전한 분류·기존 signature와 오류 우선 보존,
+명시적 test fixture state·실제 PostgreSQL 발급/rollback·호출자 오류 계약 회귀를 구현·검증했다.
+INSERT 차단 trigger 시험은 실제 제한 role/GRANT 시험이 아니며 allocator network commit-loss를 새로 주입하지 않았다.
 실제 운영 initialization/seed 도구는 target/registry/상한과 실행 권한·audit 계약을 검증한 뒤 별도 구현한다.
 상세 오류·초기화/seed·reset/restore 한계·미실행 수용은 [35번](../architecture/35-snowflake-allocation-lifecycle.md)을 따른다.

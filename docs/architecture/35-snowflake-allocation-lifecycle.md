@@ -1,8 +1,9 @@
 # Snowflake 초기화·seed·정상 발급 계약
 
-상태: **ADR-0006 채택 계약(2026-11-23), 코드 미반영**.
+상태: **ADR-0006 채택 계약(2026-11-23), 정상 Next/fixture·소비자 오류/replay 격리 구현**.
 [ADR-0006](../adr/0006-explicit-snowflake-state-provisioning.md)은 [ADR-0002](../adr/0002-durable-snowflake-allocation.md)의
 정상 Next 자동 INSERT 부분을 대체한다. [정책 검토](../../engineering/SNOWFLAKE_LIFECYCLE_POLICY_REVIEW.md)에서 source/미실행을 확인한다.
+실제 수행과 미실행 범위는 [구현 검증](../../engineering/SNOWFLAKE_ALLOCATION_VERIFICATION.md)에서 구분한다.
 다른 T04 registry/물리 seed·T05 후보 전체가 채택됐다는 뜻은 아니다.
 
 ## 세 작업과 소유권
@@ -53,8 +54,8 @@ startup/readiness는 Next를 호출하거나 state를 삽입/seed하지 않는�
 missing row는 저장/배포 준비 문제이며 client가 잘못된 Domain ID를 보냈다는 뜻이 아니다.
 0을 Domain 생성자에 넘겨 입력 오류로 바꾸거나 공개 새 오류 code/status를 추가하지 않는다.
 Account/Book/Import의 NextID 함수 주입은 유지하되 모듈 조립의 준비 오류 경계에서 기존 operation의 Unavailable로 해석한다.
-취소/deadline과 원 receipt 복구는 각 기존 contract를 따른다. 현재 Account/Book은 ID callback 오류를 그대로 반환하는 부분이 있어
-다음 구현에서 소비자별 translation/테스트도 확인한다. 조립이 platform/driver 오류를 public 입력 오류로 노출해서는 안 된다.
+취소/deadline과 원 receipt 복구는 각 기존 contract를 따른다. Account/Book/Import 조립은 ID 준비의 private/불확실 오류를
+기존 Unavailable로 변환하고 오류와 함께 받은 partial ID도 폐기한다. 소비자별 회귀는 구현 검증 보고서에 연결한다.
 
 ErrUncertain은 **allocator Tx의 결과 불확실성**이다. 그것만으로 아직 시작하지 않은 업무 Tx를 OutcomeUnknown으로 표시하지 않는다.
 이미 발급됐을 가능성이 있는 ID를 추측해 반환하거나 새 key/ID로 업무 성공을 복구했다고 하지 않는다.
@@ -91,13 +92,13 @@ INSERT 제거와 row lock이 모든 reset/restore 공격·사고를 검출한다
 DB shape CHECK도 유효한 값으로의 회귀를 자동 금지하는 것은 아니다. 새 trigger/history table·lease/epoch 형식 변경은 이번에 채택/설치하지 않는다.
 실제 복원 시 이미 외부로 노출된 ID나 미사용 발급 범위를 잃었을 가능성도 확인하며, 검증 전에 발급을 재개하지 않는다.
 
-## 다음 구현 범위·수용 계획
+## 구현 범위·수용 계획
 
-첫 코드 단위는 platform/identity의 정상 Next INSERT 제거·NoRows→ErrState·기존 오류 우선 보존,
-명시적 test state 준비와 필요한 소비자 translation/회귀다. 운영 대상 DB DDL·seed·관리 API/CLI·env/HTTP/runtime 연결은 제외한다.
+첫 코드 단위에서 platform/identity의 정상 Next INSERT 제거·NoRows→ErrState·기존 오류 우선 보존,
+명시적 test state 준비와 Account/Book/Import translation·회귀를 구현했다. 운영 대상 DB DDL·seed·관리 API/CLI·env/HTTP/runtime 연결은 제외한다.
 임시 schema fixture는 검증한 신규 상태 또는 명시 seed를 테스트 setup에서 준비한다. generator helper나 production constructor가 몰래 준비하지 않는다.
 
-| ID | 다음 구현에서 실행할 수용 |
+| ID | 수용 기준(실제 실행/잔여 범위는 검증 보고서 참조) |
 |---|---|
 | SFL-A01 | table 존재/node 부재에 ID=0·ErrState, 다른 connection에서 row 미생성 확인 |
 | SFL-A02 | 명시 (-1,0)/검증된 seed에서 발급·다른 connection의 commit 상태·재시작·같은/다른 node 동시 발급 회귀 |
@@ -108,6 +109,8 @@ DB shape CHECK도 유효한 값으로의 회귀를 자동 금지하는 것은 �
 | SFL-A07 | state SELECT/UPDATE 권한의 정상 발급·INSERT 없는 query 경로, fixture 초기화와 runtime 권한 분리. 실제 운영 role 적용은 별도 |
 | SFL-A08 | Account/Book/Import ID 오류는 부분 생성/공개 입력 오류·업무 UNKNOWN으로 잘못 분류하지 않음. 원 receipt/불필요한 Next 미호출 회귀 |
 
-기존 deferred FK commit 실패 시험은 Next의 INSERT에 의존한다. 다음 테스트는 **미리 준비한 row의 UPDATE 이후 commit 실패**를
-재현하도록 바꿔야 하며 단순히 ErrState를 받아 통과시키면 안 된다.
+최초 deferred FK 시험의 INSERT 의존을 제거했다. 명시 준비한 row의 **deferred AFTER UPDATE trigger**가 commit 단계에서 실패하고
+원 state가 rollback되는 것을 다른 connection으로 확인했다. test-only sequence의 is_called로 실제 commit 단계 도달을 관찰한다.
+이 sequence/trigger는 production에 추가하지 않았다. INSERT 차단 시험은 정상 경로의 INSERT 부재 증거이며 실제 제한 role/GRANT 수용을 대신하지 않는다.
+SFL-A06의 오류 우선순위/Runner 회귀와 실제 allocator network commit-loss 주입도 구분한다.
 실제 초기화/seed 도구의 중복 설치·권한/원 writer 경합·restore·legacy 상한 수용은 그 후속 운영/도구 단위에서 실행한다.

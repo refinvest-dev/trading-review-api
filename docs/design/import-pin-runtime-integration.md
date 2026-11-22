@@ -17,7 +17,7 @@ installer 성공은 공급 snapshot이 입력 계약을 만족했다는 뜻이�
 | 공급 | whole Schema/hash/terms·protected exact approval record 비교·local FD/handle 검증 구현 | 실제 승인 catalog/report·승인 발행/회수 권한·mount/ACL·실제 배포 대응 |
 | 요청 권위 | Create에 필수 AuthorizeOwner callback, ingress/Member는 실험/후속 계약 | 검증한 서비스/사용자 위임과 현재 Member 판정. raw ownerId·항상 성공 callback 금지 |
 | DB | Native Store/receipt를 disposable schema에서 검증 | 실제 target/history·TR 관계·제약/legacy 읽기·최소 권한·인계 절차 |
-| ID | durable allocator와 per-node Tx. Next는 없는 state를 (-1,0)으로 INSERT | registry/기존 high-water·정상 발급과 초기화/seed 분리·reset/restore 통제 |
+| ID | durable allocator와 per-node Tx. Next는 기존 state만 사용하고 missing에는 0·ErrState | 실제 registry/high-water·별도 초기화/seed 준비·권한/reset/restore 통제 |
 | 프로세스 | health-only runtime·drain/join/pool 수명 구현 | 실제로 제공할 capability의 필수 의존성과 준비 실패/노출 정책 |
 
 DB ping이나 installer 준비를 성공시킨 뒤 위 미충족 경계를 생략해서는 안 된다.
@@ -100,21 +100,21 @@ readiness는 원 JSON/경로/승인 기록·token을 외부에 노출하지 않�
 | ID | 닫을 증거 | 현재 판정 |
 |---|---|---|
 | IRT-G01 | 최종 artifact별 실제 build 측정·독립 report·exact record 발행/회수·승인 catalog 원 bytes·보호된 mount/ACL | 기존 installer는 입력 비교까지. 실제 운영 근거 미확인 |
-| IRT-G02 | node registry/원 고수위·초기화/seed와 정상 발급 분리·missing/reset/restore fail-closed | 현재 Next의 자동 INSERT가 남아 있음. 운영 설정 확인만으로 닫을 수 없는 코드/수용 조건 |
+| IRT-G02 | node registry/원 고수위·초기화/seed와 정상 발급 분리·missing/reset/restore fail-closed | 정상 Next 자동 INSERT 제거·missing ErrState 격리 검증. 실제 registry/seed·권한/restore 수용은 미완료 |
 | IRT-G03 | 명시 target/history·TR schema/FK/index·legacy pin/원 mapping·권한·backup/단일 writer 인계 | test-only SQL/fixture 성공은 설치/upgrade 증거가 아님 |
 | IRT-G04 | 실제 Core issuer/서비스 인증·위임 검증·Member current authority와 owner binding·consumer 오류/trace | callback/서명 실험만 존재. ADR-074 등 미채택 부분을 확대 적용하지 않음 |
 | IRT-G05 | role/capability별 config·공유 startup deadline·실패/정리·준비 상태·중단/회수 경로 | 위 설계 우선안. runtime/env/HTTP 코드는 아직 없음 |
 
 G02는 [ADR-0002 T04](../adr/0002-durable-snowflake-allocation.md#t04-후속-source-확인-초기화-gate와-현재-구현)를 따른다.
-현재 Next는 missing node를 (-1,0)으로 INSERT한 뒤 발급한다. startup에서 row 존재를 한 번 조회하는 것만으로
-그 뒤 삭제/reset과 자동 재초기화를 막을 수 없다. node 숫자 유효성 검사나 bootstrap에서 한 번 Next를 호출하는 것도 해결이 아니다.
-정상 Next의 기존 row 전용·missing row ErrState와 명시 준비/seed 분리는 후속 [ADR-0006](../adr/0006-explicit-snowflake-state-provisioning.md)·[35번 계약/수용](../architecture/35-snowflake-allocation-lifecycle.md)으로 확정했다. 현재 코드는 아직 자동 INSERT이며, 유효 과거 값으로의 reset/restore는 별도 권한/상한 검증 조건이다.
-이 문서가 현재 allocator를 수정하거나 새 seed table/운영 DDL을 승인하지는 않는다.
+정상 Next의 기존 row 전용·missing row ErrState와 명시 준비/seed 분리는 [ADR-0006](../adr/0006-explicit-snowflake-state-provisioning.md)·[35번 계약/수용](../architecture/35-snowflake-allocation-lifecycle.md)을 따른다.
+[격리 구현/검증](../../engineering/SNOWFLAKE_ALLOCATION_VERIFICATION.md)에서 자동 INSERT 제거·삭제 뒤 재생성 거절·소비자 오류/replay를 확인했다.
+유효 과거 값으로의 reset/restore는 별도 권한/상한 검증 조건이다. startup probe 한 번이나 실제 요청과 무관한 Next 호출로 이 조건을 닫지 않는다.
+운영 seed table/DDL·배포 준비·runtime 활성화는 이번 구현 범위가 아니다.
 
 ## 구현 단위와 아직 실행하지 않은 수용
 
-1. **확정한 ADR-0006의 정상 Next/오류·fixture/소비자 회귀 구현**을 우선한다. SFL-A01~08의 명시 범위로 진행하며
-   실제 target/history 확인·초기화/seed 도구·운영 실행과 분리한다.
+1. ADR-0006 정상 Next/오류·fixture/소비자 회귀의 격리 구현은 완료했다. SFL별 잔여 검증은 보고서를 따른다.
+   실제 target/history 확인·초기화/seed 도구·운영 실행은 여전히 별도다.
 2. pin config·명시적 bootstrap 조립을 격리 구현한다. 후보 key와 소비 capability·실제 build 입력 수명·실패 정책을 그 단위에서 고정한다.
    synthetic 공급/의존성 시험과 실제 운영 준비를 분리하고 unused enable flag·live route는 추가하지 않는다.
 3. G01/G03/G04의 실제 근거/consumer를 확보한 범위만 HTTP/readiness에 연결한다. Worker execution/ACK는 별도 기능 단위다.
