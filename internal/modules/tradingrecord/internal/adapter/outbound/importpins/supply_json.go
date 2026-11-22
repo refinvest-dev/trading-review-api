@@ -30,7 +30,7 @@ func compileSupplySchemas() (supplySchemas, error) {
 		}
 	}
 	result := supplySchemas{}
-	for _, kind := range []string{"manifest", "evidence", "terms", "release"} {
+	for _, kind := range []string{"manifest", "evidence", "terms", "release", "approval"} {
 		schema, err := compiler.Compile(base + "import-pin-" + kind + "-v1.schema.json")
 		if err != nil {
 			return nil, ErrSupplySchema
@@ -44,9 +44,9 @@ func (s supplySchemas) decode(ctx context.Context, kind, raw string, target any)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	depth := map[string]int{"manifest": 4, "evidence": 2, "terms": 3, "release": 4}[kind]
+	depth := map[string]int{"manifest": 4, "evidence": 2, "terms": 3, "release": 4, "approval": 4}[kind]
 	limit := map[string]int{"manifest": pinport.MaxManifestBytes, "evidence": pinport.MaxEvidenceBytes,
-		"terms": pinport.MaxTermsBytes, "release": maxReleaseBytes}[kind]
+		"terms": pinport.MaxTermsBytes, "release": maxReleaseBytes, "approval": maxApprovalBytes}[kind]
 	schema := s[kind]
 	if len(raw) > limit {
 		return pinport.ErrBudget
@@ -84,6 +84,9 @@ func supplyCollectionBudget(kind string, document any) error {
 		return ErrSupplySchema
 	}
 	field, limit := "profiles", 16
+	if kind == "approval" {
+		field = "approvedBindings"
+	}
 	if kind == "terms" {
 		field, limit = "instruments", 128
 	}

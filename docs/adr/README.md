@@ -7,7 +7,7 @@ context ADR을 복제하거나 대체하지 않는다. 제품 의미를 바꾸�
 |---|---|
 | [0001 Transaction-bound capabilities](0001-transaction-bound-capabilities.md) | 구현 방향 채택. production Runner/API/Worker 구현·배포 완료는 아님 |
 | [0003 Manifest 기반 Import pin 공급](0003-manifest-backed-import-pins.md) | 공급/조립·legacy 읽기 경계 채택. 실제 provider·manifest/DB 수용은 후속 |
-| [0005 보호된 Import pin 설치·승인](0005-protected-import-pin-installation.md) | 기술 정책 채택. local read-only 공급·exact approval record·실제 build/독립 report·실패/교체. installer 구현·실제 승인/운영은 별도 |
+| [0005 보호된 Import pin 설치·승인](0005-protected-import-pin-installation.md) | 기술 정책 채택. local read-only 공급·exact approval record·실제 build/독립 report·실패/교체. [local installer 격리 구현](../architecture/34-import-pin-installer.md) 완료. 실제 승인/운영은 별도 |
 | [0004 명시적 DI와 모듈 조립](0004-explicit-module-composition.md) | 채택. root 공개 API·internal/composition·기능별 파일·객체/Tx 수명. [기존 TR 조립 이전/회귀](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md). 다른 업무/운영 활성화는 별도 |
 
 결정 상태와 실제 코드/환경 검증 범위를 구분한다. 이후 구현이 불일치하면 결정 변경 또는 구현

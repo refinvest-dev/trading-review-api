@@ -141,7 +141,7 @@ func TestProviderFixedSchemaDataMatchesCanonicalSources(t *testing.T) {
 			t.Fatalf("generated schema drift: %s", name)
 		}
 	}
-	if len(supplySchemaDocuments) != 4 {
+	if len(supplySchemaDocuments) != 5 {
 		t.Fatal("missing schema")
 	}
 	if _, err := (denySupplySchemaLoader{}).Load("https://invalid.test/schema"); err != ErrSupplySchema {

@@ -6,7 +6,7 @@
 ## 외부 신뢰 입력
 
 신뢰된 배포 조립 경계가 다음을 공급한다. request·manifest/evidence/release 자신이 그 입력의 권위가 될 수 없다.
-[ADR-0005](../adr/0005-protected-import-pin-installation.md)·[설치/승인 정책](import-pin-installation-policy.md)에서 local 공급과 보호된 exact approval record·실제 build 대조를 확정했다. runtime은 report 원문을 읽지 않고 독립 검토/발행된 tuple을 비교한다. 실제 config/env 이름·HTTP/Worker 시작 연결은 아직 추가하지 않는다.
+[ADR-0005](../adr/0005-protected-import-pin-installation.md)·[설치/승인 정책](import-pin-installation-policy.md)에서 local 공급과 보호된 exact approval record·실제 build 대조를 확정했다. runtime은 report 원문을 읽지 않고 독립 검토/발행된 tuple을 비교한다. [local installer](../architecture/34-import-pin-installer.md)에서 file/approval decoder·exact verifier를 격리 구현했다. 실제 config/env 이름·HTTP/Worker 시작 연결은 아직 추가하지 않는다.
 
 | 입력 | 책임 |
 |---|---|
