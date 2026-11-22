@@ -80,7 +80,10 @@ func NewImportCreator(
 	app, err := service.New(withTx, selectPins,
 		func(ctx context.Context) (importing.ID, error) {
 			id, err := nextID(ctx)
-			return importing.ID(id), importPreparationError(err)
+			if err != nil {
+				return 0, idPreparationError(err, command.ErrUnavailable)
+			}
+			return importing.ID(id), nil
 		}, now,
 		func(ctx context.Context, owner account.OwnerID) error {
 			return importPreparationError(authorizeOwner(ctx, strconv.FormatInt(int64(owner), 10)))

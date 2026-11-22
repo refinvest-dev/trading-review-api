@@ -67,7 +67,10 @@ func NewAccountCreator(
 		withTx,
 		func(ctx context.Context) (account.ID, error) {
 			id, err := nextID(ctx)
-			return account.ID(id), err
+			if err != nil {
+				return 0, idPreparationError(err, command.ErrUnavailable)
+			}
+			return account.ID(id), nil
 		},
 		now,
 		func(ctx context.Context, owner account.OwnerID) error {

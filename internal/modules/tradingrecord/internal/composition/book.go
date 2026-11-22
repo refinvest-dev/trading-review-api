@@ -70,7 +70,10 @@ func NewBookCreator(
 		withTx,
 		func(ctx context.Context) (book.ID, error) {
 			id, err := nextID(ctx)
-			return book.ID(id), err
+			if err != nil {
+				return 0, idPreparationError(err, command.ErrUnavailable)
+			}
+			return book.ID(id), nil
 		},
 		now,
 		func(ctx context.Context, owner account.OwnerID) error {

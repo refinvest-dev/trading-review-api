@@ -51,7 +51,9 @@ request_key varchar(128) NOT NULL,payload_fingerprint char(64) NOT NULL,resource
 created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(owner_member_id,operation_id,request_key));
 CREATE TABLE trading_review_snowflake_nodes(node_id smallint PRIMARY KEY CHECK(node_id BETWEEN 0 AND 1023),
 last_millisecond bigint NOT NULL CHECK(last_millisecond BETWEEN -1 AND 2199023255551),sequence integer NOT NULL CHECK(sequence BETWEEN 0 AND 4095),
-CHECK(last_millisecond>=0 OR sequence=0));`); err != nil {
+CHECK(last_millisecond>=0 OR sequence=0));
+-- Test-only explicit provisioning, never performed by a generator helper.
+INSERT INTO trading_review_snowflake_nodes VALUES(23,-1,0);`); err != nil {
 		t.Fatal("creation fixture setup failed")
 	}
 
