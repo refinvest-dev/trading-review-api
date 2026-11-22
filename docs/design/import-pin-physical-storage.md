@@ -77,12 +77,12 @@ Domain Session에는 manifest/file I/O나 approval artifact 전체를 넣지 않
 
 | 능력 | 후속 내부 계약 |
 |---|---|
-| 신규 준비 | 기존 Selection을 계산 pin + NativeOrigin + 검증한 archive 입력으로 확장. Tx 밖에서 bounded bytes 확보 |
+| 신규 준비 | [확정 소비자 계약](import-pin-consumer-contract.md)에 따라 PinnedValues/PreparedSelection을 분리. NativeOrigin·archive 원 bytes는 신규 준비에만 보유 |
 | Insert | Session·native 표시·필요 archive·Origin을 같은 Tx에 저장하는 command-side 능력. 중간 상태를 반환하지 않음 |
 | LoadCreationReceiptByID | 원 출처/legacy proof를 함께 로드. current provider/새 승인 조회 없이 복구 |
 | Complete | 기존 namespace의 동일 inserted Session과 원 pin/출처 검증 후 원 mapping 확정 |
 
-정확 메서드 인자는 실제 소비자 변경에서 정한다. 모든 Use Case interface·새 범용 artifact Repository를 만들지 않는다.
+값/역할·Insert/Complete 보장과 준비 실패 replay-only/내부 miss 규칙은 [소비자 계약](import-pin-consumer-contract.md)으로 확정했다. 정확 메서드 인자는 실제 소비자 변경에서 정한다. 모든 Use Case interface·새 범용 artifact Repository를 만들지 않는다.
 Go 값의 map/slice/byte buffer는 입력 보유권을 정하고 필요한 깊이로 복사한다. private field/constructor·export 여부 자체를 신뢰 증거로 쓰지 않는다.
 큰 artifact를 receipt마다 반환/복제하지 않고 필요한 원 선택의 bounded projection만 반환한다. provider에는 완결된 immutable snapshot을 연결한다.
 
