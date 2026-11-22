@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Protected import pin approval record V1 — external issuance authority required",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "approvalID",
+    "expectedReleaseSha256",
+    "buildBindings",
+    "approvedBindings"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "approvalID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "not": {
+        "pattern": "[^A-Za-z0-9._-]"
+      }
+    },
+    "expectedReleaseSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "buildBindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "producerArtifactSha256",
+        "readerArtifactSha256",
+        "computeArtifactSha256"
+      ],
+      "properties": {
+        "producerArtifactSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "readerArtifactSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "computeArtifactSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "approvedBindings": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "profileID",
+          "policy",
+          "versionSetJSON",
+          "termsSnapshot",
+          "supportReportSha256"
+        ],
+        "properties": {
+          "profileID": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "not": {
+              "pattern": "[^A-Za-z0-9._-]"
+            }
+          },
+          "policy": {
+            "$ref": "import-pin-manifest-v1.schema.json#/$defs/profile/properties/policy"
+          },
+          "versionSetJSON": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          },
+          "termsSnapshot": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "snapshotID",
+              "sha256"
+            ],
+            "properties": {
+              "snapshotID": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+                "not": {
+                  "pattern": "[^A-Za-z0-9._-]"
+                }
+              },
+              "sha256": {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64,
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          },
+          "supportReportSha256": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    }
+  }
+}

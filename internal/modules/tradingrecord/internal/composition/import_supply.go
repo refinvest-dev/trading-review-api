@@ -21,6 +21,10 @@ func NewImportPinResolver(
 	provider, err := importpins.LoadProvider(ctx, inventory, open, importpins.SupplyTrust{
 		ReleaseSHA256: releaseSHA256, Builds: builds, VerifySupport: verify,
 	})
+	return importPinResolver(provider, err)
+}
+
+func importPinResolver(provider *importpins.Provider, err error) (func(context.Context, *string) (command.PinProfile, error), error) {
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			return nil, context.Canceled
@@ -31,4 +35,14 @@ func NewImportPinResolver(
 		return nil, command.ErrUnavailable
 	}
 	return provider.Resolve, nil
+}
+
+// NewInstalledImportPinResolver prepares local files without activating a role.
+func NewInstalledImportPinResolver(ctx context.Context, directory, approvalFile, releaseSHA string,
+	actual command.PinBuildBindings,
+) (func(context.Context, *string) (command.PinProfile, error), error) {
+	provider, err := importpins.LoadInstalledProvider(ctx, importpins.Installation{
+		ArtifactDirectory: directory, ApprovalFile: approvalFile, ReleaseSHA256: releaseSHA, ActualBuilds: actual,
+	})
+	return importPinResolver(provider, err)
 }

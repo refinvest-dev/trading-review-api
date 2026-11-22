@@ -58,3 +58,19 @@ func NewImportPinResolver(ctx context.Context, options ImportPinSupplyOptions) (
 	return composition.NewImportPinResolver(ctx, options.ReleaseSHA256, options.Inventory,
 		options.OpenArtifact, options.ActualBuilds, options.VerifySupport)
 }
+
+// ImportPinInstallationOptions locates protected deployment files. ActualBuilds
+// must come from independent deployment measurement, not from those files.
+type ImportPinInstallationOptions struct {
+	ArtifactDirectory string
+	ApprovalFile      string
+	ReleaseSHA256     string
+	ActualBuilds      ImportPinBuildBindings
+}
+
+// NewInstalledImportPinResolver reads and closes one immutable local supply.
+// It installs no environment setting, startup hook, route or default approval.
+func NewInstalledImportPinResolver(ctx context.Context, options ImportPinInstallationOptions) (func(context.Context, *string) (ImportPinProfile, error), error) {
+	return composition.NewInstalledImportPinResolver(ctx, options.ArtifactDirectory, options.ApprovalFile,
+		options.ReleaseSHA256, options.ActualBuilds)
+}
