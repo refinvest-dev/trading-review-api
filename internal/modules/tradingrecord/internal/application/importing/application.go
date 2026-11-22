@@ -14,7 +14,7 @@ import (
 )
 
 type Service struct {
-	run          persistence.ImportCreationTx
+	withTx       persistence.ImportCreationTx
 	selectPins   pinport.Prepare
 	nextID       func(context.Context) (importing.ID, error)
 	now          func() time.Time
@@ -23,19 +23,19 @@ type Service struct {
 }
 
 func New(
-	run persistence.ImportCreationTx,
+	withTx persistence.ImportCreationTx,
 	selectPins pinport.Prepare,
 	nextID func(context.Context) (importing.ID, error),
 	now func() time.Time,
 	authorize func(context.Context, account.OwnerID) error,
 	probeTimeout time.Duration,
 ) (*Service, error) {
-	if run == nil || selectPins == nil || nextID == nil || now == nil || authorize == nil || probeTimeout <= 0 {
+	if withTx == nil || selectPins == nil || nextID == nil || now == nil || authorize == nil || probeTimeout <= 0 {
 		return nil, command.ErrUnavailable
 	}
 
 	return &Service{
-		run:          run,
+		withTx:       withTx,
 		selectPins:   selectPins,
 		nextID:       nextID,
 		now:          now,
@@ -46,7 +46,7 @@ func New(
 
 func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Result, error) {
 	if s == nil ||
-		s.run == nil ||
+		s.withTx == nil ||
 		s.selectPins == nil ||
 		s.nextID == nil ||
 		s.now == nil ||
@@ -75,7 +75,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 
 	var result command.Result
 	var replayed bool
-	err = s.run(ctx, func(ctx context.Context, store persistence.ImportCreationStore) error {
+	err = s.withTx(ctx, func(ctx context.Context, store persistence.ImportCreationStore) error {
 		if store == nil {
 			return command.ErrUnavailable
 		}
@@ -128,58 +128,13 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 
 	at := s.now()
 
-	err = s.run(ctx, func(ctx context.Context, store persistence.ImportCreationStore) error {
-		if store == nil {
-			return command.ErrUnavailable
-		}
-
-		claim, err := store.AcquireFence(ctx, owner, cmd.Key)
+	err = s.withTx(ctx, func(ctx context.Context, store persistence.ImportCreationStore) error {
+		created, err := createOrReplay(ctx, store, owner, parentID, cmd, id, prepared, at)
 		if err != nil {
 			return err
 		}
 
-		parent, err := store.LoadParentByBookID(ctx, owner, parentID)
-		if err != nil {
-			return err
-		}
-
-		if err := validParent(parent, owner, parentID); err != nil {
-			return err
-		}
-
-		if !claim.New {
-			result, err = replay(ctx, store, owner, parentID, cmd, claim)
-			return err
-		}
-
-		session, err := importing.New(parent, importing.NewParams{
-			ID:                   id,
-			SourceTimezone:       cmd.SourceTimezone,
-			ReviewTimezone:       cmd.ReviewTimezone,
-			DeclaredPositionMode: cmd.DeclaredPositionMode,
-			Policy:               pins.Policy(),
-			Versions:             pins.Versions(),
-		}, at)
-		if err != nil {
-			// Caller input was validated; failures here concern supplied identity/pins/time/parent.
-			return command.ErrIntegrity
-		}
-
-		saved, err := store.Insert(ctx, session, prepared)
-		if err != nil {
-			return err
-		}
-
-		if err := validateInserted(saved, session, prepared); err != nil {
-			return err
-		}
-
-		fp := fingerprint(cmd, pins.Policy().DataPolicyVersion)
-		if err := store.Complete(ctx, owner, cmd.Key, id, fp); err != nil {
-			return err
-		}
-
-		result = command.Result{SessionID: strconv.FormatInt(int64(id), 10)}
+		result = created
 		return nil
 	})
 	if err != nil {
@@ -187,6 +142,69 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 	}
 
 	return result, nil
+}
+
+func createOrReplay(
+	ctx context.Context,
+	store persistence.ImportCreationStore,
+	owner account.OwnerID,
+	parentID book.ID,
+	cmd command.Command,
+	id importing.ID,
+	prepared pinport.PreparedSelection,
+	at time.Time,
+) (command.Result, error) {
+	if store == nil {
+		return command.Result{}, command.ErrUnavailable
+	}
+
+	claim, err := store.AcquireFence(ctx, owner, cmd.Key)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	parent, err := store.LoadParentByBookID(ctx, owner, parentID)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	if err := validParent(parent, owner, parentID); err != nil {
+		return command.Result{}, err
+	}
+
+	if !claim.New {
+		return replay(ctx, store, owner, parentID, cmd, claim)
+	}
+
+	pins := prepared.Pins()
+	session, err := importing.New(parent, importing.NewParams{
+		ID:                   id,
+		SourceTimezone:       cmd.SourceTimezone,
+		ReviewTimezone:       cmd.ReviewTimezone,
+		DeclaredPositionMode: cmd.DeclaredPositionMode,
+		Policy:               pins.Policy(),
+		Versions:             pins.Versions(),
+	}, at)
+	if err != nil {
+		// Caller input was validated; failures here concern supplied identity/pins/time/parent.
+		return command.Result{}, command.ErrIntegrity
+	}
+
+	saved, err := store.Insert(ctx, session, prepared)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	if err := validateInserted(saved, session, prepared); err != nil {
+		return command.Result{}, err
+	}
+
+	fp := fingerprint(cmd, pins.Policy().DataPolicyVersion)
+	if err := store.Complete(ctx, owner, cmd.Key, id, fp); err != nil {
+		return command.Result{}, err
+	}
+
+	return command.Result{SessionID: strconv.FormatInt(int64(id), 10)}, nil
 }
 
 func parentGuard(

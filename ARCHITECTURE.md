@@ -27,6 +27,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Import 전파 기록](engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md) | 이전 main/최신 candidate artifact·Core snapshot 리뷰·적용 범위 |
 | [Use Case/API 경계안](docs/architecture/28-usecase-api-boundaries.md) | Command/Query/Result·req/res 책임과 설계 카드 형식 |
 | [Go 설계](docs/architecture/11-go-design.md) | package·interface·zero value·오류·context·goroutine·stream |
+| [Application Tx 흐름](engineering/APPLICATION_TX_FLOW_VERIFICATION.md) | withTx 명명·생성 callback/저장 검증 private 분리·기존 Tx/오류 계약 보존과 실제 회귀 |
 | [작성 규칙](docs/architecture/21-coding-conventions.md) | New/Restore/validate·getter·전이·이벤트·계층별 공통화 |
 | [Package 기준](docs/architecture/22-package-organization.md) | 역할별 Port·구현별 Adapter·파일/패키지 분리 판단 |
 | [구조와 계층](docs/architecture/01-structure.md) | 폴더·허용 의존·모듈 조립 |

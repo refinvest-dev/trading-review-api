@@ -12,23 +12,23 @@ import (
 )
 
 type AccountListService struct {
-	run       persistence.AccountListTx
+	withTx    persistence.AccountListTx
 	authorize func(context.Context, account.OwnerID) error
 }
 
 func NewAccountList(
-	run persistence.AccountListTx,
+	withTx persistence.AccountListTx,
 	authorize func(context.Context, account.OwnerID) error,
 ) (*AccountListService, error) {
-	if run == nil || authorize == nil {
+	if withTx == nil || authorize == nil {
 		return nil, query.ErrUnavailable
 	}
 
-	return &AccountListService{run: run, authorize: authorize}, nil
+	return &AccountListService{withTx: withTx, authorize: authorize}, nil
 }
 
 func (s *AccountListService) Execute(ctx context.Context, request query.ListAccountsQuery) (query.AccountPage, error) {
-	if s == nil || s.run == nil || s.authorize == nil {
+	if s == nil || s.withTx == nil || s.authorize == nil {
 		return query.AccountPage{}, query.ErrUnavailable
 	}
 
@@ -60,7 +60,7 @@ func (s *AccountListService) Execute(ctx context.Context, request query.ListAcco
 
 	offset := request.Page * int64(request.Size)
 	var result query.AccountPage
-	err = s.run(ctx, func(ctx context.Context, reader persistence.AccountListReader) error {
+	err = s.withTx(ctx, func(ctx context.Context, reader persistence.AccountListReader) error {
 		if reader == nil {
 			return query.ErrUnavailable
 		}

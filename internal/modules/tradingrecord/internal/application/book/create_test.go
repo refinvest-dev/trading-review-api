@@ -161,8 +161,8 @@ func TestBookCreationSequenceAndCommitResult(t *testing.T) {
 			}
 
 			calls := 0
-			original := s.run
-			s.run = func(ctx context.Context, fn func(context.Context, persistence.BookCreationStore) error) error {
+			original := s.withTx
+			s.withTx = func(ctx context.Context, fn func(context.Context, persistence.BookCreationStore) error) error {
 				calls++
 				if err := original(ctx, fn); err != nil {
 					return err

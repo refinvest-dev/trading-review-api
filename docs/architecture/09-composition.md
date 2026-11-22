@@ -120,6 +120,14 @@ Run/Binding 함수는 callback 밖에 pgx.Tx를 보관하지 않는다. 중첩 R
 durable ID/manifest·Storage/Compute 준비는 업무 Tx 밖이다. commit UNKNOWN·취소/panic/cleanup은 [ADR-0001](../adr/0001-transaction-bound-capabilities.md)의 분류/복구를 유지한다.
 교차 Workflow도 같은 실제 scope로 각 모듈의 공개 capability를 바인딩한다. Workflow application이 composition이나 상대 Repository를 직접 호출하지 않는다.
 
+## Application의 Tx 흐름 가독성
+
+현재 Account/Book/Import 생성과 Account/Book 목록에 주입하는 Tx 함수 이름은 withTx다.
+Execute는 Tx 범위와 Tx 밖 준비를 결정하고, 긴 생성 callback의 세부 접수/replay·저장 검증은 자기 Application의 private helper로 나눈다.
+composition은 Runner.Run과 동일 Scope의 Store/Reader를 연결하며 업무 orchestration을 소유하지 않는다.
+Runner·Port 서명·SQL·공개 API는 유지했다. [작성 기준](21-coding-conventions.md#application의-tx-이름과-읽기-단위)과
+[실제 회귀/미실행](../../engineering/APPLICATION_TX_FLOW_VERIFICATION.md)을 따른다.
+
 ## 준비·시작·종료
 
 객체 연결과 자원 I/O 준비·실행 시작을 구분한다. 조립 생성자에서 Worker goroutine을 몰래 시작하거나 migration·동적 전역 등록을 수행하지 않는다.

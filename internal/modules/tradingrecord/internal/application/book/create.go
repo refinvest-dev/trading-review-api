@@ -14,24 +14,24 @@ import (
 )
 
 type Service struct {
-	run       persistence.BookCreationTx
+	withTx    persistence.BookCreationTx
 	nextID    func(context.Context) (book.ID, error)
 	now       func() time.Time
 	authorize func(context.Context, account.OwnerID) error
 }
 
 func New(
-	run persistence.BookCreationTx,
+	withTx persistence.BookCreationTx,
 	nextID func(context.Context) (book.ID, error),
 	now func() time.Time,
 	authorize func(context.Context, account.OwnerID) error,
 ) (*Service, error) {
-	if run == nil || nextID == nil || now == nil || authorize == nil {
+	if withTx == nil || nextID == nil || now == nil || authorize == nil {
 		return nil, command.ErrUnavailable
 	}
 
 	return &Service{
-		run:       run,
+		withTx:    withTx,
 		nextID:    nextID,
 		now:       now,
 		authorize: authorize,
@@ -39,7 +39,7 @@ func New(
 }
 
 func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Result, error) {
-	if s == nil || s.run == nil || s.nextID == nil || s.now == nil || s.authorize == nil {
+	if s == nil || s.withTx == nil || s.nextID == nil || s.now == nil || s.authorize == nil {
 		return command.Result{}, command.ErrUnavailable
 	}
 
@@ -77,7 +77,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 	requestFingerprint := fingerprint(cmd)
 	var result command.Result
 	var replayed bool
-	err = s.run(ctx, func(ctx context.Context, store persistence.BookCreationStore) error {
+	err = s.withTx(ctx, func(ctx context.Context, store persistence.BookCreationStore) error {
 		claim, err := store.Lookup(ctx, owner, cmd.Key)
 		if err != nil {
 			return err
@@ -114,63 +114,13 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 	}
 
 	createdAt := s.now()
-	err = s.run(ctx, func(ctx context.Context, store persistence.BookCreationStore) error {
-		claim, err := store.Claim(ctx, owner, cmd.Key, requestFingerprint)
+	err = s.withTx(ctx, func(ctx context.Context, store persistence.BookCreationStore) error {
+		created, err := createOrReplay(ctx, store, owner, account.ID(parentID), cmd, allocatedID, createdAt, requestFingerprint)
 		if err != nil {
 			return err
 		}
 
-		parent, err := loadParent(ctx, store, owner, account.ID(parentID), cmd.ReviewTimezone)
-		if err != nil {
-			return err
-		}
-
-		if !claim.New {
-			result, err = replay(ctx, store, owner, account.ID(parentID), claim, requestFingerprint, cmd.ReviewTimezone)
-			return err
-		}
-
-		newBook, err := book.New(parent, book.NewParams{
-			ID:              allocatedID,
-			DisplayName:     cmd.DisplayName,
-			ProductFamily:   cmd.ProductFamily,
-			PositionMode:    cmd.PositionMode,
-			SettlementAsset: cmd.SettlementAsset,
-			ReviewTimezone:  cmd.ReviewTimezone,
-		}, createdAt)
-		if err != nil {
-			return errors.Join(command.ErrIntegrity, err)
-		}
-
-		storedBook, err := store.Insert(ctx, newBook)
-		if err != nil {
-			return err
-		}
-
-		snapshot, err := storedBook.Snapshot()
-		if err != nil ||
-			snapshot.ID != allocatedID ||
-			snapshot.AccountID != account.ID(parentID) ||
-			snapshot.Owner != owner ||
-			snapshot.Venue != "BINANCE" ||
-			snapshot.DisplayName != cmd.DisplayName ||
-			snapshot.ProductFamily != cmd.ProductFamily ||
-			snapshot.PositionMode != cmd.PositionMode ||
-			snapshot.SettlementAsset != cmd.SettlementAsset ||
-			snapshot.ReviewTimezone != cmd.ReviewTimezone ||
-			snapshot.Status != account.Active ||
-			snapshot.Version != 0 ||
-			snapshot.DeletionGeneration != 0 ||
-			snapshot.LatestLedgerRevisionID != nil ||
-			!snapshot.CreatedAt.Equal(snapshot.UpdatedAt) {
-			return command.ErrIntegrity
-		}
-
-		if err := store.Complete(ctx, owner, cmd.Key, snapshot.ID); err != nil {
-			return err
-		}
-
-		result = view(snapshot)
+		result = created
 		return nil
 	})
 	if err != nil {
@@ -178,6 +128,88 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 	}
 
 	return result, nil
+}
+
+func createOrReplay(
+	ctx context.Context,
+	store persistence.BookCreationStore,
+	owner account.OwnerID,
+	parentID account.ID,
+	cmd command.Command,
+	allocatedID book.ID,
+	createdAt time.Time,
+	requestFingerprint string,
+) (command.Result, error) {
+	claim, err := store.Claim(ctx, owner, cmd.Key, requestFingerprint)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	parent, err := loadParent(ctx, store, owner, account.ID(parentID), cmd.ReviewTimezone)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	if !claim.New {
+		return replay(ctx, store, owner, account.ID(parentID), claim, requestFingerprint, cmd.ReviewTimezone)
+	}
+
+	newBook, err := book.New(parent, book.NewParams{
+		ID:              allocatedID,
+		DisplayName:     cmd.DisplayName,
+		ProductFamily:   cmd.ProductFamily,
+		PositionMode:    cmd.PositionMode,
+		SettlementAsset: cmd.SettlementAsset,
+		ReviewTimezone:  cmd.ReviewTimezone,
+	}, createdAt)
+	if err != nil {
+		return command.Result{}, errors.Join(command.ErrIntegrity, err)
+	}
+
+	storedBook, err := store.Insert(ctx, newBook)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	snapshot, err := validateInserted(storedBook, allocatedID, parentID, owner, cmd)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	if err := store.Complete(ctx, owner, cmd.Key, snapshot.ID); err != nil {
+		return command.Result{}, err
+	}
+
+	return view(snapshot), nil
+}
+
+func validateInserted(
+	storedBook *book.Book,
+	allocatedID book.ID,
+	parentID account.ID,
+	owner account.OwnerID,
+	cmd command.Command,
+) (book.Snapshot, error) {
+	snapshot, err := storedBook.Snapshot()
+	if err != nil ||
+		snapshot.ID != allocatedID ||
+		snapshot.AccountID != account.ID(parentID) ||
+		snapshot.Owner != owner ||
+		snapshot.Venue != "BINANCE" ||
+		snapshot.DisplayName != cmd.DisplayName ||
+		snapshot.ProductFamily != cmd.ProductFamily ||
+		snapshot.PositionMode != cmd.PositionMode ||
+		snapshot.SettlementAsset != cmd.SettlementAsset ||
+		snapshot.ReviewTimezone != cmd.ReviewTimezone ||
+		snapshot.Status != account.Active ||
+		snapshot.Version != 0 ||
+		snapshot.DeletionGeneration != 0 ||
+		snapshot.LatestLedgerRevisionID != nil ||
+		!snapshot.CreatedAt.Equal(snapshot.UpdatedAt) {
+		return book.Snapshot{}, command.ErrIntegrity
+	}
+
+	return snapshot, nil
 }
 
 func loadParent(

@@ -300,6 +300,29 @@ instance를 재사용하면 이벤트를 잃을 수 있다. 초기 기본은 Pen
 반복 가능한 DB-only callback에서도 메모리 큐나 외부 전송을 중복시키지 않는다. ACK Outbox는 계속 각 모듈이
 결과 disposition과 같은 commit에 기록한다. 범용 event bus로 대체하지 않는다.
 
+## Application의 Tx 이름과 읽기 단위
+
+업무 orchestration과 Tx 경계는 Application이 소유한다. 같은 실제 Tx의 Store 바인딩은 composition,
+Begin/Commit/Rollback·취소/panic/cleanup은 platform Runner, SQL은 Adapter의 책임이다.
+Application에 주입하는 함수가 실제 Tx를 실행하면 `withTx`로 이름을 드러낸다. platform의 Runner.Run이나
+일반 작업 실행까지 일괄 rename하지 않는다. Port/공개 함수 서명을 바꿔야 하는 규칙도 아니다.
+
+Tx 경계는 기본적으로 Execute의 흐름에서 보이게 둔다. 짧은 Load→전이→Update callback은 그대로 읽고,
+길어진 신규 접수/replay 분기와 저장 결과 검증은 의미 있는 private 함수로 분리한다. 현재 생성 흐름은
+같은 package/파일의 createOrReplay·필요한 validateInserted로 정리했다. helper마다 package/파일/interface를 만들지 않는다.
+
+Tx 참여 helper는 전달받은 Store를 사용하며 자체 Tx·ID 할당·Compute/Storage/provider I/O를 시작하지 않는다.
+Application 내부의 명확한 private 함수가 Tx 경계를 소유하는 것도 가능하되 시작/참여 역할을 혼동하지 않는다.
+다른 모듈/Workflow는 공개 capability로 참여하며 내부 helper를 직접 import하는 경로를 만들지 않는다.
+
+callback이나 helper의 Result는 commit 전 잠정 값이다. withTx가 성공하기 전 응답/이벤트를 공개하지 않고,
+commit/cleanup/UNKNOWN 오류면 zero Result를 반환한다. 결과 반환형 Tx API·annotation/wrapper 자동화·일반 DB retry를
+이번 가독성 규칙으로 도입하지 않는다. 현재 callback 밖 result/replayed 보유는 남으며 commit 확인을 명시한다.
+
+리팩터링은 입력/권위·현재 Guard·fingerprint/저장 검증의 순서, 사전/최종 Tx 개수, Tx 밖 준비와
+Import의 bounded replay-only/exact miss/cleanup/UNKNOWN 우선순위를 보존한다. operation별 차이를 공통 생성 엔진으로 합치지 않는다.
+적용/검증/한계는 [실제 기록](../../engineering/APPLICATION_TX_FLOW_VERIFICATION.md)을 따른다.
+
 ## 계층별 최소 형식과 공통화
 
 | 계층 | 기본 형식·검증 | 재사용 가능한 것 | 강제하지 않는 것 |

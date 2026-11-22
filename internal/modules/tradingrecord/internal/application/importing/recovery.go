@@ -24,7 +24,7 @@ func (s *Service) replayPreparedFailure(
 	probe, cancel := context.WithTimeout(ctx, s.probeTimeout)
 	defer cancel()
 	var result command.Result
-	err := s.run(probe, func(ctx context.Context, store persistence.ImportCreationStore) error {
+	err := s.withTx(probe, func(ctx context.Context, store persistence.ImportCreationStore) error {
 		if store == nil {
 			return command.ErrUnavailable
 		}
