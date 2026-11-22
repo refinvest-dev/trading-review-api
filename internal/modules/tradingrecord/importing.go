@@ -2,6 +2,7 @@ package tradingrecord
 
 import (
 	"context"
+	"io"
 	"time"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
@@ -33,4 +34,27 @@ func (m *Module) NewImportCreator(runner *database.Runner, options ImportCreatio
 	return composition.NewImportCreator(
 		m.pool, runner, options.NextID, options.Now, options.AuthorizeOwner, options.ResolvePins, options.ReplayProbeTimeout,
 	)
+}
+
+// ImportPinBuildBindings and ImportPinSupportBinding are trusted composition data.
+// They do not assert approval or expose internal Domain/Adapter types.
+type ImportPinBuildBindings = command.PinBuildBindings
+type ImportPinSupportBinding = command.PinSupportBinding
+
+// ImportPinSupplyOptions is supplied by protected deployment composition.
+// OpenArtifact must honor ctx during Open/Read and release its resource on Close.
+// VerifySupport must check an independently verified report for the exact tuple.
+type ImportPinSupplyOptions struct {
+	ReleaseSHA256 string
+	Inventory     []string
+	OpenArtifact  func(context.Context, string) (io.ReadCloser, error)
+	ActualBuilds  ImportPinBuildBindings
+	VerifySupport func(context.Context, ImportPinSupportBinding) error
+}
+
+// NewImportPinResolver prepares one immutable release under a finite ctx deadline.
+// It installs no runtime route, file path, environment setting or default trust.
+func NewImportPinResolver(ctx context.Context, options ImportPinSupplyOptions) (func(context.Context, *string) (ImportPinProfile, error), error) {
+	return composition.NewImportPinResolver(ctx, options.ReleaseSHA256, options.Inventory,
+		options.OpenArtifact, options.ActualBuilds, options.VerifySupport)
 }

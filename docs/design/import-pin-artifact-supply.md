@@ -1,6 +1,6 @@
 # Import 승인 artifact·원 terms 공급 경계
 
-상태: ADR-085의 원 출처/terms 의미를 적용하는 **Go 공급 기술 설계**다. 실제 승인 artifact·신뢰 설정·provider는 아직 없다.
+상태: ADR-085의 원 출처/terms 의미를 적용하는 **Go 공급 기술 설계**다. [provider 격리 구현](../architecture/33-import-pin-provider.md)은 전체 검증/불변 선택·명시적 조립까지다. 실제 승인 artifact·보호된 신뢰 설정·운영 설치는 아직 없다.
 [manifest envelope V1](import-pin-manifest.md), [출처 물리 저장 우선안](import-pin-physical-storage.md), [Compute 대응](import-pin-compute-mapping.md)을 함께 읽는다.
 
 ## 세 artifact와 승인 경로
@@ -85,6 +85,6 @@ request body의 ADR-082 한도를 이 공급 파일에 임의 복제하지 않�
 2. evidence/terms/release Schema·예산·decimal/wire projection·[합성 정상/거절 사례](../../scripts/testdata/import-pin-supply/README.md)는 고정/정적 검증했다. 실제 profile/Compute 수용과 runtime loader 자원 측정을 수행한다.
 3. 실제 legacy DB의 producer/원 mapping/형식 inventory·명시 decoder와 proof 설치 범위를 확인한다.
 4. 물리 관계 후보의 FK/불변성·rollback/UNKNOWN·잠금/삭제/복원 수용을 [IPS-A01~10](import-pin-physical-storage.md#실행해야-할-수용-항목)으로 검증한다.
-5. 그 범위가 준비되면 provider/Store 변경의 격리 구현 범위를 선택한다. 실제 runtime/HTTP·운영 인계는 관련 gate로 유지한다.
+5. Native Store와 전체 검증 provider는 [명시 범위로 격리 구현](../../engineering/IMPORT_PIN_PROVIDER_VERIFICATION.md)했다. 실제 공급 승인/installer·runtime/HTTP·운영 인계는 관련 gate로 유지한다.
 
 정책 재승인 단계가 아니다. 구체 공급 payload/신뢰 설정·DB 이력 증거가 없는 부분을 합성 파일이나 문서 merge로 충족했다고 표시하지 않는다.
