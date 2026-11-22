@@ -134,6 +134,10 @@ Runner·Port 서명·SQL·공개 API는 유지했다. [작성 기준](21-coding-
 DB Open·승인 manifest 읽기 같은 I/O는 명시적인 준비 단계에서 deadline/오류/Close 책임을 드러낸다. [ADR-0003](../adr/0003-manifest-backed-import-pins.md)의 provider 준비를 생략하는 뜻은 아니다.
 구성 실패 시 이미 만든 자원을 역순으로 정리하며 아직 소유하지 않은 자원은 닫지 않는다.
 
+[Import pin 명시 준비](36-import-bootstrap-preparation.md)의 PrepareImportCreator는 유한 startup parent와 별도 typed pin 설정을 받는다.
+pool/Runner는 빌려 쓰고 installer의 파일 자원만 준비 단계에서 닫는다. ID/clock/authority 함수는 실행하지 않고 전달한다.
+Main/open에 자동 연결하거나 listener를 시작하는 함수가 아니며, 호출자가 전체 startup budget과 자기 pool의 실패/종료 정리를 소유한다.
+
 정상 종료는 신규 요청/claim admission 중단 → bounded drain·Worker 중단 → handler/goroutine join → pool 등 공유 자원 Close 순서다.
 ctx 취소만으로 join을 대체하지 않는다. 기존 ErrUndrained 정책처럼 사용 중 자원을 먼저 닫지 않고 실패를 관측한다.
 API/Worker의 start/stop은 bootstrap의 명시 실행 경로가 소유한다. 일반 생성 함수를 호출한 사실만으로 새 route/job을 활성화하지 않는다.
