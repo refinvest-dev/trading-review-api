@@ -82,6 +82,17 @@ go build -o trading-review-worker ./cmd/worker
 프로세스 시작에서 role·주소·pool limit·시간 설정을 검증하고 pool Ping 후 listener를 연다.
 실패 시 이미 연 자원을 정리하고 종료 코드 1을 반환한다. API는 Worker 전용 설정을 요구하지 않는다.
 
+## Import pin의 명시 설정·준비
+
+[36번](36-import-bootstrap-preparation.md)의 config.ImportPins와 LoadImportPins/LoadImportPinsWithDotEnv는
+Import capability를 명시적으로 조립하는 호출자만 사용한다. 네 입력은 모두 필수이며 기본 승인/경로/timeout은 없다.
+runtime Config.Load/Main은 이를 소비하지 않으므로 health-only API/Worker에 pin 설정을 요구하거나 기능을 켜지 않는다.
+공통 dotenv parser/우선순위는 위 규칙을 재사용하며 기존 .env/.env.example은 변경하지 않았다.
+
+PrepareImportCreator는 별도 유한 startup parent 아래 파일 준비·root 조립을 수행한다. 기존 open이 반환하며 취소한
+Context를 나중에 재사용하지 않는다. 이 함수는 pool을 빌려 쓰며 실제 Main의 startup/listener/readiness 연결은 미구현이다.
+[실제 검사/잔여 IRT](../../engineering/IMPORT_PIN_BOOTSTRAP_VERIFICATION.md)를 따른다.
+
 ## 운영 endpoint와 준비 상태
 
 | 역할 | `GET/HEAD /livez` | `GET/HEAD /readyz` |

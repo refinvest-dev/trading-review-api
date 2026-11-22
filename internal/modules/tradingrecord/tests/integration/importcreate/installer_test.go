@@ -12,8 +12,9 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 )
 
-func TestLocalInstallerFeedsNativeCreateAndOriginalReceipt(t *testing.T) {
-	h := setup(t)
+// localInstallation supplies synthetic approval/build fixtures, not deployment evidence.
+func localInstallation(t *testing.T) tradingrecord.ImportPinInstallationOptions {
+	t.Helper()
 	root := t.TempDir()
 	directory := filepath.Join(root, "artifacts")
 	if err := os.Mkdir(directory, 0700); err != nil {
@@ -62,6 +63,12 @@ func TestLocalInstallerFeedsNativeCreateAndOriginalReceipt(t *testing.T) {
 	}
 	options := tradingrecord.ImportPinInstallationOptions{ArtifactDirectory: directory, ApprovalFile: approvalFile, ReleaseSHA256: expected.Release,
 		ActualBuilds: tradingrecord.ImportPinBuildBindings{ProducerSHA256: expected.Builds["producerArtifactSha256"], ReaderSHA256: expected.Builds["readerArtifactSha256"], ComputeSHA256: expected.Builds["computeArtifactSha256"]}}
+	return options
+}
+
+func TestLocalInstallerFeedsNativeCreateAndOriginalReceipt(t *testing.T) {
+	h := setup(t)
+	options := localInstallation(t)
 	prepare, cancel := context.WithCancel(h.ctx)
 	resolver, err := tradingrecord.NewInstalledImportPinResolver(prepare, options)
 	cancel()
@@ -74,7 +81,7 @@ func TestLocalInstallerFeedsNativeCreateAndOriginalReceipt(t *testing.T) {
 		t.Fatal(err)
 	}
 	nativeCounts(t, h, 1, 3)
-	if err := os.WriteFile(approvalFile, []byte("invalid replacement"), 0600); err != nil {
+	if err := os.WriteFile(options.ApprovalFile, []byte("invalid replacement"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if replay, err := create(h.ctx, request()); err != nil || replay != first {
