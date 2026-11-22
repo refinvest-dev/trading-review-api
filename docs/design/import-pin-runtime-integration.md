@@ -108,14 +108,13 @@ readiness는 원 JSON/경로/승인 기록·token을 외부에 노출하지 않�
 G02는 [ADR-0002 T04](../adr/0002-durable-snowflake-allocation.md#t04-후속-source-확인-초기화-gate와-현재-구현)를 따른다.
 현재 Next는 missing node를 (-1,0)으로 INSERT한 뒤 발급한다. startup에서 row 존재를 한 번 조회하는 것만으로
 그 뒤 삭제/reset과 자동 재초기화를 막을 수 없다. node 숫자 유효성 검사나 bootstrap에서 한 번 Next를 호출하는 것도 해결이 아니다.
-정상 Next는 검증된 기존 state의 잠금/갱신을 수행하고, 신규 namespace 초기화·기존 high-water seed는 별도 권한/경로로 분리하는 방향을 우선한다.
-정확한 provisioning/seed·누락/복원 오류·기존 호출자 호환 계약과 테스트를 해당 코드 작업 전에 고정한다.
+정상 Next의 기존 row 전용·missing row ErrState와 명시 준비/seed 분리는 후속 [ADR-0006](../adr/0006-explicit-snowflake-state-provisioning.md)·[35번 계약/수용](../architecture/35-snowflake-allocation-lifecycle.md)으로 확정했다. 현재 코드는 아직 자동 INSERT이며, 유효 과거 값으로의 reset/restore는 별도 권한/상한 검증 조건이다.
 이 문서가 현재 allocator를 수정하거나 새 seed table/운영 DDL을 승인하지는 않는다.
 
 ## 구현 단위와 아직 실행하지 않은 수용
 
-1. **G02의 ID 초기화/정상 발급 계약 구체화**를 우선한다. source/기존 소비자·T04와 대조하고 코드 변경/격리 PostgreSQL 범위를 정한다.
-   실제 target/history 확인이나 seed 실행과 분리한다. 이후 명시 범위의 코드 보완을 진행한다.
+1. **확정한 ADR-0006의 정상 Next/오류·fixture/소비자 회귀 구현**을 우선한다. SFL-A01~08의 명시 범위로 진행하며
+   실제 target/history 확인·초기화/seed 도구·운영 실행과 분리한다.
 2. pin config·명시적 bootstrap 조립을 격리 구현한다. 후보 key와 소비 capability·실제 build 입력 수명·실패 정책을 그 단위에서 고정한다.
    synthetic 공급/의존성 시험과 실제 운영 준비를 분리하고 unused enable flag·live route는 추가하지 않는다.
 3. G01/G03/G04의 실제 근거/consumer를 확보한 범위만 HTTP/readiness에 연결한다. Worker execution/ACK는 별도 기능 단위다.

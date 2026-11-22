@@ -1,6 +1,6 @@
 # ADR-0002: PostgreSQL 상태를 먼저 확정하는 Snowflake 발급
 
-상태: Go 첫 쓰기 기반의 구현 방향·격리 검증. 운영 node 배정·legacy seed·schema 인계·runtime 연결은 보류한다.
+상태: Go 첫 쓰기 기반의 구현 방향·격리 검증. **2026-11-23 [ADR-0006](0006-explicit-snowflake-state-provisioning.md)에서 정상 Next의 자동 INSERT를 금지하고 명시 준비/발급 분리를 채택했다. 현재 코드에는 아직 자동 INSERT가 있다.** 운영 node 배정·legacy seed·schema 인계·runtime 연결은 보류한다.
 제품 ID 결정은 [21번](../architecture/21-coding-conventions.md#aggregate-id-snowflake)을 유지한다.
 
 ## 결정
@@ -8,6 +8,8 @@
 Core와 같은 epoch 2024-01-01 UTC, timestamp 41 bits/node 10 bits/sequence 12 bits의 양의 int64를 사용한다.
 Domain은 자기 typed ID만 소유한다. [platform allocator](../../internal/platform/identity/snowflake.go)는
 현재 PostgreSQL의 node별 마지막 millisecond offset/sequence를 권위로 삼고 한 ID마다 짧은 Tx를 commit한 뒤 반환한다.
+
+아래 흐름은 최초/현재 코드의 구현 기록이다. 자동 INSERT는 ADR-0006의 새 정상 발급 정책으로 대체되며 코드 수정은 후속이다.
 
 ```text
 Runner 시작 → node row INSERT ON CONFLICT DO NOTHING → SELECT FOR UPDATE
@@ -57,7 +59,7 @@ table 생성은 allocator가 하지 않는다. 검증된 schema/history와 권�
 1. node 배정/권위 DB·schema/table의 단일성 및 Core·다른 서비스의 독립 local generator와 충돌하지 않는 registry.
    서로 다른 DB나 legacy Core local generator는 이 table의 lock에 참여하지 않는다. 같은 숫자의 node라고 안전한 것이 아니다.
 2. 기존 Go 인계 대상 bigint ID의 node/timestamp/sequence 조사와 high-water seed. 빈 state row를 기존 데이터에
-   곧바로 도입해도 안전하다고 가정하지 않는다. 현재 코드의 최초 -1 row는 검증된 신규 namespace에서만 허용한다.
+   곧바로 도입해도 안전하다고 가정하지 않는다. 최초 (-1,0)은 검증된 신규 namespace의 명시 준비에서만 허용한다. 정상 Next의 자동 생성은 ADR-0006에 따라 제거할 대상이다.
 3. state row의 reset/delete 방지·DB primary 접근·권한·backup/restore 범위. 데이터보다 오래된 allocator metadata만
    복구해 ID를 재사용하지 않는다. Core TradingReview 중단 전제와 rollback 호환성을 유지한다.
 4. 실제 timeout/부하·운영 장애·UNKNOWN 재조회의 정책. Context 취소 후 ID가 사용되지 않는 경우와 업무 접수를 구분한다.
@@ -72,7 +74,6 @@ table 생성은 allocator가 하지 않는다. 검증된 schema/history와 권�
 missing table 오류와 missing node row 오류를 혼동하지 않는다. 위 운영 gate의 “검증된 신규 namespace에서만”은
 배포 전 요구사항이며 현재 코드가 registry/legacy 상태를 검사해 자동 강제하는 기능은 아니다.
 
-초기화/seed 권한과 정상 발급을 분리하고 legacy/reserved namespace의 missing/reset state는 fail-closed하는 방향을
-[T04 상세](../design/account-book-storage/identity-and-values.md)에서 검토한다. 현 코드의 INSERT를 유지한 채 권한만 조정하면
+초기화/seed와 정상 발급 분리는 [ADR-0006](0006-explicit-snowflake-state-provisioning.md)·[35번 계약](../architecture/35-snowflake-allocation-lifecycle.md)으로 채택했다. missing row는 ErrState이며 유효 과거 state reset/restore의 검출은 별도 권한/상한/복구 조건이다. [T04 상세](../design/account-book-storage/identity-and-values.md)의 다른 권장 조건과 구분한다. 현 코드의 INSERT를 유지한 채 권한만 조정하면
 안전성이 자동 증명되는 것도 아니다. 이 후속 검토는 ADR의 기존 per-ID 후보·Snowflake 형식이나 runtime 코드를 바꾸지 않는다.
 node별 고수위·사용하지 않은 발급 범위·backup/WAL·원 writer fence, 실제 SLO/장애 검증은 여전히 gate다.

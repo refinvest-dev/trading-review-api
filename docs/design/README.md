@@ -41,7 +41,7 @@
 |---|---|
 | Go 작성/분리 | [코딩 규약](../architecture/21-coding-conventions.md)·[package/file](../architecture/22-package-organization.md)·[예제](../architecture/07-recipes.md) |
 | 저장/오류/값 | [Reader/Store](../architecture/23-reader-store-contracts.md)·[오류](../architecture/24-error-contracts.md)·[시간/NULL/JSON](../architecture/25-time-values-null.md)·[상태/테스트 표기](../architecture/26-test-reference-docs.md) |
-| Tx/ID | [ADR-0001](../adr/0001-transaction-bound-capabilities.md)·[Tx-bound 조립](../architecture/14-transaction-bound-composition.md)·[ADR-0002](../adr/0002-durable-snowflake-allocation.md) |
+| Tx/ID | [Snowflake state 확정 계약/수용](../architecture/35-snowflake-allocation-lifecycle.md)·[ADR-0006](../adr/0006-explicit-snowflake-state-provisioning.md)·[ADR-0001](../adr/0001-transaction-bound-capabilities.md)·[Tx-bound 조립](../architecture/14-transaction-bound-composition.md)·[ADR-0002](../adr/0002-durable-snowflake-allocation.md) |
 | authority/ingress | [Member authority](../architecture/19-member-authority.md)·[위임/서명](../architecture/20-delegation-ingress.md)·[Core 후속 계획](../../engineering/CORE_AUTHORITY_IMPLEMENTATION_PLAN.md) |
 | DB/운영 인계 | [migration 계획](../../engineering/MIGRATION_PLAN.md)·[DB 인계](../../engineering/DATABASE_HANDOVER.md)·[Core inventory](../../engineering/CORE_PERSISTENCE_INVENTORY.md)·[환경 인계 기록](../../engineering/ENVIRONMENT_HANDOVER_REVIEW.md) |
 

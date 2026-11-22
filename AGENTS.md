@@ -46,7 +46,7 @@ CreateImportSession의 pin/원 replay·scalar 100·ACTIVE parent·Tx 보장은 C
 - platform은 기술만 소유한다. Scope Guard·소유권·발행 정책은 업무 모듈 소유다.
 - 공통 BaseAggregate/BaseRepository, 사용하지 않는 port/adapter를 선제 도입하지 않는다.
 - 신규 Go Aggregate ID는 Snowflake다. Domain은 typed ID만 소유하며 Application에 생성 능력을 주입한다.
-  기존 UUID/ID·Compute/token/hash 계약은 보존한다. legacy 저장/참조 인계와 node ID·재기동 안전성은
+  기존 UUID/ID·Compute/token/hash 계약은 보존한다. [ADR-0006](docs/adr/0006-explicit-snowflake-state-provisioning.md)·[35번 발급 계약](docs/architecture/35-snowflake-allocation-lifecycle.md)은 정상 Next의 missing row 자동 생성 금지/ErrState·초기화/seed 분리 정책이다. 현재 코드는 미반영이며 reset/restore·운영 상한/권한 검증을 대신하지 않는다. legacy 저장/참조 인계와 node ID·재기동 안전성은
   [21번](docs/architecture/21-coding-conventions.md#aggregate-id-snowflake)에 따라 검증한다.
 
 ## 정합성
