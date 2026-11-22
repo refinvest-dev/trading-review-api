@@ -1,12 +1,9 @@
 package importpins
 
 import (
-	"errors"
-	"fmt"
 	"reflect"
 	"unicode/utf8"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/importpins/pinidentity"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
 )
@@ -24,17 +21,11 @@ func BindNative(
 		return pinport.PreparedSelection{}, err
 	}
 
-	if _, err := pinidentity.Verify(pins.VersionsJSON()); err != nil {
-		if errors.Is(err, pinidentity.ErrLimit) {
-			return pinport.PreparedSelection{}, pinport.ErrBudget
-		}
-		return pinport.PreparedSelection{}, fmt.Errorf("%w: %w", pinport.ErrIdentity, err)
+	decoded, err := nativePinnedValues(pins.Policy(), pins.VersionsJSON())
+	if err != nil {
+		return pinport.PreparedSelection{}, err
 	}
-	decoded, err := Decode(pins.Policy(), pins.VersionsJSON())
-	if err != nil || !reflect.DeepEqual(decoded.Versions, pins.Versions()) {
-		return pinport.PreparedSelection{}, pinport.ErrBinding
-	}
-	if !storedPolicyFits(pins.Policy()) {
+	if !reflect.DeepEqual(decoded.Versions(), pins.Versions()) {
 		return pinport.PreparedSelection{}, pinport.ErrBinding
 	}
 
@@ -55,19 +46,22 @@ func BindNative(
 			return pinport.PreparedSelection{}, err
 		}
 	}
-	if err := selectedBinding(pins, origin, manifest, evidence, terms); err != nil {
+	if err := selectedMetadataBinding(pins, origin, manifest, evidence); err != nil {
+		return pinport.PreparedSelection{}, err
+	}
+	if err := selectedTermsBinding(pins, origin, terms); err != nil {
 		return pinport.PreparedSelection{}, err
 	}
 	return prepared, nil
 }
 
-func selectedBinding(pins pinport.PinnedValues, origin pinport.NativeOrigin,
-	manifest bindingManifest, evidence bindingEvidence, terms bindingTerms,
+func selectedMetadataBinding(pins pinport.PinnedValues, origin pinport.NativeOrigin,
+	manifest bindingManifest, evidence bindingEvidence,
 ) error {
-	if len(manifest.Profiles) > 16 || len(manifest.Bindings) > 16 || len(terms.Instruments) > 128 {
+	if len(manifest.Profiles) > 16 || len(manifest.Bindings) > 16 {
 		return pinport.ErrBudget
 	}
-	if manifest.Version != 1 || evidence.Version != 1 || terms.Version != 1 ||
+	if manifest.Version != 1 || evidence.Version != 1 ||
 		len(manifest.Profiles) == 0 || len(manifest.Bindings) == 0 {
 		return pinport.ErrBinding
 	}
@@ -97,10 +91,20 @@ func selectedBinding(pins pinport.PinnedValues, origin pinport.NativeOrigin,
 		selected.RawPin != pins.VersionsJSON() || evidence.RawPin != pins.VersionsJSON() ||
 		selected.Evidence != origin.EvidenceSHA256 || evidence.Profile != origin.ProfileID ||
 		evidence.Rule != origin.HashRule || evidence.Terms.ID != origin.TermsID ||
-		evidence.Terms.SHA != origin.TermsSHA256 || terms.ID != origin.TermsID {
+		evidence.Terms.SHA != origin.TermsSHA256 {
 		return pinport.ErrBinding
 	}
 
+	return nil
+}
+
+func selectedTermsBinding(pins pinport.PinnedValues, origin pinport.NativeOrigin, terms bindingTerms) error {
+	if len(terms.Instruments) > 128 {
+		return pinport.ErrBudget
+	}
+	if terms.Version != 1 || terms.ID != origin.TermsID {
+		return pinport.ErrBinding
+	}
 	if terms.Scope.Venue != "BINANCE" || terms.Scope.Product != "LINEAR_PERPETUAL" ||
 		terms.Scope.Mode != "ONE_WAY" || len(terms.Instruments) == 0 {
 		return pinport.ErrBinding

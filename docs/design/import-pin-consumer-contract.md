@@ -1,6 +1,6 @@
 # Import pin 소비자 계약 — 준비·저장·원 receipt
 
-상태: **Go 내부 구현 정책 확정(2026-11-22), 1번 값/순수 binding만 격리 구현**. [실제 source/검증 범위](../architecture/31-import-pin-values.md)를 따르며 Create/Store/provider는 미연결이다. 사용자 재검토/확정 요청에 따라 신규 준비와 원 receipt의 분리,
+상태: **Go 내부 구현 정책 확정(2026-11-22), 1번 값/순수 binding 및 2번 Native Create/Store 격리 연결 구현**. [실제 source/검증 범위](../architecture/31-import-pin-values.md)와 [32번 연결/검증](../architecture/32-import-native-admission.md)을 따른다. 실제 승인 provider/운영은 미연결이다. 사용자 재검토/확정 요청에 따라 신규 준비와 원 receipt의 분리,
 동일 Tx 저장·준비 실패 뒤 replay-only 확인을 확정했다. [검토 기록](../../engineering/IMPORT_PIN_CONSUMER_POLICY_REVIEW.md)은 현재 코드와 검증 공백을 구분한다.
 제품 정책은 [ADR-084 Create](https://github.com/refinvest-dev/context/blob/61f29035bbb1547af0be4a6d98a1f99f600d4828/docs/TRADING_REVIEW_IMPORT_CREATE_POLICY.md)와
 [ADR-085/Versioning §2.2](https://github.com/refinvest-dev/context/blob/61f29035bbb1547af0be4a6d98a1f99f600d4828/docs/TRADING_VERSIONING.md#22-신규-import-normalization-pin-hash-규칙)가 정본이다.
@@ -22,7 +22,7 @@
 
 ## 값과 소유권
 
-아래 기본 이름/책임을 따른 값과 순수 binding은 [31번](../architecture/31-import-pin-values.md)에 구현했다. 기존 `Selection`·Create/receipt는 개명하거나 전환하지 않았다.
+아래 기본 이름/책임을 따른 값과 순수 binding은 [31번](../architecture/31-import-pin-values.md)에 구현했다. 후속 [32번](../architecture/32-import-native-admission.md)에서 Create/receipt 소비자를 연결했다. Selection은 구조 codec용으로 남고 실제 준비는 Prepare/PreparedSelection이다.
 후속 Store/조립 인자 형태는 실제 소비자 변경에서 정하며, 역할을 합치거나 invariant를 느슨하게 바꾸지 않는다.
 
 | 값 | 내용·소유권 | 포함하지 않는 것 |
@@ -66,7 +66,7 @@ receipt마다 전체 catalog/artifact를 복제하지 않는다. 크기/개수/d
   → 지연 FK까지 COMMIT 성공 뒤 Result
 ```
 
-Store의 목표 계약은 다음 성질을 갖는다. 아래 표는 구현 방향이며 새 interface/DDL의 실행 증거가 아니다.
+Store의 목표 계약은 다음 성질을 갖는다. 아래 표는 계약이며 실제 Native source/SQL의 격리 검증 범위는 [후속 기록](../../engineering/IMPORT_NATIVE_ADMISSION_VERIFICATION.md)을 따른다. 운영 DDL의 실행 증거는 아니다.
 
 | 능력 | 확정 보장 |
 |---|---|
@@ -123,7 +123,7 @@ replay-only miss는 Application과 Tx 조립 사이의 내부 control outcome이
 | 현재 Guard/원 저장 의미 오류 | 현재 권위/접근·원 fingerprint conflict·저장 정합성 오류를 준비 오류보다 우선. 외부에 민감한 원문 미노출 |
 | clean rollback으로 확인된 내부 miss | 원 provider/ID 준비 오류를 기존 안전한 오류 registry로 반환. miss 자체를 public 반환하지 않음 |
 
-현재 `importCreationError`는 새로운 내부 miss를 보존하는 계약이 없다. 실제 구현에서 이 control 경계를 함께 수정·검증해야 한다.
+32번 구현은 Tx 내부의 importCreationTxError에서 exact clean miss만 보존하고, 최외곽 importCreationError는 공개 안전 오류로 번역한다. joined cleanup/UNKNOWN·취소는 우선 처리한다.
 오류 원문·manifest 내용·SQL/driver/provider 메시지는 public Result/오류에 포함하지 않고, 내부 관측도 payload/key/credential 없이 분류된 metadata만 기록한다.
 
 ## Native와 Legacy 읽기
@@ -158,10 +158,10 @@ root 공개 조립은 [ADR-0004](../adr/0004-explicit-module-composition.md)의 
 | 3 | 실제 신뢰된 provider·release/terms·필요한 입증 legacy와 환경 연결 | 실제 artifact/build/report/Compute exact·형식별 reader·환경별 장애 증거 |
 | 4 | 확정 target DB·HTTP/운영 인계 | migration authority/history·최소 권한·전체 writer/삭제 control·backup restore·단일 TR writer 인계·consumer 수용 |
 
-1번의 값/순수 binding은 [격리 검증](../../engineering/IMPORT_PIN_VALUES_VERIFICATION.md)을 수행했다. 다음은 2번의 실제 Create/Store/receipt·조립/오류 경계 연결 범위를 명시하는 것이다. 전체 공급/legacy/운영 수용까지 완료한 것은 아니다.
+1번의 값/순수 binding은 [격리 검증](../../engineering/IMPORT_PIN_VALUES_VERIFICATION.md)을 수행했다. 2번의 실제 Create/Store/receipt·조립/오류 경계도 [격리 검증](../../engineering/IMPORT_NATIVE_ADMISSION_VERIFICATION.md)했다. 다음은 3번의 실제 공급/provider 범위를 정하는 것이다. 전체 공급/legacy/운영 수용까지 완료한 것은 아니다.
 contract/constructor의 형식 선택은 구현에서 정할 수 있지만 타입 역할·동일 Tx·오류/replay 보장은 구현 편의로 바꾸지 않는다.
 
-아래 IPC-A는 **전체 소비자 수용 계획**이다. [값 검증 기록의 IPC별 상태](../../engineering/IMPORT_PIN_VALUES_VERIFICATION.md#ipc-a별-범위)에서 이번 부분 검증/미실행을 구분한다. 기존 [identity](../../engineering/IMPORT_PIN_IDENTITY_VERIFICATION.md)·
+아래 IPC-A는 **전체 소비자 수용 계획**이다. [현재 Native 연결의 IPC별 상태](../../engineering/IMPORT_NATIVE_ADMISSION_VERIFICATION.md#ipc-수용-범위와-남은-조건)와 초기 [값 검증 기록](../../engineering/IMPORT_PIN_VALUES_VERIFICATION.md#ipc-a별-범위)에서 부분 검증/미실행을 구분한다. 기존 [identity](../../engineering/IMPORT_PIN_IDENTITY_VERIFICATION.md)·
 [Origin SQL](../../engineering/IMPORT_PIN_ORIGIN_SQL_VERIFICATION.md)·[UNKNOWN 실험](../../engineering/IMPORT_PIN_UNKNOWN_RECOVERY_VERIFICATION.md)의 성공을 이 연결의 완료로 집계하지 않는다.
 
 | ID | 구현 후 확인할 성질 |

@@ -3,6 +3,7 @@ package importing
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"reflect"
 	"strconv"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/timezone"
+	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 )
 
@@ -44,7 +46,7 @@ func replay(
 		return command.Result{}, command.ErrIntegrity
 	}
 
-	policy := receipt.Pins.Policy.DataPolicyVersion
+	policy := receipt.Pins.Policy().DataPolicyVersion
 	if cmd.DataPolicyVersion != nil {
 		policy = *cmd.DataPolicyVersion
 	}
@@ -55,7 +57,7 @@ func replay(
 		receipt.SourceTimezone != cmd.SourceTimezone ||
 		receipt.ReviewTimezone != cmd.ReviewTimezone ||
 		receipt.DeclaredPositionMode != cmd.DeclaredPositionMode ||
-		receipt.Pins.Policy.DataPolicyVersion != policy {
+		receipt.Pins.Policy().DataPolicyVersion != policy {
 		return command.Result{}, command.ErrIntegrity
 	}
 
@@ -66,6 +68,15 @@ func validReceipt(r persistence.ImportCreationReceipt) error {
 	if r.DeletionPending {
 		return command.ErrDeleted
 	}
+	if err := r.Origin.Validate(); err != nil {
+		if errors.Is(err, pinport.ErrUnsupportedProfile) {
+			return command.ErrUnavailable
+		}
+		return command.ErrIntegrity
+	}
+	if r.Pins.Versions().Analytics != nil || len(r.Pins.Versions().Reconstruction.InstrumentTermsVersionByInstrument) == 0 {
+		return command.ErrIntegrity
+	}
 	if r.ID <= 0 ||
 		r.BookID <= 0 ||
 		r.Owner <= 0 ||
@@ -74,8 +85,8 @@ func validReceipt(r persistence.ImportCreationReceipt) error {
 		r.DeclaredPositionMode != "ONE_WAY" ||
 		!timezone.Valid(r.SourceTimezone) ||
 		!timezone.Valid(r.ReviewTimezone) ||
-		!importing.ValidPins(r.Pins.Policy, r.Pins.Versions) ||
-		r.Pins.VersionsJSON == "" ||
+		!importing.ValidPins(r.Pins.Policy(), r.Pins.Versions()) ||
+		r.Pins.VersionsJSON() == "" ||
 		r.CreatedAt.IsZero() ||
 		r.CreatedAt.Year() < 1 ||
 		r.CreatedAt.Year() > 9999 ||
@@ -93,7 +104,7 @@ func validReceipt(r persistence.ImportCreationReceipt) error {
 	}
 }
 
-func validateInserted(r persistence.ImportCreationReceipt, s *importing.Session, raw string) error {
+func validateInserted(r persistence.ImportCreationReceipt, s *importing.Session, prepared pinport.PreparedSelection) error {
 	if err := validReceipt(r); err != nil {
 		return err
 	}
@@ -106,8 +117,8 @@ func validateInserted(r persistence.ImportCreationReceipt, s *importing.Session,
 	if r.ID != created.ID || r.BookID != created.BookID || r.Owner != created.Owner ||
 		r.SourceTimezone != created.SourceTimezone || r.ReviewTimezone != created.ReviewTimezone ||
 		r.DeclaredPositionMode != created.DeclaredPositionMode || r.Status != "RECEIVED" ||
-		r.Generation != 0 || r.Version != 0 || r.Pins.Policy != created.Policy ||
-		!reflect.DeepEqual(r.Pins.Versions, created.Versions) || r.Pins.VersionsJSON != raw ||
+		r.Generation != 0 || r.Version != 0 || r.Pins.Policy() != created.Policy ||
+		!reflect.DeepEqual(r.Pins.Versions(), created.Versions) || r.Pins.VersionsJSON() != prepared.Pins().VersionsJSON() || r.Origin != prepared.Origin() ||
 		!r.CreatedAt.Equal(created.CreatedAt.Truncate(time.Microsecond)) || !r.CreatedAt.Equal(r.UpdatedAt) {
 		return command.ErrIntegrity
 	}
