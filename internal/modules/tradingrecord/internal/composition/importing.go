@@ -1,10 +1,12 @@
-package tradingrecord
+package composition
 
 import (
 	"context"
 	"errors"
 	"strconv"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/importpins"
@@ -17,54 +19,29 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-// ImportPinProfile is supplied by trusted composition, not an HTTP caller or user body.
-// ResolvePins must approve registration, exact hashes/digests and support in one bounded snapshot.
-type ImportPinProfile struct {
-	DataPolicyVersion     string
-	RetentionPolicy       string
-	MaskingPolicyVersion  string
-	EvidenceRetention     string
-	DeletionPolicyVersion string
-	VersionSetJSON        string
-	Origin                ImportPinOrigin
-	ManifestJSON          string
-	ApprovalEvidenceJSON  string
-	TermsSnapshotJSON     string
-}
-
-// ImportPinOrigin is composition input, not an HTTP DTO or approval assertion.
-type ImportPinOrigin struct {
-	HashRule       string
-	ManifestSHA256 string
-	ProfileID      string
-	EvidenceSHA256 string
-	TermsID        string
-	TermsSHA256    string
-}
-
-type ImportCreationOptions struct {
-	NextID             func(context.Context) (int64, error)
-	ReplayProbeTimeout time.Duration
-	Now                func() time.Time
-	AuthorizeOwner     func(context.Context, string) error
-	ResolvePins        func(context.Context, *string) (ImportPinProfile, error)
-}
-
-// NewImportCreator installs no route/schema/default approval. Required capabilities are trusted dependencies.
-func (m *Module) NewImportCreator(runner *database.Runner, options ImportCreationOptions) (func(context.Context, command.Command) (command.Result, error), error) {
-	if m == nil || m.pool == nil || runner == nil || options.NextID == nil || options.Now == nil ||
-		options.AuthorizeOwner == nil || options.ResolvePins == nil || options.ReplayProbeTimeout <= 0 {
+// NewImportCreator connects admission dependencies without selecting or executing pins.
+func NewImportCreator(
+	pool *pgxpool.Pool,
+	runner *database.Runner,
+	nextID func(context.Context) (int64, error),
+	now func() time.Time,
+	authorizeOwner func(context.Context, string) error,
+	resolvePins func(context.Context, *string) (command.PinProfile, error),
+	probeTimeout time.Duration,
+) (func(context.Context, command.Command) (command.Result, error), error) {
+	if pool == nil || runner == nil || nextID == nil || now == nil ||
+		authorizeOwner == nil || resolvePins == nil || probeTimeout <= 0 {
 		return nil, command.ErrUnavailable
 	}
 
 	run := func(ctx context.Context, fn func(context.Context, persistence.ImportCreationStore) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			return fn(ctx, store.New(m.pool, scope))
+			return fn(ctx, store.New(pool, scope))
 		})
 		return importCreationTxError(ctx, err)
 	}
 	selectPins := func(ctx context.Context, requested *string) (pinport.PreparedSelection, error) {
-		profile, err := options.ResolvePins(ctx, requested)
+		profile, err := resolvePins(ctx, requested)
 		if err != nil {
 			return pinport.PreparedSelection{}, importPreparationError(err)
 		}
@@ -102,13 +79,13 @@ func (m *Module) NewImportCreator(runner *database.Runner, options ImportCreatio
 	}
 	app, err := service.New(run, selectPins,
 		func(ctx context.Context) (importing.ID, error) {
-			id, err := options.NextID(ctx)
+			id, err := nextID(ctx)
 			return importing.ID(id), importPreparationError(err)
-		}, options.Now,
+		}, now,
 		func(ctx context.Context, owner account.OwnerID) error {
-			return importPreparationError(options.AuthorizeOwner(ctx, strconv.FormatInt(int64(owner), 10)))
+			return importPreparationError(authorizeOwner(ctx, strconv.FormatInt(int64(owner), 10)))
 		},
-		options.ReplayProbeTimeout,
+		probeTimeout,
 	)
 	if err != nil {
 		return nil, err

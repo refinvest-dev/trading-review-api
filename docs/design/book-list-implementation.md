@@ -112,7 +112,7 @@ Application은 입력/권위 → 짧은 Tx의 Reader → 부모 Guard → 항목
 
 - contract/ownerquery와 application/ownerquery에 list_books.go, persistence Port에 실제 목록 능력만 추가한다.
 - adapter/outbound/postgres/ownerquery에 목록 SQL/scan을 둔다. 기능별 작은 interface를 같은 Reader가 만족할 수 있다.
-- module root의 book_list_wiring.go에서 필수 권위·Runner/Scope와 실행 함수를 조립한다. 기존 단건 Queries/OwnerReader를 giant interface로 키우지 않는다.
+- root book.go가 internal/composition/book.go에 위임해 필수 권위·Runner/Scope와 실행 함수를 조립한다. 기존 단건 Queries/OwnerReader를 giant interface로 키우지 않는다.
 - unit은 대상 옆, 실제 DB/모듈·동시성 검증은 tests/integration/booklist에 둔다. 별도 BasePage/CRUD·새 directory depth를 선제 도입하지 않는다.
 - 이미 있는 Scope.ReadRows의 동기 소비/Close/Rows.Err·panic/취소 cleanup을 사용한다. 별도 Runner/Scope 구현은 만들지 않는다.
 

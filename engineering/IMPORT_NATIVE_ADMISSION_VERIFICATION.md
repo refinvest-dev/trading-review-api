@@ -2,7 +2,7 @@
 
 기준일: 2026-11-22. Go main `490a61f2edf9991e4dc78e7ad5a1508fc579153b`(#109 병합), Context `61f29035bbb1547af0be4a6d98a1f99f600d4828` 기준이다.
 [소비자 계약](../docs/design/import-pin-consumer-contract.md)의 2번을 [32번](../docs/architecture/32-import-native-admission.md)에 따라 기존 in-process Create에 연결했다.
-실제 승인 provider·설치 migration/legacy·HTTP/운영 연결과 구분한다.
+실제 승인 provider·설치 migration/legacy·HTTP/운영 연결과 구분한다. 후속 [조립 경계 리팩터링](COMPOSITION_REFACTOR_VERIFICATION.md)에서 root 진입점을 유지하며 private 조립/오류 시험을 internal/composition으로 이동했다. 아래 수치·module 시험 위치는 최초 Native 구현 당시 기록이다.
 
 ## 구현과 데이터 경계
 

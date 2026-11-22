@@ -58,7 +58,7 @@ parent/name/zone 등 fingerprint 입력이 달라지면 충돌하며, 현재 접
 - `internal/application/book/create.go`: Command/Result 변환·권위·parent/claim/신규·replay·commit 이후 결과.
 - `internal/adapter/outbound/postgres/book`: 필요한 parent/Book 로드·Insert·namespace/완료 mapping 능력.
 - Port는 실제 소비자별로 작게 두고 기존 Account용 Store를 범용 CRUD/거대 UoW로 확장하지 않음.
-- module root의 `book_wiring.go`: Runner/같은 Scope·ID/clock/권위 능력 연결. 계층별 Module 객체는 만들지 않음.
+- root `book.go` → `internal/composition/book.go`: Runner/같은 Scope·ID/clock/권위 능력 연결. 계층별 Module 객체는 만들지 않음.
 - unit은 대상 옆, 교차 계층 검증은 `tests/integration/bookcreate`. 실제 소비자가 없는 파일/package는 만들지 않음.
 
 입력/권위와 승인된 metadata·ID 준비는 business Tx 밖에서 처리한다. 정상 replay의 불필요한 ID 발급을 피하는

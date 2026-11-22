@@ -15,7 +15,8 @@
 | [origins.go](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing/origins.go) | digest 순 archive adoption·원 bytes 대조·Origin insert·inserted binding 비교 |
 | [receipt.go](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing/receipt.go) | 현재 Session 접근 검사·native marker/Origin·bounded 역사 metadata 조회 |
 | [DecodeNativeReceipt](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/receipt.go) | 원 pin hash·metadata SHA·선택 profile/evidence 참조 검증. actual terms payload/현재 provider 없이 읽기 |
-| [공개 조립](../../internal/modules/tradingrecord/import_wiring.go) | 원시 값만 노출한 callback seam·필수 probe budget·내부 miss/오류 번역 |
+| [공개 조립](../../internal/modules/tradingrecord/importing.go) | 기존 Native profile/Origin·Options·생성 함수 이름과 필수 probe budget을 유지하는 얇은 진입점 |
+| [내부 조립](../../internal/modules/tradingrecord/internal/composition/importing.go) | 실제 Store/Application·Prepare·Tx-bound scope와 내부 miss/오류 번역 |
 
 새 계층별 module.go·interface·타입별 directory를 만들지 않았다. Domain Session의 자체 업무 필드/New/Snapshot을 유지하며,
 Domain은 공급 파일·outbound 준비 값·pgx를 import하지 않는다. Application은 작은 함수와 Store만 받는다.
@@ -77,7 +78,8 @@ ID allocator/provider/authority 등 준비 의존성의 불확실성은 Import �
 ## 조립 호환성과 설치 경계
 
 `ImportCreationOptions.ResolvePins`는 기존 profile 필드 외에 Origin과 manifest/evidence/terms 원문을 제공해야 한다.
-`ReplayProbeTimeout`도 필수다. module root는 중첩 internal 값을 노출하지 않는다. in-process 조립 소비자는 새 자료/예산을 명시해야 하며
+`ReplayProbeTimeout`도 필수다. module root는 중첩 internal 값을 노출하지 않는다. 공유 primitive profile/Origin은 public importcreate contract에 두고 root 이름은 alias로 보존한다. 이는 HTTP DTO나 승인 증거가 아니다.
+in-process 조립 소비자는 새 자료/예산을 명시해야 하며
 기존 구조 예시만 주거나 NULL Origin으로 기본 승인하지 않는다. public Command/Result·A fingerprint·namespace·HTTP schema는 바꾸지 않았다.
 
 BindNative는 selected binding factory다. 전체 공급 Schema·미선택 profile·외부 expected SHA·release/build/report·actual Compute 지원 승인을 대신하지 않는다.

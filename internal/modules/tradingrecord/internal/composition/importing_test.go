@@ -1,4 +1,4 @@
-package tradingrecord
+package composition
 
 import (
 	"context"

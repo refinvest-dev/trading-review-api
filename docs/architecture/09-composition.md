@@ -1,7 +1,7 @@
 # 모듈 조립과 실행 경계
 
 상태: [ADR-0004](../adr/0004-explicit-module-composition.md)의 **확정 조립 정책**이다. 명시적 생성자/함수 주입과 모듈별 내부 composition을 채택했다.
-현재 root wiring·Bind의 코드는 아직 이동하지 않았다. [검토 기록](../../engineering/COMPOSITION_POLICY_REVIEW.md)에서 현재 source와 후속 전환을 구분한다.
+현재 tradingrecord의 기존 생성/목록·단건 Bind는 내부 composition으로 이전했다. [정책 검토](../../engineering/COMPOSITION_POLICY_REVIEW.md)와 후속 [실제 이전/회귀](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)를 구분한다.
 
 ## 조립과 업무 실행
 
@@ -154,13 +154,12 @@ HTTP/Worker는 같은 Application 규칙을 거치며 Worker가 Repository를 �
 
 ## 현재 코드와 전환 검증
 
-현재 root의 module.go·account_wiring.go·account_list_wiring.go·book_wiring.go·book_list_wiring.go·import_wiring.go는 동작하는 기존 조립 위치다.
-새 정책은 이 배치를 목표로 승인한 것이 아니라 후속 정리 기준이다. 기존 root의 직접 Application/Adapter import는 전환 전 현재 상태로 구분한다.
-이번 문서 반영으로 코드가 이동하거나 새 package/검사 coverage가 추가된 것은 아니다.
+현재 root는 module.go·account.go·book.go·importing.go의 공개 표면이며 실제 연결은 internal/composition의 account/book/importing/ownerquery.go에 있다.
+기존 Options·생성/목록·Bind 호출을 유지하고, ImportPinProfile/ImportPinOrigin은 공개 importcreate.PinProfile/PinOrigin을 공유하는 root alias다. Native archive 필드와 필수 ReplayProbeTimeout도 유지한다. 내부 구현 타입을 공개한 것이 아니다.
+원래 command Store/Reader·Tx별 binding·ID/권위/pin·오류 분류는 유지하며 도구/route/job·DB를 추가하지 않았다.
 
-후속 리팩터링은 공개 Options/함수 서명과 current owner/Guard·replay·ID·오류·Tx 수명을 유지하며 root를 얇게 바꾸고 내부 composition에 기능별로 연결한다.
-아키텍처 검사는 adapter→composition·composition→root/bootstrap 및 모듈 은닉을 다루는 음성 사례를 보완한다. 전체 format/vet/unit/race·관련 PostgreSQL 회귀를 실행한다.
-이동만으로 HTTP/권위/provider·실제 DB 운영 수용이 완료됐다고 하지 않는다.
+직접 import 검사는 root 우회·composition 역참조·adapter→composition 등을 검사한다. 15개 금지/11개 허용 사례와 실제 회귀 결과는 [검증 기록](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)에 둔다.
+이동을 HTTP/권위/provider·실제 DB 운영 수용 완료로 확대하지 않는다.
 
 [실행 기반](16-runtime-foundation.md)의 cmd→bootstrap·pool/Runner·ServeMux·health/drain은 구현돼 있다.
 [단건 ownerquery](17-account-book-owner-queries.md)와 생성/목록 in-process 조립은 존재하며 업무 HTTP route/Worker job은 미연결이다.

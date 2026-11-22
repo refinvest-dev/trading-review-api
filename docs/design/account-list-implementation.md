@@ -134,7 +134,7 @@ ORDER BY p.created_at DESC, p.id DESC;
 | internal/application/ownerquery/list_accounts.go | 입력/권위·작은 Reader 호출·페이지 검증. 주 실행 흐름을 private helper보다 먼저 배치 |
 | internal/port/outbound/persistence/account_list.go | 소비자 전용 목록 Reader·결과 계약 |
 | internal/adapter/outbound/postgres/ownerquery/list_accounts.go | 같은 statement SQL·bounded scan·NULL/오류/자원 수명 |
-| module root의 account_list_wiring.go | Runner/scope·필수 권위 능력과 작은 실행 함수 조립 |
+| root account.go → internal/composition/account.go | Runner/scope·필수 권위 능력과 작은 실행 함수 조립 |
 | 대상 옆의 *_test.go / tests/integration/accountlist | 순수 입력·결과 검증 / 실제 PostgreSQL·조립·snapshot/취소 |
 
 파일별 layer Module 객체나 `list/service/impl` 디렉터리를 추가하지 않는다. 선언·변수명·package 기준은

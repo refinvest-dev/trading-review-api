@@ -16,7 +16,7 @@
 | [fingerprint](../internal/modules/tradingrecord/internal/application/account/fingerprint.go) | 기존 operation namespace와 UTF-8 길이/NUL/SHA-256 표현·원문 보존 |
 | [Store/Tx port](../internal/modules/tradingrecord/internal/port/outbound/persistence/account_creation.go) | Lookup/Claim·변경용 LoadByID·Insert·Complete와 작은 Tx 함수. 일반 Save/Update/Repository 강제 없음 |
 | [PostgreSQL adapter](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/account/store.go) | 기존 TR relation 이름·동일 Scope의 SQL, READ COMMITTED·수명/pool 검증, nullable mapping·복원 오류 처리 |
-| [module 조립](../internal/modules/tradingrecord/account_wiring.go) | Runner binding·도메인 ID 변환·필수 함수 주입·commit UNKNOWN의 내부 분류. 함수 값만 제공하며 bootstrap/HTTP에는 연결하지 않음 |
+| [module 조립](https://github.com/refinvest-dev/trading-review-api/blob/e0edf30a0342d70f231faae1e1660023312b2292/internal/modules/tradingrecord/account_wiring.go) | Runner binding·도메인 ID 변환·필수 함수 주입·commit UNKNOWN의 내부 분류. 함수 값만 제공하며 bootstrap/HTTP에는 연결하지 않음 |
 
 기존 Account New/Restore/private validate·Snowflake·Runner를 재사용했다. 공통 부모·새 Workflow 상태·
 일반 Use Case interface·Context Tx lookup·새 dependency·production migration은 추가하지 않았다.

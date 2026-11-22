@@ -80,7 +80,8 @@ host 파일에 의존하는 `time.LoadLocation` 성공만으로 저장 pin/정�
 ```text
 tradingrecord/
   contract/importcreate/command.go           # 실제 모듈 외부 caller용 C/Result·safe 오류
-  import_wiring.go                           # 기존 Module과 Runner/ID/권위 연결
+  importing.go                              # 공개 Options/생성 진입점
+  internal/composition/importing.go          # Runner/ID/권위/pin 상세 연결
   internal/domain/importing/session.go       # Session·New·private validate, 필요한 복원 경계
   internal/application/importing/create.go   # 입력/Guard·원 pin/replay·신규 접수 흐름
   internal/port/outbound/persistence/import_creation.go

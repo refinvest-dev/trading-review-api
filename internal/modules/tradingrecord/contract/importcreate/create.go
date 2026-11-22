@@ -3,6 +3,31 @@ package importcreate
 
 import "errors"
 
+// PinProfile is supplied by trusted composition, not an HTTP caller or user body.
+// ResolvePins must approve registration, exact hashes/digests and support in one bounded snapshot.
+type PinProfile struct {
+	DataPolicyVersion     string
+	RetentionPolicy       string
+	MaskingPolicyVersion  string
+	EvidenceRetention     string
+	DeletionPolicyVersion string
+	VersionSetJSON        string
+	Origin                PinOrigin
+	ManifestJSON          string
+	ApprovalEvidenceJSON  string
+	TermsSnapshotJSON     string
+}
+
+// PinOrigin is composition input, not an HTTP DTO or approval assertion.
+type PinOrigin struct {
+	HashRule       string
+	ManifestSHA256 string
+	ProfileID      string
+	EvidenceSHA256 string
+	TermsID        string
+	TermsSHA256    string
+}
+
 type Command struct {
 	// OwnerID must come from a verified caller; its numeric value is not authority.
 	OwnerID                string

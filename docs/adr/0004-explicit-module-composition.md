@@ -1,12 +1,12 @@
 # ADR-0004 — 명시적 DI와 모듈별 조립 경계
 
 상태: **채택(2026-11-20)**. 기업 공개 사례와 현재 wiring을 재검토하고 조립 정책을 확정하라는 사용자 요청에 따른다.
-Go 기술 결정이며 Context 제품 정책·wire·DB 소유권은 변경하지 않는다. **이번 반영은 정책 문서이며 기존 Go 코드 이동은 아직 하지 않았다.**
+Go 기술 결정이며 Context 제품 정책·wire·DB 소유권은 변경하지 않는다. 정책 채택 당시에는 문서만 반영했고 후속 [기존 조립 이전/회귀](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)에서 현재 tradingrecord에 적용했다.
 상세 규칙은 [모듈 조립](../architecture/09-composition.md), 파일 기준은 [package 구성](../architecture/22-package-organization.md), 현재 사실은 [검토 기록](../../engineering/COMPOSITION_POLICY_REVIEW.md)을 따른다.
 
 ## 문제
 
-현재 tradingrecord root의 `account_wiring.go`는 Account 전체가 아니라 생성만 조립하고, 목록은 `account_list_wiring.go`에 있다.
+채택 전 tradingrecord root의 `account_wiring.go`는 Account 전체가 아니라 생성만 조립하고, 목록은 `account_list_wiring.go`에 있다.
 Book도 같은 형태다. 기능별/operation별 파일 기준이 섞여 있어 기능 추가마다 root에 조립 파일이 누적될 수 있다.
 `module.go`의 공개 진입점과 상세 Store/Application 생성 코드의 역할도 구별하기 어렵다.
 
@@ -67,4 +67,4 @@ Fx 같은 도구는 여러 서비스의 공통 인프라/수명주기 반복, �
 - [뱅크샐러드 Go 컨벤션](https://blog.banksalad.com/tech/go-best-practice-in-banksalad/): 시각·난수 등 외부 함수 주입. 특정 DI 컨테이너의 전사 채택을 추정하지 않음.
 
 `internal/composition`이라는 이름/배치는 이 프로젝트의 선택이며 기업 공통 표준이라고 주장하지 않는다.
-이번 변경은 조립 정책 확정이며 framework 설치·runtime route·DB migration·기존 wiring 이동/회귀 성공을 뜻하지 않는다.
+정책 채택 자체는 framework 설치·runtime route·DB migration·wiring 이동/회귀 성공의 증거가 아니다. 실제 이전 결과는 위 후속 검증 기록에서 확인한다.

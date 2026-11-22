@@ -10,13 +10,14 @@ production Runner/API/Worker·전체 Guard SQL 완료를 뜻하지 않는다.
 | 위치 | 받는 값 | 책임 |
 |---|---|---|
 | bootstrap의 Tx bridge | 공통 Runner, 모듈 root handle | Tx 시작/종료, 같은 scope로 모듈 binding |
-| root의 Bind → 자기 internal/composition | scope와 필요한 상대 business capability | 자기 Store/Application 생성·공개 capability 반환. 실제 기존 Bind 이동은 후속 |
+| root의 Bind → 자기 internal/composition | scope와 필요한 상대 business capability | 자기 Store/Application 생성·공개 capability 반환. 현재 ownerquery binding 이전 적용 |
 | Workflow application | 작업별 Tx 함수·작은 공개 business contract | 교차 순서와 업무 오류 전파 |
 | 모듈 Application | 자기 persistence port·허용된 상대 공개 contract | owner/Guard/state 검증 |
 | 자기 PostgreSQL adapter | pool·유효 scope | 자기 table SQL, 기존 Tx 참여 |
 
 [ADR-0004](../adr/0004-explicit-module-composition.md)는 상세 조립 위치를 자기 internal/composition으로 확정했다. root의 공개 binding API는 유지하며
-아래 Tx별 수명/소비자 함수 계약을 바꾸지 않는다. 기존 실험/코드의 root 직접 연결은 당시/현재 상태이며 내부 이전은 후속이다.
+아래 Tx별 수명/소비자 함수 계약을 바꾸지 않는다. 현재 ownerquery의 root Bind는 composition.BindOwnerQueries로 위임한다.
+기존 실험의 root 직접 연결은 당시 source이며 후속 [이전/회귀](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)와 구분한다.
 
 모듈 New는 장수 pool 같은 자원을 연결한다. Bind는 각 Tx callback 안에서 새 Store/Service를
 만들고 callback이 끝나면 모두 만료된다. 업무 코드는 root Module/Bound 전체를 받지 않는다.

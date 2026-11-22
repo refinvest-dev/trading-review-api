@@ -42,7 +42,7 @@ CreateImportSession의 pin/원 replay·scalar 100·ACTIVE parent·Tx 보장은 C
 - 공개 범위는 exported/unexported·중첩 internal로, 금지된 계층 import는 Architecture Test/CI로 통제한다. module.go는 조립 관례이며 접근 제어 장치가 아니다.
 - domain은 HTTP/SQL/SDK/adapter/application을 모른다. application은 구체 adapter를 모른다.
 - 모듈 간 계약에 Aggregate, pgx.Tx, persistence row, HTTP DTO를 노출하지 않는다.
-- 의존 import 세부 기준은 `docs/architecture/10-dependency-rules.md`, 조립은 [ADR-0004](docs/adr/0004-explicit-module-composition.md)·[09번](docs/architecture/09-composition.md)을 따른다. root는 공개 API, 자기 internal/composition은 기능별 상세 연결이며 Create/List마다 wiring을 만들지 않는다. 기존 코드 이동은 후속이다.
+- 의존 import 세부 기준은 `docs/architecture/10-dependency-rules.md`, 조립은 [ADR-0004](docs/adr/0004-explicit-module-composition.md)·[09번](docs/architecture/09-composition.md)을 따른다. root는 공개 API, 자기 internal/composition은 기능별 상세 연결이며 Create/List마다 wiring을 만들지 않는다. 현재 tradingrecord에 적용했으며 [이전/회귀 기록](engineering/COMPOSITION_REFACTOR_VERIFICATION.md)을 따른다.
 - platform은 기술만 소유한다. Scope Guard·소유권·발행 정책은 업무 모듈 소유다.
 - 공통 BaseAggregate/BaseRepository, 사용하지 않는 port/adapter를 선제 도입하지 않는다.
 - 신규 Go Aggregate ID는 Snowflake다. Domain은 typed ID만 소유하며 Application에 생성 능력을 주입한다.

@@ -15,7 +15,7 @@ HTTP route·Worker·실제 승인 registry/authority·migration·운영 인계�
 | [importpins Port](../../internal/modules/tradingrecord/internal/port/outbound/importpins/pins.go) | immutable 정책·typed Versions·원 metadata JSON을 반환하는 작은 Selection/Select |
 | [pin codec](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/codec.go) | 승인/저장 metadata 구조를 읽어 typed 값으로 변환, JSON 원문 보존 |
 | [PostgreSQL Store](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing/store.go) | 기존 관계의 실제 SQL·Tx-bound Scope·현재 parent Guard·bounded receipt |
-| [import_wiring.go](../../internal/modules/tradingrecord/import_wiring.go) | 실제 Runner/Scope 바인딩·필수 callback·안전한 오류 변환. route/default 승인 없음 |
+| [공개 Import 진입점](../../internal/modules/tradingrecord/importing.go)·[내부 조립](../../internal/modules/tradingrecord/internal/composition/importing.go) | 기존 Options/root profile 이름 유지·Runner/Scope binding·필수 callback·안전한 오류 변환. route/default 승인 없음 |
 
 기능 안에서 파일은 실행 흐름·요청 동등성·replay, SQL은 fence/Insert·parent·receipt로 나눈다.
 각 계층용 module.go나 CRUD 공통 부모를 추가하지 않는다. Aggregate/New/생성 Snapshot은 [29번](29-import-session-creation-model.md)의 책임이다.
