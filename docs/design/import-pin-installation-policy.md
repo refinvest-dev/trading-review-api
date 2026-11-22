@@ -129,7 +129,7 @@ installer가 정상 교체를 위해 이전 snapshot을 보유하는 manager를 
 ## 다음 구현과 수용
 
 다음 단위는 local file installer·approval record Schema/strict decoder·exact verifier·명시적 모듈 조립 API와
-임시 디렉터리 기반 테스트로 한정한다. 경로/신뢰 입력을 Options로 받고 env/runtime hook은 연결하지 않는다.
+임시 디렉터리 기반 테스트로 한정한다. 경로/신뢰 입력을 Options로 받고 env/runtime hook은 연결하지 않는다. 후속 [runtime 연결 설계](import-pin-runtime-integration.md)에서 config/startup 우선안과 실제 권위/DB/ID·승인 공급 gate를 구분했다.
 파일 접근은 해당 모듈의 실제 Adapter에서, 상세 연결은 internal/composition에서 수행한다.
 공유 수요가 없는 platform 파일 프레임워크·별도 승인 서비스·계층별 module.go는 만들지 않는다.
 

@@ -75,5 +75,5 @@ runtime은 report 원문을 읽거나 실행하지 않는다. approvalID의 과�
 기존 Create가 선택한 원 pin/Origin/archive를 같은 Tx에 저장한다. 원 receipt는 현재 공급을 다시 열지 않는다.
 기존 callback 기반 NewImportPinResolver도 유지하며 두 factory는 안전한 오류 번역만 공유한다.
 
-installer는 env를 읽거나 role을 시작하지 않는다. config 이름·startup/readiness·HTTP/job 연결은 후속 범위다.
+installer는 env를 읽거나 role을 시작하지 않는다. [runtime 연결 설계/IRT gate](../design/import-pin-runtime-integration.md)는 config 후보·startup/readiness·권위/DB/ID를 구체화한 후속 우선안이다. 해당 parser·runtime/HTTP/job 코드는 아직 없다.
 실제 승인 release/catalog·독립 report·실행물 측정·보호된 배포/회수·DB/legacy/운영 수용도 별도로 남아 있다.
