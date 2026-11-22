@@ -1,6 +1,6 @@
 # Import 승인 artifact·원 terms 공급 경계
 
-상태: ADR-085의 원 출처/terms 의미를 적용하는 **Go 공급 기술 설계**다. [provider 격리 구현](../architecture/33-import-pin-provider.md)은 전체 검증/불변 선택·명시적 조립까지다. 실제 승인 artifact·보호된 신뢰 설정·운영 설치는 아직 없다.
+상태: ADR-085의 원 출처/terms 의미를 적용하는 **Go 공급 기술 설계**다. [provider 격리 구현](../architecture/33-import-pin-provider.md)은 전체 검증/불변 선택·명시적 조립까지다. 실제 승인 artifact·보호된 신뢰 설정·운영 설치는 아직 없다. [ADR-0005](../adr/0005-protected-import-pin-installation.md)·[설치/승인 정책](import-pin-installation-policy.md)으로 local 파일과 exact 승인 record·실패/교체 규칙을 확정했다.
 [manifest envelope V1](import-pin-manifest.md), [출처 물리 저장 우선안](import-pin-physical-storage.md), [Compute 대응](import-pin-compute-mapping.md)을 함께 읽는다.
 
 ## 세 artifact와 승인 경로

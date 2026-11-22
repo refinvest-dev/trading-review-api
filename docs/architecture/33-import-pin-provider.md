@@ -1,7 +1,7 @@
 # Import pin 공급 검증과 불변 provider
 
 상태: [공급 V1](../design/import-pin-supply-contract.md)의 전체 검증과 policy 선택을 **격리 구현**했다.
-실제 승인 release·측정 실행물·독립 지원 보고서·배포 installer는 공급하지 않았다.
+실제 승인 release·측정 실행물·독립 지원 보고서·배포 installer는 공급하지 않았다. 후속 [ADR-0005](../adr/0005-protected-import-pin-installation.md)·[설치/승인 정책](../design/import-pin-installation-policy.md)은 확정됐으며 installer 구현/운영 수용과 구분한다.
 [검증 기록](../../engineering/IMPORT_PIN_PROVIDER_VERIFICATION.md)과 [신뢰 계약](../design/import-pin-release-verification.md)을 함께 읽는다.
 
 ## 조립과 책임
