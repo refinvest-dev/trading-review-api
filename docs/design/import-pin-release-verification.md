@@ -6,7 +6,7 @@
 ## 외부 신뢰 입력
 
 신뢰된 배포 조립 경계가 다음을 공급한다. request·manifest/evidence/release 자신이 그 입력의 권위가 될 수 없다.
-실제 config/env 이름·HTTP/Worker 시작 연결은 아직 추가하지 않는다.
+[ADR-0005](../adr/0005-protected-import-pin-installation.md)·[설치/승인 정책](import-pin-installation-policy.md)에서 local 공급과 보호된 exact approval record·실제 build 대조를 확정했다. runtime은 report 원문을 읽지 않고 독립 검토/발행된 tuple을 비교한다. 실제 config/env 이름·HTTP/Worker 시작 연결은 아직 추가하지 않는다.
 
 | 입력 | 책임 |
 |---|---|
@@ -72,7 +72,7 @@ loader는 읽은 bytes 자체를 검증·보관하여 재개방/파일 교체로
 
 현재 Compute bridge는 두 역할에 같은 semantic digest를 요구하고 nested 세 hash를 재계산하지 않는다.
 [기존 대응 검토](import-pin-compute-mapping.md)의 관측을 유지하며, 새 static hasher가 통과했다고 Compute 배포가 이를 지원한다고 표시하지 않는다.
-보고서의 실제 생성 도구/형식·승인자·보고서 크기/진위·binary 출처 검증은 운영 gate다. 이 metadata loader가 untrusted 보고서 원문을 실행하거나 임의 네트워크에서 가져오지 않는다.
+독립 보고서 생성 도구/형식·원문 크기/진위·binary 출처 검증과 실제 승인 권한/운영 증거는 남아 있다. [설치 정책](import-pin-installation-policy.md)은 승인 record의 필드/예산·발행 책임을 확정했으며 runtime 보고서 parser는 도입하지 않는다. 이 metadata loader가 untrusted 보고서 원문을 실행하거나 임의 네트워크에서 가져오지 않는다.
 
 ## receipt와 장애 경계
 

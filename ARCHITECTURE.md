@@ -36,6 +36,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Import 생성 모델](docs/architecture/29-import-session-creation-model.md) | 신규 RECEIVED·typed pin·creation Snapshot·공유 timezone·미구현 경계 |
 | [Import 원 출처/terms 계약](docs/design/import-pin-provenance-storage.md) | 논리 값·[물리 관계/Tx](docs/design/import-pin-physical-storage.md)·[artifact 공급](docs/design/import-pin-artifact-supply.md)·native/legacy·실제 수용 gate |
 | [Import pin 정책 적용](docs/design/import-pin-policy-adoption.md) | Context ADR-085 신규 hash·초기 profile/terms·원 승인 출처·실제 수용 분리 |
+| [Import pin 설치·승인 정책](docs/adr/0005-protected-import-pin-installation.md) | [local 공급·exact 승인 record·실제 build/실패 정책](docs/design/import-pin-installation-policy.md) 확정. [검토/미구현 범위](engineering/IMPORT_PIN_INSTALLATION_POLICY_REVIEW.md) |
 | [Import pin 공급 provider](docs/architecture/33-import-pin-provider.md) | 전체 Schema/예산/신뢰 검증·불변 policy 선택·명시적 준비 조립. [검증/잔여 범위](engineering/IMPORT_PIN_PROVIDER_VERIFICATION.md) |
 | [Native Import 접수/원 receipt](docs/architecture/32-import-native-admission.md) | 기존 Create/Store·Origin/archive 동일 Tx·준비 실패 replay-only. [검증/잔여 IPC](engineering/IMPORT_NATIVE_ADMISSION_VERIFICATION.md) |
 | [Import pin 값/Native binding](docs/architecture/31-import-pin-values.md) | immutable 값·selected metadata/Native identity 순수 검증. [실제 범위/잔여 IPC](engineering/IMPORT_PIN_VALUES_VERIFICATION.md) |
