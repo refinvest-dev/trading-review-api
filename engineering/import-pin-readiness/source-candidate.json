@@ -1,0 +1,73 @@
+{
+  "classification": "UNAPPROVED_SOURCE_FIXTURE_OBSERVATION",
+  "hashSpecificationVersion": "TRADING_IMPORT_NORMALIZATION_PIN_HASH_V1",
+  "pin": {
+    "normalizer": {
+      "sourceDialectVersionsByArtifactRole": {
+        "POSITION_HISTORY": "BINANCE_USDS_POSITION_HISTORY_V1",
+        "TRADE_HISTORY": "BINANCE_USDS_TRADE_HISTORY_V1"
+      },
+      "adapterVersion": "BINANCE_USDS_CSV_ADAPTER_V1",
+      "normalizerVersion": "BINANCE_USDS_TRADING_NORMALIZER_V1",
+      "canonicalSchemaVersion": "CANONICAL_TRADING_RECORD_V1",
+      "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+      "versionSetHash": "34db84893d583ffe9f2f7865c027cff59345f4f902a541d64eb6e3da96c43164"
+    },
+    "reconstruction": {
+      "instrumentTermsVersionByInstrument": {
+        "BINANCE:USDS_FUTURES:SYNTHUSDT": "SYNTHUSDT_TERMS_V1"
+      },
+      "reconstructionPolicyVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+      "reconciliationVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+      "reviewUnitSchemaVersion": "FUTURES_POSITION_EPISODE_V1",
+      "evidenceSchemaVersion": "TRADING_REVIEW_EVIDENCE_V1",
+      "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+      "versionSetHash": "9f406e5e22ebb7f686445b87a7e103fe9da00c04e0f6f10372f99125337f488e"
+    },
+    "versionSetHash": "48ea70775be4f34046053649975aa4cbca3c8daa147baf18b9f9f93cc14ce16f"
+  },
+  "fixtureTerms": {
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "venueSymbol": "SYNTHUSDT",
+    "settlementAsset": "USDT",
+    "quantityStep": "0.01",
+    "priceTick": "0.01",
+    "contractMultiplier": "1",
+    "settlementPrecision": 2,
+    "instrumentTermsVersion": "SYNTHUSDT_TERMS_V1"
+  },
+  "decimalRoundtripFixture": {
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "venueSymbol": "SYNTHUSDT",
+    "settlementAsset": "USDT",
+    "quantityStep": "0.0100",
+    "priceTick": "0.0100",
+    "contractMultiplier": "1.00",
+    "settlementPrecision": 2,
+    "instrumentTermsVersion": "SYNTHUSDT_TERMS_V1"
+  },
+  "observations": {
+    "matching_source_bridge": true,
+    "bad_hash_still_accepted_by_current_bridge": {
+      "normalizer": true,
+      "reconstruction": true,
+      "composite": true
+    },
+    "unapproved_fixture_terms_only": true,
+    "production_approval": false,
+    "wrong_version_and_terms_map_rejected": true,
+    "actual_dto_descriptor_lexeme_roundtrip": true,
+    "same_version_changed_actual_value_not_checked_by_bridge": true,
+    "declared_product_usdc_rejected": true,
+    "synthetic_engine_episode_and_eligible_count": [
+      1,
+      1
+    ]
+  },
+  "sourceRevisions": {
+    "context": "61f29035bbb1547af0be4a6d98a1f99f600d4828",
+    "compute-api": "34dd189b458e379522014b68ef0a051e771b00d8",
+    "core-api": "6ff004abb48bb33f8ad9b4122b9542f7285e1e7e"
+  },
+  "notice": "Derived audit observation, NOT a canonical golden vector, approved release, actual full catalog or deployment digest."
+}

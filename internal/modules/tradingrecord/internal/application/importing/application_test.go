@@ -58,9 +58,9 @@ func TestMalformedInputStopsBeforeAuthorityAndTx(t *testing.T) {
 				called = true
 				return nil
 			},
-				func(context.Context, *string) (pinport.Selection, error) {
+				func(context.Context, *string) (pinport.PreparedSelection, error) {
 					called = true
-					return pinport.Selection{}, nil
+					return pinport.PreparedSelection{}, nil
 				},
 				func(context.Context) (importing.ID, error) {
 					called = true
@@ -69,7 +69,7 @@ func TestMalformedInputStopsBeforeAuthorityAndTx(t *testing.T) {
 				func(context.Context, account.OwnerID) error {
 					called = true
 					return nil
-				})
+				}, time.Second)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -90,15 +90,15 @@ func TestCanceledAndDeniedCallsDoNotReachTransaction(t *testing.T) {
 		called = true
 		return nil
 	},
-		func(context.Context, *string) (pinport.Selection, error) {
+		func(context.Context, *string) (pinport.PreparedSelection, error) {
 			called = true
-			return pinport.Selection{}, nil
+			return pinport.PreparedSelection{}, nil
 		},
 		func(context.Context) (importing.ID, error) {
 			called = true
 			return 1, nil
 		}, time.Now,
-		func(context.Context, account.OwnerID) error { return want })
+		func(context.Context, account.OwnerID) error { return want }, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

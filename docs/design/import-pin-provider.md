@@ -77,6 +77,10 @@ legacy decoder는 신규 선택 승인 provider/현재 availability를 의존하
 
 [ADR-085 신규 vector](https://github.com/refinvest-dev/context/blob/8a2cc2302d5b58bf2fa2ce23d2d1c4cb0e21e3fc/fixtures/trading-import-pins/README.md)와 [원 출처/terms 논리 계약](import-pin-provenance-storage.md)을 후속 작성했다. 현재 source의 실제 구현/미구현은 검토 기록을 따른다.
 
+## 소비자 계약 후속
+
+[Go 내부 소비자 계약](import-pin-consumer-contract.md)에서 준비/원 receipt 분리·단일 snapshot·command Store 원자 저장·준비 실패 replay-only/오류 우선순위를 확정했다. [값/순수 Native binding](../architecture/31-import-pin-values.md)은 격리 구현했고 실제 provider/Store·기존 Create/receipt는 유지했다.
+
 ## 구현 전 고정할 항목
 
 아래는 공급/수용 체크리스트다. hash projection·초기 profile·terms 사전 고정·최소 출처·실패 정책은 ADR-085로 확정됐다. 신규 vector는 작성/독립 검증했고 [물리 carrier](import-pin-physical-storage.md)·[공급 artifact](import-pin-artifact-supply.md)는 기술 우선안이다. 실제 SQL/승인 evidence·legacy 실측과 runtime 수용은 아직 필요하다.

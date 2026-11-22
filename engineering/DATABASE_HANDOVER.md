@@ -4,6 +4,8 @@
 [현재 E01/E02 기록](ENVIRONMENT_HANDOVER_REVIEW.md)에 구분했다. DDL·purge는 실행하지 않았다.
 [source inventory](CORE_PERSISTENCE_INVENTORY.md)와 JSON manifest는 코드 조사 결과다.
 
+Import pin에 한정한 최신 [로컬 사전 집계/SQL](import-pin-readiness/README.md)과 [행별 legacy inventory 절차](../docs/design/import-pin-legacy-inventory.md)를 추가했다. target/history·baseline/설치 승인은 그대로 미확정이다.
+
 ## Migration authority
 
 Core는 JPA ddl-auto=validate와 Flyway baseline-on-migrate=true/baseline-version=0 설정을 사용한다.

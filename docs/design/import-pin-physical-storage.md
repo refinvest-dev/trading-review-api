@@ -1,6 +1,6 @@
 # Import pin 출처의 물리 저장·Tx 설계
 
-상태: ADR-085의 [논리 계약](import-pin-provenance-storage.md)을 구체화한 **Go 기술 우선안**이다. 아래 관계·제약은 migration에 적용하거나 PostgreSQL에서 실행하지 않았다.
+상태: ADR-085의 [논리 계약](import-pin-provenance-storage.md)을 구체화한 **Go 기술 우선안**이다. 후속 [Origin SQL 실험](../../engineering/IMPORT_PIN_ORIGIN_SQL_VERIFICATION.md)에서 일부 관계/원자성/경합을 test-only PostgreSQL fixture로 검증했다. 실제 migration/Store에 적용하지 않았다.
 제품 의미는 [Context Versioning §2.2](https://github.com/refinvest-dev/context/blob/61f29035bbb1547af0be4a6d98a1f99f600d4828/docs/TRADING_VERSIONING.md#22-신규-import-normalization-pin-hash-규칙)가 정본이다.
 [공급물 계약](import-pin-artifact-supply.md), [조사·검증 기록](../../engineering/IMPORT_PIN_STORAGE_REVIEW.md)을 함께 읽는다.
 
@@ -61,10 +61,10 @@ manifest/evidence/terms가 같은 archive를 참조할 수 있으나 digest만�
 선택한 참조 역할과 schema는 provider/원 receipt decoder가 검사한다. generic artifact FK는 해당 payload의 의미까지 증명하지 않는다.
 동일 digest INSERT 충돌은 단순 성공으로 삼지 않고 기존 byte_count와 bytes를 대조한다. 다른 bytes면 안전하게 중단하며 기존 row를 UPDATE하지 않는다.
 artifact를 읽어 사용하는 경계에서 bytes·digest·schema/참조 일관성을 검증한다. receipt 경로가 actual terms payload까지 읽어 신규 실행 승인을 다시 검사하는 뜻은 아니다.
-pgcrypto 설치를 가정하지 않으며 실제 SQL hash/제약 방법은 후속 검증한다.
+pgcrypto 설치를 가정하지 않는다. 후속 fixture에서는 native sha256(bytea) CHECK와 원 bytes 대조를 검증했다. 실제 target/권한·저장/읽기/설치 방법의 채택은 별도다.
 
 Origin→각 artifact의 FK는 삭제 제한을 기본 후보로 둔다. 참조 중 artifact를 수정/제거하는 경로는 두지 않는다.
-GC가 필요하면 참조 adoption과 같은 DB row 잠금/삭제 순서를 따르게 하고 경합을 검사한다. refcount나 `NOT EXISTS` 관측 하나로 실제 무참조를 확정하지 않는다.
+GC가 필요하면 참조 adoption과 같은 DB row 잠금/삭제 순서를 따른다. 후속 fixture에서는 row lock 뒤 새 문장으로 참조를 재확인하고, DO NOTHING과 row lock 사이 삭제 gap을 known-abort/명시 재시도로 처리하는 경합을 검증했다. 실제 전체 writer 순서는 남아 있다. refcount나 `NOT EXISTS` 관측 하나로 실제 무참조를 확정하지 않는다.
 최초 구현에서 별도 자동 GC·신규 TTL을 활성화할 필요는 없다. 실제 보존/정리 범위는 기존 lifecycle과 설치/복원 계획으로 확인한다.
 
 공유 가능한 것은 검토한 공개 terms·서비스 배포 metadata뿐이다. 사용자 거래·owner별 선택/binding은 Origin/Session에 남기고 다른 owner에 노출하지 않는다.
@@ -77,12 +77,12 @@ Domain Session에는 manifest/file I/O나 approval artifact 전체를 넣지 않
 
 | 능력 | 후속 내부 계약 |
 |---|---|
-| 신규 준비 | 기존 Selection을 계산 pin + NativeOrigin + 검증한 archive 입력으로 확장. Tx 밖에서 bounded bytes 확보 |
+| 신규 준비 | [확정 소비자 계약](import-pin-consumer-contract.md)에 따라 PinnedValues/PreparedSelection을 분리. NativeOrigin·archive 원 bytes는 신규 준비에만 보유 |
 | Insert | Session·native 표시·필요 archive·Origin을 같은 Tx에 저장하는 command-side 능력. 중간 상태를 반환하지 않음 |
 | LoadCreationReceiptByID | 원 출처/legacy proof를 함께 로드. current provider/새 승인 조회 없이 복구 |
 | Complete | 기존 namespace의 동일 inserted Session과 원 pin/출처 검증 후 원 mapping 확정 |
 
-정확 메서드 인자는 실제 소비자 변경에서 정한다. 모든 Use Case interface·새 범용 artifact Repository를 만들지 않는다.
+값/역할·Insert/Complete 보장과 준비 실패 replay-only/내부 miss 규칙은 [소비자 계약](import-pin-consumer-contract.md)으로 확정했다. 정확 메서드 인자는 실제 소비자 변경에서 정한다. 모든 Use Case interface·새 범용 artifact Repository를 만들지 않는다.
 Go 값의 map/slice/byte buffer는 입력 보유권을 정하고 필요한 깊이로 복사한다. private field/constructor·export 여부 자체를 신뢰 증거로 쓰지 않는다.
 큰 artifact를 receipt마다 반환/복제하지 않고 필요한 원 선택의 bounded projection만 반환한다. provider에는 완결된 immutable snapshot을 연결한다.
 
@@ -103,7 +103,7 @@ archive는 parent/Session 잠금 뒤 digest 오름차순으로 확보하는 후�
 
 Session/Origin/archive/Complete 중 어느 단계든 실패하거나 known-abort면 같은 Tx를 rollback한다. 공유 archive의 기존 committed row는 그대로 둔다.
 다른 Session이 참조하는 metadata를 보상 동작으로 지우지 않는다. 외부 공급물 읽기·ID 할당은 Tx 안으로 옮기지 않는다.
-commit UNKNOWN은 결과를 반환하지 않고 원 key/fence·현재 Guard로 승자 Session/원 출처를 확인한다. 조회 miss·후발 candidate만으로 재접수나 출처 교체를 확정하지 않는다.
+commit UNKNOWN은 결과를 반환하지 않고 원 key/fence·현재 Guard로 승자 Session/원 출처를 확인한다. 조회 miss·후발 candidate만으로 재접수나 출처 교체를 확정하지 않는다. 후속 [실제 UNKNOWN 격리 검증](../../engineering/IMPORT_PIN_UNKNOWN_RECOVERY_VERIFICATION.md)에서 retained native namespace의 미전송/응답 차단·in-flight miss/deadline·원 receipt 복구를 검증했다. 실제 수명/삭제/전체 writer·runtime 복구 수용은 별도다.
 
 ## legacy와 출처 부재 판별
 
@@ -134,7 +134,7 @@ receipt에 필요한 역사 metadata 손상과 실행할 actual terms/과거 bin
 
 ## 실행해야 할 수용 항목
 
-아래 IPS-A는 설계 계획 ID이며 이번에는 실행하지 않았다. 기존 [IPR-A/CIS-A](import-pin-provider.md#수용-계획)와 연결하며 정본 TR-ACC 완료를 대신하지 않는다.
+아래 IPS-A는 전체 수용 계획 ID다. 후속 [검증 기록의 IPS별 상태](../../engineering/IMPORT_PIN_ORIGIN_SQL_VERIFICATION.md#ips-a-수용-범위)에서 실제 fixture 성공/부분 검증·미실행을 구분한다. 기존 [IPR-A/CIS-A](import-pin-provider.md#수용-계획)와 연결하며 정본 TR-ACC 완료를 대신하지 않는다.
 
 | ID | 실제 검증 조건 |
 |---|---|
@@ -149,5 +149,5 @@ receipt에 필요한 역사 metadata 손상과 실행할 actual terms/과거 bin
 | IPS-A09 | raw-only 보존/full 삭제·shared artifact 참조 adoption 대 GC·late write·암묵 잠금 경합 |
 | IPS-A10 | backup/history·Origin/metadata 손상·tombstone 복원 후 접근 차단, 실제 설치/upgrade 리허설 |
 
-다음은 artifact별 exact schema/예산·신뢰된 공급 경로와 실제 legacy inventory/설치 조건을 좁히고, 이 관계 후보의 격리 SQL 검증 범위를 정하는 것이다.
+[공급 payload V1](import-pin-supply-contract.md)·[source 후보/격리 순서](import-pin-support-candidate.md)·[legacy 조사 절차](import-pin-legacy-inventory.md)를 후속 고정/관측했다. 실제 승인 신뢰 공급·행별 inventory/설치 조건은 남아 있다. 이 관계 후보의 IPS-A 격리 SQL 수용과 실제 인계 DB 적용은 구분한다.
 provider·Port 변경·migration·HTTP를 이 문서만으로 활성화하지 않는다.

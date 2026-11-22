@@ -2,6 +2,7 @@ package persistence
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
@@ -24,7 +25,8 @@ type ImportCreationReceipt struct {
 	SourceTimezone       string
 	ReviewTimezone       string
 	DeclaredPositionMode string
-	Pins                 pinport.Selection
+	Pins                 pinport.PinnedValues
+	Origin               pinport.NativeOrigin
 	Status               string
 	Generation           int64
 	DeletionPending      bool
@@ -38,8 +40,12 @@ type ImportCreationStore interface {
 	AcquireFence(context.Context, account.OwnerID, string) (ImportCreationClaim, error)
 	LoadParentByBookID(context.Context, account.OwnerID, book.ID) (*book.Book, error)
 	LoadCreationReceiptByID(context.Context, account.OwnerID, importing.ID) (ImportCreationReceipt, error)
-	Insert(context.Context, *importing.Session, string) (ImportCreationReceipt, error)
+	Insert(context.Context, *importing.Session, pinport.PreparedSelection) (ImportCreationReceipt, error)
 	Complete(context.Context, account.OwnerID, string, importing.ID, string) error
 }
 
 type ImportCreationTx func(context.Context, func(context.Context, ImportCreationStore) error) error
+
+// ErrNoCreationReceipt is an internal rollback control, never a public error.
+// Only an exact, clean Runner outcome permits preparation-error fallback.
+var ErrNoCreationReceipt = errors.New("no creation receipt after namespace fence")

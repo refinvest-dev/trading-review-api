@@ -13,11 +13,15 @@ import (
 // It is not an HTTP DTO; approval remains a trusted dependency's responsibility.
 type ImportPinProfile = command.PinProfile
 
+// ImportPinOrigin preserves the root's public composition name.
+type ImportPinOrigin = command.PinOrigin
+
 type ImportCreationOptions struct {
-	NextID         func(context.Context) (int64, error)
-	Now            func() time.Time
-	AuthorizeOwner func(context.Context, string) error
-	ResolvePins    func(context.Context, *string) (ImportPinProfile, error)
+	NextID             func(context.Context) (int64, error)
+	ReplayProbeTimeout time.Duration
+	Now                func() time.Time
+	AuthorizeOwner     func(context.Context, string) error
+	ResolvePins        func(context.Context, *string) (ImportPinProfile, error)
 }
 
 // NewImportCreator installs no route/schema/default approval.
@@ -27,6 +31,6 @@ func (m *Module) NewImportCreator(runner *database.Runner, options ImportCreatio
 	}
 
 	return composition.NewImportCreator(
-		m.pool, runner, options.NextID, options.Now, options.AuthorizeOwner, options.ResolvePins,
+		m.pool, runner, options.NextID, options.Now, options.AuthorizeOwner, options.ResolvePins, options.ReplayProbeTimeout,
 	)
 }

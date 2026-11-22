@@ -3,7 +3,7 @@
 상태: **in-process Application·작은 Store·PostgreSQL·module 조립을 격리 구현**했다.
 [ADR-084](https://github.com/refinvest-dev/context/blob/988ba63b9f0eecb8d9cdf83845964ea8d5d30029/docs/TRADING_REVIEW_IMPORT_CREATE_POLICY.md)의 Create 범위와
 [착수/잔여 조건](../design/import-create-implementation.md)을 따른다. 실제 검사와 한계는 [검증 기록](../../engineering/IMPORT_CREATION_VERIFICATION.md)에 둔다.
-HTTP route·Worker·실제 승인 registry/authority·migration·운영 인계는 연결하지 않았다.
+HTTP route·Worker·실제 승인 registry/authority·migration·운영 인계는 연결하지 않았다. 후속 [32번](32-import-native-admission.md)에서 Native 준비/receipt·동일 Tx 출처 저장·실패 replay-only를 연결했다. 아래 초기 Selection/codec 설명보다 32번의 현재 Native 계약을 우선한다.
 
 ## 계층과 배치
 
@@ -86,6 +86,10 @@ Domain의 metadata instant는 UTC로 보존하고 Store가 명시 시각을 전�
 내부 오류는 contract sentinel이다. 조립은 driver/provider 원문을 숨기고 취소/deadline·안전한 오류·commit UNKNOWN을 구분한다.
 UNKNOWN이면 부분 SessionID를 반환하지 않는다. 같은 key의 fence/영속 receipt로 재조회하며 새 key/ID 재접수를 복구로 간주하지 않는다.
 SELECT miss만으로 이전 Tx rollback을 확정하지 않는다. HTTP status/code/trace 변환과 실제 장애 중 ingress 복구는 아직 없다.
+
+## Native 소비자 계약 후속
+
+[확정 계약](../design/import-pin-consumer-contract.md)은 PinnedValues/PreparedSelection·원 receipt를 분리하고, Insert/Complete의 출처 binding과 준비 실패 후 replay-only fence 확인·miss rollback/오류 우선순위를 정의한다. 위 본문은 초기 Selection/Store 구현의 설명이다. 후속 [32번](32-import-native-admission.md)에서 기존 소비자를 Native 준비 값/원 receipt로 연결했다. 후속 [31번 값/Native binding](31-import-pin-values.md)은 격리 구현했으며 [IPC별 실제 검증 범위](../../engineering/IMPORT_PIN_VALUES_VERIFICATION.md#ipc-a별-범위)를 따른다. 실제 격리 연결/잔여 IPC는 [후속 검증](../../engineering/IMPORT_NATIVE_ADMISSION_VERIFICATION.md)을 따른다.
 
 ## 검증 한계와 다음 단위
 

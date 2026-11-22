@@ -1,0 +1,200 @@
+{
+  "notice": "Local candidate/fixture observation only, not target confirmation or row-level legacy proof.",
+  "targets": {
+    "localCoreCandidate": {
+      "observedAt": "2026-11-21T09:44:19.406272+00:00",
+      "metadata": [
+        {
+          "read_only": "on",
+          "isolation": "repeatable read",
+          "server_version_num": 160004
+        }
+      ],
+      "relations": [
+        {
+          "relation_name": "flyway_schema_history",
+          "relkind": null,
+          "base_table_present": false
+        },
+        {
+          "relation_name": "integration_core_trading_migrations",
+          "relkind": null,
+          "base_table_present": false
+        },
+        {
+          "relation_name": "trading_accounts",
+          "relkind": null,
+          "base_table_present": false
+        },
+        {
+          "relation_name": "trading_books",
+          "relkind": null,
+          "base_table_present": false
+        },
+        {
+          "relation_name": "trading_idempotency",
+          "relkind": null,
+          "base_table_present": false
+        },
+        {
+          "relation_name": "trading_import_pin_artifacts",
+          "relkind": null,
+          "base_table_present": false
+        },
+        {
+          "relation_name": "trading_import_pin_origins",
+          "relkind": null,
+          "base_table_present": false
+        },
+        {
+          "relation_name": "trading_import_sessions",
+          "relkind": null,
+          "base_table_present": false
+        },
+        {
+          "relation_name": "trading_normalization_runs",
+          "relkind": null,
+          "base_table_present": false
+        }
+      ],
+      "allSchemaRequiredRelations": [
+        {
+          "all_schema_required_relation_count": 0,
+          "schemas_with_required_relations": 0
+        }
+      ],
+      "phaseBStatus": "NOT_RUN_REQUIRED_RELATIONS_MISSING",
+      "aggregates": null,
+      "sessionNativeMarkerObserved": false,
+      "visiblePinColumns": []
+    },
+    "localIntegration": {
+      "observedAt": "2026-11-21T09:44:19.820984+00:00",
+      "metadata": [
+        {
+          "read_only": "on",
+          "isolation": "repeatable read",
+          "server_version_num": 160004
+        }
+      ],
+      "relations": [
+        {
+          "relation_name": "flyway_schema_history",
+          "relkind": null,
+          "base_table_present": false
+        },
+        {
+          "relation_name": "integration_core_trading_migrations",
+          "relkind": "r",
+          "base_table_present": true
+        },
+        {
+          "relation_name": "trading_accounts",
+          "relkind": "r",
+          "base_table_present": true
+        },
+        {
+          "relation_name": "trading_books",
+          "relkind": "r",
+          "base_table_present": true
+        },
+        {
+          "relation_name": "trading_idempotency",
+          "relkind": "r",
+          "base_table_present": true
+        },
+        {
+          "relation_name": "trading_import_pin_artifacts",
+          "relkind": null,
+          "base_table_present": false
+        },
+        {
+          "relation_name": "trading_import_pin_origins",
+          "relkind": null,
+          "base_table_present": false
+        },
+        {
+          "relation_name": "trading_import_sessions",
+          "relkind": "r",
+          "base_table_present": true
+        },
+        {
+          "relation_name": "trading_normalization_runs",
+          "relkind": "r",
+          "base_table_present": true
+        }
+      ],
+      "allSchemaRequiredRelations": [
+        {
+          "all_schema_required_relation_count": 319,
+          "schemas_with_required_relations": 80
+        }
+      ],
+      "phaseBStatus": "OBSERVED_AGGREGATES_ONLY",
+      "aggregates": [
+        [
+          {
+            "session_rows": 111,
+            "min_pin_bytes": 1141,
+            "max_pin_bytes": 1141,
+            "outside_survey_parse_budget": 0,
+            "bounded_unique_object_rows": 111,
+            "duplicate_key_object_rows": 0,
+            "jsonb_unrepresentable_object_rows": 0,
+            "nested_nr_object_rows": 111,
+            "analytics_key_present_rows": 0,
+            "analytics_null_rows": 0,
+            "empty_terms_map_rows": 0,
+            "nonempty_terms_map_rows": 111,
+            "other_root_keys_rows": 0
+          }
+        ],
+        [
+          {
+            "distinct_policy_tuples": 1,
+            "deletion_pending_rows": 0
+          }
+        ],
+        [
+          {
+            "missing_book_rows": 0,
+            "book_owner_mismatch_rows": 0,
+            "missing_account_rows": 0,
+            "account_owner_mismatch_rows": 0
+          }
+        ],
+        [
+          {
+            "sessions_without_matching_create_mapping": 0,
+            "sessions_with_multiple_create_mappings": 0
+          }
+        ],
+        [
+          {
+            "create_mapping_rows": 111,
+            "null_resource_rows": 0,
+            "missing_session_rows": 0,
+            "owner_mismatch_rows": 0
+          }
+        ]
+      ],
+      "sessionNativeMarkerObserved": false,
+      "visiblePinColumns": [
+        {
+          "table_name": "trading_import_sessions",
+          "column_name": "version_set_json",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO"
+        },
+        {
+          "table_name": "trading_normalization_runs",
+          "column_name": "instrument_terms_json",
+          "data_type": "jsonb",
+          "udt_name": "jsonb",
+          "is_nullable": "NO"
+        }
+      ]
+    }
+  }
+}

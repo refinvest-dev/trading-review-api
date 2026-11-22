@@ -16,8 +16,8 @@ metadata archive에 들어간 사실도 승인 증거가 아니다. 신뢰된 �
 신뢰 anchor/허용 artifact 목록·release 배포/회수 주체의 실제 공급 방법은 구현 전 고정하고 검증한다. 이번에 새로운 서명 scheme·인증 endpoint를 만들지 않는다.
 
 manifest/profile은 evidence SHA를 포함하므로 evidence가 다시 그 **완성 manifest byte SHA**를 필수 hash 입력으로 포함하는 순환 commitment를 만들지 않는다.
-우선안은 evidence가 policy·exact pin/profile·terms 및 구현 digest를 승인하고, 배포 기록이 완성된 manifest/evidence/terms의 실제 digest를 함께 결속하는 방식이다.
-schema를 정할 때 자기 hash 필드와 checksum 대상 bytes를 명시한다. 이 archive checksum을 기존 VersionSet/input/result hash projection에 넣지 않는다.
+[payload V1](import-pin-supply-contract.md)에서 evidence의 policy·exact pin/profile·terms·실행물/report 결속과, 완성 manifest/evidence/terms를 연결하는 release Schema를 고정했다.
+[신뢰/검증 계약](import-pin-release-verification.md)은 파일 밖 expected release SHA·측정 build·독립 report를 요구한다. 실제 신뢰 공급/승인 보고서는 미설치다. 자기 hash는 넣지 않고 원 bytes 전체를 checksum 대상으로 한다. 이 archive checksum을 기존 VersionSet/input/result hash projection에 넣지 않는다.
 
 ## actual terms snapshot
 
@@ -35,7 +35,7 @@ Compute의 현재 [InstrumentDescriptor](https://github.com/refinvest-dev/comput
 위 표는 현 source의 비교 대상이며 새 공개 DTO/schema를 정의하지 않는다. decimal을 float64로 바꾸거나 version 이름이 같은 current 값으로 대체하지 않는다.
 내부 map/slice 순서와 정본 Compute hash/semantic order를 구분한다. adapter의 projection이 기존 wire·input identity를 바꾸지 않는지 별도로 확인한다.
 snapshot 파일의 byte checksum과 Compute instrument terms hash는 서로 다른 계약이다. envelope byte SHA를 실행 terms hash로 재사용하지 않는다.
-실제 wire의 default/필수 필드·범위/decimal codec·원 값 왕복은 payload schema/consumer 검증으로 고정한다.
+[payload 계약의 terms/wire](import-pin-supply-contract.md#terms-snapshot과-기존-wire)에 8개 필드·decimal 원문·기본 scope와 공급 상한을 고정했다. 실제 Compute consumer 왕복/지원 수용은 후속이다.
 
 신규 승인 전체 catalog가 pin의 대상이다. 업로드 후 사용 instrument subset으로 pin을 다시 만들지 않는다.
 현재 Compute가 그 전체 입력을 exact 지원하는지 검증해야 하며 고정 vector의 synthetic terms를 실제 catalog 승인으로 간주하지 않는다.
@@ -75,14 +75,14 @@ DB 밖 Object 저장을 향후 선택하면 staged object의 adoption/purge fenc
 공개 오류 code/status는 추가하지 않는다. 설명용 내부 구분을 새로운 public enum으로 만들지 않는다.
 파일 읽기/DB/Compute I/O는 context 예산·Close 책임을 명시한다. artifact bytes는 제한+1 읽기로 초과를 먼저 감지하고 전체 parse 전에 중단한다.
 
-manifest는 기존 256 KiB·profile/VersionSet/depth/map 예산을 유지한다. evidence/terms는 별도 exact schema와 파일/entry/depth/문자열·전체 prepared bytes 상한을 구현 전 고정한다.
+manifest는 기존 256 KiB·profile/VersionSet/depth/map 예산을 유지한다. [공급 예산 V1](import-pin-supply-contract.md#자원-예산과-읽기-책임)은 evidence 64 KiB·terms 256 KiB·release 32 KiB, 고유 artifact 최대 34개/합계 2 MiB와 depth/문자열 상한을 고정했다.
 terms 128-entry 조건을 실제 snapshot byte 예산의 대체물로 사용하지 않는다. 여러 profile의 중복 artifact 공유·동시 request snapshot 보유 메모리도 측정한다.
 request body의 ADR-082 한도를 이 공급 파일에 임의 복제하지 않는다. 현재 문서는 해당 loader의 메모리 상한/운영 처리량 측정 증거가 아니다.
 
 ## 다음 구현 전 종료 조건
 
-1. 실제 배포 후보의 manifest/evidence/terms payload와 신뢰 경로, byte checksum 대상·순환 참조 없는 binding을 고정한다.
-2. evidence/terms의 exact schema/예산·decimal/wire projection을 고정하고 정상/거절 사례를 만든다.
+1. [V1 payload/byte checksum/순환 없는 결속](import-pin-supply-contract.md)과 [외부 신뢰 입력](import-pin-release-verification.md)을 고정했다. 실제 배포 후보/승인자·보호된 공급 경로·측정 실행물/지원 보고서를 확보·검증한다.
+2. evidence/terms/release Schema·예산·decimal/wire projection·[합성 정상/거절 사례](../../scripts/testdata/import-pin-supply/README.md)는 고정/정적 검증했다. 실제 profile/Compute 수용과 runtime loader 자원 측정을 수행한다.
 3. 실제 legacy DB의 producer/원 mapping/형식 inventory·명시 decoder와 proof 설치 범위를 확인한다.
 4. 물리 관계 후보의 FK/불변성·rollback/UNKNOWN·잠금/삭제/복원 수용을 [IPS-A01~10](import-pin-physical-storage.md#실행해야-할-수용-항목)으로 검증한다.
 5. 그 범위가 준비되면 provider/Store 변경의 격리 구현 범위를 선택한다. 실제 runtime/HTTP·운영 인계는 관련 gate로 유지한다.

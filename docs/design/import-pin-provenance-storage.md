@@ -1,7 +1,7 @@
 # Import pin 원 출처 저장·terms 공급 계약
 
-상태: [ADR-085 정본](https://github.com/refinvest-dev/context/blob/8a2cc2302d5b58bf2fa2ce23d2d1c4cb0e21e3fc/docs/TRADING_VERSIONING.md#22-신규-import-normalization-pin-hash-규칙)에 따른 **구현 전 논리 저장/공급 계약**이다. 실제 DTO/Port·SQL/migration은 아직 적용하지 않았다.
-[물리 관계/Tx 우선안](import-pin-physical-storage.md)·[artifact/terms 공급](import-pin-artifact-supply.md)·[검토 기록](../../engineering/IMPORT_PIN_STORAGE_REVIEW.md)으로 상세화했다.
+상태: [ADR-085 정본](https://github.com/refinvest-dev/context/blob/8a2cc2302d5b58bf2fa2ce23d2d1c4cb0e21e3fc/docs/TRADING_VERSIONING.md#22-신규-import-normalization-pin-hash-규칙)에 따른 **구현 전 논리 저장/공급 계약**이다. [값/순수 Native binding](../architecture/31-import-pin-values.md)은 추가했고, 실제 Create Store/원 receipt·SQL/migration에는 연결하지 않았다.
+[확정 소비자 계약](import-pin-consumer-contract.md)·[물리 관계/Tx 우선안](import-pin-physical-storage.md)·[artifact/terms 공급](import-pin-artifact-supply.md)·[검토 기록](../../engineering/IMPORT_PIN_STORAGE_REVIEW.md)으로 상세화했다.
 [정책 적용](import-pin-policy-adoption.md)과 [신규 고정 vector](https://github.com/refinvest-dev/context/blob/8a2cc2302d5b58bf2fa2ce23d2d1c4cb0e21e3fc/fixtures/trading-import-pins/README.md)를 함께 읽는다. vector는 hash identity만 검증하며 실제 terms/registry/배포 승인이 아니다.
 
 ## 소유권과 값
@@ -12,12 +12,13 @@ Domain Session은 정책/계산 pin을 소유하고 deployment manifest/file I/O
 
 | 경계 값 | 필요한 내용 |
 |---|---|
-| PreparedPinSelection | exact Policy/Versions·원 VersionSet JSON·NativeOrigin. 승인/지원/terms snapshot 검증 완료의 trusted 공급 값 |
+| PreparedSelection | PinnedValues·NativeOrigin·검증한 ArchiveInputs. 신규 접수 전용이며 원 receipt와 분리 |
+| PinnedValues | exact Policy/Versions·원 VersionSet JSON. 준비/읽기의 공통 값이며 승인 증거가 아님 |
 | NativeOrigin | hash 규칙 ID·manifest byte SHA-256/profile ID·승인 evidence SHA-256·terms snapshot 식별/무결성 참조 |
 | CreationReceipt | 기존 owner/parent/pin/상태 값 + 원 NativeOrigin 또는 입증된 LegacyReadProof |
 | PinnedTermsSnapshot | 원 instrument→terms version과 실제 descriptor 값·불변 공급물 식별/무결성 근거 |
 
-논리 필드명이며 API DTO/새 Go package를 선제 생성하는 뜻은 아니다. export된 값이나 caller-supplied struct 자체를 승인 증거로 삼지 않는다.
+기본 이름/역할·메모리 보유·오류/replay는 [소비자 계약](import-pin-consumer-contract.md)으로 확정했다. API DTO/새 Go package를 선제 생성하는 뜻은 아니다. export된 값이나 caller-supplied struct 자체를 승인 증거로 삼지 않는다.
 NativeOrigin의 hash 규칙은 `TRADING_IMPORT_NORMALIZATION_PIN_HASH_V1`이고 어떤 계산식을 적용했는지 원 접수에서 구분한다.
 provenance를 public VersionSet JSON·request A/composite hash projection에 삽입하지 않는다.
 
