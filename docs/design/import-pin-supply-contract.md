@@ -1,7 +1,7 @@
 # Import pin 공급 payload 계약 V1
 
 상태: **Go 공급 파일의 기술 계약을 고정했다(2026-11-21)**. [ADR-0003](../adr/0003-manifest-backed-import-pins.md)과
-[ADR-085 적용](import-pin-policy-adoption.md)을 따른다. 실제 승인 profile·Go provider·DB/Compute 수용은 아직 없다.
+[ADR-085 적용](import-pin-policy-adoption.md)을 따른다. 후속 [Go provider 격리 구현](../architecture/33-import-pin-provider.md)은 전체 Schema/예산/신뢰 검증과 in-process Create 연결까지다. 실제 승인 profile·운영 DB/Compute 수용은 아직 없다.
 [신뢰·검증 순서](import-pin-release-verification.md)와 [정적 검증 기록](../../engineering/IMPORT_PIN_SUPPLY_CONTRACT_REVIEW.md)을 함께 읽는다.
 
 ## 파일 구성과 checksum

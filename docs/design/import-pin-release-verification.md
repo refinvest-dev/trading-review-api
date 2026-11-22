@@ -1,7 +1,7 @@
 # Import pin release 신뢰·검증 순서
 
 상태: [V1 공급 payload 계약](import-pin-supply-contract.md)의 **기술 검증 계약**이다.
-실제 승인자·read-only 배포 mount·검증 보고서·실행물 측정·긴급 회수 운영은 미설치다. 문서/정적 CI 성공은 지원 승인 증거가 아니다.
+후속 [provider 구현](../architecture/33-import-pin-provider.md)은 외부 anchor/build/report verifier를 명시적으로 받는 전체 검증·불변 snapshot 준비까지다. 실제 승인자·read-only 배포 mount·검증 보고서·실행물 측정·긴급 회수 운영은 미설치다. 문서/정적 CI 성공은 지원 승인 증거가 아니다.
 
 ## 외부 신뢰 입력
 
@@ -82,4 +82,4 @@ loader는 읽은 bytes 자체를 검증·보관하여 재개방/파일 교체로
 조립 실패·신규 policy 미지원·저장 손상/형식 미지원·취소/UNKNOWN은 [기존 오류 경계](import-pin-artifact-supply.md#내부-오류와-자원-계약)를 유지한다.
 
 [지원 후보/관측·구현 순서](import-pin-support-candidate.md)와 [legacy inventory 절차](import-pin-legacy-inventory.md)를 후속 구체화했다. 실제 승인 근거·행별 proof/운영 인계는 남아 있으며, 그 전에 신규 identity와 Origin SQL의 격리 검증을 진행할 수 있다.
-이 문서와 [정적 fixture CI](../../.github/workflows/import-pin-supply.yml)는 provider/runtime·HTTP·운영 인계 승인이 아니다.
+이 문서와 [정적 fixture CI](../../.github/workflows/import-pin-supply.yml)는 실제 지원 승인·runtime/HTTP·운영 인계 승인이 아니다. [provider 검증 기록](../../engineering/IMPORT_PIN_PROVIDER_VERIFICATION.md)도 synthetic authority·전용 DB 범위로 읽는다.
