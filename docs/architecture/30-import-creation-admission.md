@@ -89,7 +89,7 @@ SELECT miss만으로 이전 Tx rollback을 확정하지 않는다. HTTP status/c
 
 ## Native 소비자 계약 후속
 
-[확정 계약](../design/import-pin-consumer-contract.md)은 PinnedValues/PreparedSelection·원 receipt를 분리하고, Insert/Complete의 출처 binding과 준비 실패 후 replay-only fence 확인·miss rollback/오류 우선순위를 정의한다. 위 본문의 현재 Selection/Store/조립 source는 아직 변경하지 않았다. [재검토 기록](../../engineering/IMPORT_PIN_CONSUMER_POLICY_REVIEW.md)의 IPC-A는 미실행이며 실제 연결 범위를 별도로 명시한다.
+[확정 계약](../design/import-pin-consumer-contract.md)은 PinnedValues/PreparedSelection·원 receipt를 분리하고, Insert/Complete의 출처 binding과 준비 실패 후 replay-only fence 확인·miss rollback/오류 우선순위를 정의한다. 위 본문의 현재 Selection/Store/조립 source는 유지했다. 후속 [31번 값/Native binding](31-import-pin-values.md)은 격리 구현했으며 [IPC별 실제 검증 범위](../../engineering/IMPORT_PIN_VALUES_VERIFICATION.md#ipc-a별-범위)를 따른다. 실제 Create/Store 연결은 다음 별도 범위다.
 
 ## 검증 한계와 다음 단위
 

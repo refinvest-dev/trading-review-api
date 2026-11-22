@@ -1,6 +1,6 @@
 # Import pin 원 출처 저장·terms 공급 계약
 
-상태: [ADR-085 정본](https://github.com/refinvest-dev/context/blob/8a2cc2302d5b58bf2fa2ce23d2d1c4cb0e21e3fc/docs/TRADING_VERSIONING.md#22-신규-import-normalization-pin-hash-규칙)에 따른 **구현 전 논리 저장/공급 계약**이다. 실제 DTO/Port·SQL/migration은 아직 적용하지 않았다.
+상태: [ADR-085 정본](https://github.com/refinvest-dev/context/blob/8a2cc2302d5b58bf2fa2ce23d2d1c4cb0e21e3fc/docs/TRADING_VERSIONING.md#22-신규-import-normalization-pin-hash-규칙)에 따른 **구현 전 논리 저장/공급 계약**이다. [값/순수 Native binding](../architecture/31-import-pin-values.md)은 추가했고, 실제 Create Store/원 receipt·SQL/migration에는 연결하지 않았다.
 [확정 소비자 계약](import-pin-consumer-contract.md)·[물리 관계/Tx 우선안](import-pin-physical-storage.md)·[artifact/terms 공급](import-pin-artifact-supply.md)·[검토 기록](../../engineering/IMPORT_PIN_STORAGE_REVIEW.md)으로 상세화했다.
 [정책 적용](import-pin-policy-adoption.md)과 [신규 고정 vector](https://github.com/refinvest-dev/context/blob/8a2cc2302d5b58bf2fa2ce23d2d1c4cb0e21e3fc/fixtures/trading-import-pins/README.md)를 함께 읽는다. vector는 hash identity만 검증하며 실제 terms/registry/배포 승인이 아니다.
 
