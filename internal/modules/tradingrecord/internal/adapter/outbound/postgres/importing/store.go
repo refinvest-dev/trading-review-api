@@ -14,6 +14,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -25,6 +26,7 @@ type Store struct {
 	fencedKey   string
 	newFence    bool
 	inserted    importing.ID
+	creation    *persistence.ImportCreationReceipt
 }
 
 const operation = "createTradingImportSession"
@@ -100,7 +102,7 @@ VALUES($1,$2,$3,$4) ON CONFLICT(owner_member_id,operation_id,request_key) DO NOT
 	return s.Lookup(ctx, owner, key)
 }
 
-func (s *Store) Insert(ctx context.Context, session *importing.Session, raw string) (persistence.ImportCreationReceipt, error) {
+func (s *Store) Insert(ctx context.Context, session *importing.Session, prepared pinport.PreparedSelection) (persistence.ImportCreationReceipt, error) {
 	if err := s.check(ctx); err != nil {
 		return persistence.ImportCreationReceipt{}, err
 	}
@@ -110,10 +112,14 @@ func (s *Store) Insert(ctx context.Context, session *importing.Session, raw stri
 		return persistence.ImportCreationReceipt{}, command.ErrIntegrity
 	}
 
-	pins, err := importpins.Decode(row.Policy, raw)
-	if err != nil || !reflect.DeepEqual(pins.Versions, row.Versions) {
+	pins := prepared.Pins()
+	if pins.Policy() != row.Policy || !reflect.DeepEqual(pins.Versions(), row.Versions) {
 		return persistence.ImportCreationReceipt{}, command.ErrIntegrity
 	}
+	if _, err := importpins.BindNative(pins, prepared.Origin(), prepared.Archives()); err != nil {
+		return persistence.ImportCreationReceipt{}, pinReadError(err)
+	}
+	raw := pins.VersionsJSON()
 
 	for _, id := range []string{
 		row.Policy.DataPolicyVersion,
@@ -130,11 +136,15 @@ func (s *Store) Insert(ctx context.Context, session *importing.Session, raw stri
 		return persistence.ImportCreationReceipt{}, err
 	}
 
+	if err := s.adoptArchives(ctx, prepared.Archives()); err != nil {
+		return persistence.ImportCreationReceipt{}, err
+	}
+
 	n, err := s.scope.Exec(ctx, s.pool, `INSERT INTO trading_import_sessions
 (id,trading_book_id,owner_member_id,source_timezone,review_timezone,declared_position_mode,data_policy_version,
 retention_policy,masking_policy_version,evidence_retention,deletion_policy_version,version_set_json,status,
-deletion_generation,deletion_pending,created_at,updated_at,version)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'RECEIVED',0,false,$13,$13,0)`,
+deletion_generation,deletion_pending,created_at,updated_at,version,native_pin_origin_id)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'RECEIVED',0,false,$13,$13,0,$1)`,
 		int64(row.ID), int64(row.BookID), int64(row.Owner), row.SourceTimezone, row.ReviewTimezone,
 		row.DeclaredPositionMode, row.Policy.DataPolicyVersion, row.Policy.RetentionPolicy, row.Policy.MaskingPolicyVersion,
 		row.Policy.EvidenceRetention, row.Policy.DeletionPolicyVersion, raw, row.CreatedAt)
@@ -146,9 +156,15 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'RECEIVED',0,false,$13,$13,0)`,
 		return persistence.ImportCreationReceipt{}, command.ErrIntegrity
 	}
 
-	s.inserted = row.ID
-
-	return s.LoadCreationReceiptByID(ctx, row.Owner, row.ID)
+	if err := s.insertOrigin(ctx, row.Owner, row.ID, prepared.Origin()); err != nil {
+		return persistence.ImportCreationReceipt{}, err
+	}
+	receipt, err := s.LoadCreationReceiptByID(ctx, row.Owner, row.ID)
+	if err != nil {
+		return persistence.ImportCreationReceipt{}, err
+	}
+	s.inserted, s.creation = row.ID, &receipt
+	return receipt, nil
 }
 
 func (s *Store) Complete(
@@ -165,17 +181,36 @@ func (s *Store) Complete(
 	if !s.newFence ||
 		owner != s.fencedOwner ||
 		key != s.fencedKey ||
-		id != s.inserted ||
+		id != s.inserted || s.creation == nil ||
 		id <= 0 ||
 		len(fp) != 64 ||
 		strings.Trim(fp, "0123456789abcdef") != "" {
 		return command.ErrIntegrity
 	}
 
+	if _, err := s.LoadParentByBookID(ctx, owner, s.creation.BookID); err != nil {
+		return err
+	}
+
+	current, err := s.LoadCreationReceiptByID(ctx, owner, id)
+	if err != nil {
+		return err
+	}
+	if !sameCreationBinding(*s.creation, current) {
+		return command.ErrIntegrity
+	}
+
 	n, err := s.scope.Exec(ctx, s.pool, `UPDATE trading_idempotency SET resource_id=$4,payload_fingerprint=$5
 WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 AND resource_id IS NULL AND payload_fingerprint=$6
-AND EXISTS(SELECT 1 FROM trading_import_sessions WHERE id=$4 AND owner_member_id=$1)`,
-		int64(owner), operation, key, int64(id), fp, pendingFingerprint)
+AND EXISTS(
+ SELECT 1 FROM trading_import_sessions s
+ JOIN trading_import_pin_origins o ON (o.session_id,o.owner_member_id)=(s.id,s.owner_member_id)
+ WHERE s.id=$4 AND s.owner_member_id=$1 AND s.native_pin_origin_id=s.id
+ AND o.hash_rule_id=$7 AND o.manifest_sha256=$8 AND o.profile_id=$9
+ AND o.approval_evidence_sha256=$10 AND o.terms_snapshot_id=$11 AND o.terms_sha256=$12)`,
+		int64(owner), operation, key, int64(id), fp, pendingFingerprint,
+		current.Origin.HashRule, current.Origin.ManifestSHA256, current.Origin.ProfileID,
+		current.Origin.EvidenceSHA256, current.Origin.TermsID, current.Origin.TermsSHA256)
 	if err != nil {
 		return safe(err)
 	}

@@ -15,3 +15,6 @@ type Selection struct {
 }
 
 type Select func(context.Context, *string) (Selection, error)
+
+// Prepare supplies a trusted, owned Native selection outside the business Tx.
+type Prepare func(context.Context, *string) (PreparedSelection, error)

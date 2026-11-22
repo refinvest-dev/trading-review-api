@@ -335,10 +335,12 @@ func TestCreationDependenciesAreMandatoryAndErrorsSafe(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, missing := range []string{"id", "clock", "authority", "pins"} {
+	for _, missing := range []string{"id", "clock", "authority", "pins", "probe-budget"} {
 		opts := h.options(t)
 
 		switch missing {
+		case "probe-budget":
+			opts.ReplayProbeTimeout = 0
 		case "id":
 			opts.NextID = nil
 		case "clock":

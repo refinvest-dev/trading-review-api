@@ -60,7 +60,7 @@ input identity의 hashSpecificationVersion과 신규 승인 pin의 hash rule은 
 1번은 [experiments/importpinidentity](../../experiments/importpinidentity/README.md)에서 공식 oracle을 소비하는 Go 격리 구현으로 수행했다. runtime/provider·legacy는 연결하지 않았다.
 2번도 [Origin/archive SQL 실험](../../engineering/IMPORT_PIN_ORIGIN_SQL_VERIFICATION.md)에서 FK·bytes·원자성/replay·GC 경합의 일부를 검증했다. 전체 IPS-A 완료는 아니다.
 A06도 후속 [실제 UNKNOWN 복구 실험](../../engineering/IMPORT_PIN_UNKNOWN_RECOVERY_VERIFICATION.md)에서 retained native fixture의 응답 유실/in-flight·원 fence 복구를 검증했다. 실제 namespace 수명/삭제·운영 수용까지 완료한 것은 아니다.
-[소비자 계약](import-pin-consumer-contract.md)의 값/순수 Native binding은 [31번](../architecture/31-import-pin-values.md)에서 격리 구현했다. 현재 Create/Store/provider에는 연결하지 않았다.
-**다음 최소 단위는 소비자 계약의 2번, 기존 Create/Store/receipt/Complete·조립/오류 경계의 Native 격리 연결 범위 명시**다. 제품 hash/공급 Schema 재논의·실제 승인 공급물 준비 완료로 해석하지 않는다.
+[소비자 계약](import-pin-consumer-contract.md)의 값/순수 Native binding은 [31번](../architecture/31-import-pin-values.md)에서 격리 구현했다. 후속 [32번](../architecture/32-import-native-admission.md)에서 Native Create/Store/receipt를 격리 연결했다. 실제 승인 provider는 미연결이다.
+**다음 최소 단위는 실제 provider의 전체 Schema/trust 검증 범위와 공급 근거 확인**이다. 현재 연결의 실제 IPC 범위는 [검증 기록](../../engineering/IMPORT_NATIVE_ADMISSION_VERIFICATION.md)을 따른다. 제품 hash/공급 Schema 재논의·실제 승인 공급물 준비 완료로 해석하지 않는다.
 1/2번 fixture 실험을 3/4번 business 연결·실제 전체 SQL/운영 완료로 표시하지 않는다.
 실제 legacy가 없는 신규 설치로 확인되면 역사 행별 proof 설치는 불필요할 수 있으나, schema authority·ID/backup·정상 replay 불변식은 유지한다.

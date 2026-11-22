@@ -2,8 +2,10 @@ package importcreate_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
-	"strings"
+	"os"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -43,19 +45,7 @@ func setup(t *testing.T) *harness {
 	db := accountbook.Open(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	t.Cleanup(cancel)
-	_, err := db.Pool.Exec(ctx, `CREATE TABLE trading_idempotency(
-owner_member_id bigint NOT NULL REFERENCES members(id),operation_id varchar(80) NOT NULL,request_key varchar(128) NOT NULL,
-payload_fingerprint char(64) NOT NULL,resource_id bigint,created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-PRIMARY KEY(owner_member_id,operation_id,request_key));
-CREATE TABLE trading_import_sessions(
-id bigint PRIMARY KEY,trading_book_id bigint NOT NULL,owner_member_id bigint NOT NULL,
-source_timezone varchar(100) NOT NULL,review_timezone varchar(100) NOT NULL,declared_position_mode varchar(20) NOT NULL CHECK(declared_position_mode='ONE_WAY'),
-data_policy_version varchar(100) NOT NULL,retention_policy varchar(100) NOT NULL,masking_policy_version varchar(100) NOT NULL,
-evidence_retention varchar(30) NOT NULL CHECK(evidence_retention='BOOK_LIFECYCLE'),deletion_policy_version varchar(100) NOT NULL,version_set_json text NOT NULL,
-status varchar(20) NOT NULL CHECK(status IN('RECEIVED','VALIDATING','ACCEPTED','REJECTED','PROCESSING_FAILED')),
-deletion_generation bigint NOT NULL DEFAULT 0 CHECK(deletion_generation>=0),deletion_pending boolean NOT NULL DEFAULT false,
-created_at timestamptz NOT NULL,updated_at timestamptz NOT NULL,version bigint NOT NULL DEFAULT 0 CHECK(version>=0),
-CONSTRAINT import_book_fk FOREIGN KEY(trading_book_id,owner_member_id) REFERENCES trading_books(id,owner_member_id),UNIQUE(id,owner_member_id));`)
+	_, err := db.Pool.Exec(ctx, importSchema)
 	if err != nil {
 		t.Fatal("Import fixture setup failed")
 	}
@@ -91,38 +81,55 @@ func request() command.Command {
 
 // Synthetic metadata: selection models a trusted provider; no registry/hash approval is asserted.
 func profile(policy string) tradingrecord.ImportPinProfile {
-	wire := map[string]any{
-		"normalizer": map[string]any{
-			"sourceDialectVersionsByArtifactRole": map[string]string{"TRADE_HISTORY": "TRADE_V1", "POSITION_HISTORY": "POSITION_V1"},
-			"adapterVersion":                      "ADAPTER_V1",
-			"normalizerVersion":                   "NORMALIZER_V1",
-			"canonicalSchemaVersion":              "CANONICAL_V1",
-			"implementationDigest":                "digest-normalizer-example",
-			"versionSetHash":                      strings.Repeat("a", 64),
-		},
-		"reconstruction": map[string]any{
-			"instrumentTermsVersionByInstrument": map[string]string{},
-			"reconstructionPolicyVersion":        "RECONSTRUCTION_V1",
-			"reconciliationVersion":              "RECONCILIATION_V1",
-			"reviewUnitSchemaVersion":            "REVIEW_V1",
-			"evidenceSchemaVersion":              "EVIDENCE_V1",
-			"implementationDigest":               "digest-reconstruction-example",
-			"versionSetHash":                     strings.Repeat("b", 64),
-		},
-		"versionSetHash": strings.Repeat("c", 64),
+	read := func(name string) []byte {
+		raw, err := os.ReadFile("../../../../../../scripts/testdata/import-pin-supply/" + name + ".json")
+		if err != nil {
+			panic("synthetic fixture unavailable")
+		}
+		return raw
 	}
-	encoded, err := json.MarshalIndent(wire, "", "  ")
-	if err != nil {
-		panic(err)
+	decode := func(raw []byte) map[string]any {
+		var value map[string]any
+		if json.Unmarshal(raw, &value) != nil {
+			panic("synthetic fixture invalid")
+		}
+		return value
 	}
-
+	encode := func(value any) string {
+		raw, err := json.Marshal(value)
+		if err != nil {
+			panic("synthetic fixture encoding failed")
+		}
+		return string(raw)
+	}
+	digest := func(raw string) string {
+		hash := sha256.Sum256([]byte(raw))
+		return hex.EncodeToString(hash[:])
+	}
+	manifest, evidence := decode(read("manifest")), decode(read("evidence"))
+	terms := string(read("terms"))
+	selected := manifest["profiles"].([]any)[0].(map[string]any)
+	p := selected["policy"].(map[string]any)
+	p["dataPolicyVersion"] = policy
+	profileID := "synthetic-profile-" + policy
+	selected["profileID"] = profileID
+	manifest["manifestID"] = "synthetic-manifest-" + policy
+	manifest["defaultProfileID"] = profileID
+	manifest["policyBindings"] = map[string]string{policy: profileID}
+	evidence["evidenceID"], evidence["profileID"], evidence["policy"] = "synthetic-evidence-"+policy, profileID, p
+	evidence["termsSnapshot"].(map[string]any)["sha256"] = digest(terms)
+	evidenceRaw := encode(evidence)
+	selected["approvalEvidenceSha256"] = digest(evidenceRaw)
+	manifestRaw := encode(manifest)
 	return tradingrecord.ImportPinProfile{
-		DataPolicyVersion:     policy,
-		RetentionPolicy:       "TRADING_RETENTION_V1",
-		MaskingPolicyVersion:  "SOURCE_EVIDENCE_MASK_V1",
-		EvidenceRetention:     "BOOK_LIFECYCLE",
-		DeletionPolicyVersion: "TRADING_DELETION_V1",
-		VersionSetJSON:        string(encoded),
+		DataPolicyVersion: policy, RetentionPolicy: p["retentionPolicy"].(string),
+		MaskingPolicyVersion: p["maskingPolicyVersion"].(string), EvidenceRetention: p["evidenceRetention"].(string),
+		DeletionPolicyVersion: p["deletionPolicyVersion"].(string), VersionSetJSON: selected["versionSetJSON"].(string),
+		ManifestJSON: manifestRaw, ApprovalEvidenceJSON: evidenceRaw, TermsSnapshotJSON: terms,
+		Origin: tradingrecord.ImportPinOrigin{
+			HashRule: pinport.NativeHashRule, ProfileID: profileID, ManifestSHA256: digest(manifestRaw),
+			EvidenceSHA256: digest(evidenceRaw), TermsID: decode([]byte(terms))["snapshotID"].(string), TermsSHA256: digest(terms),
+		},
 	}
 }
 
@@ -145,8 +152,9 @@ func selection(t *testing.T, p tradingrecord.ImportPinProfile) pinport.Selection
 func (h *harness) options(t *testing.T) tradingrecord.ImportCreationOptions {
 	t.Helper()
 	return tradingrecord.ImportCreationOptions{
-		NextID: func(context.Context) (int64, error) { return h.ids.Add(1), nil },
-		Now:    func() time.Time { return instant },
+		NextID:             func(context.Context) (int64, error) { return h.ids.Add(1), nil },
+		ReplayProbeTimeout: 5 * time.Second,
+		Now:                func() time.Time { return instant },
 		AuthorizeOwner: func(ctx context.Context, id string) error {
 			h.authorized.Add(1)
 			return nil
@@ -220,13 +228,14 @@ func (h *harness) application(t *testing.T, hook func() error, after func() erro
 	}
 	s, err := app.New(
 		run,
-		func(context.Context, *string) (pinport.Selection, error) {
+		func(context.Context, *string) (pinport.PreparedSelection, error) {
 			h.selected.Add(1)
-			return selection(t, profile("TRADING_DATA_POLICY_V1")), nil
+			return preparation(t, profile("TRADING_DATA_POLICY_V1")), nil
 		},
 		func(context.Context) (importing.ID, error) { return importing.ID(h.ids.Add(1)), nil },
 		func() time.Time { return instant },
 		func(context.Context, account.OwnerID) error { return nil },
+		5*time.Second,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -239,7 +248,7 @@ func count(t *testing.T, h *harness, table string) int {
 	t.Helper()
 	var n int
 	// Test-only allowlist; table names never come from a product request.
-	if table != "trading_import_sessions" && table != "trading_idempotency" {
+	if table != "trading_import_sessions" && table != "trading_idempotency" && table != "trading_import_pin_origins" && table != "trading_import_pin_artifacts" {
 		t.Fatal("unexpected fixture table")
 	}
 
@@ -248,4 +257,25 @@ func count(t *testing.T, h *harness, table string) int {
 	}
 
 	return n
+}
+
+func preparation(t *testing.T, p tradingrecord.ImportPinProfile) pinport.PreparedSelection {
+	t.Helper()
+	values, err := pinport.NewPinnedValues(selection(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := pinport.NewArchiveInputs([]byte(p.ManifestJSON), []byte(p.ApprovalEvidenceJSON), []byte(p.TermsSnapshotJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := p.Origin
+	prepared, err := importpins.BindNative(values, pinport.NativeOrigin{
+		HashRule: o.HashRule, ManifestSHA256: o.ManifestSHA256, ProfileID: o.ProfileID,
+		EvidenceSHA256: o.EvidenceSHA256, TermsID: o.TermsID, TermsSHA256: o.TermsSHA256,
+	}, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return prepared
 }

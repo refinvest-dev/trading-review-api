@@ -2,7 +2,7 @@
 
 상태: [소비자 계약](../design/import-pin-consumer-contract.md)의 **1번 값/순수 검증을 격리 구현**했다.
 [검증 기록](../../engineering/IMPORT_PIN_VALUES_VERIFICATION.md)의 실행 범위와 IPC-A별 공백을 따른다.
-기존 Create Application/Store/receipt·Selection/ResolvePins·HTTP/Worker에는 연결하지 않았다.
+이 문서는 1번 순수 값 구현을 설명한다. 후속 [32번 Native 연결](32-import-native-admission.md)에서 기존 Create/Store/receipt·조립에 연결했다. 실제 provider·HTTP/Worker는 별도다.
 
 ## 실제 배치와 책임
 
@@ -16,7 +16,7 @@
 | [pinidentity](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/pinidentity/README.md) | 해당 Adapter가 실제 소비하는 ADR-085 N/R-only parser·scoped canonical JSON·세 hash |
 
 타입마다 directory를 만들지 않았다. identity의 객체 parser/canonicalizer는 기존 codec과 별도 책임/선언을 갖는 leaf package 하나로 분리했다.
-중첩 internal을 더 추가하지 않으며, module의 기존 internal이 접근 범위를 통제한다. Go module/의존성·module.go/조립 옵션은 바뀌지 않았다.
+중첩 internal을 더 추가하지 않으며, module의 기존 internal이 접근 범위를 통제한다. Go module/의존성·1번 당시 module.go/조립 옵션은 바꾸지 않았다. 후속 조립 변경은 32번을 따른다.
 
 ## 생성과 검증의 층
 
@@ -56,13 +56,13 @@ trusted loader가 같은 준비 값을 재사용할 수 있으며 getter마다 �
 ## 오류와 호환 경계
 
 Port의 ErrInvalidValues/ErrUnsupportedProfile/ErrBinding/ErrIdentity/ErrBudget은 새 내부 값/검증 오류다.
-public contract/importcreate·HTTP registry에 추가하거나 현재 importCreationError에 연결하지 않았다.
+1번 당시 public contract/importcreate·HTTP registry/오류 변환에 연결하지 않았다. 후속 32번에서 기존 안전한 오류로 번역했으며 새 공개 code는 없다.
 원 hash rule 미지원·N/R-only 부적합, 값/참조 불일치, identity 실패와 byte/count/depth 예산 초과를 구분한다.
 기존 Decode/Selection의 구조/원문 동작과 모든 기존 stored row/JSON/hash는 유지한다. Native verifier를 과거 receipt에 일괄 적용하지 않는다.
 
-## 다음 연결
+## 후속 연결
 
-다음은 [소비자 계약의 2번](../design/import-pin-consumer-contract.md#구현과-수용-순서)을 명시 범위로 잡는 작업이다.
+후속 [32번](32-import-native-admission.md)에서 아래 2번의 명시 격리 구현을 완료했다. [검증/잔여 조건](../../engineering/IMPORT_NATIVE_ADMISSION_VERIFICATION.md)을 따른다. 1번 당시 다음 단위는 [소비자 계약의 2번](../design/import-pin-consumer-contract.md#구현과-수용-순서)을 명시 범위로 잡는 작업이다.
 기존 Create 입출력/조립을 Native 준비 값으로 연결하고 command Store의 Origin/archive·Insert/Complete·원 receipt,
 준비 실패 replay-only/miss rollback/오류 번역을 실제 PostgreSQL에서 검증한다.
 이번 값 구현/기존 CI를 그 수용 성공으로 표시하지 않는다. 실제 승인 provider·DB migration/legacy·HTTP/권위·운영 인계는 후속 gate다.

@@ -14,30 +14,33 @@ import (
 )
 
 type Service struct {
-	run        persistence.ImportCreationTx
-	selectPins pinport.Select
-	nextID     func(context.Context) (importing.ID, error)
-	now        func() time.Time
-	authorize  func(context.Context, account.OwnerID) error
+	run          persistence.ImportCreationTx
+	selectPins   pinport.Prepare
+	nextID       func(context.Context) (importing.ID, error)
+	now          func() time.Time
+	authorize    func(context.Context, account.OwnerID) error
+	probeTimeout time.Duration
 }
 
 func New(
 	run persistence.ImportCreationTx,
-	selectPins pinport.Select,
+	selectPins pinport.Prepare,
 	nextID func(context.Context) (importing.ID, error),
 	now func() time.Time,
 	authorize func(context.Context, account.OwnerID) error,
+	probeTimeout time.Duration,
 ) (*Service, error) {
-	if run == nil || selectPins == nil || nextID == nil || now == nil || authorize == nil {
+	if run == nil || selectPins == nil || nextID == nil || now == nil || authorize == nil || probeTimeout <= 0 {
 		return nil, command.ErrUnavailable
 	}
 
 	return &Service{
-		run:        run,
-		selectPins: selectPins,
-		nextID:     nextID,
-		now:        now,
-		authorize:  authorize,
+		run:          run,
+		selectPins:   selectPins,
+		nextID:       nextID,
+		now:          now,
+		authorize:    authorize,
+		probeTimeout: probeTimeout,
 	}, nil
 }
 
@@ -47,7 +50,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 		s.selectPins == nil ||
 		s.nextID == nil ||
 		s.now == nil ||
-		s.authorize == nil {
+		s.authorize == nil || s.probeTimeout <= 0 {
 		return command.Result{}, command.ErrUnavailable
 	}
 
@@ -103,27 +106,24 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 	}
 
 	// A preflight miss is advisory. Approval and durable ID allocation are outside the business Tx.
-	pins, err := s.selectPins(ctx, copyString(cmd.DataPolicyVersion))
+	prepared, err := s.selectPins(ctx, copyString(cmd.DataPolicyVersion))
 	if err != nil {
-		return command.Result{}, err
+		return s.replayPreparedFailure(ctx, owner, parentID, cmd, err)
 	}
-
-	if !importing.ValidPins(pins.Policy, pins.Versions) || pins.VersionsJSON == "" ||
-		(cmd.DataPolicyVersion != nil && pins.Policy.DataPolicyVersion != *cmd.DataPolicyVersion) {
-		return command.Result{}, command.ErrIntegrity
+	pins := prepared.Pins()
+	if _, err := pinport.NewPreparedSelection(pins, prepared.Origin(), prepared.Archives()); err != nil ||
+		(cmd.DataPolicyVersion != nil && pins.Policy().DataPolicyVersion != *cmd.DataPolicyVersion) {
+		return s.replayPreparedFailure(ctx, owner, parentID, cmd, command.ErrIntegrity)
 	}
-
 	if err := ctx.Err(); err != nil {
 		return command.Result{}, err
 	}
-
 	id, err := s.nextID(ctx)
 	if err != nil {
-		return command.Result{}, err
+		return s.replayPreparedFailure(ctx, owner, parentID, cmd, err)
 	}
-
 	if id <= 0 {
-		return command.Result{}, command.ErrIntegrity
+		return s.replayPreparedFailure(ctx, owner, parentID, cmd, command.ErrIntegrity)
 	}
 
 	at := s.now()
@@ -157,24 +157,24 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 			SourceTimezone:       cmd.SourceTimezone,
 			ReviewTimezone:       cmd.ReviewTimezone,
 			DeclaredPositionMode: cmd.DeclaredPositionMode,
-			Policy:               pins.Policy,
-			Versions:             pins.Versions,
+			Policy:               pins.Policy(),
+			Versions:             pins.Versions(),
 		}, at)
 		if err != nil {
 			// Caller input was validated; failures here concern supplied identity/pins/time/parent.
 			return command.ErrIntegrity
 		}
 
-		saved, err := store.Insert(ctx, session, pins.VersionsJSON)
+		saved, err := store.Insert(ctx, session, prepared)
 		if err != nil {
 			return err
 		}
 
-		if err := validateInserted(saved, session, pins.VersionsJSON); err != nil {
+		if err := validateInserted(saved, session, prepared); err != nil {
 			return err
 		}
 
-		fp := fingerprint(cmd, pins.Policy.DataPolicyVersion)
+		fp := fingerprint(cmd, pins.Policy().DataPolicyVersion)
 		if err := store.Complete(ctx, owner, cmd.Key, id, fp); err != nil {
 			return err
 		}
