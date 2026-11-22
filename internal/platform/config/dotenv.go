@@ -14,23 +14,33 @@ const maxDotEnvBytes = 64 << 10
 // LoadWithDotEnv overlays an optional file below explicitly present process values.
 // It never mutates the process environment or expands variables/commands.
 func LoadWithDotEnv(role, path string, lookup func(string) (string, bool)) (Config, error) {
+	lookup, err := dotEnvLookup(path, lookup)
+	if err != nil {
+		return Config{Role: role}, err
+	}
+	return Load(role, lookup)
+}
+
+// dotEnvLookup preserves explicitly present process values, including empty ones.
+// It reads once and never changes the process environment.
+func dotEnvLookup(path string, lookup func(string) (string, bool)) (func(string) (string, bool), error) {
 	if lookup == nil || path == "" {
-		return Config{Role: role}, fmt.Errorf("dotenv path and environment lookup required")
+		return nil, fmt.Errorf("dotenv path and environment lookup required")
 	}
 
 	fileValues, err := readDotEnv(path)
 	if err != nil {
-		return Config{Role: role}, err
+		return nil, err
 	}
 
-	return Load(role, func(key string) (string, bool) {
+	return func(key string) (string, bool) {
 		if value, present := lookup(key); present {
 			return value, true
 		}
 
 		value, present := fileValues[key]
 		return value, present
-	})
+	}, nil
 }
 
 func readDotEnv(path string) (map[string]string, error) {
