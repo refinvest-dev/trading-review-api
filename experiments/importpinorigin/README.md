@@ -1,7 +1,7 @@
 # Import pin Origin/archive — PostgreSQL 격리 실험
 
 상태: **test-only SQL/Tx 검증**. [물리 저장 후보](../../docs/design/import-pin-physical-storage.md)의 일부를 실제 PostgreSQL에서 검증한다.
-[상세 결과·IPS 범위](../../engineering/IMPORT_PIN_ORIGIN_SQL_VERIFICATION.md)를 함께 읽는다. production migration/Store/provider·전체 lifecycle 구현이 아니다.
+[상세 결과·IPS 범위](../../engineering/IMPORT_PIN_ORIGIN_SQL_VERIFICATION.md)와 [UNKNOWN 복구 후속](../../engineering/IMPORT_PIN_UNKNOWN_RECOVERY_VERIFICATION.md)을 함께 읽는다. production migration/Store/provider·전체 lifecycle 구현이 아니다.
 모든 Go 파일은 `_test.go`이며 runtime 공개 API·Port·별도 go.mod를 추가하지 않았다.
 
 ## 실행과 소유 범위
@@ -28,6 +28,9 @@ production Runner의 명시 Tx-bound Scope를 사용하고 각 callback의 SQL�
 | storage_test.go | FK/byte/binding·checkpoint/commit rollback·제약의 한계 |
 | concurrency_test.go | 실제 pg_blocking_pids·양쪽 adoption/GC 순서·conflict-to-lock gap·owner별 binding |
 | lifecycle_test.go | nullable negative control·원 replay/공유 metadata 보존·fixture block/purge·Tx 수명 |
+| transport_test.go | 실제 TCP 위 test wrapper·commit 전송/응답 차단·client/DB-side 비대칭 실패·자원 정리 |
+| recovery_test.go | 원 namespace fence·현재 Guard·원 receipt 복구만 수행하며 신규 접수하지 않는 probe |
+| unknown_test.go | 실제 UNKNOWN/취소·조회 miss/살아 있는 commit·deadline probe·원 결과/접근 검증 |
 
 fixture ID/owner/key/fingerprint는 합성 stand-in이다. Snowflake 발급/legacy ID 인계·인증/권위·실제 요청 hash를 검증하지 않는다.
 준비 파일은 [기존 synthetic 공급 fixture](../../scripts/testdata/import-pin-supply/README.md)를 Tx 밖에서 읽는다.
@@ -63,3 +66,14 @@ errRetry는 이 test-only 알려진 중단을 나타내며 commit UNKNOWN이나 
 known key replay는 현재 candidate/provider를 검증하지 않고 저장된 원 manifest/evidence와 pin/binding을 읽는다. actual terms bytes·과거 Compute binary를 새 실행 승인처럼 요구하지 않는다.
 신규 준비의 파일 I/O는 Tx 밖이며 callback에서는 보유 bytes의 대조와 SQL만 수행한다. 실제 거대 저장값/streaming·loader heap/latency 수용은 이 fixture 검사 범위가 아니다.
 raw-only flag는 원 receipt/Origin을 보존한다. full fixture purge의 Book block은 late admission을 막는 시험 장치이며 실제 Generation/Tombstone·purge checklist/권한 철회 구현이 아니다.
+
+## 실제 UNKNOWN 후속
+
+전체 package는 후속에서 54 test/subtest pass·fail/skip 0을 확인했다. [상세 결과](../../engineering/IMPORT_PIN_UNKNOWN_RECOVERY_VERIFICATION.md)의 실제 범위를 따른다.
+COMMIT이 안 간 경우와 실제 commit 응답만 차단한 경우 모두 caller는 UNKNOWN/zero result를 받는다.
+원 namespace로 결과만 복구하며, fence를 통과한 부재 probe도 임시 mapping을 rollback한다. 새 Session/출처·ID/provider 호출은 없다.
+
+비대칭 장애는 실제 TCP 위 test wrapper가 client 측 응답과 pgx cleanup의 CancelRequest/Terminate를 차단하면서 DB-side socket은 보유한다.
+deferred trigger/advisory lock으로 원 COMMIT의 실제 대기를 관측하며 별도 SELECT miss·recovery deadline 뒤에도 그 Tx는 commit 가능하다.
+blocker를 풀면 원 fence를 기다린 복구가 원 receipt 하나로 수렴한다. 단순 miss/취소를 부재/새 요청 허가로 바꾸지 않는다.
+실제 proxy/TLS 환경·운영 retry/수명·삭제 control/전체 writer·legacy/Compute/restore 수용은 이 test 장치와 구분한다.

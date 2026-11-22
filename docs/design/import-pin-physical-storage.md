@@ -103,7 +103,7 @@ archive는 parent/Session 잠금 뒤 digest 오름차순으로 확보하는 후�
 
 Session/Origin/archive/Complete 중 어느 단계든 실패하거나 known-abort면 같은 Tx를 rollback한다. 공유 archive의 기존 committed row는 그대로 둔다.
 다른 Session이 참조하는 metadata를 보상 동작으로 지우지 않는다. 외부 공급물 읽기·ID 할당은 Tx 안으로 옮기지 않는다.
-commit UNKNOWN은 결과를 반환하지 않고 원 key/fence·현재 Guard로 승자 Session/원 출처를 확인한다. 조회 miss·후발 candidate만으로 재접수나 출처 교체를 확정하지 않는다.
+commit UNKNOWN은 결과를 반환하지 않고 원 key/fence·현재 Guard로 승자 Session/원 출처를 확인한다. 조회 miss·후발 candidate만으로 재접수나 출처 교체를 확정하지 않는다. 후속 [실제 UNKNOWN 격리 검증](../../engineering/IMPORT_PIN_UNKNOWN_RECOVERY_VERIFICATION.md)에서 retained native namespace의 미전송/응답 차단·in-flight miss/deadline·원 receipt 복구를 검증했다. 실제 수명/삭제/전체 writer·runtime 복구 수용은 별도다.
 
 ## legacy와 출처 부재 판별
 
