@@ -117,7 +117,7 @@ func TestExecuteCreationAndCommitBoundary(t *testing.T) {
 				claim:  persistence.AccountCreationClaim{New: true},
 			}
 			txCount, ids := 0, 0
-			run := func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
+			withTx := func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
 				txCount++
 				if err := fn(ctx, f); err != nil {
 					return err
@@ -137,7 +137,7 @@ func TestExecuteCreationAndCommitBoundary(t *testing.T) {
 			}
 
 			s, err := New(
-				run,
+				withTx,
 				func(context.Context) (account.ID, error) {
 					ids++
 					return 21, nil
@@ -316,11 +316,11 @@ func TestInvalidInputAndAuthorityFailBeforeIDOrDB(t *testing.T) {
 
 func TestUnknownAndInvalidStoredResultsNeverBecomeSuccess(t *testing.T) {
 	f := &fakeStore{lookup: persistence.AccountCreationClaim{AccountID: 0}}
-	run := func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
+	withTx := func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
 		return fn(ctx, f)
 	}
 	s, _ := New(
-		run,
+		withTx,
 		func(context.Context) (account.ID, error) { return 22, nil },
 		func() time.Time { return instant },
 		func(context.Context, account.OwnerID) error { return nil },
@@ -332,7 +332,7 @@ func TestUnknownAndInvalidStoredResultsNeverBecomeSuccess(t *testing.T) {
 
 	f.lookup = persistence.AccountCreationClaim{New: true}
 	f.claim = persistence.AccountCreationClaim{New: true}
-	s.run = func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
+	s.withTx = func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
 		if err := fn(ctx, f); err != nil {
 			return err
 		}

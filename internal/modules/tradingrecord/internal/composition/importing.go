@@ -34,7 +34,7 @@ func NewImportCreator(
 		return nil, command.ErrUnavailable
 	}
 
-	run := func(ctx context.Context, fn func(context.Context, persistence.ImportCreationStore) error) error {
+	withTx := func(ctx context.Context, fn func(context.Context, persistence.ImportCreationStore) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return fn(ctx, store.New(pool, scope))
 		})
@@ -77,7 +77,7 @@ func NewImportCreator(
 		}, archives)
 		return prepared, importPreparationError(err)
 	}
-	app, err := service.New(run, selectPins,
+	app, err := service.New(withTx, selectPins,
 		func(ctx context.Context) (importing.ID, error) {
 			id, err := nextID(ctx)
 			return importing.ID(id), importPreparationError(err)

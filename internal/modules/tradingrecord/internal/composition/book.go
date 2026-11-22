@@ -35,7 +35,7 @@ func NewBookCreator(
 		return nil, command.ErrUnavailable
 	}
 
-	tx := func(ctx context.Context, fn func(context.Context, persistence.BookCreationStore) error) error {
+	withTx := func(ctx context.Context, fn func(context.Context, persistence.BookCreationStore) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return fn(ctx, bookstore.New(pool, scope))
 		})
@@ -67,7 +67,7 @@ func NewBookCreator(
 	}
 
 	bookService, err := bookapp.New(
-		tx,
+		withTx,
 		func(ctx context.Context) (book.ID, error) {
 			id, err := nextID(ctx)
 			return book.ID(id), err
@@ -94,7 +94,7 @@ func NewBookLister(
 		return nil, query.ErrUnavailable
 	}
 
-	run := func(ctx context.Context, fn func(context.Context, persistence.BookListReader) error) error {
+	withTx := func(ctx context.Context, fn func(context.Context, persistence.BookListReader) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return fn(ctx, queryreader.New(pool, scope))
 		})
@@ -105,7 +105,7 @@ func NewBookLister(
 		return nil
 	}
 
-	s, err := queryapp.NewBookList(run, func(ctx context.Context, owner account.OwnerID) error {
+	s, err := queryapp.NewBookList(withTx, func(ctx context.Context, owner account.OwnerID) error {
 		return authorizeOwner(ctx, strconv.FormatInt(int64(owner), 10))
 	})
 	if err != nil {

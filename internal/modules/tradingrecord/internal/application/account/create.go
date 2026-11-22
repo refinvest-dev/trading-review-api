@@ -13,24 +13,24 @@ import (
 )
 
 type Service struct {
-	run       persistence.AccountCreationTx
+	withTx    persistence.AccountCreationTx
 	nextID    func(context.Context) (account.ID, error)
 	now       func() time.Time
 	authorize func(context.Context, account.OwnerID) error
 }
 
 func New(
-	run persistence.AccountCreationTx,
+	withTx persistence.AccountCreationTx,
 	nextID func(context.Context) (account.ID, error),
 	now func() time.Time,
 	authorize func(context.Context, account.OwnerID) error,
 ) (*Service, error) {
-	if run == nil || nextID == nil || now == nil || authorize == nil {
+	if withTx == nil || nextID == nil || now == nil || authorize == nil {
 		return nil, command.ErrUnavailable
 	}
 
 	return &Service{
-		run:       run,
+		withTx:    withTx,
 		nextID:    nextID,
 		now:       now,
 		authorize: authorize,
@@ -38,7 +38,7 @@ func New(
 }
 
 func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Result, error) {
-	if s == nil || s.run == nil || s.nextID == nil || s.now == nil || s.authorize == nil {
+	if s == nil || s.withTx == nil || s.nextID == nil || s.now == nil || s.authorize == nil {
 		return command.Result{}, command.ErrUnavailable
 	}
 
@@ -70,7 +70,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 	requestFingerprint := fingerprint(cmd.Venue, cmd.DisplayName)
 	var result command.Result
 	var replayed bool
-	err = s.run(ctx, func(ctx context.Context, store persistence.AccountCreationStore) error {
+	err = s.withTx(ctx, func(ctx context.Context, store persistence.AccountCreationStore) error {
 		claim, err := store.Lookup(ctx, owner, cmd.Key)
 		if err != nil || claim.New {
 			return err
@@ -109,39 +109,13 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 		return command.Result{}, errors.Join(command.ErrIntegrity, err)
 	}
 
-	err = s.run(ctx, func(ctx context.Context, store persistence.AccountCreationStore) error {
-		claim, err := store.Claim(ctx, owner, cmd.Key, requestFingerprint)
+	err = s.withTx(ctx, func(ctx context.Context, store persistence.AccountCreationStore) error {
+		created, err := createOrReplay(ctx, store, owner, cmd, newAccount, allocatedID, requestFingerprint)
 		if err != nil {
 			return err
 		}
 
-		if !claim.New {
-			result, err = replay(ctx, store, owner, claim, requestFingerprint)
-			return err
-		}
-
-		storedAccount, err := store.Insert(ctx, newAccount)
-		if err != nil {
-			return err
-		}
-
-		snapshot, err := storedAccount.Snapshot()
-		if err != nil ||
-			snapshot.ID != allocatedID ||
-			snapshot.Owner != owner ||
-			snapshot.Venue != cmd.Venue ||
-			snapshot.DisplayName != cmd.DisplayName ||
-			snapshot.Status != account.Active ||
-			snapshot.DeletionGeneration != 0 ||
-			snapshot.Version != 0 {
-			return command.ErrIntegrity
-		}
-
-		if err := store.Complete(ctx, owner, cmd.Key, snapshot.ID); err != nil {
-			return err
-		}
-
-		result = view(snapshot)
+		result = created
 		return nil
 	})
 	if err != nil {
@@ -149,6 +123,62 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 	}
 
 	return result, nil
+}
+
+func createOrReplay(
+	ctx context.Context,
+	store persistence.AccountCreationStore,
+	owner account.OwnerID,
+	cmd command.Command,
+	newAccount *account.Account,
+	allocatedID account.ID,
+	requestFingerprint string,
+) (command.Result, error) {
+	claim, err := store.Claim(ctx, owner, cmd.Key, requestFingerprint)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	if !claim.New {
+		return replay(ctx, store, owner, claim, requestFingerprint)
+	}
+
+	storedAccount, err := store.Insert(ctx, newAccount)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	snapshot, err := validateInserted(storedAccount, allocatedID, owner, cmd)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	if err := store.Complete(ctx, owner, cmd.Key, snapshot.ID); err != nil {
+		return command.Result{}, err
+	}
+
+	return view(snapshot), nil
+}
+
+func validateInserted(
+	storedAccount *account.Account,
+	allocatedID account.ID,
+	owner account.OwnerID,
+	cmd command.Command,
+) (account.Snapshot, error) {
+	snapshot, err := storedAccount.Snapshot()
+	if err != nil ||
+		snapshot.ID != allocatedID ||
+		snapshot.Owner != owner ||
+		snapshot.Venue != cmd.Venue ||
+		snapshot.DisplayName != cmd.DisplayName ||
+		snapshot.Status != account.Active ||
+		snapshot.DeletionGeneration != 0 ||
+		snapshot.Version != 0 {
+		return account.Snapshot{}, command.ErrIntegrity
+	}
+
+	return snapshot, nil
 }
 
 func replay(

@@ -34,7 +34,7 @@ func NewAccountCreator(
 		return nil, command.ErrUnavailable
 	}
 
-	tx := func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
+	withTx := func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return fn(ctx, accountstore.New(pool, scope))
 		})
@@ -64,7 +64,7 @@ func NewAccountCreator(
 	}
 
 	s, err := accountapp.New(
-		tx,
+		withTx,
 		func(ctx context.Context) (account.ID, error) {
 			id, err := nextID(ctx)
 			return account.ID(id), err
@@ -91,7 +91,7 @@ func NewAccountLister(
 		return nil, query.ErrUnavailable
 	}
 
-	run := func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
+	withTx := func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return fn(ctx, queryreader.New(pool, scope))
 		})
@@ -102,7 +102,7 @@ func NewAccountLister(
 		return nil
 	}
 
-	s, err := queryapp.NewAccountList(run, func(ctx context.Context, owner account.OwnerID) error {
+	s, err := queryapp.NewAccountList(withTx, func(ctx context.Context, owner account.OwnerID) error {
 		return authorizeOwner(ctx, strconv.FormatInt(int64(owner), 10))
 	})
 	if err != nil {

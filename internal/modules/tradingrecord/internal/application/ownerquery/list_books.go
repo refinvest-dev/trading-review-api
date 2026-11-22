@@ -13,23 +13,23 @@ import (
 )
 
 type BookListService struct {
-	run       persistence.BookListTx
+	withTx    persistence.BookListTx
 	authorize func(context.Context, account.OwnerID) error
 }
 
 func NewBookList(
-	run persistence.BookListTx,
+	withTx persistence.BookListTx,
 	authorize func(context.Context, account.OwnerID) error,
 ) (*BookListService, error) {
-	if run == nil || authorize == nil {
+	if withTx == nil || authorize == nil {
 		return nil, query.ErrUnavailable
 	}
 
-	return &BookListService{run: run, authorize: authorize}, nil
+	return &BookListService{withTx: withTx, authorize: authorize}, nil
 }
 
 func (s *BookListService) Execute(ctx context.Context, request query.ListBooksQuery) (query.BookPage, error) {
-	if s == nil || s.run == nil || s.authorize == nil {
+	if s == nil || s.withTx == nil || s.authorize == nil {
 		return query.BookPage{}, query.ErrUnavailable
 	}
 
@@ -65,7 +65,7 @@ func (s *BookListService) Execute(ctx context.Context, request query.ListBooksQu
 	offset := request.Page * int64(request.Size)
 	var result query.BookPage
 
-	err = s.run(ctx, func(ctx context.Context, reader persistence.BookListReader) error {
+	err = s.withTx(ctx, func(ctx context.Context, reader persistence.BookListReader) error {
 		if reader == nil {
 			return query.ErrUnavailable
 		}
