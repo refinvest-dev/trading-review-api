@@ -126,6 +126,17 @@ Worker는 `worker_standby`/`no_jobs_registered`를 기록한다. 가짜 tick·cl
 않는다. job 연결 시 신규 claim 중단 → 진행 작업 drain/join → pool Close 순서를 같은 수명 규칙에
 추가한다. 지금의 Worker를 실행 가능한 업무 처리기로 배포했다고 해석하지 않는다.
 
+## Startup 실패 진단
+
+Main의 기존 configuration_invalid/CONFIG_INVALID·process_failed/RUNTIME_FAILED 요약은 유지한다.
+prepareRuntime은 자원 준비/open 또는 listener I/O 실패에 startup_failed/RUNTIME_STARTUP_FAILED를 추가로 기록한다.
+stage는 내부 고정값 resources/listener이며 errors.As로 실제 syscall.Errno가 있을 때만 숫자 os_error_code를 포함한다.
+일반 오류에 OS 코드를 추측해 넣거나 err.Error()/unwrap chain·configured address·DB URL·credential을 로그에 넣지 않는다.
+이는 운영 로그이며 HTTP 오류 code/schema를 추가하는 정책이 아니다. 반환 오류·취소·cleanup·ready 의미도 유지한다.
+
+[Windows 비교 기록](../../engineering/WINDOWS_LISTENER_DIAGNOSTIC.md)에서 변경 전 코드의 10014와 현재 Main의 listener/10014를 확인했다.
+직접 원인을 발생시킨 Windows/Go/Winsock 구성요소는 미확정이다. 실패/성공을 모두 보존하고 Linux CI를 Windows 수용으로 일반화하지 않는다.
+
 ## 종료와 자원 수명
 
 `cmd`는 `os.Interrupt`/`SIGTERM`을 process Context로 전달한다. HTTP request Context를 이
