@@ -1,5 +1,9 @@
 # Member Authority 연결과 TLS 검증
 
+> **2026-11-23 정책 갱신:** Context ADR-086이 두 metadata 단건 GET의 보안·authority 정책을 채택했다.
+> [현재 적용 지도](../design/owner-query-auth-policy.md)가 우선하며 아래 DRAFT/미채택 표기는 원 source·격리 실험 당시 기록이다.
+> JWT 수명/크기와 authority binding은 확정됐고 요청 budget 수치·실험 자원 상한·실제 issuer/state·HTTP/운영 수용은 별도다.
+
 상태: **미채택 protocol의 격리된 transport 실험**. context ADR-074·Member authority/키 운영 보완안이
 제품 계약의 검토 위치다. 이번 Go 코드는 experiments/memberauthority에만 있고 production이 import하지
 않는다. API/Worker route·archive·DB schema·baseline은 그대로다.

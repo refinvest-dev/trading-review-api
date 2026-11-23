@@ -1,5 +1,8 @@
 # Trading Review Go — agent instructions
 
+> **Owner Query 보안 채택:** Context ADR-086은 두 metadata 단건 GET의 서비스 인증·RS256 위임·현재 authority·오류/키 운영 정책을 확정했다.
+> [Go 적용 지도](docs/design/owner-query-auth-policy.md)를 먼저 읽는다. ADR-074 전체·목록/쓰기/Worker 권한은 별도이며 실제 Core issuer/state·production 인증/HTTP·운영 수용은 미완료다.
+
 이 저장소는 독립 Trading Review Go API/Worker를 소유한다. 제품 정본은 `../../context`,
 실행 조합·E2E는 `../../integration`이다. sibling checkout을 runtime dependency나 submodule로 넣지 않는다.
 
@@ -129,8 +132,8 @@ tradingrecord.Module.Bind는 Account/Book 조회 capability만 조립한다. boo
 
 ## 계약 초안과 DB 이력 조사
 
-context ADR-074는 미채택 초안이다. 18번 설계와 engineering/OWNER_QUERY_HANDOVER_REVIEW.md를
-읽되 이 초안만으로 토큰 숫자/이름·archive 허용을 활성화하지 않는다. 후속 [ADR-083 채택 정책](https://github.com/refinvest-dev/context/blob/7d8b91d91b0a53c7a92fa46b1b2f6e5c7af97cd5/docs/TRADING_REVIEW_BOOK_METADATA_POLICY.md)은 Book metadata Get/List만 확정했으며 [Go 연결/미구현 범위](engineering/BOOK_METADATA_POLICY_REVIEW.md)를 따른다. 생성/replay·삭제/grant와 ADR-074/075 전체를 확대 채택하지 않는다. filename-only integration 장부와
+context ADR-074는 원 초안이며 두 GET의 보안은 ADR-086이 좁게 채택했다. 18번 설계와 engineering/OWNER_QUERY_HANDOVER_REVIEW.md를
+읽되 정책 채택과 실제 보안/HTTP 활성화를 구분한다. 후속 [ADR-083 채택 정책](https://github.com/refinvest-dev/context/blob/7d8b91d91b0a53c7a92fa46b1b2f6e5c7af97cd5/docs/TRADING_REVIEW_BOOK_METADATA_POLICY.md)은 Book metadata Get/List만 확정했으며 [Go 연결/미구현 범위](engineering/BOOK_METADATA_POLICY_REVIEW.md)를 따른다. 생성/replay·삭제/grant와 ADR-074/075 전체를 확대 채택하지 않는다. filename-only integration 장부와
 Flyway checksum/history를 구분한다. 미기록 migration 재실행·자동 baseline/repair는 하지 않는다.
 
 ## Authority 실험 경계

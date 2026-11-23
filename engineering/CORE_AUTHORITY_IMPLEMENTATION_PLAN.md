@@ -3,6 +3,9 @@
 상태: Go 이관을 위한 cross-repository 작업 순서. Core 구현이나 새 제품 계약이 아니며 ADR-074는 DRAFT다.
 실제 Core 변경은 Core AGENTS/정본 계약과 module 규칙을 따라 별도 PR로 수행한다.
 
+**2026-11-23 갱신:** [ADR-086 적용 지도](../docs/design/owner-query-auth-policy.md)가 두 GET의 보안/authority 정책을 확정했다.
+ADR-074 전체는 DRAFT지만 채택한 원칙·TTL/오류/binding을 다시 승인받지 않는다. 아래 원 source 조사와 미구현 범위는 유지한다.
+
 ## 현재 소스에서 확인한 차이
 
 조사 기준 Core revision: `272b6b90bb1136ad598ab8eb8f70ec8aa6228c6b`.
@@ -22,7 +25,7 @@ Go가 Member 테이블을 auth DB처럼 직접 조회하는 우회 구현은 만
 
 | 순서 | Core 소유 변경 후보 | 다음 단계로 넘어갈 증거 |
 |---|---|---|
-| 1 계약 리뷰 | context ADR-074 profile/authority/키 운영·archive/error mapping 채택 검토 | 승인된 값·예외/지원 범위·schema snapshot 확정. merge만으로 DRAFT가 채택됐다고 하지 않음 |
+| 1 정책/상세 설계 | ADR-086 두 GET 보안 정책 채택 완료. library/strict parsing·지원 key·Core state/초기화·안전 message/HTTP 상한 구체화 | 채택 원칙 재승인 없이 실제 구현 설계·snapshot 전파/차이 검증. runtime 수용은 별도 |
 | 2 issuer | auth port의 작은 위임 발급 capability, security adapter의 독립 RS256 signer/verifier | 기존 browser HS256 회귀 유지, 원 인증 principal·caller·scope로만 발급, 실제 Kotlin→Go 검증과 negative vector |
 | 3 authority state | Core auth 소유 Member access/control 상태·Member 연계, primary snapshot reader | migration/upsert/backfill/new Member lifecycle·revision/CAS/차단 commit 정의, 없는 상태는 거절, store 장애는 unavailable |
 | 4 endpoint | auth application 판정과 web의 전용 service 인증 chain·strict DTO/error/no-store | 무쿠키 service POST만 허용, browser CSRF 유지, Go service caller와 원 delegation actor 구분 |
