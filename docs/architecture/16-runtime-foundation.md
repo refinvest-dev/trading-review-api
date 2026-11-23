@@ -3,6 +3,7 @@
 현재 구현은 기술 실행 기반이다. Account/Book 업무·인증·Core 위임·Compute dispatch·migration은
 아직 연결하지 않았다. 전체 목표 구조는 [01번](01-structure.md), 업무 경계는 context 정본을 따른다.
 실행 증거와 미검증 범위는 [검증 기록](../../engineering/RUNTIME_FOUNDATION_VERIFICATION.md)에 둔다.
+후속 기능 연결은 [ADR-0007 확정 정책](../adr/0007-capability-startup-and-activation.md)을 따르며 현재 Main 구현/기술 readiness와 구분한다.
 
 ## 현재 패키지와 책임
 
@@ -105,6 +106,12 @@ HEAD에는 본문이 없다. DB 상세·URL·driver 오류를 응답하지 않�
 migration version, 사용자 인증, Compute 연결을 검사하지 않는다. 제품 트래픽 허용의 근거로 쓰기
 전에 실제 모듈 readiness와 인증·wire gate를 추가해야 한다. 운영 endpoint는 업무 API 계약이 아니며
 현재 기본 loopback listener의 배포 접근 정책도 후속 확정한다.
+
+실제 기능 연결 시에는 ADR-0007에 따라 필수 capability 준비 완료·bounded 기술 DB probe·비draining을 readiness로 확인한다.
+사용자별 authority/소유권/Guard는 요청에서 검증하며 초기 readyz가 Core 사용자 authority/Compute liveness를 원격 조회하지 않는다.
+authority 장애면 해당 요청을 안전한 의존성 실패로 거절한다. ready 200은 개별 요청의 접근 허용/전체 외부 경로 성공을 보장하지 않는다.
+Compute를 제출하지 않는 Create의 ready에 순간 Compute 가용성을 추가하지 않으며 실제 Validate/실행 admission의 지원/차단 검증은 별도다.
+위는 확정한 후속 정책이며 현재 handler/endpoint 구현을 변경한 결과가 아니다.
 
 Worker는 `worker_standby`/`no_jobs_registered`를 기록한다. 가짜 tick·claim·lease loop를 실행하지
 않는다. job 연결 시 신규 claim 중단 → 진행 작업 drain/join → pool Close 순서를 같은 수명 규칙에

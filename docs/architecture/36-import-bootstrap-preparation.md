@@ -3,6 +3,8 @@
 상태: 2026-11-23 **격리 구현**. [runtime 설계/IRT gate](../design/import-pin-runtime-integration.md)를 일부 구현했다.
 [검증 기록](../../engineering/IMPORT_PIN_BOOTSTRAP_VERIFICATION.md)은 실제 검사와 아직 남은 Main/운영 연결을 구분한다.
 새 업무 HTTP/Worker·배포 모드·승인 측정/발행·DB 인계의 완료를 뜻하지 않는다.
+프로세스에 연결할 때는 [ADR-0007](../adr/0007-capability-startup-and-activation.md)의 단일 설정/예산·소유 cleanup·미공개 실패·readiness 정책을 따른다.
+이 문서의 개별 준비/호출 구간은 Main 전체 startup 구현이 아니며, 실제 통합에서 같은 .env를 두 번 읽어 서로 다른 입력으로 조립하지 않는다.
 
 ## 호출과 소유권
 
