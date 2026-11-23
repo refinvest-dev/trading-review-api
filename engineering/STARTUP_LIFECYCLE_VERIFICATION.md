@@ -62,4 +62,6 @@ helper/상세 log는 integration의 ignored .integration-data에만 둔다. E2E�
 
 Main의 기술 startup 수명과 실제 Import 활성화를 구분한다. Settings.ImportPins/PrepareImportCreator는 명시 API지만 Main이 이를 호출하지 않는다.
 IRT-G01~04의 실제 공급·배포/build·채택된 보안/wire와 current authority·DB/ID 인계를 충족한 범위에서 업무 handler와 readiness를 연결해야 한다.
-Windows socket 실패는 로그/실행 환경을 별도 조사하며 Linux 수용/문서 merge만으로 Windows 검증 완료로 표시하지 않는다.
+Windows socket 실패는 Linux 수용/문서 merge만으로 Windows 검증 완료로 표시하지 않는다.
+후속 [변경 전후 비교/진단](WINDOWS_LISTENER_DIAGNOSTIC.md)에서 pre-#120 코드의 10014 재현과 현재 Main의 listener/10014를 관측했다.
+새 stage/숫자 OS 진단은 실패 원문을 노출하지 않는다. 위 과거 실행 결과는 보존하며 유발 구성요소를 해결/확정한 것으로 표시하지 않는다.
