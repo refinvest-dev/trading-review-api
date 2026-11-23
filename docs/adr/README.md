@@ -5,6 +5,7 @@ context ADR을 복제하거나 대체하지 않는다. 제품 의미를 바꾸�
 
 | ADR | 상태·범위 |
 |---|---|
+| [0007 기능별 startup·운영 활성화](0007-capability-startup-and-activation.md) | 정책 채택. 단일 설정/유한 startup·소유 cleanup·실패/종료·readiness와 요청 권위 분리·관련 활성화 증거. Main/운영 연결은 미구현 |
 | [0001 Transaction-bound capabilities](0001-transaction-bound-capabilities.md) | 구현 방향 채택. production Runner/API/Worker 구현·배포 완료는 아님 |
 | [0002 Durable Snowflake 발급](0002-durable-snowflake-allocation.md) | 기존 per-ID Tx/형식 유지. 정상 경로의 자동 INSERT 정책은 ADR-0006으로 대체, 정상 Next/fixture·소비자 회귀 격리 구현 |
 | [0006 명시적 Snowflake state 준비](0006-explicit-snowflake-state-provisioning.md) | 정책 채택. Next 기존 row 전용·ErrState·초기화/seed 분리·reset/restore 한계. [35번](../architecture/35-snowflake-allocation-lifecycle.md)·[검증/잔여 범위](../../engineering/SNOWFLAKE_ALLOCATION_VERIFICATION.md). 운영 준비/seed 도구는 별도 |
