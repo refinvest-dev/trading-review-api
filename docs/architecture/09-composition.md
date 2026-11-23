@@ -133,6 +133,9 @@ Runner·Port 서명·SQL·공개 API는 유지했다. [작성 기준](21-coding-
 [ADR-0007](../adr/0007-capability-startup-and-activation.md)이 프로세스 연결의 확정 정책이다. 실제 Main 통합은 같은 설정 입력과
 하나의 유한 startup parent에서 자원/필수 기능을 준비한 뒤 listener를 공개한다. 준비 실패는 소유 자원만 역순 정리하고
 빌린 pool은 그 소유자에게 남긴다. 모듈 내부 조립/개별 준비 함수의 성공과 전체 startup·운영 수용을 구분한다.
+후속 [Main 수명 구현](../../engineering/STARTUP_LIFECYCLE_VERIFICATION.md)은 Settings의 고정 입력과 prepareRuntime의 단일 parent로
+health-only pool/handler·context-aware listener bind/공개 전 확인을 연결했다. startup.go의 private open/listen 함수 주입은
+실제 I/O와 단계별 장애 시험을 위한 좁은 내부 경계이며 공개 hook/DI registry나 업무 조립 확장점이 아니다.
 
 객체 연결과 자원 I/O 준비·실행 시작을 구분한다. 조립 생성자에서 Worker goroutine을 몰래 시작하거나 migration·동적 전역 등록을 수행하지 않는다.
 DB Open·승인 manifest 읽기 같은 I/O는 명시적인 준비 단계에서 deadline/오류/Close 책임을 드러낸다. [ADR-0003](../adr/0003-manifest-backed-import-pins.md)의 provider 준비를 생략하는 뜻은 아니다.

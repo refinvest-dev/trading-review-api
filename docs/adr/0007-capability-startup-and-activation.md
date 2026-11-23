@@ -3,13 +3,13 @@
 상태: **Go 기술 정책 채택(2026-11-23)**. 사용자 재논의·정책 확정 요청에 따른다.
 [ADR-0004 조립](0004-explicit-module-composition.md)·[ADR-0005 승인 공급](0005-protected-import-pin-installation.md)·
 [ADR-0006 ID 준비](0006-explicit-snowflake-state-provisioning.md)를 프로세스 연결에 적용한다.
-Main 전체 startup/listener/readiness 연결·운영 활성화의 구현/수용은 별도다.
+후속 [health-only Main 설정/startup/listener·cleanup 구현](../../engineering/STARTUP_LIFECYCLE_VERIFICATION.md)은 명시 범위에서 적용했다. 실제 업무 capability/readiness·운영 활성화 수용은 별도다.
 Context ADR-072의 서비스/소유권 경계를 유지하며 ADR-074 등 미채택 보안/wire 초안을 일괄 채택하지 않는다.
 
 ## 문제와 재검토
 
 [현재 명시 준비](../architecture/36-import-bootstrap-preparation.md)는 유한 parent와 빌린 pool/Runner로 pin snapshot과 Create 함수를 조립한다.
-실제 Main은 health-only이고 open의 startup Context는 pool/Runner 생성 후 취소된다.
+정책 채택 당시 Main은 health-only이고 open의 startup Context가 pool/Runner 생성 후 취소됐다. 후속 구현은 parent 소유권을 prepareRuntime으로 옮겨 health handler와 listener bind 후 확인까지 같은 예산을 적용했다.
 종료된 Context 재사용·단계마다 timeout 재시작·준비 함수와 pool 소유자의 cleanup 혼동을 막아야 한다.
 installer 성공이나 기술 ready 200을 실제 승인/build·현재 사용자 권위·DB/ID 인계의 증거로 사용해서도 안 된다.
 
@@ -32,7 +32,7 @@ installer 성공이나 기술 ready 200을 실제 승인/build·현재 사용자
 | RTA-P10 | 실제 기능 활성화는 해당 범위의 공급/build·채택된 인증/wire·DB/history/ID·단일 writer 인계와 수용 증거를 요구한다. 기술 수명/격리 구현과 실제 HTTP/Worker 활성화를 별도 작업 단위로 검증한다 |
 
 RTA-P02는 현재 두 독립 loader를 호출하면 자동으로 하나의 startup snapshot이 된다는 뜻이 아니다.
-Main 통합 구현에서 .env를 중복 읽지 않고 동일 입력으로 runtime/pin 설정을 만들도록 검증한다.
+후속 구현의 config.ReadSettings가 지원 입력을 한 번 고정하며 Main은 Settings.Runtime을 사용한다. 같은 Settings.ImportPins로 준비하는 통합 시험도 수행했다. 호환 wrapper를 각각 호출하면 여전히 독립 snapshot이므로 공유 설정을 사용한다.
 기존 bounded-size dotenv 파싱은 설정 단계다. Context로 임의 filesystem syscall을 강제 종료하는 새 보장을 추가하지 않는다.
 listener 생성 전후에도 parent 취소/만료를 확인하고 공개 전에 실패하면 소유 listener/pool을 정리한다.
 Go에서 임의 goroutine/syscall의 하드 실시간 중단을 보장한다고 해석하지 않는다.

@@ -37,8 +37,8 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Import 원 출처/terms 계약](docs/design/import-pin-provenance-storage.md) | 논리 값·[물리 관계/Tx](docs/design/import-pin-physical-storage.md)·[artifact 공급](docs/design/import-pin-artifact-supply.md)·native/legacy·실제 수용 gate |
 | [Import pin 정책 적용](docs/design/import-pin-policy-adoption.md) | Context ADR-085 신규 hash·초기 profile/terms·원 승인 출처·실제 수용 분리 |
 | [Snowflake state lifecycle](docs/architecture/35-snowflake-allocation-lifecycle.md) | [ADR-0006](docs/adr/0006-explicit-snowflake-state-provisioning.md) 정상 Next/명시 준비 분리·오류/권한·reset/restore 한계. [정책 검토](engineering/SNOWFLAKE_LIFECYCLE_POLICY_REVIEW.md)·[구현 검증/잔여 범위](engineering/SNOWFLAKE_ALLOCATION_VERIFICATION.md) |
-| [기능별 startup/활성화 정책](docs/adr/0007-capability-startup-and-activation.md) | 단일 설정/예산·자원 소유/실패·readiness/요청 분리·운영 증거 채택. [검토/미실행](engineering/RUNTIME_ACTIVATION_POLICY_REVIEW.md) |
-| [Import pin runtime 연결](docs/design/import-pin-runtime-integration.md) | ADR-0007 적용·원 receipt·실제 build/authority/DB/ID gate. Main/운영 연결은 후속 |
+| [기능별 startup/활성화 정책](docs/adr/0007-capability-startup-and-activation.md) | 단일 설정/예산·소유 cleanup·readiness/요청 분리. [정책 검토](engineering/RUNTIME_ACTIVATION_POLICY_REVIEW.md)·[health-only Main 구현/검증](engineering/STARTUP_LIFECYCLE_VERIFICATION.md) |
+| [Import pin runtime 연결](docs/design/import-pin-runtime-integration.md) | Main의 기술 수명은 구현. 실제 pin/권위/DB/ID·업무 handler/readiness/운영 연결은 후속 |
 | [Import pin 명시 bootstrap 준비](docs/architecture/36-import-bootstrap-preparation.md) | 전용 typed config/.env·bounded parent/child 준비·root API 조립·borrowed pool 수명. [격리 검증/잔여 범위](engineering/IMPORT_PIN_BOOTSTRAP_VERIFICATION.md) |
 | [Import pin local installer](docs/architecture/34-import-pin-installer.md) | Linux/Windows FD/handle 기준 접근·승인 record Schema/예산·exact verifier·명시적 조립. [검증/잔여 IPI](engineering/IMPORT_PIN_INSTALLER_VERIFICATION.md) |
 | [Import pin 설치·승인 정책](docs/adr/0005-protected-import-pin-installation.md) | [local 공급·exact 승인 record·실제 build/실패 정책](docs/design/import-pin-installation-policy.md) 확정. [검토/미구현 범위](engineering/IMPORT_PIN_INSTALLATION_POLICY_REVIEW.md) |

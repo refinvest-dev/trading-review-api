@@ -4,7 +4,7 @@
 [검증 기록](../../engineering/IMPORT_PIN_BOOTSTRAP_VERIFICATION.md)은 실제 검사와 아직 남은 Main/운영 연결을 구분한다.
 새 업무 HTTP/Worker·배포 모드·승인 측정/발행·DB 인계의 완료를 뜻하지 않는다.
 프로세스에 연결할 때는 [ADR-0007](../adr/0007-capability-startup-and-activation.md)의 단일 설정/예산·소유 cleanup·미공개 실패·readiness 정책을 따른다.
-이 문서의 개별 준비/호출 구간은 Main 전체 startup 구현이 아니며, 실제 통합에서 같은 .env를 두 번 읽어 서로 다른 입력으로 조립하지 않는다.
+이 문서의 개별 준비 구간과 [후속 Main 기술 수명 구현](../../engineering/STARTUP_LIFECYCLE_VERIFICATION.md)을 구분한다. 같은 startup은 config.ReadSettings를 한 번 읽고 Runtime/ImportPins accessor를 공유한다.
 
 ## 호출과 소유권
 
@@ -24,8 +24,8 @@
 NewOwnerQueries와 같이 이미 생성된 pool/Runner를 **빌려 쓰는 조립 함수**이며 pool을 열거나 닫지 않는다.
 실패 시에도 pool 소유권을 가져오지 않는다. 생성한 프로세스 호출자가 실패 cleanup과 요청 join 뒤 최종 Close를 책임진다.
 
-현재 Main/Run/open은 health-only 경로를 유지하고 이 함수를 자동 호출하지 않는다. 기존 open이 반환하며 취소한 startup
-Context를 이후에 넘기는 사용법은 거절된다. pool 생성·pin 준비·listener 전체를 단일 startup parent에 배치하는 실제 Main 연결은 후속이다.
+현재 Main은 health-only 경로를 유지하며 prepareRuntime이 pool/health handler·listener bind/확인을 하나의 parent로 준비한다.
+open은 parent를 새로 만들거나 취소하지 않는다. PrepareImportCreator의 실제 Main 등록과 업무 handler/readiness 연결은 후속이다.
 함수 성공은 capability 조립 성공이며 실제 pool/DB schema·권위/ID 운영 안전성·제품 readiness를 인증하는 probe가 아니다.
 
 ## 설정 계약
@@ -75,14 +75,13 @@ Context timeout은 임의 파일시스템 syscall의 강제 중단/하드 실시
 
 ## 명시 호출 예
 
-아래는 **이미 소유한 pool/Runner와 확인된 의존성을 받는 조립 구간**이다. 실제 Main/route 구현이 아니다.
-상위 호출자는 pool도 같은 startup 예산 안에서 생성하고, 이 구간 실패 시 자기 pool을 정리하며 성공 뒤에는 요청 join 후 닫아야 한다.
+아래는 **동일 startup의 pool/Runner와 이미 읽은 Settings를 받는 조립 구간**이다. 실제 Main의 Import 등록 코드는 아니다.
+상위 호출자는 config.ReadSettings를 한 번 읽고 Settings.Runtime으로 runtime 설정을 확정한 뒤 같은 유한 parent에서 pool을 생성한다.
+이 구간 실패 시 pool 소유자가 정리하며 성공 뒤에는 요청 join 후 닫는다. PrepareImportCreator는 빌린 pool을 닫지 않는다.
 
 ```go
-startup, cancel := context.WithTimeout(processContext, runtimeConfig.StartupTimeout)
-defer cancel()
-
-pins, err := config.LoadImportPinsWithDotEnv(".env", os.LookupEnv)
+// settings는 초기화 시 한 번 읽은 값, startup은 pool 준비에도 사용한 유한 parent다.
+pins, err := settings.ImportPins()
 if err != nil {
     return err
 }
@@ -101,13 +100,12 @@ if err != nil {
 // create는 별도 요청 Context와 Command를 받는다. 여기서 실행/HTTP mount하지 않는다.
 ```
 
-설정 파일 로딩 자체는 기존 bounded-size parser이며 임의 syscall 강제 취소 API를 추가하지 않았다.
-이 예의 변수들은 호출자가 소유한 명시 입력이다. permissive authority·임의 node/seed·승인 파일의 build 복사를 대신 채우지 않는다.
+이 예의 변수들은 호출자가 소유한 명시 입력이다. 실제 측정/권위·ID 준비가 필요하며 이 예를 실행 가능한 운영 승인으로 해석하지 않는다.
 
 ## 수용과 후속
 
 실제 파일→전용 .env/process override→bootstrap/root→PostgreSQL Create/receipt·Guard 경로와
 설정/의존성/승인/build/context 실패·borrowed pool 보존을 [검증 기록](../../engineering/IMPORT_PIN_BOOTSTRAP_VERIFICATION.md)에 연결한다.
-[IRT-G01~05](../design/import-pin-runtime-integration.md)의 실제 공급 승인/build 측정·권위·DB/ID 인계와 Main/startup/listener/readiness는 남아 있다.
+[IRT-G01~05](../design/import-pin-runtime-integration.md)의 실제 공급 승인/build 측정·권위·DB/ID 인계와 Import의 Main/업무 handler/readiness 연결은 남아 있다.
 원 receipt는 준비 당시 성공한 snapshot/파일 경로를 매번 확인하는 계약이 아니다. 준비된 capability의 요청은 현재 authority/Guard와 원 receipt를 따른다.
 새 프로세스의 필수 준비 실패로 capability 자체가 없는 가용성 문제를 원 receipt 손상/무효 판정과 혼동하지 않는다.
