@@ -175,7 +175,7 @@ public 장부 10개를 대조하며 history/checksum·baseline authority 미확�
 [19번 설계](docs/architecture/19-member-authority.md)와 [보고서](engineering/MEMBER_AUTHORITY_SPIKE.md)에
 현재 Core Member/logout의 실제 한계, 별도 권위 상태와 판정 snapshot, 키 운영 보완안과 실제 Go TLS
 client 실험을 기록했다. fixture inactive는 DB 철회 commit이나 signing key 검증을 뜻하지 않는다.
-새 policy/issuer/route/migration은 미구현이고 ADR-074·기존 baseline NO_GO는 유지한다.
+후속 [Core 권위 상태/판정·HTTP 준비](engineering/MEMBER_AUTHORITY_CORE_REVIEW.md)는 실제 PostgreSQL·Spring MVC 범위를 구현/검증했다. Go production 인증/authority 연결과 actual 회원 초기화·migration·키/TLS/운영 수용, 기존 baseline NO_GO는 별도다.
 
 ## 실제 서명과 admission 후속
 

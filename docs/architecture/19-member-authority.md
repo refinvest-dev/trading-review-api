@@ -77,3 +77,7 @@ JWT 서명·Member authorization migration/backfill·권위 DB/replica 일관성
 
 [20번 설계](20-delegation-ingress.md)에서 실제 RSA 검증→TLS client를 연결했다. 이 문서의 synthetic fixture
 검증 범위는 그대로이고 새 테스트는 실행 중 생성한 키/토큰을 쓴다. Core issuer/권위 DB·배포 교체는 여전히 미구현이다.
+
+## Core 판정 capability 후속
+
+[Core 실제 상태/판정·HTTP 준비 검증](../../engineering/MEMBER_AUTHORITY_CORE_REVIEW.md)은 별도 Core source의 primary snapshot·Tx/CAS/철회·strict signature/service-only MVC를 검증했다. 위 synthetic transport 실험을 대체하거나 Go production 인증으로 승격하지 않는다. 운영 회원/DDL·키 공급·TLS/callback과 Go 업무 연결은 별도다.

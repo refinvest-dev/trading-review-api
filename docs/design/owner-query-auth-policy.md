@@ -77,7 +77,7 @@ runtime readiness는 [ADR-0007](../adr/0007-capability-startup-and-activation.md
 ## 다음 구현 순서와 gate
 
 1. Core 전용 issuer의 명시 준비와 선택한 Kotlin→Go vector·기존 브라우저 회귀는 [첫 구현/검증](../../engineering/KOTLIN_DELEGATION_INTEROP.md)했다. 자동 Bean/proxy·실제 키 공급/운영 소비자는 남아 있다.
-2. Core 권위 state/schema·초기화/backfill·primary 판정/제어와 service-only authority endpoint.
+2. Core의 state/CAS·primary 판정·service-only endpoint는 [명시 구현/격리 SQL·MVC 검증](../../engineering/MEMBER_AUTHORITY_CORE_REVIEW.md)했다. actual migration·signup/승인 초기화/backfill·제어/키 공급과 활성화는 남아 있다.
 3. 키/credential 공급·교체/철회·reload 실패와 차단 commit 전후의 실제 판정 검증.
 4. Go production verifier/authority adapter·검증된 principal·두 HTTP GET과 Core proxy의 명시 연결.
 5. 계약 sync 후 실제 TLS/HTTP→authority→Go DB owner/parent/Guard, callback 부하·timeout/cancel·오류/trace 수용.
