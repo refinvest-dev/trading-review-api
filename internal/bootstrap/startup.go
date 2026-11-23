@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"syscall"
 
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -37,6 +38,7 @@ func prepareRuntime(
 
 	r, err := openRuntime(startup, cfg, logger)
 	if err != nil {
+		logStartupFailure(logger, "resources", err)
 		return nil, nil, err
 	}
 	if err := startup.Err(); err != nil {
@@ -46,6 +48,7 @@ func prepareRuntime(
 
 	listener, err := listen(startup, "tcp", cfg.Address)
 	if err != nil {
+		logStartupFailure(logger, "listener", err)
 		r.pool.Close()
 		if cause := startup.Err(); cause != nil {
 			return nil, nil, cause
@@ -107,4 +110,15 @@ func (r *runtime) closeBeforeServe(listener net.Listener) {
 		r.logger.Error("startup_cleanup", "code", "listener_close_failed")
 	}
 	r.pool.Close()
+}
+
+// Log only fixed phase metadata and an optional numeric OS code. Error strings,
+// unwrap chains, configured addresses and credentials are never logged here.
+func logStartupFailure(logger *slog.Logger, stage string, err error) {
+	attributes := []any{"code", "RUNTIME_STARTUP_FAILED", "stage", stage}
+	var number syscall.Errno
+	if errors.As(err, &number) {
+		attributes = append(attributes, "os_error_code", uint64(number))
+	}
+	logger.Error("startup_failed", attributes...)
 }

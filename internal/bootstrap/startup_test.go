@@ -276,18 +276,39 @@ func TestRuntimeKeepsPoolOpenForUnjoinedHandler(t *testing.T) {
 	releaseHandler()
 }
 
+type runtimeFailure struct {
+	Code        string
+	Stage       string
+	OSErrorCode uint64
+}
+
 type runtimeEvents struct {
 	listening chan string
+	failures  chan runtimeFailure
 }
 
 func (w runtimeEvents) Write(raw []byte) (int, error) {
 	var event struct {
-		Message string `json:"msg"`
-		Address string `json:"address"`
+		Message     string `json:"msg"`
+		Address     string `json:"address"`
+		Code        string `json:"code"`
+		Stage       string `json:"stage"`
+		OSErrorCode uint64 `json:"os_error_code"`
 	}
-	if json.Unmarshal(raw, &event) == nil && event.Message == "listening" {
+	if json.Unmarshal(raw, &event) != nil {
+		return len(raw), nil
+	}
+	if event.Message == "listening" {
 		select {
 		case w.listening <- event.Address:
+		default:
+		}
+	}
+	if event.Code == "RUNTIME_STARTUP_FAILED" && (event.Stage == "resources" || event.Stage == "listener") ||
+		event.Message == "configuration_invalid" && event.Code == "CONFIG_INVALID" ||
+		event.Message == "process_failed" && event.Code == "RUNTIME_FAILED" {
+		select {
+		case w.failures <- runtimeFailure{Code: event.Code, Stage: event.Stage, OSErrorCode: event.OSErrorCode}:
 		default:
 		}
 	}
@@ -299,7 +320,7 @@ func TestMainStartsRealHealthServerAndStopsWithoutActivatingImport(t *testing.T)
 	t.Chdir(t.TempDir()) // Main reads one optional .env; use a test-owned directory.
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	events := runtimeEvents{listening: make(chan string, 1)}
+	events := runtimeEvents{listening: make(chan string, 1), failures: make(chan runtimeFailure, 4)}
 	var lookups atomic.Int64
 	lookup := func(key string) (string, bool) {
 		switch key {
@@ -330,7 +351,11 @@ func TestMainStartsRealHealthServerAndStopsWithoutActivatingImport(t *testing.T)
 	select {
 	case address = <-events.listening:
 	case code := <-done:
-		t.Fatal("Main exited before listener publication", code)
+		var causes []runtimeFailure
+		for len(events.failures) > 0 {
+			causes = append(causes, <-events.failures)
+		}
+		t.Fatalf("Main exited before listener publication: exit_code=%d failures=%+v", code, causes)
 	case <-time.After(7 * time.Second):
 		t.Fatal("Main did not publish health listener")
 	}
@@ -377,5 +402,60 @@ func TestMainStartsRealHealthServerAndStopsWithoutActivatingImport(t *testing.T)
 		goruntime.GOOS == "windows" && errors.Is(err, syscall.Errno(10061))
 	if !refused {
 		t.Fatal("test could not confirm closed listener", err)
+	}
+}
+
+func TestStartupDiagnosticsExposePhaseAndNumericCodeWithoutPrivateCause(t *testing.T) {
+	var output bytes.Buffer
+	logger := logging.New(&output, slog.LevelInfo, config.API)
+	cause := errors.Join(errors.New("private-address-and-credential"), syscall.Errno(10014))
+	logStartupFailure(logger, "listener", cause)
+	if strings.Contains(output.String(), "private-") || strings.Contains(output.String(), cause.Error()) {
+		t.Fatal("startup diagnostic exposed a raw error")
+	}
+	var event struct {
+		Code        string `json:"code"`
+		Stage       string `json:"stage"`
+		OSErrorCode uint64 `json:"os_error_code"`
+	}
+	if err := json.Unmarshal(output.Bytes(), &event); err != nil || event.Code != "RUNTIME_STARTUP_FAILED" || event.Stage != "listener" || event.OSErrorCode != 10014 {
+		t.Fatal("startup diagnostic lost safe phase/OS code")
+	}
+	output.Reset()
+	logStartupFailure(logger, "resources", errors.New("private-resource-cause"))
+	if strings.Contains(output.String(), "private-") || strings.Contains(output.String(), "os_error_code") {
+		t.Fatal("non-OS error acquired a fabricated OS code")
+	}
+}
+
+func TestMainFailureObserverDistinguishesConfigurationAndResources(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, tc := range []struct{ name, url, wantCode, wantStage string }{
+		{"configuration", "", "CONFIG_INVALID", ""},
+		{"resources", "postgres://private-marker@[invalid", "RUNTIME_STARTUP_FAILED", "resources"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			events := runtimeEvents{listening: make(chan string, 1), failures: make(chan runtimeFailure, 4)}
+			code := Main(context.Background(), config.API, func(key string) (string, bool) {
+				if key == "TRADING_REVIEW_DATABASE_URL" {
+					return tc.url, true
+				}
+				return "", false
+			}, events)
+			if code != 1 {
+				t.Fatal("invalid startup did not fail")
+			}
+			select {
+			case failure := <-events.failures:
+				if failure.Code != tc.wantCode || failure.Stage != tc.wantStage || failure.OSErrorCode != 0 {
+					t.Fatal("Main failure phase was ambiguous", failure)
+				}
+			default:
+				t.Fatal("Main returned without safe failure evidence")
+			}
+			if len(events.listening) != 0 {
+				t.Fatal("invalid Main published a listener")
+			}
+		})
 	}
 }
