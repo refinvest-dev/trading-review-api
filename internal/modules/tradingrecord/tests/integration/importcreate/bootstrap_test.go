@@ -28,12 +28,23 @@ TRADING_REVIEW_IMPORT_PIN_PREPARE_TIMEOUT=9s
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
-	pins, err := config.LoadImportPinsWithDotEnv(path, func(key string) (string, bool) {
+	settings, err := config.ReadSettings(path, func(key string) (string, bool) {
+		if key == "TRADING_REVIEW_DATABASE_URL" {
+			return h.pool.Config().ConnString(), true
+		}
 		if key == "TRADING_REVIEW_IMPORT_PIN_PREPARE_TIMEOUT" {
 			return "2s", true
 		}
 		return "", false
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := settings.Runtime(config.API); err != nil {
+		t.Fatal(err)
+	}
+	pins, err := settings.ImportPins()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,110 @@
+package bootstrap
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+
+	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
+)
+
+// prepareRuntime owns one startup budget through resource/handler preparation
+// and listener binding. Only completed preparation transfers ownership to Run.
+// The two private I/O functions also allow faults at real phase boundaries to
+// be tested without a mutable global or a public composition hook registry.
+func prepareRuntime(
+	ctx context.Context,
+	cfg config.Config,
+	logger *slog.Logger,
+	openRuntime func(context.Context, config.Config, *slog.Logger) (*runtime, error),
+	listen func(context.Context, string, string) (net.Listener, error),
+) (*runtime, net.Listener, error) {
+	if ctx == nil || logger == nil {
+		return nil, nil, fmt.Errorf("runtime context and logger required")
+	}
+	if err := cfg.Validate(); err != nil {
+		return nil, nil, err
+	}
+
+	startup, cancel := context.WithTimeout(ctx, cfg.StartupTimeout)
+	defer cancel()
+	if err := startup.Err(); err != nil {
+		return nil, nil, err
+	}
+
+	r, err := openRuntime(startup, cfg, logger)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := startup.Err(); err != nil {
+		r.pool.Close()
+		return nil, nil, err
+	}
+
+	listener, err := listen(startup, "tcp", cfg.Address)
+	if err != nil {
+		r.pool.Close()
+		if cause := startup.Err(); cause != nil {
+			return nil, nil, cause
+		}
+		return nil, nil, fmt.Errorf("runtime listen failed")
+	}
+	if err := startup.Err(); err != nil {
+		r.closeBeforeServe(listener)
+		return nil, nil, err
+	}
+
+	return r, listener, nil
+}
+
+// open borrows an already bounded startup context. It neither renews its budget
+// nor retains it in the returned runtime/handler.
+func open(startup context.Context, cfg config.Config, logger *slog.Logger) (*runtime, error) {
+	if startup == nil || logger == nil {
+		return nil, fmt.Errorf("startup context and logger required")
+	}
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	if err := startup.Err(); err != nil {
+		return nil, err
+	}
+	if _, bounded := startup.Deadline(); !bounded {
+		return nil, fmt.Errorf("startup deadline required")
+	}
+
+	pool, err := database.Open(startup, cfg.DatabaseURL, "trading-review-"+cfg.Role, cfg.MaxConns)
+	if err != nil {
+		return nil, err
+	}
+	runner, err := database.NewRunner(pool, database.Options{CleanupTimeout: cfg.CleanupTimeout, ObserveCleanup: func(err error) {
+		code := "rollback_cleanup_failed"
+		if errors.Is(err, context.DeadlineExceeded) {
+			code = "rollback_cleanup_deadline"
+		}
+		logger.Error("database_cleanup", "code", code)
+	}})
+	if err != nil {
+		pool.Close()
+		return nil, err
+	}
+
+	r := &runtime{cfg: cfg, logger: logger, pool: pool, runner: runner}
+	r.handler = r.healthHandler()
+	if err := startup.Err(); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	return r, nil
+}
+
+// No handler has started, so these owned resources can be closed immediately.
+func (r *runtime) closeBeforeServe(listener net.Listener) {
+	if err := listener.Close(); err != nil {
+		r.logger.Error("startup_cleanup", "code", "listener_close_failed")
+	}
+	r.pool.Close()
+}

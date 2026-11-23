@@ -54,14 +54,14 @@ func TestHealthOnlyRuntimeIgnoresPinInputsAndMountsNoImportRoute(t *testing.T) {
 				t.Fatal("unused pin inputs affected runtime config", err)
 			}
 
-			r, err := open(context.Background(), cfg, logging.New(io.Discard, slog.LevelInfo, role))
+			r, err := open(testStartup(t), cfg, logging.New(io.Discard, slog.LevelInfo, role))
 			if err != nil {
 				t.Fatal("health-only runtime attempted pin preparation", err)
 			}
 			defer r.pool.Close()
 
 			response := httptest.NewRecorder()
-			r.handler().ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/imports", nil))
+			r.handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/imports", nil))
 			if response.Code != http.StatusNotFound {
 				t.Fatal("pin settings implicitly mounted a business route")
 			}

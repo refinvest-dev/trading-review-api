@@ -23,48 +23,11 @@ type runtime struct {
 	logger   *slog.Logger
 	pool     *pgxpool.Pool
 	runner   *database.Runner
+	handler  http.Handler
 	draining atomic.Bool
 }
 
-func open(ctx context.Context, cfg config.Config, logger *slog.Logger) (*runtime, error) {
-	if logger == nil {
-		return nil, fmt.Errorf("runtime logger required")
-	}
-
-	if err := cfg.Validate(); err != nil {
-		return nil, err
-	}
-
-	startup, cancel := context.WithTimeout(ctx, cfg.StartupTimeout)
-	defer cancel()
-
-	pool, err := database.Open(startup, cfg.DatabaseURL, "trading-review-"+cfg.Role, cfg.MaxConns)
-	if err != nil {
-		return nil, err
-	}
-
-	runner, err := database.NewRunner(pool, database.Options{CleanupTimeout: cfg.CleanupTimeout, ObserveCleanup: func(err error) {
-		code := "rollback_cleanup_failed"
-		if errors.Is(err, context.DeadlineExceeded) {
-			code = "rollback_cleanup_deadline"
-		}
-
-		logger.Error("database_cleanup", "code", code)
-	}})
-	if err != nil {
-		pool.Close()
-		return nil, err
-	}
-
-	return &runtime{
-		cfg:    cfg,
-		logger: logger,
-		pool:   pool,
-		runner: runner,
-	}, nil
-}
-
-func (r *runtime) handler() http.Handler {
+func (r *runtime) healthHandler() http.Handler {
 	mux := http.NewServeMux()
 	write := func(w http.ResponseWriter, request *http.Request, ready bool) {
 		w.Header().Set("Content-Type", "application/json")
@@ -102,7 +65,7 @@ func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 	}
 
 	r.logger.Info("listening", "address", listener.Addr().String())
-	err := httpserver.Serve(ctx, listener, r.handler(), httpserver.Options{
+	err := httpserver.Serve(ctx, listener, r.handler, httpserver.Options{
 		ReadHeaderTimeout: r.cfg.ReadHeaderTimeout,
 		WriteTimeout:      r.cfg.WriteTimeout,
 		IdleTimeout:       r.cfg.IdleTimeout,
@@ -126,23 +89,24 @@ func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 }
 
 func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
+	if ctx == nil {
+		return fmt.Errorf("runtime context required")
+	}
 	if ctx.Err() != nil {
 		return nil
 	}
 
-	r, err := open(ctx, cfg, logger)
+	listenConfig := net.ListenConfig{}
+	r, listener, err := prepareRuntime(ctx, cfg, logger, open, listenConfig.Listen)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil
 		}
-
 		return err
 	}
-
-	listener, err := net.Listen("tcp", cfg.Address)
-	if err != nil {
-		r.pool.Close()
-		return fmt.Errorf("runtime listen failed")
+	if ctx.Err() != nil {
+		r.closeBeforeServe(listener)
+		return nil
 	}
 
 	return r.serve(ctx, listener)
@@ -150,7 +114,11 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 
 // Main keeps cmd entrypoints limited to signals, process exit and composition.
 func Main(ctx context.Context, role string, lookup func(string) (string, bool), writer io.Writer) int {
-	cfg, err := config.LoadWithDotEnv(role, ".env", lookup)
+	cfg := config.Config{Role: role}
+	settings, err := config.ReadSettings(".env", lookup)
+	if err == nil {
+		cfg, err = settings.Runtime(role)
+	}
 	logger := logging.New(writer, cfg.LogLevel, role)
 	if err != nil {
 		logger.Error("configuration_invalid", "code", "CONFIG_INVALID")

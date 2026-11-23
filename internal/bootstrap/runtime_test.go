@@ -38,7 +38,7 @@ func runtimeConfig(t *testing.T, role string) config.Config {
 func TestAPIUsesRealDatabaseTransactionAndClosesPoolAfterShutdown(t *testing.T) {
 	cfg := runtimeConfig(t, config.API)
 	var logs bytes.Buffer
-	r, err := open(context.Background(), cfg, logging.New(&logs, slog.LevelInfo, cfg.Role))
+	r, err := open(testStartup(t), cfg, logging.New(&logs, slog.LevelInfo, cfg.Role))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,14 +97,14 @@ func TestAPIUsesRealDatabaseTransactionAndClosesPoolAfterShutdown(t *testing.T) 
 
 func TestReadinessFailsAfterDatabaseClosureWithoutDetails(t *testing.T) {
 	cfg := runtimeConfig(t, config.API)
-	r, err := open(context.Background(), cfg, logging.New(io.Discard, slog.LevelInfo, cfg.Role))
+	r, err := open(testStartup(t), cfg, logging.New(io.Discard, slog.LevelInfo, cfg.Role))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	r.pool.Close()
 	response := httptest.NewRecorder()
-	r.handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	r.handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 	if response.Code != http.StatusServiceUnavailable ||
 		strings.Contains(response.Body.String(), "database") ||
 		strings.Contains(response.Body.String(), "postgres") {
@@ -114,7 +114,7 @@ func TestReadinessFailsAfterDatabaseClosureWithoutDetails(t *testing.T) {
 
 func TestWorkerIsLiveButNotReadyWithoutRegisteredJobs(t *testing.T) {
 	cfg := runtimeConfig(t, config.Worker)
-	r, err := open(context.Background(), cfg, logging.New(io.Discard, slog.LevelInfo, cfg.Role))
+	r, err := open(testStartup(t), cfg, logging.New(io.Discard, slog.LevelInfo, cfg.Role))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestWorkerIsLiveButNotReadyWithoutRegisteredJobs(t *testing.T) {
 		status int
 	}{{"/livez", http.StatusOK}, {"/readyz", http.StatusServiceUnavailable}} {
 		response := httptest.NewRecorder()
-		r.handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, entry.path, nil))
+		r.handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, entry.path, nil))
 		if response.Code != entry.status {
 			t.Fatal("worker claimed readiness without jobs")
 		}
