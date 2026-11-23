@@ -1,0 +1,10 @@
+{
+  "testOnly": true,
+  "coreRevision": "c91a466a1c485563b6b770a9d72c7b572caf0b9a",
+  "producerPath": "app/src/test/kotlin/com/refinvest/OwnerQueryDelegationInteropTest.kt",
+  "producerSha256": "970833063c639bf28e87f3e7b948f8e5dfff6702894ceeccdb961231b690ac93",
+  "vectorSha256": "eee063600bdb6b330f3061f508ff2f7a2adbd4d39d010d16487d170e5b36bd53",
+  "privateKeyExported": false,
+  "productionEnabled": false,
+  "verificationScope": "Actual Kotlin issuer output against the isolated Go strict-profile gate; authority is a stub"
+}

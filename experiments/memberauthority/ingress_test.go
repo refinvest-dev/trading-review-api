@@ -27,7 +27,7 @@ const testIssuer = "https://issuer.invalid/delegation"
 
 const testNow int64 = 1794096000
 
-// Keys are generated only in test memory; no private key or token fixture is committed.
+// These private keys exist only in test memory. Separate Kotlin public vectors have no private material.
 var testKeys struct {
 	sync.Once
 	first, second *rsa.PrivateKey

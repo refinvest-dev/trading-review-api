@@ -182,7 +182,7 @@ client 실험을 기록했다. fixture inactive는 DB 철회 commit이나 signin
 [20번 설계](docs/architecture/20-delegation-ingress.md)에서 실제 서비스 credential·RS256 검증 결과만
 TLS authority client로 전달하는 격리 경로를 추가했다. 변조/키·actor/시간/JSON 모호성·교체를 시험한다.
 [검증 기록](engineering/DELEGATION_SIGNATURE_SPIKE.md)과 [Core 후속 계획](engineering/CORE_AUTHORITY_IMPLEMENTATION_PLAN.md)은
-테스트 issuer와 실제 Core/DB/배포를 구분한다. production authentication은 아직 미연결이다.
+테스트 issuer와 실제 Core/DB/배포를 구분한다. 후속 [실제 Kotlin issuer 호환](engineering/KOTLIN_DELEGATION_INTEROP.md)은 Core 발급 capability의 명시 준비와 선택 vector까지 검증했다. production authentication·현재 권위/HTTP는 아직 미연결이다.
 
 ## Account/Book 모델·durable ID 기반
 

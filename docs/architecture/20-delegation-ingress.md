@@ -77,3 +77,10 @@ service/delegation/caller 거절, authority denied/unavailable을 구분하고 r
 분리한다. [Core 작업 계획](../../engineering/CORE_AUTHORITY_IMPLEMENTATION_PLAN.md)의 실제 issuer·권위
 state/snapshot·전용 endpoint와 철회·부하 시험 후에만 production 연결을 진행한다. 실제 DB catalog/history
 인계와 baseline NO_GO도 그대로 남아 있다.
+
+## 실제 Kotlin issuer 후속
+
+[Core Kotlin 호환 기록](../../engineering/KOTLIN_DELEGATION_INTEROP.md)에서 명시 준비한 실제 Core
+issuer의 public vector와 새 artifact를 이 격리 gate에 통과시켰다. 큰 ID·2048/4096 RSA·만료 경계와
+wrong profile/변조·duplicate·HS256을 검증했다. 앞선 자체 signer 실험과 실제 producer 증거를 구분한다.
+Core authority/Bean·proxy/HTTP와 production Go JWT library/포팅·키 운영은 여전히 별도다.

@@ -29,3 +29,11 @@ sibling checkout을 읽거나 context를 runtime dependency로 import하지 않�
 JWT fixture로 바꾸지 않으며 실제 Core issuer/DB 권위 상태는 구현하지 않는다.
 `go test -count=1 ./experiments/memberauthority/...`로 두 범위를 함께 실행한다.
 [후속 검증 기록](../../engineering/DELEGATION_SIGNATURE_SPIKE.md)을 참조한다.
+
+## 실제 Core Kotlin 발급기 호환
+
+[Kotlin interop test](kotlin_interop_test.go)는 별도 Core producer의 public test vector를 기존 격리 gate로 검증한다.
+Core Application+RS256 signer가 생성한 큰 ID/4096 RSA/만료 경계와 signed negative case를 포함한다.
+private key나 실제 credential은 없으며 기존 synthetic authority fixture를 바꾸지 않는다.
+[실제 결과·재현/한계](../../engineering/KOTLIN_DELEGATION_INTEROP.md)와
+[출처/hash](testdata/KOTLIN_ISSUER_SOURCE.json)를 따른다. Core issuer는 명시 준비까지이고 현재 authority/HTTP·Go production 검증기는 별도다.
