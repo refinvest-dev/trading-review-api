@@ -63,7 +63,7 @@
 | 구조/Reader 경로 | Aggregate 자체 private field·account_wiring·Application/DB/통합 테스트 재배치. Reader는 adapter/outbound/postgres/ownerquery | [구조 회귀](ACCOUNT_CREATION_VERIFICATION.md#구조-리팩터링-회귀-검증) 범위, 기존 HTTP/운영 조건 유지 |
 | Scope Guard/queue | 격리 DB 실험에서 일부 경합/lease 검증 | 전체 production SQL·잠금 순서·삭제 inventory |
 | receipt SQL | [test-only 실험](RECEIPT_STORAGE_SQL_SPIKE.md)의 실제 namespace/FK/원자 전환/ABA·control·bounded read 검증 | 실제 Store/보안/업무 의미·전체 writer·UNKNOWN/180일·streaming/운영 수용 |
-| Member authority | synthetic 결정 + 실제 TLS transport 실험 | Core issuer/권위 DB/endpoint·실제 철회/운영 |
+| Member authority / 위임 | synthetic authority + TLS/RSA 실험, [실제 Core issuer 선택 vector](KOTLIN_DELEGATION_INTEROP.md) 검증 | Core 권위 DB/endpoint·issuer production 소비자/키 공급·실제 철회/운영·Go verifier 포팅 |
 | JWT ingress | 격리 RSA/profile→TLS 실험 | production verifier/library 검토·인증 연결 |
 | Aggregate ID | durable Snowflake allocator·격리 PostgreSQL 동시/재생성 검증 | node registry·legacy seed·schema 인계·실제 쓰기 소비자 연결 |
 | 오류·version·시간/NULL | 23~26번 내부 규약 정리 | 실제 consumer별 mapping/CAS/precision/관측 검증 |

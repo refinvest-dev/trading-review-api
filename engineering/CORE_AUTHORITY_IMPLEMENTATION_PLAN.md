@@ -26,7 +26,7 @@ Go가 Member 테이블을 auth DB처럼 직접 조회하는 우회 구현은 만
 | 순서 | Core 소유 변경 후보 | 다음 단계로 넘어갈 증거 |
 |---|---|---|
 | 1 정책/상세 설계 | ADR-086 두 GET 보안 정책 채택 완료. library/strict parsing·지원 key·Core state/초기화·안전 message/HTTP 상한 구체화 | 채택 원칙 재승인 없이 실제 구현 설계·snapshot 전파/차이 검증. runtime 수용은 별도 |
-| 2 issuer | auth port의 작은 위임 발급 capability, security adapter의 독립 RS256 signer/verifier | 기존 browser HS256 회귀 유지, 원 인증 principal·caller·scope로만 발급, 실제 Kotlin→Go 검증과 negative vector |
+| 2 issuer | [Core 명시 준비·Kotlin→Go 검증](KOTLIN_DELEGATION_INTEROP.md) 완료. 작은 signer Port·별도 RS256·고정 caller/read profile | 실제 Bean/proxy 소비자·키 공급/권위 연결·운영은 남음. 앞선 자체 signer와 실제 Core artifact 증거를 구분 |
 | 3 authority state | Core auth 소유 Member access/control 상태·Member 연계, primary snapshot reader | migration/upsert/backfill/new Member lifecycle·revision/CAS/차단 commit 정의, 없는 상태는 거절, store 장애는 unavailable |
 | 4 endpoint | auth application 판정과 web의 전용 service 인증 chain·strict DTO/error/no-store | 무쿠키 service POST만 허용, browser CSRF 유지, Go service caller와 원 delegation actor 구분 |
 | 5 철회·운영 | Member/caller/kid/jti 제어 경로와 key/secret 공급·회수 | 실제 DB commit 전후 판정, key overlap/revoke, stale replica/cache 우회 방지, 최소 권한·감사·리허설 |
@@ -66,3 +66,5 @@ public proxy를 역호출하지 않는다. 동일 thread/connection pool의 고�
 지금 Go 실험의 test signer·fixture active 변경·새 trust snapshot 생성은 이 시나리오 중 실제 Core/DB/운영
 증거를 대체하지 않는다. DB fixture는 integration 전용 격리 schema를 사용하며 production data/credential은 쓰지 않는다.
 E2E 직전에는 integration의 계약 동기화 검사를 먼저 통과해야 한다.
+
+현재 첫 issuer capability와 선택 vector 검증은 [Kotlin 호환 기록](KOTLIN_DELEGATION_INTEROP.md)을 따른다. 아래 원 source의 미구현 서술로 이를 취소하지 않으며 전체 production 인증/운영 완료로 확대하지 않는다.
