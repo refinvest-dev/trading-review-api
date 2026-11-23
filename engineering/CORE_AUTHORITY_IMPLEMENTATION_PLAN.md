@@ -27,8 +27,8 @@ Go가 Member 테이블을 auth DB처럼 직접 조회하는 우회 구현은 만
 |---|---|---|
 | 1 정책/상세 설계 | ADR-086 두 GET 보안 정책 채택 완료. library/strict parsing·지원 key·Core state/초기화·안전 message/HTTP 상한 구체화 | 채택 원칙 재승인 없이 실제 구현 설계·snapshot 전파/차이 검증. runtime 수용은 별도 |
 | 2 issuer | [Core 명시 준비·Kotlin→Go 검증](KOTLIN_DELEGATION_INTEROP.md) 완료. 작은 signer Port·별도 RS256·고정 caller/read profile | 실제 Bean/proxy 소비자·키 공급/권위 연결·운영은 남음. 앞선 자체 signer와 실제 Core artifact 증거를 구분 |
-| 3 authority state | Core auth 소유 Member access/control 상태·Member 연계, primary snapshot reader | migration/upsert/backfill/new Member lifecycle·revision/CAS/차단 commit 정의, 없는 상태는 거절, store 장애는 unavailable |
-| 4 endpoint | auth application 판정과 web의 전용 service 인증 chain·strict DTO/error/no-store | 무쿠키 service POST만 허용, browser CSRF 유지, Go service caller와 원 delegation actor 구분 |
+| 3 authority state | [Core 명시 구현/실제 SQL](MEMBER_AUTHORITY_CORE_REVIEW.md): 기본 차단·CAS/철회·primary 한 statement Reader·candidate DDL | actual migration/history·회원 초기화/signup/승인 backfill·제어 권한/감사·복원/운영은 미완료 |
+| 4 endpoint | [Core strict 판정/전용 chain·MVC+PG](MEMBER_AUTHORITY_CORE_REVIEW.md) 검증. 명시 port Bean 둘로만 준비 | 실제 Bean/credential/TLS 공급·Go production 연결·network/callback capacity·업무 HTTP 활성화는 별도 |
 | 5 철회·운영 | Member/caller/kid/jti 제어 경로와 key/secret 공급·회수 | 실제 DB commit 전후 판정, key overlap/revoke, stale replica/cache 우회 방지, 최소 권한·감사·리허설 |
 | 6 proxy/연결 | Core proxy의 위임 발급/헤더 재구성, Go 검증→authority→owner query | 실제 TLS/HTTP/DB chain, callback capacity·deadline/cancel/trace/error·scope Guard 확인 |
 
