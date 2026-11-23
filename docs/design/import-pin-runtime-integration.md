@@ -4,11 +4,11 @@
 [확정 정책](../adr/0007-capability-startup-and-activation.md)·[정책 검토/미실행](../../engineering/RUNTIME_ACTIVATION_POLICY_REVIEW.md)을 따른다.
 [ADR-0005](../adr/0005-protected-import-pin-installation.md)·[34번 installer](../architecture/34-import-pin-installer.md)를 적용할 다음 경계를 구체화한다.
 [초기 source 검토](../../engineering/IMPORT_PIN_RUNTIME_READINESS_REVIEW.md)와 후속 [36번 구현](../architecture/36-import-bootstrap-preparation.md)·[실제 검증](../../engineering/IMPORT_PIN_BOOTSTRAP_VERIFICATION.md)을 구분한다.
-전용 설정/준비 함수는 구현했지만 Main/startup 전체·HTTP·실제 권위/운영을 활성화하거나 Context 보안 초안을 채택하지 않았다.
+전용 설정/준비와 [health-only Main 설정/startup·cleanup](../../engineering/STARTUP_LIFECYCLE_VERIFICATION.md)은 구현했다. 실제 Import Main/HTTP·권위/운영 활성화와 Context 보안 상세 채택은 별도다.
 
 ## 현재 코드와 준비의 의미
 
-현재 bootstrap.Main → config.LoadWithDotEnv → Run/open → pool/Runner → listener/health mux 흐름이다.
+현재 Main → config.ReadSettings 한 번/Settings.Runtime → Run/prepareRuntime의 단일 parent → open의 pool/Runner·health handler → 같은 parent의 listener bind/확인 → process Context의 Serve 흐름이다.
 pin installer·NewImportCreator는 bootstrap.PrepareImportCreator에서도 명시 조립하며 in-process 테스트로 검증했다. Main에는 연결되지 않았다.
 API readyz는 DB 기술 Tx 검사이고 Worker는 job 없는 standby/ready 503이다.
 installer 성공은 공급 snapshot이 입력 계약을 만족했다는 뜻이다. 권위·business schema·ID 인계·HTTP 준비 완료를 뜻하지 않는다.
@@ -61,11 +61,10 @@ actual producer/reader/Compute build는 위 설정 문자열과 **별개의 신�
   → listener 공개·요청 수락(Worker는 실제 등록 job만 시작)
 ```
 
-이는 ADR-0007로 확정한 목표 연결 정책이다. 독립 단계의 세부 순서는 실제 의존성에 맞추되 단일 parent 예산을 유지한다. 현재 open 내부의 startup Context는 pool/Runner 조립 뒤 defer cancel되므로,
-이미 종료된 그 Context를 이후 pin 준비에 전달하거나 각 단계마다 전체 StartupTimeout을 새로 부여하지 않는다.
-같은 parent startup 수명 안으로 필요한 준비를 배치하고 child 예산은 남은 parent deadline에 제한한다.
-현재 PrepareImportCreator는 전달된 유한 parent 아래 child 준비를 구현했으며 expired/unbounded parent를 거절한다.
-이 함수가 기존 open을 바꾸거나 pool 생성/준비/listener 전체의 단일 startup scope를 Main에 연결한 것은 아니다.
+이는 ADR-0007의 확정 정책이다. 독립 단계의 순서는 실제 의존성에 맞추되 하나의 parent 예산을 유지한다.
+현재 prepareRuntime이 parent를 소유하고 open은 이를 빌린다. 같은 parent로 pool/handler·listener bind를 준비하고 공개 전 취소/만료를 확인한다.
+PrepareImportCreator도 유한 parent/child를 요구하지만 Main에 실제 등록하지 않았다. 기존 호환 loader를 여러 번 호출하는 대신
+같은 Settings.Runtime/ImportPins를 사용하는 통합 시험을 수행했다. 업무 readiness/권위/운영 활성화는 계속 별도다.
 정확한 전체 timeout 수치는 실제 소비 범위/측정으로 정하며 현재 health-only 기본값 5초를 임의로 변경하지 않는다.
 
 파일 I/O는 business Tx 밖에서 완료한다. snapshot을 준비하기 위해 새 Session·Run·원 request mapping을 만들지 않는다.
@@ -81,7 +80,7 @@ Member DB 직접 조회·항상 성공 authorizer·메모리 ID fallback·test s
 
 ## 시작 실패·readiness와 원 receipt
 
-다음 표는 ADR-0005/0007을 적용할 **확정 정책**이다. Main 전체의 실제 적용/수용은 남아 있다. 새 public 상태/오류/endpoint나 runtime role enum은 추가하지 않는다.
+다음 표는 ADR-0005/0007을 적용할 **확정 정책**이다. health-only 기술 수명 적용과 실제 Import 활성화 수용을 구분한다. 새 public 상태/오류/endpoint나 runtime role enum은 추가하지 않는다.
 
 | 상황 | 확정 정책/유지할 의미 |
 |---|---|
@@ -111,7 +110,7 @@ exact pin/build/terms 승인 준비와 실제 Validate/실행 시 지원/가용�
 | IRT-G02 | node registry/원 고수위·초기화/seed와 정상 발급 분리·missing/reset/restore fail-closed | 정상 Next 자동 INSERT 제거·missing ErrState 격리 검증. 실제 registry/seed·권한/restore 수용은 미완료 |
 | IRT-G03 | 명시 target/history·TR schema/FK/index·legacy pin/원 mapping·권한·backup/단일 writer 인계 | test-only SQL/fixture 성공은 설치/upgrade 증거가 아님 |
 | IRT-G04 | 실제 Core issuer/서비스 인증·위임 검증·Member current authority와 owner binding·consumer 오류/trace | callback/서명 실험만 존재. ADR-074 등 미채택 부분을 확대 적용하지 않음 |
-| IRT-G05 | role/capability별 config·공유 startup deadline·실패/정리·준비 상태·중단/회수 경로 | 전용 config/.env·유한 parent/child의 명시 준비는 격리 구현. Main 전체 startup/listener/readiness·운영 회수는 미연결 |
+| IRT-G05 | role/capability별 config·공유 startup deadline·실패/정리·준비 상태·중단/회수 경로 | Settings 공유와 health-only Main 단일 startup/실패 cleanup·listener 수명 구현. 실제 Import 등록/업무 readiness·운영 회수는 미연결 |
 
 G02는 [ADR-0002 T04](../adr/0002-durable-snowflake-allocation.md#t04-후속-source-확인-초기화-gate와-현재-구현)를 따른다.
 정상 Next의 기존 row 전용·missing row ErrState와 명시 준비/seed 분리는 [ADR-0006](../adr/0006-explicit-snowflake-state-provisioning.md)·[35번 계약/수용](../architecture/35-snowflake-allocation-lifecycle.md)을 따른다.
@@ -125,7 +124,7 @@ G02는 [ADR-0002 T04](../adr/0002-durable-snowflake-allocation.md#t04-후속-sou
    실제 target/history 확인·초기화/seed 도구·운영 실행은 여전히 별도다.
 2. pin config·명시적 bootstrap 조립의 격리 구현은 완료했다. 네 키·borrowed pool·유한 parent/child·필수 함수/actual build 입력·실패 시 nil capability를 고정했다.
    synthetic 공급/실제 PostgreSQL 시험이며 실제 운영 준비와 구분한다. unused enable flag·Main/route/job 연결은 없다.
-3. ADR-0007의 Main 단일 설정/startup·실패 cleanup·listener 전 확인·drain/join을 기술 구현/검증한다. 합성 의존성은 격리 시험에만 사용하고 live route를 켜지 않는다.
+3. ADR-0007의 health-only Main 단일 설정/startup·실패 cleanup·bind 전후 확인·drain/join 경계를 구현했다. 실제 검사와 Windows socket 실패는 최신 검증 보고서에서 구분하며 Import route/job은 켜지 않았다.
 4. G01~04의 해당 범위 근거/consumer를 확보한 기능만 HTTP/업무 readiness에 연결한다. 무관한 Analysis/모든 Worker 완료를 요구하지 않으며 Worker execution/ACK는 별도 단위다.
 
 | 수용 ID | 기준(현재 실행/잔여 범위는 후속 검증 보고서 참조) |

@@ -64,11 +64,11 @@ func LoadImportPins(lookup func(string) (string, bool)) (ImportPins, error) {
 
 // LoadImportPinsWithDotEnv overlays one optional file below process inputs.
 func LoadImportPinsWithDotEnv(path string, lookup func(string) (string, bool)) (ImportPins, error) {
-	lookup, err := dotEnvLookup(path, lookup)
+	settings, err := ReadSettings(path, lookup)
 	if err != nil {
 		return ImportPins{}, err
 	}
-	return LoadImportPins(lookup)
+	return settings.ImportPins()
 }
 
 func (c ImportPins) Validate() error {

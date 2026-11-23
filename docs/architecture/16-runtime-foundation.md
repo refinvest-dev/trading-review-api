@@ -3,7 +3,7 @@
 현재 구현은 기술 실행 기반이다. Account/Book 업무·인증·Core 위임·Compute dispatch·migration은
 아직 연결하지 않았다. 전체 목표 구조는 [01번](01-structure.md), 업무 경계는 context 정본을 따른다.
 실행 증거와 미검증 범위는 [검증 기록](../../engineering/RUNTIME_FOUNDATION_VERIFICATION.md)에 둔다.
-후속 기능 연결은 [ADR-0007 확정 정책](../adr/0007-capability-startup-and-activation.md)을 따르며 현재 Main 구현/기술 readiness와 구분한다.
+후속 기능 연결은 [ADR-0007](../adr/0007-capability-startup-and-activation.md)을 따른다. [현재 Main 수명 검증](../../engineering/STARTUP_LIFECYCLE_VERIFICATION.md)은 설정 snapshot·단일 startup/cleanup의 기술 적용이며 업무 readiness/운영 수용과 구분한다.
 
 ## 현재 패키지와 책임
 
@@ -35,8 +35,14 @@ example의 DB URL은 비어 있어 그대로 복사한 것만으로는 기동되
 환경변수 공급도 계속 사용할 수 있다. runtime URL과 테스트 전용 `TRADING_REVIEW_TEST_DATABASE_URL`은 별개이며
 테스트 URL은 이 로더로 테스트 프로세스에 주입하지 않는다.
 
-`config.LoadWithDotEnv(role, path, lookup)`이 파일 읽기와 lookup 우선순위를 조합하고 기존 `config.Load`가
-역할별 값을 검증한다. bootstrap만 이를 호출하며 cmd와 업무 계층에서 파일을 읽거나 `os.Setenv`를 호출하지 않는다.
+Main은 `config.ReadSettings(path, lookup)`을 한 번 호출하고 `settings.Runtime(role)`로 typed Config를 만든다.
+Settings는 지원 key의 process/파일 값을 private map에 고정한다. `settings.ImportPins()`도 같은 입력을 사용하며
+각 accessor는 파일/환경을 다시 읽지 않는다. process 입력을 순서대로 읽어 고정하는 것이며 OS 환경 전체의 원자 snapshot 보장은 아니다.
+지원 설정을 추가할 때는 Settings의 key 목록과 비기본값 consumer 일치 검사를 함께 갱신한다.
+
+기존 `config.LoadWithDotEnv`/`LoadImportPinsWithDotEnv`는 각각 ReadSettings를 한 번 사용하는 호환 wrapper다.
+두 wrapper를 따로 호출하면 같은 snapshot을 공유하지 않는다. 하나의 startup에서 여러 typed 설정이 필요하면 Settings를 공유한다.
+기존 순수 `config.Load`/`LoadImportPins`의 lookup API와 검증은 유지한다. cmd/업무 계층에서 파일을 읽거나 process 환경을 수정하지 않는다.
 명시적인 Config를 받는 `bootstrap.Run`이나 순수 lookup용 `config.Load`는 자동 파일 로딩을 하지 않는다.
 상위 디렉터리·binary 위치를 탐색하지 않고 `.env.local` 등 다른 파일을 자동 병합하지 않는다.
 
@@ -70,7 +76,7 @@ go build -o trading-review-worker ./cmd/worker
 | `TRADING_REVIEW_WORKER_ADDR` | `127.0.0.1:8092`, 독립 운영 HTTP listener |
 | `TRADING_REVIEW_LOG_LEVEL` | `INFO`, 표준 slog level |
 | `TRADING_REVIEW_DB_MAX_CONNS` | `10`, 프로세스별 pool 최대 connection 수 |
-| `TRADING_REVIEW_STARTUP_TIMEOUT` | `5s`, 초기 pool 연결/Ping |
+| `TRADING_REVIEW_STARTUP_TIMEOUT` | `5s`, pool/Runner·health handler 준비부터 listener bind/공개 전 확인까지의 단일 예산 |
 | `TRADING_REVIEW_PROBE_TIMEOUT` | `2s`, API readiness DB Tx |
 | `TRADING_REVIEW_TX_CLEANUP_TIMEOUT` | `5s`, 요청 취소와 독립된 rollback cleanup |
 | `TRADING_REVIEW_READ_HEADER_TIMEOUT` | `5s`, HTTP header 읽기 |
@@ -80,7 +86,10 @@ go build -o trading-review-worker ./cmd/worker
 | `TRADING_REVIEW_FORCE_JOIN_TIMEOUT` | `10s`, connection Close 뒤 handler join 추가 대기 |
 
 주소 port는 숫자 `0..65535`를 허용한다. `0`은 로컬 테스트용 임시 port다. timeout은 양수여야 한다.
-프로세스 시작에서 role·주소·pool limit·시간 설정을 검증하고 pool Ping 후 listener를 연다.
+프로세스 시작에서 role·주소·pool limit·시간 설정을 검증하고 Run→prepareRuntime이 하나의 유한 startup parent를 만든다.
+open은 이 parent를 빌려 pool/Runner·health handler를 준비하고, 같은 parent로 net.ListenConfig.Listen을 호출한다.
+bind 전후 취소/만료를 확인하며 준비 함수는 반환 전에 startup child를 취소한다. handler는 process/요청 Context로 별도 실행한다.
+bind/후속 취소 실패는 소유 pool·listener를 정리하고 Serve를 시작하지 않는다. bind가 만든 소켓과 HTTP Serve 시작을 구분한다.
 실패 시 이미 연 자원을 정리하고 종료 코드 1을 반환한다. API는 Worker 전용 설정을 요구하지 않는다.
 
 ## Import pin의 명시 설정·준비
@@ -90,8 +99,8 @@ Import capability를 명시적으로 조립하는 호출자만 사용한다. 네
 runtime Config.Load/Main은 이를 소비하지 않으므로 health-only API/Worker에 pin 설정을 요구하거나 기능을 켜지 않는다.
 공통 dotenv parser/우선순위는 위 규칙을 재사용하며 기존 .env/.env.example은 변경하지 않았다.
 
-PrepareImportCreator는 별도 유한 startup parent 아래 파일 준비·root 조립을 수행한다. 기존 open이 반환하며 취소한
-Context를 나중에 재사용하지 않는다. 이 함수는 pool을 빌려 쓰며 실제 Main의 startup/listener/readiness 연결은 미구현이다.
+PrepareImportCreator는 호출자가 전달한 유한 parent 아래 파일 준비·root 조립을 수행하며 pool을 빌려 쓴다.
+Main의 health-only 자원/listener 수명은 현재 구현했지만 실제 pin/Import capability의 Main 연결과 업무 readiness는 미구현이다.
 [실제 검사/잔여 IRT](../../engineering/IMPORT_PIN_BOOTSTRAP_VERIFICATION.md)를 따른다.
 
 ## 운영 endpoint와 준비 상태
@@ -111,7 +120,7 @@ migration version, 사용자 인증, Compute 연결을 검사하지 않는다. �
 사용자별 authority/소유권/Guard는 요청에서 검증하며 초기 readyz가 Core 사용자 authority/Compute liveness를 원격 조회하지 않는다.
 authority 장애면 해당 요청을 안전한 의존성 실패로 거절한다. ready 200은 개별 요청의 접근 허용/전체 외부 경로 성공을 보장하지 않는다.
 Compute를 제출하지 않는 Create의 ready에 순간 Compute 가용성을 추가하지 않으며 실제 Validate/실행 admission의 지원/차단 검증은 별도다.
-위는 확정한 후속 정책이며 현재 handler/endpoint 구현을 변경한 결과가 아니다.
+위는 실제 업무 capability 연결의 후속 정책이다. 현재 health handler는 startup에서 한 번 조립하지만 endpoint의 DB 기술 ready/Worker standby 의미는 유지한다.
 
 Worker는 `worker_standby`/`no_jobs_registered`를 기록한다. 가짜 tick·claim·lease loop를 실행하지
 않는다. job 연결 시 신규 claim 중단 → 진행 작업 drain/join → pool Close 순서를 같은 수명 규칙에
