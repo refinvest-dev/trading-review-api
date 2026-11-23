@@ -1,5 +1,8 @@
 # Trading Review Go 현재 구현 상태
 
+> **Owner Query 보안 채택:** Context ADR-086은 두 metadata 단건 GET의 서비스 인증·RS256 위임·현재 authority·오류/키 운영 정책을 확정했다.
+> [Go 적용 지도](../docs/design/owner-query-auth-policy.md)를 먼저 읽는다. ADR-074 전체·목록/쓰기/Worker 권한은 별도이며 실제 Core issuer/state·production 인증/HTTP·운영 수용은 미완료다.
+
 기준일:2026-11-19. **이 문서는 실제 코드와 증적의 진입점**이다. CreateAccount·CreateBook 저장과 Account/Book metadata 단건·목록, CreateImportSession 접수/원 replay를 격리 구현·검증했으며 HTTP/운영 연결은 남아 있다.
 제품 정책은 Context, 설계 작성/결정/미결 조건은 [준비도](DESIGN_READINESS.md), 업무 자료는 [읽기 지도](../docs/design/README.md)를 따른다.
 설계/PR merge·기존 기술 CI를 실제 새 업무 구현/배포·운영 수용으로 해석하지 않는다.
@@ -92,7 +95,7 @@
 
 | 항목 | 현재 기본 방향 | 추가 확정/구현 위치 |
 |---|---|---|
-| auth/위임·Member 상태·archive | ADR-074/보완안 DRAFT | context 채택 검토·Core/Go 구현·운영 key/철회 |
+| 두 GET auth/위임·Member authority | ADR-086 정책 채택, production 미연결 | Core issuer/state·Go verifier/HTTP·운영 key/철회·실제 수용. 다른 operation은 별도 profile |
 | 공개 오류 상세 | 기존 ErrorResponse 유지, 내부 분류와 구분 | 새 code/status/message/retryable 필요 시 context 먼저 |
 | client expectedVersion | 서버 내부 CAS와 별개로 stale 편집 방지 | 기존 응답에 필드 없음; wire 제안/전파 후 구현 |
 | idempotency | 기존 namespace 유지. 재처리 원칙/receipt 정책은 ADR-080/081 채택 | profile/legacy·실제 durable admission/cleanup·UNKNOWN 복구. 다른 명령의 수명은 해당 계약 확인 |

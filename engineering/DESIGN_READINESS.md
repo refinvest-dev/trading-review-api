@@ -1,5 +1,8 @@
 # Trading Review 설계 준비도·남은 조건
 
+> **Owner Query 보안 채택:** Context ADR-086은 두 metadata 단건 GET의 서비스 인증·RS256 위임·현재 authority·오류/키 운영 정책을 확정했다.
+> [Go 적용 지도](../docs/design/owner-query-auth-policy.md)를 먼저 읽는다. ADR-074 전체·목록/쓰기/Worker 권한은 별도이며 실제 Core issuer/state·production 인증/HTTP·운영 수용은 미완료다.
+
 기준일:2026-11-19. **주요 업무의 상세 설계와 source 대조/리뷰는 작성돼 있다. 현재는 관련 정책·계약 확정과 실제 구현 전 검증을 구분해 진행하는 단계다.**
 이 표는 Go의 상태 요약이며 제품 정책 정본이 아니다. Context의 채택 상태가 우선한다. 자료 경로는 [업무 지도](../docs/design/README.md), 코드 사실은 [구현 현황](IMPLEMENTATION_STATUS.md)을 따른다.
 

@@ -1,5 +1,8 @@
 # Trading Review Go architecture
 
+> **Owner Query 보안 채택:** Context ADR-086은 두 metadata 단건 GET의 서비스 인증·RS256 위임·현재 authority·오류/키 운영 정책을 확정했다.
+> [Go 적용 지도](docs/design/owner-query-auth-policy.md)를 먼저 읽는다. ADR-074 전체·목록/쓰기/Worker 권한은 별도이며 실제 Core issuer/state·production 인증/HTTP·운영 수용은 미완료다.
+
 상태: 목표 설계와 기술 실행 기반 구현을 함께 관리한다. 승인된 방향과 미확정 선택을 구분한다. 폴더는 목표 소유권이며
 실제 소비자가 없는 패키지는 생성하지 않는다. 제품 계약은 context ADR-072와 Trading Review 정본이다.
 

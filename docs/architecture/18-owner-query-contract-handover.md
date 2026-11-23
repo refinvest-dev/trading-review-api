@@ -1,5 +1,9 @@
 # Owner Query 계약과 DB 인계 준비
 
+> **2026-11-23 정책 갱신:** Context ADR-086이 두 metadata 단건 GET의 보안·authority 정책을 채택했다.
+> [현재 적용 지도](../design/owner-query-auth-policy.md)가 우선하며 아래 DRAFT/미채택 표기는 원 source·격리 실험 당시 기록이다.
+> JWT 수명/크기와 authority binding은 확정됐고 요청 budget 수치·실험 자원 상한·실제 issuer/state·HTTP/운영 수용은 별도다.
+
 상태: 계약 검토·read-only 조사. [17번 조회](17-account-book-owner-queries.md)의 runtime은 바꾸지 않는다.
 인증/HTTP·archive 허용·migration 적용을 이 문서만으로 활성화하지 않는다.
 
@@ -36,11 +40,10 @@ HTTP에 mount하지 않는다. 표준 ServeMux의 GET pattern이 HEAD도 처리�
 
 ## Archive의 현재와 제안
 
-현재 Account ARCHIVED 조회는 허용하고 Book/parent ARCHIVED는 ErrUnavailable로 거절한다.
-ADR-074는 삭제 Guard가 유효한 archive metadata GET 허용을 제안하지만 채택되지 않았다.
-승격 전에는 domain 정책·오류 mapping을 바꾸지 않는다. archive command와 worker/admission 효과는
-두 metadata GET 초안에서 확정하지 않는다. integration의 archive 집계만으로 실제 인계 DB의
-archive 데이터 부재나 Core/Go 호환성을 증명하지 않는다.
+작성 당시 Book/parent ARCHIVED 보류 관측은 과거 source 기록이다. 후속 ADR-083과
+[Book metadata 검증](../../engineering/BOOK_METADATA_VERIFICATION.md)에 따라 GetBook/ListBooks의 metadata
+조회만 격리 구현/검증했다. 생성/replay·삭제/grant 권한을 완화하지 않는다. 실제 authority·HTTP/Core
+consumer·DB 인계와 운영 수용은 별도이며 ADR-086의 인증 정책 채택으로 완료 처리하지 않는다.
 
 ## DB 조사 결과와 적용 판단
 

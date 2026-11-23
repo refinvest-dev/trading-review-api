@@ -1,5 +1,9 @@
 # 위임 서명과 Authority Admission
 
+> **2026-11-23 정책 갱신:** Context ADR-086이 두 metadata 단건 GET의 보안·authority 정책을 채택했다.
+> [현재 적용 지도](../design/owner-query-auth-policy.md)가 우선하며 아래 DRAFT/미채택 표기는 원 source·격리 실험 당시 기록이다.
+> JWT 수명/크기와 authority binding은 확정됐고 요청 budget 수치·실험 자원 상한·실제 issuer/state·HTTP/운영 수용은 별도다.
+
 상태: ADR-074 DRAFT의 **격리 검증**. production의 cmd/internal/config/route를 바꾸지 않는다.
 정본은 context의 Owner Query/Member Authority/키 운영 초안이며 여기서는 Go 구현 후보만 검증한다.
 
