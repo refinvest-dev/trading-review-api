@@ -1,2 +1,4 @@
 
 /internal/modules/tradingrecord/internal/domain/timezone/iana_names.txt text eol=lf
+
+/internal/modules/tradingrecord/tests/integration/owneradmission/testdata/*.json text eol=lf

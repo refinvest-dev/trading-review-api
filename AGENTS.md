@@ -1,7 +1,7 @@
 # Trading Review Go — agent instructions
 
 > **Owner Query 보안 채택:** Context ADR-086은 두 metadata 단건 GET의 서비스 인증·RS256 위임·현재 authority·오류/키 운영 정책을 확정했다.
-> [Go 적용 지도](docs/design/owner-query-auth-policy.md)를 먼저 읽는다. ADR-074 전체·목록/쓰기/Worker 권한은 별도이며 실제 Core issuer/state·production 인증/HTTP·운영 수용은 미완료다.
+> [Go 적용 지도](docs/design/owner-query-auth-policy.md)를 먼저 읽는다. Core issuer/state와 [Go 인증 조회 capability](engineering/OWNER_QUERY_ADMISSION_VERIFICATION.md)는 명시 준비/격리 검증했다. ADR-074 전체·목록/쓰기/Worker 권한, 실제 키/회원 초기화·HTTP/운영 수용은 별도다.
 
 이 저장소는 독립 Trading Review Go API/Worker를 소유한다. 제품 정본은 `../../context`,
 실행 조합·E2E는 `../../integration`이다. sibling checkout을 runtime dependency나 submodule로 넣지 않는다.

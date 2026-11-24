@@ -1,0 +1,209 @@
+package delegation
+
+import (
+	"context"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/subtle"
+	"errors"
+	"math/big"
+	"regexp"
+	"sync/atomic"
+	"time"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/authority"
+)
+
+type Gate struct {
+	keys    map[keyID]*rsa.PublicKey
+	callers []credential
+	check   authority.Check
+	now     func() time.Time
+	account func(context.Context, ownerquery.Request) (ownerquery.Account, error)
+	book    func(context.Context, ownerquery.Request) (ownerquery.Book, error)
+	budget  time.Duration
+	slots   chan struct{}
+	closed  atomic.Bool
+}
+
+type Key struct {
+	Issuer, KID string
+	Public      *rsa.PublicKey
+}
+
+type Caller struct {
+	ID          string
+	Credentials []string
+	ReadAllowed bool
+}
+
+type Options struct {
+	Keys        []Key
+	Callers     []Caller
+	Check       authority.Check
+	Now         func() time.Time
+	Account     func(context.Context, ownerquery.Request) (ownerquery.Account, error)
+	Book        func(context.Context, ownerquery.Request) (ownerquery.Book, error)
+	Timeout     time.Duration
+	MaxInFlight int
+}
+
+type credential struct {
+	hash    [32]byte
+	actor   string
+	allowed bool
+}
+
+var actorPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
+var credentialPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
+
+func New(o Options) (*Gate, error) {
+	if len(o.Keys) == 0 || len(o.Keys) > 32 || len(o.Callers) == 0 || len(o.Callers) > 64 ||
+		o.Check == nil || o.Now == nil || o.Account == nil || o.Book == nil || o.Timeout <= 0 || o.MaxInFlight < 1 || o.MaxInFlight > 1024 {
+		return nil, owneradmission.ErrConfig
+	}
+	g := &Gate{
+		keys: make(map[keyID]*rsa.PublicKey), check: o.Check, now: o.Now,
+		account: o.Account, book: o.Book, budget: o.Timeout, slots: make(chan struct{}, o.MaxInFlight),
+	}
+	for _, key := range o.Keys {
+		id := keyID{key.Issuer, key.KID}
+		if !boundedText(key.Issuer, 512) || !boundedText(key.KID, 128) || key.Public == nil || key.Public.N == nil ||
+			key.Public.N.Sign() <= 0 ||
+			key.Public.N.BitLen() < 2048 || key.Public.N.BitLen() > 4096 || key.Public.N.Bit(0) == 0 || key.Public.E != 65537 || g.keys[id] != nil {
+			return nil, owneradmission.ErrConfig
+		}
+		g.keys[id] = &rsa.PublicKey{N: new(big.Int).Set(key.Public.N), E: key.Public.E}
+	}
+	actors := map[string]bool{}
+	hashes := map[[32]byte]bool{}
+	for _, caller := range o.Callers {
+		if !actorPattern.MatchString(caller.ID) || actors[caller.ID] || len(caller.Credentials) < 1 || len(caller.Credentials) > 2 {
+			return nil, owneradmission.ErrConfig
+		}
+		actors[caller.ID] = true
+		for _, raw := range caller.Credentials {
+			hash := sha256.Sum256([]byte(raw))
+			if !credentialPattern.MatchString(raw) || hashes[hash] {
+				return nil, owneradmission.ErrConfig
+			}
+			hashes[hash] = true
+			g.callers = append(g.callers, credential{hash: hash, actor: caller.ID, allowed: caller.ReadAllowed})
+		}
+	}
+	return g, nil
+}
+
+// Close is called after owner-managed request drain/join. It prevents subsequent admission.
+func (g *Gate) Close() {
+	if g != nil {
+		g.closed.Store(true)
+	}
+}
+
+func (g *Gate) Account(ctx context.Context, request owneradmission.Request) (ownerquery.Account, error) {
+	var result ownerquery.Account
+	err := g.run(ctx, request, func(ctx context.Context, member string) error {
+		var err error
+		result, err = g.account(ctx, ownerquery.Request{OwnerID: member, ResourceID: request.ResourceID})
+		return err
+	})
+	if err != nil {
+		return ownerquery.Account{}, err
+	}
+	return result, nil
+}
+
+func (g *Gate) Book(ctx context.Context, request owneradmission.Request) (ownerquery.Book, error) {
+	var result ownerquery.Book
+	err := g.run(ctx, request, func(ctx context.Context, member string) error {
+		var err error
+		result, err = g.book(ctx, ownerquery.Request{OwnerID: member, ResourceID: request.ResourceID})
+		return err
+	})
+	if err != nil {
+		return ownerquery.Book{}, err
+	}
+	return result, nil
+}
+
+func (g *Gate) run(parent context.Context, request owneradmission.Request, query func(context.Context, string) error) (err error) {
+	if parent == nil || g == nil || g.now == nil || g.closed.Load() {
+		return owneradmission.ErrUnavailable
+	}
+	ctx, cancel := context.WithTimeout(parent, g.budget)
+	defer cancel()
+	defer func() {
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
+	}()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	select {
+	case g.slots <- struct{}{}:
+		defer func() { <-g.slots }()
+	default:
+		return owneradmission.ErrUnavailable
+	}
+	if g.closed.Load() {
+		return owneradmission.ErrUnavailable
+	}
+	if !credentialPattern.MatchString(request.ServiceCredential) {
+		return owneradmission.ErrService
+	}
+	hash := sha256.Sum256([]byte(request.ServiceCredential))
+	var actor string
+	var allowed bool
+	for _, candidate := range g.callers {
+		if subtle.ConstantTimeCompare(hash[:], candidate.hash[:]) == 1 {
+			actor, allowed = candidate.actor, candidate.allowed
+		}
+	}
+	if actor == "" {
+		return owneradmission.ErrService
+	}
+	expected, err := g.verify(request.Delegation, actor, g.now().Unix())
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return owneradmission.ErrForbidden
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	decision, err := g.check(ctx, expected)
+	if err != nil {
+		for _, kind := range []error{context.Canceled, context.DeadlineExceeded, owneradmission.ErrMemberDenied, owneradmission.ErrAuthorityUnavailable} {
+			if errors.Is(err, kind) {
+				return kind
+			}
+		}
+		return owneradmission.ErrAuthorityUnavailable
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if decision.MemberID != expected.Subject || !positiveID(decision.PolicyRevision) {
+		return owneradmission.ErrAuthorityUnavailable
+	}
+	if !validTime(expected.IssuedAt, expected.NotBefore, expected.ExpiresAt, g.now().Unix()) {
+		return owneradmission.ErrDelegation
+	}
+
+	err = query(ctx, decision.MemberID)
+	if err == nil {
+		return nil
+	}
+	for _, kind := range []error{context.Canceled, context.DeadlineExceeded, ownerquery.ErrInvalidArgument, ownerquery.ErrNotFound, ownerquery.ErrDeleted} {
+		if errors.Is(err, kind) {
+			return kind
+		}
+	}
+	return ownerquery.ErrUnavailable
+}
