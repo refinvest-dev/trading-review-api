@@ -1,9 +1,9 @@
 # Trading Review Go 현재 구현 상태
 
 > **Owner Query 보안 채택:** Context ADR-086은 두 metadata 단건 GET의 서비스 인증·RS256 위임·현재 authority·오류/키 운영 정책을 확정했다.
-> [Go 적용 지도](../docs/design/owner-query-auth-policy.md)를 먼저 읽는다. ADR-074 전체·목록/쓰기/Worker 권한은 별도이며 실제 Core issuer/state·production 인증/HTTP·운영 수용은 미완료다.
+> [Go 적용 지도](../docs/design/owner-query-auth-policy.md)를 먼저 읽는다. Core issuer/state와 [Go 인증 조회 capability](OWNER_QUERY_ADMISSION_VERIFICATION.md)는 명시 준비/격리 검증했다. ADR-074 전체·목록/쓰기/Worker 권한, 실제 키/회원 초기화·HTTP/운영 수용은 별도다.
 
-기준일:2026-11-19. **이 문서는 실제 코드와 증적의 진입점**이다. CreateAccount·CreateBook 저장과 Account/Book metadata 단건·목록, CreateImportSession 접수/원 replay를 격리 구현·검증했으며 HTTP/운영 연결은 남아 있다.
+기준일:2026-11-24. **이 문서는 실제 코드와 증적의 진입점**이다. CreateAccount·CreateBook 저장과 Account/Book metadata 단건·목록, CreateImportSession 접수/원 replay를 격리 구현·검증했으며 HTTP/운영 연결은 남아 있다.
 제품 정책은 Context, 설계 작성/결정/미결 조건은 [준비도](DESIGN_READINESS.md), 업무 자료는 [읽기 지도](../docs/design/README.md)를 따른다.
 설계/PR merge·기존 기술 CI를 실제 새 업무 구현/배포·운영 수용으로 해석하지 않는다.
 
@@ -63,8 +63,8 @@
 | 구조/Reader 경로 | Aggregate 자체 private field·account_wiring·Application/DB/통합 테스트 재배치. Reader는 adapter/outbound/postgres/ownerquery | [구조 회귀](ACCOUNT_CREATION_VERIFICATION.md#구조-리팩터링-회귀-검증) 범위, 기존 HTTP/운영 조건 유지 |
 | Scope Guard/queue | 격리 DB 실험에서 일부 경합/lease 검증 | 전체 production SQL·잠금 순서·삭제 inventory |
 | receipt SQL | [test-only 실험](RECEIPT_STORAGE_SQL_SPIKE.md)의 실제 namespace/FK/원자 전환/ABA·control·bounded read 검증 | 실제 Store/보안/업무 의미·전체 writer·UNKNOWN/180일·streaming/운영 수용 |
-| Member authority / 위임 | Go synthetic/TLS/RSA + [Kotlin issuer vector](KOTLIN_DELEGATION_INTEROP.md), [Core 현재 상태/판정·MVC+PG 준비 검증](MEMBER_AUTHORITY_CORE_REVIEW.md) | Core 회원 초기화/DDL 인계·production Bean/키/secret/제어 운영·Go production verifier/authority·실제 TLS/업무 연결은 미완료 |
-| JWT ingress | 격리 RSA/profile→TLS 실험 | production verifier/library 검토·인증 연결 |
+| Member authority / 위임 | Go synthetic/TLS/RSA + [Kotlin issuer vector](KOTLIN_DELEGATION_INTEROP.md), [Core 현재 상태/판정·MVC+PG 준비 검증](MEMBER_AUTHORITY_CORE_REVIEW.md) | Core 회원 초기화/DDL 인계·production Bean/키/secret/제어 운영·실제 Core network와 Go HTTP/업무 연결은 미완료 |
+| 인증된 두 metadata 조회 | [명시 capability/검증](OWNER_QUERY_ADMISSION_VERIFICATION.md): jwt/v5·strict profile·service caller→Core HTTPS authority→현재 DB Guard 조립 | 실제 HTTP header/DTO/error·Core proxy/Main·key/secret/회원 초기화·DB 인계/부하·운영 수용은 별도 |
 | Aggregate ID | durable Snowflake allocator·격리 PostgreSQL 동시/재생성 검증 | node registry·legacy seed·schema 인계·실제 쓰기 소비자 연결 |
 | 오류·version·시간/NULL | 23~26번 내부 규약 정리 | 실제 consumer별 mapping/CAS/precision/관측 검증 |
 | .env | process env→실행 디렉터리 .env→기본값, 제한된 구문·64 KiB·민감값 없는 오류 | 실제 private 값·배포 secret 공급은 환경별 설정 |
@@ -95,7 +95,7 @@
 
 | 항목 | 현재 기본 방향 | 추가 확정/구현 위치 |
 |---|---|---|
-| 두 GET auth/위임·Member authority | ADR-086 정책 채택, production 미연결 | Core issuer/state·Go verifier/HTTP·운영 key/철회·실제 수용. 다른 operation은 별도 profile |
+| 두 GET auth/위임·Member authority | ADR-086 채택, Core 명시 준비와 Go 인증 capability 격리 구현 | 실제 HTTP/proxy/Main·운영 key/철회·회원 초기화·DB 인계/부하 수용. 다른 operation은 별도 profile |
 | 공개 오류 상세 | 기존 ErrorResponse 유지, 내부 분류와 구분 | 새 code/status/message/retryable 필요 시 context 먼저 |
 | client expectedVersion | 서버 내부 CAS와 별개로 stale 편집 방지 | 기존 응답에 필드 없음; wire 제안/전파 후 구현 |
 | idempotency | 기존 namespace 유지. 재처리 원칙/receipt 정책은 ADR-080/081 채택 | profile/legacy·실제 durable admission/cleanup·UNKNOWN 복구. 다른 명령의 수명은 해당 계약 확인 |
