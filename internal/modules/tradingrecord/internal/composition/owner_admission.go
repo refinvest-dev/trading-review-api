@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/rsa"
 	"crypto/x509"
+	"net/http"
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
+	ownerhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
 )
 
@@ -39,6 +41,27 @@ type OwnerAdmissionOptions struct {
 }
 
 func NewOwnerAdmission(o OwnerAdmissionOptions) (owneradmission.Queries, func(), error) {
+	gate, close, err := prepareOwnerAdmission(o)
+	if err != nil {
+		return nil, nil, err
+	}
+	return gate, close, nil
+}
+
+func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
+	gate, close, err := prepareOwnerAdmission(o)
+	if err != nil {
+		return nil, nil, err
+	}
+	handler, err := ownerhttp.New(ownerhttp.Options{Account: gate.AccountInput, Book: gate.BookInput, Timeout: o.RequestTimeout})
+	if err != nil {
+		close()
+		return nil, nil, err
+	}
+	return handler, close, nil
+}
+
+func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), error) {
 	if o.RequestTimeout <= 0 || o.AuthorityTimeout > o.RequestTimeout || len(o.Callers) > 64 {
 		return nil, nil, owneradmission.ErrConfig
 	}

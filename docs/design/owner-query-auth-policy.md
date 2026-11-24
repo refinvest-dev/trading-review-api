@@ -1,6 +1,6 @@
 # Owner Query 보안 정책 적용
 
-상태: Context ADR-086 적용 설계. Core issuer/authority 명시 준비와 [Go 인증 capability](../../engineering/OWNER_QUERY_ADMISSION_VERIFICATION.md)는 격리 구현/검증했다. HTTP/proxy/Main·실제 키/회원 초기화·운영 수용은 별도다.
+상태: Context ADR-086 적용 설계. Core issuer/authority 명시 준비와 [Go 인증 capability](../../engineering/OWNER_QUERY_ADMISSION_VERIFICATION.md)는 격리 구현/검증했다. [HTTP Handler](owner-query-http.md)도 명시 준비/격리 검증했다. Core proxy/Main·실제 키/회원 초기화·운영 수용은 별도다.
 정본은 [고정 Context 정책](https://github.com/refinvest-dev/context/blob/e8bfeadcafac1f03031b12ad2028b8c7a1d57b6f/docs/TRADING_REVIEW_OWNER_QUERY_AUTH_POLICY.md)이며 Go가 제품 계약을 복제 소유하지 않는다.
 채택은 사용자의 정책 확정 요청에 근거하며 PR merge/실험 CI에 근거하지 않는다.
 
@@ -37,7 +37,7 @@ TTL/leeway/JWT 크기 상한은 확정값이며 runtime config로 임의 완화�
 | TradingRecord application/query | 현재 owner·Account→Book 관계·Scope Guard 검사 |
 | bootstrap/모듈 composition | 실제 소비자 capability 조립, 자원 수명·설정 전달 |
 
-JWT·Spring/HTTP 객체·SDK handle을 Domain/Application/모듈 contract로 전달하지 않는다. concrete package는
+JWT·Spring/HTTP 객체·SDK handle을 Domain/Application/모듈 간 업무 contract로 전달하지 않는다. raw 자격은 명시 ingress Request에서만 받고 다른 모듈의 업무 권한으로 전달하지 않는다. concrete package는
 실제 소비자를 구현할 때 정하며 빈 security/authority 패키지를 선제 생성하지 않는다. provider/HTTP
 client를 전역 singleton으로 숨기지 않고 명시 조립한다. 공유 검증 snapshot은 immutable로 다루고
 reload 실패·retired credential·issuer/kid 불일치는 허용 경로로 fallback하지 않는다.
@@ -79,7 +79,7 @@ runtime readiness는 [ADR-0007](../adr/0007-capability-startup-and-activation.md
 1. Core 전용 issuer의 명시 준비와 선택한 Kotlin→Go vector·기존 브라우저 회귀는 [첫 구현/검증](../../engineering/KOTLIN_DELEGATION_INTEROP.md)했다. 자동 Bean/proxy·실제 키 공급/운영 소비자는 남아 있다.
 2. Core의 state/CAS·primary 판정·service-only endpoint는 [명시 구현/격리 SQL·MVC 검증](../../engineering/MEMBER_AUTHORITY_CORE_REVIEW.md)했다. actual migration·signup/승인 초기화/backfill·제어/키 공급과 활성화는 남아 있다.
 3. 키/credential 공급·교체/철회·reload 실패와 차단 commit 전후의 실제 판정 검증.
-4. Go production verifier/authority adapter와 현재 DB Guard까지의 명시 capability는 [설계/소유권](owner-query-admission.md)·[실제 검증](../../engineering/OWNER_QUERY_ADMISSION_VERIFICATION.md) 범위로 구현했다. 두 HTTP GET/Core proxy·Main 연결은 후속이다.
+4. Go production verifier/authority adapter와 현재 DB Guard까지의 명시 capability는 [설계/소유권](owner-query-admission.md)·[실제 검증](../../engineering/OWNER_QUERY_ADMISSION_VERIFICATION.md) 범위로 구현했다. 두 GET의 [HTTP 경계](owner-query-http.md)·[실제 검증](../../engineering/OWNER_QUERY_HTTP_VERIFICATION.md)은 명시 Handler까지다. Core proxy·Main 연결은 후속이다.
 5. 계약 sync 후 실제 TLS/HTTP→authority→Go DB owner/parent/Guard, callback 부하·timeout/cancel·오류/trace 수용.
 
 이 순서 안의 세부 PR은 분리할 수 있다. 업무 route 활성화 전 선택한 두 GET의 증거와 기존 DB history/ID·

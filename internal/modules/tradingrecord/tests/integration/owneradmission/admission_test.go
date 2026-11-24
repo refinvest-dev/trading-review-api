@@ -69,7 +69,12 @@ func load(t *testing.T) vectors {
 }
 
 // This server is a TLS contract fixture, not a running Core endpoint/Member database.
+type authorityTrace struct {
+	parent, state, baggage string
+}
+
 type authorityFixture struct {
+	trace       atomic.Pointer[authorityTrace]
 	server      *httptest.Server
 	deny        atomic.Bool
 	calls       atomic.Int32
@@ -81,6 +86,7 @@ func newAuthority(t *testing.T) *authorityFixture {
 	a := &authorityFixture{}
 	a.server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a.calls.Add(1)
+		a.trace.Store(&authorityTrace{r.Header.Get("Traceparent"), r.Header.Get("Tracestate"), r.Header.Get("Baggage")})
 		var body struct{ Delegation, ExpectedActor, CheckID string }
 		if json.NewDecoder(r.Body).Decode(&body) != nil || r.Header.Get("Authorization") != "Bearer "+coreCredential {
 			t.Error("invalid Core request")

@@ -23,6 +23,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/authority"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/tracecontext"
 )
 
 const Path = "/internal/trading-review/v1/delegations/check"
@@ -141,6 +142,9 @@ func (c *Client) Check(ctx context.Context, expected authority.Expected) (result
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Cache-Control", "no-store")
+	if err := tracecontext.Inject(probe, request.Header); err != nil {
+		return result, classify(ctx)
+	}
 	response, err := c.http.Do(request)
 	if err != nil {
 		return result, classify(ctx)
