@@ -51,8 +51,8 @@ TLS server는 contract fixture다. 실제 Core issuer를 이번에 재실행하�
 Go 조회를 하나의 E2E로 검증하지 않았다. Core #149의 MVC/SQL 검증과 이 Go TLS fixture를 합쳐 실제 서비스 E2E 성공으로 해석하지 않는다.
 독립 보안 검토·부하/장애 전환·fleet rotation/reload·회원 초기화/backfill/제어 운영도 별도다.
 
-다음은 두 metadata GET의 **strict HTTP header 추출·req/res/error/trace·Core 원문 보존 proxy 연결 설계 확인과 구현**이다.
-현재 Request는 내부 ingress 입력이며 HTTP DTO가 아니다. 중복 header·Go HTTP route·Core browser consumer는 아직 구현하지 않았다.
+후속 [두 GET HTTP 경계/검증](OWNER_QUERY_HTTP_VERIFICATION.md)에서 strict header·DTO/error/trace를 명시 Handler로 구현했다.
+Request는 내부 ingress 입력이며 HTTP DTO가 아니다. Core browser proxy/인증 오류 mapping·Main 연결은 후속이다. ADR-086의 두 GET에 재처리 원문 중계 정책을 적용하지 않는다.
 실제 환경 key/credential·TLS 신뢰 공급, Core 회원 상태/DDL 인계, TR DB history/ID·단일 writer/backup restore와
 실제 callback/timeout/cancel 수용을 충족한 뒤 ADR-0007에 따라 Main 활성화를 별도로 연결한다.
 목록/쓰기/Import/Worker에 이 위임 profile을 확대 적용하지 않는다.

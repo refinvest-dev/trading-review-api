@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rsa"
 	"crypto/x509"
+	"net/http"
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
@@ -47,6 +48,21 @@ func NewOwnerQueryAdmission(o OwnerQueryAdmissionOptions,
 	account func(context.Context, ownerquery.Request) (ownerquery.Account, error),
 	book func(context.Context, ownerquery.Request) (ownerquery.Book, error),
 ) (owneradmission.Queries, func(), error) {
+	return composition.NewOwnerAdmission(ownerAdmissionOptions(o, account, book))
+}
+
+// NewOwnerQueryHTTP prepares the two TLS metadata paths without changing Main or public Core routing.
+func NewOwnerQueryHTTP(o OwnerQueryAdmissionOptions,
+	account func(context.Context, ownerquery.Request) (ownerquery.Account, error),
+	book func(context.Context, ownerquery.Request) (ownerquery.Book, error),
+) (http.Handler, func(), error) {
+	return composition.NewOwnerHTTP(ownerAdmissionOptions(o, account, book))
+}
+
+func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
+	account func(context.Context, ownerquery.Request) (ownerquery.Account, error),
+	book func(context.Context, ownerquery.Request) (ownerquery.Book, error),
+) composition.OwnerAdmissionOptions {
 	options := composition.OwnerAdmissionOptions{
 		Now: o.Now, RequestTimeout: o.RequestTimeout, MaxInFlight: o.MaxInFlight,
 		AuthorityEndpoint: o.AuthorityEndpoint, AuthorityRootCAs: o.AuthorityRootCAs,
@@ -59,5 +75,5 @@ func NewOwnerQueryAdmission(o OwnerQueryAdmissionOptions,
 	for _, caller := range o.Callers {
 		options.Callers = append(options.Callers, composition.OwnerAdmissionCaller{ID: caller.ID, Credentials: caller.Credentials, ReadAllowed: caller.ReadAllowed})
 	}
-	return composition.NewOwnerAdmission(options)
+	return options
 }

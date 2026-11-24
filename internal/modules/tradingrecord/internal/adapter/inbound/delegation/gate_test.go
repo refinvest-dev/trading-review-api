@@ -302,3 +302,47 @@ func TestInvalidPreparationNeverProducesCapability(t *testing.T) {
 		})
 	}
 }
+
+func TestInputDecoderRunsAfterAuthorityAndCannotReleaseInvalidQuery(t *testing.T) {
+	for _, kind := range []string{"valid", "invalid", "service", "authority"} {
+		t.Run(kind, func(t *testing.T) {
+			calls, probes, decoded := 0, 0, false
+			o := options(t, &calls)
+			o.Check = func(_ context.Context, e authority.Expected) (authority.Decision, error) {
+				probes++
+				if decoded {
+					t.Error("input decoded before authority")
+				}
+				if kind == "authority" {
+					return authority.Decision{}, owneradmission.ErrMemberDenied
+				}
+				return authority.Decision{MemberID: e.Subject, PolicyRevision: "1"}, nil
+			}
+			gate, err := delegation.New(o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			request := owneradmission.Request{ServiceCredential: credential, Delegation: token(t, nil)}
+			if kind == "service" {
+				request.ServiceCredential = "bad"
+			}
+			view, err := gate.AccountInput(context.Background(), request, func() (string, error) {
+				decoded = true
+				if probes != 1 {
+					t.Error("missing fresh authority before decode")
+				}
+				if kind == "invalid" {
+					return "", ownerquery.ErrInvalidArgument
+				}
+				return "123", nil
+			})
+			if kind == "valid" {
+				if err != nil || view.ID != "123" || calls != 1 || !decoded {
+					t.Fatal("valid decoder did not reach query")
+				}
+			} else if calls != 0 || view.ID != "" || err == nil || (kind != "invalid" && decoded) {
+				t.Fatal("failed admission/input crossed query boundary")
+			}
+		})
+	}
+}

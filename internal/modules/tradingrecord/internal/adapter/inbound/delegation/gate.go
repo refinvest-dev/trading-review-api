@@ -104,10 +104,24 @@ func (g *Gate) Close() {
 }
 
 func (g *Gate) Account(ctx context.Context, request owneradmission.Request) (ownerquery.Account, error) {
+	return g.AccountInput(ctx, request, func() (string, error) { return request.ResourceID, nil })
+}
+
+// AccountInput decodes bounded input after authentication/authority and before the query.
+func (g *Gate) AccountInput(ctx context.Context, request owneradmission.Request, decode func() (string, error)) (ownerquery.Account, error) {
 	var result ownerquery.Account
 	err := g.run(ctx, request, func(ctx context.Context, member string) error {
-		var err error
-		result, err = g.account(ctx, ownerquery.Request{OwnerID: member, ResourceID: request.ResourceID})
+		if decode == nil {
+			return ownerquery.ErrUnavailable
+		}
+		resourceID, err := decode()
+		if err != nil {
+			return err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		result, err = g.account(ctx, ownerquery.Request{OwnerID: member, ResourceID: resourceID})
 		return err
 	})
 	if err != nil {
@@ -117,10 +131,24 @@ func (g *Gate) Account(ctx context.Context, request owneradmission.Request) (own
 }
 
 func (g *Gate) Book(ctx context.Context, request owneradmission.Request) (ownerquery.Book, error) {
+	return g.BookInput(ctx, request, func() (string, error) { return request.ResourceID, nil })
+}
+
+// BookInput decodes bounded input after authentication/authority and before the query.
+func (g *Gate) BookInput(ctx context.Context, request owneradmission.Request, decode func() (string, error)) (ownerquery.Book, error) {
 	var result ownerquery.Book
 	err := g.run(ctx, request, func(ctx context.Context, member string) error {
-		var err error
-		result, err = g.book(ctx, ownerquery.Request{OwnerID: member, ResourceID: request.ResourceID})
+		if decode == nil {
+			return ownerquery.ErrUnavailable
+		}
+		resourceID, err := decode()
+		if err != nil {
+			return err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		result, err = g.book(ctx, ownerquery.Request{OwnerID: member, ResourceID: resourceID})
 		return err
 	})
 	if err != nil {
