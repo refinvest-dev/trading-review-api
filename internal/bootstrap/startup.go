@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"syscall"
 
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
@@ -42,14 +43,14 @@ func prepareRuntime(
 		return nil, nil, err
 	}
 	if err := startup.Err(); err != nil {
-		r.pool.Close()
+		r.closeResources()
 		return nil, nil, err
 	}
 
 	listener, err := listen(startup, "tcp", cfg.Address)
 	if err != nil {
 		logStartupFailure(logger, "listener", err)
-		r.pool.Close()
+		r.closeResources()
 		if cause := startup.Err(); cause != nil {
 			return nil, nil, cause
 		}
@@ -79,6 +80,15 @@ func open(startup context.Context, cfg config.Config, logger *slog.Logger) (*run
 		return nil, fmt.Errorf("startup deadline required")
 	}
 
+	var owner ownerRuntime
+	if cfg.APIMode == config.OwnerQuery {
+		var err error
+		owner, err = readOwnerRuntime(startup, cfg.OwnerQueryFile, cfg.WriteTimeout)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	pool, err := database.Open(startup, cfg.DatabaseURL, "trading-review-"+cfg.Role, cfg.MaxConns)
 	if err != nil {
 		return nil, err
@@ -97,8 +107,27 @@ func open(startup context.Context, cfg config.Config, logger *slog.Logger) (*run
 
 	r := &runtime{cfg: cfg, logger: logger, pool: pool, runner: runner}
 	r.handler = r.healthHandler()
+	if cfg.APIMode == config.OwnerQuery {
+		handler, close, err := NewOwnerQueryHTTP(pool, runner, owner.admission)
+		if err != nil {
+			pool.Close()
+			return nil, errOwnerRuntime
+		}
+		r.ownerClose = close
+		r.tlsConfig = owner.tls
+		r.maxConnections = owner.maxConnections
+		health := r.handler
+		r.handler = http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+			if (request.Method == http.MethodGet || request.Method == http.MethodHead) &&
+				(request.URL.Path == "/livez" || request.URL.Path == "/readyz") && request.URL.RawPath == "" {
+				health.ServeHTTP(w, request)
+				return
+			}
+			handler.ServeHTTP(w, request)
+		})
+	}
 	if err := startup.Err(); err != nil {
-		pool.Close()
+		r.closeResources()
 		return nil, err
 	}
 	return r, nil
@@ -109,7 +138,7 @@ func (r *runtime) closeBeforeServe(listener net.Listener) {
 	if err := listener.Close(); err != nil {
 		r.logger.Error("startup_cleanup", "code", "listener_close_failed")
 	}
-	r.pool.Close()
+	r.closeResources()
 }
 
 // Log only fixed phase metadata and an optional numeric OS code. Error strings,

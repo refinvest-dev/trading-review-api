@@ -1,0 +1,243 @@
+package bootstrap
+
+import (
+	"bytes"
+	"context"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/strictjson"
+)
+
+var errOwnerRuntime = errors.New("owner query startup configuration invalid")
+
+type ownerRuntime struct {
+	tls            *tls.Config
+	admission      tradingrecord.OwnerQueryAdmissionOptions
+	maxConnections int
+}
+
+func readOwnerRuntime(ctx context.Context, path string, writeTimeout time.Duration) (ownerRuntime, error) {
+	var result ownerRuntime
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return result, errOwnerRuntime
+	}
+	defer root.Close()
+	info, err := root.Lstat(filepath.Base(path))
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 64<<10 {
+		return result, errOwnerRuntime
+	}
+	file, err := root.Open(filepath.Base(path))
+	if err != nil {
+		return result, errOwnerRuntime
+	}
+	info, err = file.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 64<<10 {
+		_ = file.Close()
+		return result, errOwnerRuntime
+	}
+	raw, readErr := io.ReadAll(io.LimitReader(file, (64<<10)+1))
+	closeErr := file.Close()
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
+	if readErr != nil || closeErr != nil || len(raw) > 64<<10 {
+		return result, errOwnerRuntime
+	}
+	result, err = decodeOwnerRuntime(raw, writeTimeout)
+	if err != nil {
+		return ownerRuntime{}, errOwnerRuntime
+	}
+	return result, nil
+}
+
+func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, error) {
+	var result ownerRuntime
+	fields, err := requiredObject(raw, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
+		"authorityEndpoint", "authorityRootCAs", "authorityCredential", "requestTimeout", "authorityTimeout",
+		"maxInFlight", "authorityConnections", "maxConnections")
+	if err != nil {
+		return result, err
+	}
+	text := make(map[string]string)
+	for _, name := range []string{"tlsCertificate", "tlsPrivateKey", "authorityEndpoint", "authorityRootCAs",
+		"authorityCredential", "requestTimeout", "authorityTimeout"} {
+		var value string
+		if json.Unmarshal(fields[name], &value) != nil || value == "" {
+			return result, errOwnerRuntime
+		}
+		text[name] = value
+	}
+	certificate, err := tls.X509KeyPair([]byte(text["tlsCertificate"]), []byte(text["tlsPrivateKey"]))
+	if err != nil || len(certificate.Certificate) == 0 {
+		return result, errOwnerRuntime
+	}
+	leaf, err := x509.ParseCertificate(certificate.Certificate[0])
+	if err != nil || time.Now().Before(leaf.NotBefore) || !time.Now().Before(leaf.NotAfter) {
+		return result, errOwnerRuntime
+	}
+	result.tls = &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{"http/1.1"}, Certificates: []tls.Certificate{certificate}}
+	result.admission.Now = time.Now
+	result.admission.AuthorityEndpoint = text["authorityEndpoint"]
+	result.admission.AuthorityRootCAs, err = ownerRootCAs(text["authorityRootCAs"])
+	if err != nil {
+		return result, err
+	}
+	result.admission.RequestTimeout, err = time.ParseDuration(text["requestTimeout"])
+	if err != nil || result.admission.RequestTimeout <= 0 || result.admission.RequestTimeout >= writeTimeout {
+		return result, errOwnerRuntime
+	}
+	result.admission.AuthorityTimeout, err = time.ParseDuration(text["authorityTimeout"])
+	if err != nil || result.admission.AuthorityTimeout <= 0 || result.admission.AuthorityTimeout > result.admission.RequestTimeout {
+		return result, errOwnerRuntime
+	}
+	for name, target := range map[string]*int{"maxInFlight": &result.admission.MaxInFlight,
+		"authorityConnections": &result.admission.AuthorityConnections, "maxConnections": &result.maxConnections} {
+		if json.Unmarshal(fields[name], target) != nil || *target < 1 || *target > 1024 {
+			return result, errOwnerRuntime
+		}
+	}
+	result.admission.Keys, err = ownerKeys(fields["keys"])
+	if err != nil {
+		return result, err
+	}
+	result.admission.Callers, err = ownerCallers(fields["callers"])
+	if err != nil {
+		return result, err
+	}
+	credential := text["authorityCredential"]
+	if !validOwnerCredential(credential) {
+		return result, errOwnerRuntime
+	}
+	for _, caller := range result.admission.Callers {
+		for _, inbound := range caller.Credentials {
+			if credential == inbound {
+				return result, errOwnerRuntime
+			}
+		}
+	}
+	result.admission.AuthorityCredential = func(ctx context.Context) (string, error) {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		return credential, nil
+	}
+	return result, nil
+}
+
+func requiredObject(raw []byte, names ...string) (map[string]json.RawMessage, error) {
+	fields, err := strictjson.Object(raw, names...)
+	if err != nil || len(fields) != len(names) {
+		return nil, errOwnerRuntime
+	}
+	for _, field := range fields {
+		if bytes.Equal(bytes.TrimSpace(field), []byte("null")) {
+			return nil, errOwnerRuntime
+		}
+	}
+	return fields, nil
+}
+
+func ownerKeys(raw []byte) ([]tradingrecord.OwnerQueryVerificationKey, error) {
+	var entries []json.RawMessage
+	if json.Unmarshal(raw, &entries) != nil || len(entries) < 1 || len(entries) > 32 {
+		return nil, errOwnerRuntime
+	}
+	var keys []tradingrecord.OwnerQueryVerificationKey
+	for _, entry := range entries {
+		fields, err := requiredObject(entry, "issuer", "kid", "publicKey")
+		if err != nil {
+			return nil, err
+		}
+		var key tradingrecord.OwnerQueryVerificationKey
+		var text string
+		if json.Unmarshal(fields["issuer"], &key.Issuer) != nil || json.Unmarshal(fields["kid"], &key.KID) != nil ||
+			json.Unmarshal(fields["publicKey"], &text) != nil {
+			return nil, errOwnerRuntime
+		}
+		block, rest := pem.Decode([]byte(text))
+		if block == nil || block.Type != "PUBLIC KEY" || len(block.Headers) != 0 || len(bytes.TrimSpace(rest)) != 0 {
+			return nil, errOwnerRuntime
+		}
+		public, err := x509.ParsePKIXPublicKey(block.Bytes)
+		if err != nil {
+			return nil, errOwnerRuntime
+		}
+		var ok bool
+		key.Public, ok = public.(*rsa.PublicKey)
+		if !ok {
+			return nil, errOwnerRuntime
+		}
+		keys = append(keys, key)
+	}
+	return keys, nil
+}
+
+func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
+	var entries []json.RawMessage
+	if json.Unmarshal(raw, &entries) != nil || len(entries) < 1 || len(entries) > 64 {
+		return nil, errOwnerRuntime
+	}
+	var callers []tradingrecord.OwnerQueryCaller
+	for _, entry := range entries {
+		fields, err := requiredObject(entry, "id", "credentials", "readAllowed")
+		if err != nil {
+			return nil, err
+		}
+		var caller tradingrecord.OwnerQueryCaller
+		if json.Unmarshal(fields["id"], &caller.ID) != nil || json.Unmarshal(fields["credentials"], &caller.Credentials) != nil ||
+			json.Unmarshal(fields["readAllowed"], &caller.ReadAllowed) != nil {
+			return nil, errOwnerRuntime
+		}
+		callers = append(callers, caller)
+	}
+	return callers, nil
+}
+
+func ownerRootCAs(text string) (*x509.CertPool, error) {
+	pool := x509.NewCertPool()
+	raw := []byte(text)
+	count := 0
+	for len(bytes.TrimSpace(raw)) != 0 {
+		block, rest := pem.Decode(raw)
+		if block == nil || block.Type != "CERTIFICATE" || len(block.Headers) != 0 || count >= 32 {
+			return nil, errOwnerRuntime
+		}
+		certificate, err := x509.ParseCertificate(block.Bytes)
+		if err != nil || !certificate.IsCA {
+			return nil, errOwnerRuntime
+		}
+		pool.AddCert(certificate)
+		raw = rest
+		count++
+	}
+	if count == 0 {
+		return nil, errOwnerRuntime
+	}
+	return pool, nil
+}
+
+func validOwnerCredential(value string) bool {
+	if len(value) < 43 || len(value) > 128 {
+		return false
+	}
+	for _, c := range value {
+		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}

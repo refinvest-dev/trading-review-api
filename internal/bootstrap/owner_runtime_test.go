@@ -1,0 +1,193 @@
+package bootstrap
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/json"
+	"encoding/pem"
+	"io"
+	"log/slog"
+	"math/big"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/logging"
+)
+
+func ownerMaterial(t *testing.T) map[string]any {
+	t.Helper()
+	serverKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signingKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "owner runtime fixture"},
+		NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(time.Hour),
+		IPAddresses: []net.IP{net.ParseIP("127.0.0.1")}, IsCA: true, BasicConstraintsValid: true,
+		KeyUsage:    x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign | x509.KeyUsageKeyEncipherment,
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &serverKey.PublicKey, serverKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	public, err := x509.MarshalPKIXPublicKey(&signingKey.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certificate := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+	return map[string]any{
+		"tlsCertificate": certificate,
+		"tlsPrivateKey":  string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(serverKey)})),
+		"keys": []any{map[string]any{"issuer": "https://fixture.invalid/delegation", "kid": "fixture-key",
+			"publicKey": string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: public}))}},
+		"callers":           []any{map[string]any{"id": "core-api", "credentials": []string{strings.Repeat("A", 43)}, "readAllowed": true}},
+		"authorityEndpoint": "https://127.0.0.1:9443/internal/trading-review/v1/delegations/check",
+		"authorityRootCAs":  certificate, "authorityCredential": strings.Repeat("B", 43),
+		"requestTimeout": "2s", "authorityTimeout": "1s", "maxInFlight": 2, "authorityConnections": 2, "maxConnections": 4,
+	}
+}
+
+func ownerFile(t *testing.T, values map[string]any) string {
+	t.Helper()
+	raw, err := json.Marshal(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "private.json")
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestOwnerRuntimeRejectsAmbiguousOrIncompleteTrustFiles(t *testing.T) {
+	material := ownerMaterial(t)
+	raw, _ := json.Marshal(material)
+	if _, err := decodeOwnerRuntime(raw, 10*time.Second); err != nil {
+		t.Fatal("valid trust snapshot rejected")
+	}
+	for _, change := range []func(map[string]any){
+		func(v map[string]any) { delete(v, "tlsPrivateKey") },
+		func(v map[string]any) { v["tlsPrivateKey"] = nil },
+		func(v map[string]any) { v["extra"] = true },
+		func(v map[string]any) { v["requestTimeout"] = "10s" },
+		func(v map[string]any) { v["authorityTimeout"] = "3s" },
+		func(v map[string]any) { v["maxInFlight"] = 1.5 },
+		func(v map[string]any) { v["maxConnections"] = 0 },
+		func(v map[string]any) { v["authorityCredential"] = strings.Repeat("A", 43) },
+		func(v map[string]any) { v["authorityRootCAs"] = "not a certificate" },
+		func(v map[string]any) {
+			v["keys"] = []any{map[string]any{"issuer": "issuer", "kid": "key", "publicKey": v["tlsPrivateKey"]}}
+		},
+	} {
+		copy := make(map[string]any)
+		for key, value := range material {
+			copy[key] = value
+		}
+		change(copy)
+		invalid, _ := json.Marshal(copy)
+		if _, err := decodeOwnerRuntime(invalid, 10*time.Second); err == nil {
+			t.Fatal("invalid trust snapshot accepted")
+		}
+	}
+	for _, invalid := range [][]byte{append(bytes.Clone(raw), []byte("{}")...),
+		append(bytes.Clone(raw[:len(raw)-1]), []byte(`,"maxConnections":4}`)...),
+		bytes.Replace(raw, []byte(`"core-api"`), []byte(`"\uD800"`), 1)} {
+		if _, err := decodeOwnerRuntime(invalid, 10*time.Second); err == nil {
+			t.Fatal("ambiguous JSON accepted")
+		}
+	}
+}
+
+func TestOwnerRuntimeFileSnapshotAndFailureRedaction(t *testing.T) {
+	path := ownerFile(t, ownerMaterial(t))
+	prepared, err := readOwnerRuntime(testStartup(t), path, 10*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("private-invalid-replacement"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if credential, err := prepared.admission.AuthorityCredential(context.Background()); err != nil || credential != strings.Repeat("B", 43) {
+		t.Fatal("prepared credential reread mutable file")
+	}
+	if _, err := readOwnerRuntime(testStartup(t), path, 10*time.Second); err != errOwnerRuntime || strings.Contains(err.Error(), path) {
+		t.Fatal("invalid file leaked details or reused an old snapshot")
+	}
+	if err := os.WriteFile(path, bytes.Repeat([]byte("x"), (64<<10)+1), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readOwnerRuntime(testStartup(t), path, 10*time.Second); err != errOwnerRuntime {
+		t.Fatal("oversized trust file accepted")
+	}
+}
+
+func TestOwnerRuntimeMountsTLSAndDrainsBeforeResourceClose(t *testing.T) {
+	cfg := runtimeConfig(t, config.API)
+	cfg.Address = "127.0.0.1:0"
+	cfg.APIMode = config.OwnerQuery
+	material := ownerMaterial(t)
+	cfg.OwnerQueryFile = ownerFile(t, material)
+	logger := logging.New(io.Discard, slog.LevelInfo, cfg.Role)
+	lc := net.ListenConfig{}
+	r, listener, err := prepareRuntime(context.Background(), cfg, logger, open, lc.Listen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		defer close(done)
+		done <- r.serve(ctx, listener)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
+			t.Error("owner runtime did not join")
+		}
+	})
+	roots, _ := ownerRootCAs(material["tlsCertificate"].(string))
+	transport := &http.Transport{Proxy: nil, TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}}
+	defer transport.CloseIdleConnections()
+	client := &http.Client{Transport: transport, Timeout: 3 * time.Second}
+	for _, tc := range []struct {
+		path   string
+		status int
+	}{
+		{"/livez", 200}, {"/readyz", 200}, {"/internal/trading-review/v1/accounts/1", 401},
+		{"/internal/trading-review/v1/books/1", 401}, {"/internal/trading-review/v1/accounts", 404},
+	} {
+		response, err := client.Get("https://" + listener.Addr().String() + tc.path)
+		if err != nil {
+			t.Fatal("runtime TLS request failed", err)
+		}
+		_, _ = io.Copy(io.Discard, response.Body)
+		response.Body.Close()
+		if response.StatusCode != tc.status {
+			t.Fatalf("unexpected runtime response: %s %d", tc.path, response.StatusCode)
+		}
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if r.ownerClose != nil || r.pool.Ping(context.Background()) == nil {
+		t.Fatal("owned resources remained open after joined shutdown")
+	}
+}

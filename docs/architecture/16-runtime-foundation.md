@@ -1,7 +1,7 @@
 # API/Worker 실행 기반
 
-현재 구현은 기술 실행 기반이다. Account/Book 업무·인증·Core 위임·Compute dispatch·migration은
-아직 연결하지 않았다. 전체 목표 구조는 [01번](01-structure.md), 업무 경계는 context 정본을 따른다.
+기본 실행은 health-only다. 후속 [두 metadata GET의 명시 TLS Main/서비스 검증](../../engineering/OWNER_QUERY_RUNTIME_VERIFICATION.md)에서
+Account/Book 조회·인증·Core 위임/authority를 연결했다. Compute dispatch·migration·운영 인계는 별도다. 전체 목표 구조는 [01번](01-structure.md), 업무 경계는 context 정본을 따른다.
 실행 증거와 미검증 범위는 [검증 기록](../../engineering/RUNTIME_FOUNDATION_VERIFICATION.md)에 둔다.
 후속 기능 연결은 [ADR-0007](../adr/0007-capability-startup-and-activation.md)을 따른다. [현재 Main 수명 검증](../../engineering/STARTUP_LIFECYCLE_VERIFICATION.md)은 설정 snapshot·단일 startup/cleanup의 기술 적용이며 업무 readiness/운영 수용과 구분한다.
 

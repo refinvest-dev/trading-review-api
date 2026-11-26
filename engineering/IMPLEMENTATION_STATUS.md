@@ -3,7 +3,8 @@
 > **Owner Query 보안 채택:** Context ADR-086은 두 metadata 단건 GET의 서비스 인증·RS256 위임·현재 authority·오류/키 운영 정책을 확정했다.
 > [Go 적용 지도](../docs/design/owner-query-auth-policy.md)를 먼저 읽는다. Core issuer/state·Go 인증 capability와 [두 GET HTTP Handler](OWNER_QUERY_HTTP_VERIFICATION.md)는 명시 준비/격리 검증했다. ADR-074 전체·목록/쓰기/Worker 권한, 실제 키/회원 초기화·HTTP/운영 수용은 별도다.
 
-기준일:2026-11-24. **이 문서는 실제 코드와 증적의 진입점**이다. CreateAccount·CreateBook 저장과 Account/Book metadata 단건·목록, CreateImportSession 접수/원 replay를 격리 구현·검증했으며 HTTP/운영 연결은 남아 있다.
+기준일:2026-11-27. **이 문서는 실제 코드와 증적의 진입점**이다. CreateAccount·CreateBook 저장과 Account/Book metadata 단건·목록, CreateImportSession 접수/원 replay를 격리 구현·검증했으며 HTTP/운영 연결은 남아 있다.
+두 metadata GET의 명시 TLS Main·실제 Core callback fixture는 [새 검증](OWNER_QUERY_RUNTIME_VERIFICATION.md)을 따른다. 운영 인계는 별도다.
 제품 정책은 Context, 설계 작성/결정/미결 조건은 [준비도](DESIGN_READINESS.md), 업무 자료는 [읽기 지도](../docs/design/README.md)를 따른다.
 설계/PR merge·기존 기술 CI를 실제 새 업무 구현/배포·운영 수용으로 해석하지 않는다.
 
@@ -64,7 +65,7 @@
 | Scope Guard/queue | 격리 DB 실험에서 일부 경합/lease 검증 | 전체 production SQL·잠금 순서·삭제 inventory |
 | receipt SQL | [test-only 실험](RECEIPT_STORAGE_SQL_SPIKE.md)의 실제 namespace/FK/원자 전환/ABA·control·bounded read 검증 | 실제 Store/보안/업무 의미·전체 writer·UNKNOWN/180일·streaming/운영 수용 |
 | Member authority / 위임 | Go synthetic/TLS/RSA + [Kotlin issuer vector](KOTLIN_DELEGATION_INTEROP.md), [Core 현재 상태/판정·MVC+PG 준비 검증](MEMBER_AUTHORITY_CORE_REVIEW.md) | Core 회원 초기화/DDL 인계·production Bean/키/secret/제어 운영·실제 Core network와 Go HTTP/업무 연결은 미완료 |
-| 인증된 두 metadata 조회 | [명시 capability/검증](OWNER_QUERY_ADMISSION_VERIFICATION.md): jwt/v5·strict profile·service caller→Core HTTPS authority→현재 DB Guard 조립 | [HTTP header/DTO/error/trace](OWNER_QUERY_HTTP_VERIFICATION.md)는 후속 격리 구현. Core proxy/Main·key/secret/회원 초기화·DB 인계/부하·운영 수용은 별도 |
+| 인증된 두 metadata 조회 | [명시 capability/검증](OWNER_QUERY_ADMISSION_VERIFICATION.md): jwt/v5·strict profile·service caller→Core HTTPS authority→현재 DB Guard 조립 | [Main/서비스 E2E](OWNER_QUERY_RUNTIME_VERIFICATION.md): 명시 TLS·Core 실제 컴포넌트/11개 fixture 수용. 기본 비활성화·key/회원·DB/단일 writer 인계·부하/운영 수용은 별도 |
 | Aggregate ID | durable Snowflake allocator·격리 PostgreSQL 동시/재생성 검증 | node registry·legacy seed·schema 인계·실제 쓰기 소비자 연결 |
 | 오류·version·시간/NULL | 23~26번 내부 규약 정리 | 실제 consumer별 mapping/CAS/precision/관측 검증 |
 | .env | process env→실행 디렉터리 .env→기본값, 제한된 구문·64 KiB·민감값 없는 오류 | 실제 private 값·배포 secret 공급은 환경별 설정 |

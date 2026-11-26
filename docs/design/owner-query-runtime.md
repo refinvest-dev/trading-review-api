@@ -1,0 +1,56 @@
+# Owner Query Main 연결과 서비스 E2E
+
+상태: ADR-086·Go ADR-0007에 따른 두 metadata GET의 명시 Main 연결 설계. 운영 활성화는 별도다.
+선행 [Core #150](https://github.com/refinvest-dev/core-api/pull/150)의 병합 commit은
+`65d3ce11da167e892eae1b814ed71145e2cc4ce9`다. 제품 정책은 Context가 소유한다.
+
+## 명시 선택과 설정 수명
+
+API는 `TRADING_REVIEW_API_MODE=health-only|owner-query`로 기능을 선택한다. 생략 시 기존 health-only다.
+owner-query는 `TRADING_REVIEW_OWNER_QUERY_FILE`의 절대 로컬 경로를 반드시 요구한다.
+파일 존재만으로 기능을 켜지 않는다. health-only에 파일만 설정한 부분 구성은 거절한다.
+Worker는 API 전용 설정으로 route/job를 켜지 않고 기존 standby를 유지한다.
+환경 입력은 기존 ReadSettings에서 한 번 고정하고 신뢰 파일도 같은 startup parent 안에서 한 번 읽는다.
+
+파일은 64 KiB 이내 UTF-8 JSON의 단일 object다. duplicate/unknown/case/type/Unicode/추가 JSON을 거절한다.
+파일 경로·내용·인증 자격·PEM·raw I/O 오류를 로그/오류에 노출하지 않는다. 생성·환경 수정·hot reload는 하지 않는다.
+운영자는 service account만 읽고 승인된 배포 주체만 바꿀 수 있는 로컬 파일/부모 ACL을 제공해야 한다.
+파일 접근은 regular file·크기·로컬 경로와 Root containment를 검사한다. ACL 검증·파일시스템 I/O 선점·운영 신뢰 검토를 완료했다는 뜻은 아니다.
+
+## 신뢰 파일의 내부 형식
+
+필드는 아래와 같이 모두 명시한다. 이는 Go 구성 형식이며 새 API/token/hash profile이 아니다.
+
+| 필드 | 값 |
+|---|---|
+| `tlsCertificate`, `tlsPrivateKey` | Go server의 PEM chain/key. Core 위임 signing private key를 공급하지 않음 |
+| `keys` | 1~32개의 `issuer`, `kid`, `publicKey`(PKIX RSA PUBLIC KEY) |
+| `callers` | 1~64개의 `id`, `credentials`(1~2개), `readAllowed` |
+| `authorityEndpoint`, `authorityRootCAs`, `authorityCredential` | 고정 Core HTTPS check path, 명시 CA PEM, 분리된 Go→Core credential |
+| `requestTimeout`, `authorityTimeout` | 양수 duration 문자열. authority≤request<HTTP write timeout |
+| `maxInFlight`, `authorityConnections`, `maxConnections` | 각 1~1024의 명시 기술 한계 |
+
+PEM·credential은 파일 안에 포함해 여러 파일의 혼합 snapshot을 피한다. TLS1.2 이상·HTTP/1.1만 제공한다.
+API/Worker/Compute/브라우저 credential을 재사용하지 않으며 원 caller와 authority credential의 동일 값도 startup에서 거절한다.
+기존 Gate가 RSA2048~4096/E65537·credential 형식·issuer/kid uniqueness를 검사한다. TTL60/leeway5/4096bytes는 유지한다.
+신뢰 snapshot의 교체는 새 파일을 검증한 프로세스를 준비해 drain/restart하는 절차다. fleet 전파·긴급 철회·rotation 리허설은 별도다.
+
+## 준비·listener·종료
+
+설정 검증 → 신뢰/PEM 준비 → pool/Runner → 기존 NewOwnerQueryHTTP → TLS listener 공개 순서다.
+같은 유한 startup parent를 사용하고 실패하면 소유 자원만 역순 정리한다. authority의 사용자별 allow를 startup probe/cache로 만들지 않는다.
+요청은 기존 service/JWT/caller→Core authority→Go owner/parent/현재 Guard 순서를 따른다.
+readyz는 capability 준비·현재 DB 기술 probe·비draining만 나타낸다. authority 장애나 Member 차단은 요청에서 판정한다.
+
+Listener는 살아 있는 TCP 연결 수를 제한하고 초과 연결을 닫는다. Handler의 논리 admission과 별도다.
+기존 read-header/write/idle budget·header 상한을 유지하며 TLS 종료 후에만 두 GET을 처리한다.
+종료는 신규 admission 중단→HTTP drain/join→authority client close→pool close다.
+ErrUndrained에서는 미종료 handler가 빌린 자원을 먼저 닫지 않는다.
+
+## 검증 경계
+
+Go 검사: 기본 health-only 회귀, 부분 설정/Worker, strict config·PEM·자격 분리, startup 실패/정리,
+실제 Main TLS 두 GET·미지원 경로, authority 장애 중 readiness, 연결 제한·drain/cancel·owner close 순서를 확인한다.
+서비스 E2E는 integration sync 후 생성한 테스트 키·격리 DB·Core의 실제 issuer/security/proxy/primary authority를 조립한다.
+fixture 조립과 운영 Core 설정, production 키/회원 초기화·DB history/ID·단일 writer/backup restore·부하 수용은 구분한다.
+목록·쓰기·Import·Worker를 이 read scope로 공개하지 않는다.

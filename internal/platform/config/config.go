@@ -16,6 +16,8 @@ const (
 
 type Config struct {
 	Role              string
+	APIMode           string
+	OwnerQueryFile    string
 	Address           string
 	DatabaseURL       string
 	LogLevel          slog.Level
@@ -42,6 +44,7 @@ func Load(role string, lookup func(string) (string, bool)) (Config, error) {
 
 	c := Config{
 		Role:              role,
+		APIMode:           HealthOnly,
 		MaxConns:          10,
 		StartupTimeout:    5 * time.Second,
 		ProbeTimeout:      2 * time.Second,
@@ -72,6 +75,10 @@ func Load(role string, lookup func(string) (string, bool)) (Config, error) {
 
 	c.Address = get(key, fallback)
 	c.DatabaseURL = get("TRADING_REVIEW_DATABASE_URL", "")
+	if role == API {
+		c.APIMode = get("TRADING_REVIEW_API_MODE", HealthOnly)
+		c.OwnerQueryFile = get("TRADING_REVIEW_OWNER_QUERY_FILE", "")
+	}
 	if err := c.LogLevel.UnmarshalText([]byte(get("TRADING_REVIEW_LOG_LEVEL", "INFO"))); err != nil {
 		return c, fmt.Errorf("invalid TRADING_REVIEW_LOG_LEVEL")
 	}
@@ -113,6 +120,9 @@ func Load(role string, lookup func(string) (string, bool)) (Config, error) {
 func (c Config) Validate() error {
 	if c.Role != API && c.Role != Worker {
 		return fmt.Errorf("invalid runtime role")
+	}
+	if err := c.validateAPIMode(); err != nil {
+		return err
 	}
 	if c.DatabaseURL == "" {
 		return fmt.Errorf("missing TRADING_REVIEW_DATABASE_URL")
