@@ -104,8 +104,8 @@ func TestOwnerRuntimeRejectsAmbiguousOrIncompleteTrustFiles(t *testing.T) {
 			t.Fatal("invalid trust snapshot accepted")
 		}
 	}
-	for _, invalid := range [][]byte{append(raw, []byte("{}")...),
-		append(raw[:len(raw)-1], []byte(`,"maxConnections":4}`)...),
+	for _, invalid := range [][]byte{append(bytes.Clone(raw), []byte("{}")...),
+		append(bytes.Clone(raw[:len(raw)-1]), []byte(`,"maxConnections":4}`)...),
 		bytes.Replace(raw, []byte(`"core-api"`), []byte(`"\uD800"`), 1)} {
 		if _, err := decodeOwnerRuntime(invalid, 10*time.Second); err == nil {
 			t.Fatal("ambiguous JSON accepted")
