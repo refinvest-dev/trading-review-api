@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"log"
 	"net"
@@ -25,6 +26,8 @@ type Options struct {
 	ForceJoinTimeout  time.Duration
 	OnDrain           func()
 	ErrorLog          *log.Logger
+	TLSConfig         *tls.Config
+	MaxConnections    int
 }
 
 type requests struct {
@@ -64,6 +67,10 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler, opt
 	if handler == nil || options.OnDrain == nil || options.ErrorLog == nil {
 		return ErrOptions
 	}
+	if options.MaxConnections < 0 || options.MaxConnections > 1024 ||
+		(options.TLSConfig != nil && (options.TLSConfig.MinVersion < tls.VersionTLS12 || len(options.TLSConfig.Certificates) == 0)) {
+		return ErrOptions
+	}
 
 	for _, v := range []time.Duration{
 		options.ReadHeaderTimeout,
@@ -78,6 +85,12 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler, opt
 	}
 
 	tracked := &requests{accepting: true, handler: handler}
+	if options.MaxConnections > 0 {
+		listener = &limitedListener{Listener: listener, slots: make(chan struct{}, options.MaxConnections)}
+	}
+	if options.TLSConfig != nil {
+		listener = tls.NewListener(listener, options.TLSConfig.Clone())
+	}
 	server := &http.Server{
 		Handler:           tracked,
 		ReadHeaderTimeout: options.ReadHeaderTimeout,

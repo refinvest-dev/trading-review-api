@@ -3,6 +3,7 @@ package bootstrap
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -19,12 +20,15 @@ import (
 )
 
 type runtime struct {
-	cfg      config.Config
-	logger   *slog.Logger
-	pool     *pgxpool.Pool
-	runner   *database.Runner
-	handler  http.Handler
-	draining atomic.Bool
+	cfg            config.Config
+	logger         *slog.Logger
+	pool           *pgxpool.Pool
+	runner         *database.Runner
+	handler        http.Handler
+	ownerClose     func()
+	tlsConfig      *tls.Config
+	maxConnections int
+	draining       atomic.Bool
 }
 
 func (r *runtime) healthHandler() http.Handler {
@@ -72,6 +76,8 @@ func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 		DrainTimeout:      r.cfg.DrainTimeout,
 		ForceJoinTimeout:  r.cfg.ForceJoinTimeout,
 		ErrorLog:          logging.HTTPErrorLog(r.logger),
+		TLSConfig:         r.tlsConfig,
+		MaxConnections:    r.maxConnections,
 		OnDrain: func() {
 			r.draining.Store(true)
 			r.logger.Info("draining")
@@ -83,9 +89,17 @@ func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 		return err
 	}
 
-	r.pool.Close()
+	r.closeResources()
 	r.logger.Info("stopped")
 	return err
+}
+
+func (r *runtime) closeResources() {
+	if r.ownerClose != nil {
+		r.ownerClose()
+		r.ownerClose = nil
+	}
+	r.pool.Close()
 }
 
 func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {

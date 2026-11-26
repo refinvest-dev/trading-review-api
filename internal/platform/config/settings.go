@@ -19,6 +19,8 @@ func ReadSettings(path string, lookup func(string) (string, bool)) (Settings, er
 	settings := Settings{values: make(map[string]string)}
 	for _, key := range []string{
 		"TRADING_REVIEW_DATABASE_URL",
+		"TRADING_REVIEW_API_MODE",
+		"TRADING_REVIEW_OWNER_QUERY_FILE",
 		"TRADING_REVIEW_API_ADDR",
 		"TRADING_REVIEW_WORKER_ADDR",
 		"TRADING_REVIEW_LOG_LEVEL",
