@@ -59,6 +59,14 @@ fixture CA/server subject 분리·명시 PKCS12 alias와 probe 진단 보완 뒤
 integration은05e1bfd base에 fixture TLS/진단 보완을 적용한 working tree였다. 정확한 harness source hash와
 재현 source/증적은 integration 기록을 확인한다. 문서 merge/다른 PR CI로 E2E를 추정한 결과가 아니다.
 
+## 후속 일반 Core Main·snapshot 교체 수용
+
+기준일2026-11-28. [Core 일반 Main16개](https://github.com/refinvest-dev/core-api/blob/4537dd3a83d7b3b8040b503f54bb70a1d6dbf7cc/engineering/OWNER_QUERY_MAIN_VERIFICATION.md)·[snapshot 교체/fleet13개](https://github.com/refinvest-dev/core-api/blob/4537dd3a83d7b3b8040b503f54bb70a1d6dbf7cc/engineering/OWNER_QUERY_ROTATION_VERIFICATION.md)를 후속 격리 수용했다. 같은 build의 trust 구성 세대 검증이며 실제 secret/회원/DB/단일 writer/운영 인계는 별도다.
+[fleet 고정 실행 증적](https://github.com/refinvest-dev/integration/blob/e380b0faedf15f4f9e8fbe1e515bb0ca04b89883/evidence/owner-query-service/2026-11-28-fleet.json)은 Core `0f8491d21e63ed5534ed59cc7749b0fe400ac27a`·Go `67e5e0df6885a2619b5c484a1f2ee5d58e7cd6cf`·harness `208889a01af8d867aa8d620600d304d2e1182a6b`와 실제 binary/source SHA를 기록한다.
+일반 Core bootJar의 opt-in root·primary pool/SQL·callback drain을 확인했고, 후속 Core2/Go2는 key/양방향 자격 overlap·순차 교체·VERIFY_ONLY·현재 권위 commit·손상 입력 거절·retirement를 검증했다.
+기존 fixture11개·일반 Main16개·fleet13개는 별도 실행이며 합산하지 않는다. Go의 업무 scope·runtime code는 이번 문서 갱신으로 늘어나지 않는다.
+Core 정상 drain과 Go의 Windows 강제 cleanup을 구분하고, mixed binary·운영 routing/ACL/KMS·TLS CA/서버 key 교체는 미실행이다.
+
 ## 남은 범위
 
 운영 key/credential·신뢰 ACL·교체/철회·회원 초기화/backfill·실제 DB history/ID·Core TR writer/Worker 인계·
