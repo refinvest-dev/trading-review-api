@@ -1,6 +1,6 @@
 # Owner Query Main 연결과 서비스 E2E
 
-상태: ADR-086·Go ADR-0007에 따른 두 metadata GET의 명시 Main 연결 설계. 운영 활성화는 별도다.
+상태: ADR-086·Go ADR-0007에 따른 두 metadata GET의 명시 Main 연결 설계. [구현/서비스 수용](../../engineering/OWNER_QUERY_RUNTIME_VERIFICATION.md)을 완료했으며 운영 활성화는 별도다.
 선행 [Core #150](https://github.com/refinvest-dev/core-api/pull/150)의 병합 commit은
 `65d3ce11da167e892eae1b814ed71145e2cc4ce9`다. 제품 정책은 Context가 소유한다.
 
@@ -54,3 +54,5 @@ Go 검사: 기본 health-only 회귀, 부분 설정/Worker, strict config·PEM·
 서비스 E2E는 integration sync 후 생성한 테스트 키·격리 DB·Core의 실제 issuer/security/proxy/primary authority를 조립한다.
 fixture 조립과 운영 Core 설정, production 키/회원 초기화·DB history/ID·단일 writer/backup restore·부하 수용은 구분한다.
 목록·쓰기·Import·Worker를 이 read scope로 공개하지 않는다.
+
+다음은 [Core production 조립 계획](https://github.com/refinvest-dev/core-api/blob/f19d312e5a44c3d19895a423617038477c5adc8a/engineering/OWNER_QUERY_PRODUCTION_COMPOSITION.md)의 신뢰 입력 loader/명시 preparation이다. 이후 실제 Core root의 조건부 Bean/authority chain·lifecycle과 일반 Core Main 재수용을 검증한다. 현재 E2E의 test launcher·Windows process 종료로 production 준비/정상 drain을 완료 처리하지 않는다.
