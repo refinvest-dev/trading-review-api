@@ -1,9 +1,9 @@
 # Trading Review Go — agent instructions
 
-> **두 GET Main 연결:** 명시 owner-query TLS 모드와 실제 Core callback fixture 11개 수용의 범위는 [Main/서비스 검증](engineering/OWNER_QUERY_RUNTIME_VERIFICATION.md)을 따른다. 기본 health-only·Core 기본 proxy 비활성화와 운영 인계 gate는 유지한다.
+> **두 GET Main 연결:** 명시 owner-query TLS 모드와 실제 Core callback fixture 11개 수용의 범위는 [Main/서비스 검증](engineering/OWNER_QUERY_RUNTIME_VERIFICATION.md)을 따른다. 일반 Core Main·snapshot 교체/fleet 후속 증거도 같은 기록에서 확인한다. 기본 health-only·Core 기본 proxy 비활성화와 운영 인계 gate는 유지한다.
 
 > **Owner Query 보안 채택:** Context ADR-086은 두 metadata 단건 GET의 서비스 인증·RS256 위임·현재 authority·오류/키 운영 정책을 확정했다.
-> [Go 적용 지도](docs/design/owner-query-auth-policy.md)를 먼저 읽는다. Core issuer/state·Go 인증 capability와 [두 GET HTTP Handler](engineering/OWNER_QUERY_HTTP_VERIFICATION.md)는 명시 준비/격리 검증했다. ADR-074 전체·목록/쓰기/Worker 권한, 실제 키/회원 초기화·HTTP/운영 수용은 별도다.
+> [Go 적용 지도](docs/design/owner-query-auth-policy.md)를 먼저 읽는다. Core issuer/state·Go 인증 capability와 [두 GET HTTP Handler](engineering/OWNER_QUERY_HTTP_VERIFICATION.md)는 명시 준비/격리 검증했다. ADR-074 전체·목록/쓰기/Worker 권한, 실제 키/회원 초기화·미이관 operation의 HTTP/운영 수용은 별도다.
 
 이 저장소는 독립 Trading Review Go API/Worker를 소유한다. 제품 정본은 `../../context`,
 실행 조합·E2E는 `../../integration`이다. sibling checkout을 runtime dependency나 submodule로 넣지 않는다.

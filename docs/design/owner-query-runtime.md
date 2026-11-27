@@ -55,4 +55,4 @@ Go 검사: 기본 health-only 회귀, 부분 설정/Worker, strict config·PEM·
 fixture 조립과 운영 Core 설정, production 키/회원 초기화·DB history/ID·단일 writer/backup restore·부하 수용은 구분한다.
 목록·쓰기·Import·Worker를 이 read scope로 공개하지 않는다.
 
-다음은 [Core production 조립 계획](https://github.com/refinvest-dev/core-api/blob/f19d312e5a44c3d19895a423617038477c5adc8a/engineering/OWNER_QUERY_PRODUCTION_COMPOSITION.md)의 신뢰 입력 loader/명시 preparation이다. 이후 실제 Core root의 조건부 Bean/authority chain·lifecycle과 일반 Core Main 재수용을 검증한다. 현재 E2E의 test launcher·Windows process 종료로 production 준비/정상 drain을 완료 처리하지 않는다.
+[Core 일반 Main16개](https://github.com/refinvest-dev/core-api/blob/4537dd3a83d7b3b8040b503f54bb70a1d6dbf7cc/engineering/OWNER_QUERY_MAIN_VERIFICATION.md)·[snapshot 교체/fleet13개](https://github.com/refinvest-dev/core-api/blob/4537dd3a83d7b3b8040b503f54bb70a1d6dbf7cc/engineering/OWNER_QUERY_ROTATION_VERIFICATION.md)를 후속 격리 수용했다. 같은 build의 trust 구성 세대 검증이며 실제 secret/회원/DB/단일 writer/운영 인계는 별도다. [Go 검증 기록](../../engineering/OWNER_QUERY_RUNTIME_VERIFICATION.md)의 시점별 범위를 따른다.
