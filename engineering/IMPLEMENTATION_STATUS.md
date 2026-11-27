@@ -5,6 +5,7 @@
 
 기준일:2026-11-27. **이 문서는 실제 코드와 증적의 진입점**이다. CreateAccount·CreateBook 저장과 Account/Book metadata 단건·목록, CreateImportSession 접수/원 replay를 격리 구현·검증했으며 HTTP/운영 연결은 남아 있다.
 두 metadata GET의 명시 TLS Main·실제 Core callback fixture는 [새 검증](OWNER_QUERY_RUNTIME_VERIFICATION.md)을 따른다. 운영 인계는 별도다.
+다음 범위는 [Core production 조립 계획](https://github.com/refinvest-dev/core-api/blob/f19d312e5a44c3d19895a423617038477c5adc8a/engineering/OWNER_QUERY_PRODUCTION_COMPOSITION.md)의 loader/명시 preparation이다. 실제 Boot root·lifecycle 연결과 일반 Main 재수용은 이후이며 PCP-01~12는 아직 미실행이다.
 제품 정책은 Context, 설계 작성/결정/미결 조건은 [준비도](DESIGN_READINESS.md), 업무 자료는 [읽기 지도](../docs/design/README.md)를 따른다.
 설계/PR merge·기존 기술 CI를 실제 새 업무 구현/배포·운영 수용으로 해석하지 않는다.
 
@@ -35,12 +36,12 @@
 | 영역 | 현재 사실 | 남은 일/증적 |
 |---|---|---|
 | API/Worker runtime | cmd/bootstrap/config/logging·probe·drain/join 구현 | business HTTP/job·배포/부하 검증 |
-| API endpoint | Main은 livez/readyz 기술 probe. [두 metadata HTTP Handler](OWNER_QUERY_HTTP_VERIFICATION.md)는 명시 준비/격리 TLS·DB 검증 | Core proxy/브라우저 consumer·Main mount·실제 신뢰/회원 초기화·운영은 미연결 |
+| API endpoint | Main은 기본 health-only이며 명시 owner-query 모드에서 두 metadata GET을 TLS로 제공. 실제 Core 컴포넌트와 서비스 E2E 11개 수용 | [Main/서비스 검증](OWNER_QUERY_RUNTIME_VERIFICATION.md). Core production 조립·실제 신뢰/회원/DB·운영 활성화는 미완료 |
 | Worker | live 200/ready 503 standby | durable claim/dispatch/poll/publication/ACK job 연결 |
 | DB Tx | production Runner/Scope·Account/Book 격리 binding/원자 생성 | 실제 UNKNOWN 장애 복구/전체 writer·운영 retry |
-| Account/Book | ownerquery·Domain 모델 + [CreateAccount](ACCOUNT_CREATION_VERIFICATION.md)·[CreateBook/Tx Store·replay](BOOK_CREATION_VERIFICATION.md) 격리 구현 | 실제 Member 권위/HTTP·전체 writer·UNKNOWN 복구·기존 DB 인계 |
+| Account/Book | ownerquery·Domain 모델 + [CreateAccount](ACCOUNT_CREATION_VERIFICATION.md)·[CreateBook/Tx Store·replay](BOOK_CREATION_VERIFICATION.md) 격리 구현 | 생성의 authority/HTTP·전체 writer·UNKNOWN 복구·기존 DB 인계. 두 단건 GET의 명시 Main/서비스 fixture 수용은 별도 행 |
 | Account 목록 | 작은 Query/Result·필수 권위 주입·Tx-bound Reader·동일 statement items/total·삭제 제외·row 수명 구현 | [격리 검증](ACCOUNT_LIST_VERIFICATION.md); 실제 authority/HTTP·ListBooks·대량 count/offset 성능·운영은 미완료 |
-| Book metadata/목록 | ADR-083 GetBook read Guard·작은 ListBooks Query/Result·parent/items/count 동일 statement·삭제 proof·Tx-bound 조립 구현 | [격리 검증](BOOK_METADATA_VERIFICATION.md); 실제 authority/HTTP·Core consumer·전체 writer/성능·운영은 미완료 |
+| Book metadata/목록 | ADR-083 GetBook read Guard·작은 ListBooks Query/Result·parent/items/count 동일 statement·삭제 proof·Tx-bound 조립 구현 | [격리 검증](BOOK_METADATA_VERIFICATION.md); GetBook은 명시 Main/서비스 fixture 수용, ListBooks authority/HTTP·Core consumer·전체 writer/성능·운영은 미완료 |
 | Application Tx 가독성 | 생성 세 흐름의 createOrReplay·Account/Book validateInserted와 Tx 경계/준비 분리. 생성/목록의 withTx 명명 | [적용/회귀](APPLICATION_TX_FLOW_VERIFICATION.md). Runner/Port/SQL·공개 API·Tx 개수 유지, 결과 반환형 Tx/자동화 미도입 |
 | 모듈 조립 정책 | [ADR-0004](../docs/adr/0004-explicit-module-composition.md) 명시적 DI·root 공개 API/internal composition·기능별 파일·수명 확정 | [정책 검토](COMPOSITION_POLICY_REVIEW.md) 후 [기존 TR 조립 이전/회귀](COMPOSITION_REFACTOR_VERIFICATION.md) 적용. 새 DI 도구·HTTP/Worker·DB 동작 활성화 없음 |
 | Import pin 확정 정책 | [ADR-085 적용](../docs/design/import-pin-policy-adoption.md)의 신규 JCS projection·초기 Normalizer/Reconstruction·terms snapshot·같은 Tx의 원 출처/실패 확정 | [검토 기록](IMPORT_PIN_POLICY_ADOPTION.md). [신규 vector](IMPORT_PIN_VECTOR_REVIEW.md)의 독립 검증·[원 출처/terms 논리 계약](../docs/design/import-pin-provenance-storage.md)은 작성. [물리 저장/Tx·공급 설계](IMPORT_PIN_STORAGE_REVIEW.md)는 기술 우선안. Go consumer·선택 SQL/provider의 후속 격리 구현은 아래 개별 행을 따른다. 실제 Compute consumer·전체 FK/SQL·실제 artifact/trust/build/report 공급·legacy/운영 수용은 미실행 |
@@ -64,7 +65,7 @@
 | 구조/Reader 경로 | Aggregate 자체 private field·account_wiring·Application/DB/통합 테스트 재배치. Reader는 adapter/outbound/postgres/ownerquery | [구조 회귀](ACCOUNT_CREATION_VERIFICATION.md#구조-리팩터링-회귀-검증) 범위, 기존 HTTP/운영 조건 유지 |
 | Scope Guard/queue | 격리 DB 실험에서 일부 경합/lease 검증 | 전체 production SQL·잠금 순서·삭제 inventory |
 | receipt SQL | [test-only 실험](RECEIPT_STORAGE_SQL_SPIKE.md)의 실제 namespace/FK/원자 전환/ABA·control·bounded read 검증 | 실제 Store/보안/업무 의미·전체 writer·UNKNOWN/180일·streaming/운영 수용 |
-| Member authority / 위임 | Go synthetic/TLS/RSA + [Kotlin issuer vector](KOTLIN_DELEGATION_INTEROP.md), [Core 현재 상태/판정·MVC+PG 준비 검증](MEMBER_AUTHORITY_CORE_REVIEW.md) | Core 회원 초기화/DDL 인계·production Bean/키/secret/제어 운영·실제 Core network와 Go HTTP/업무 연결은 미완료 |
+| Member authority / 위임 | [Kotlin issuer vector](KOTLIN_DELEGATION_INTEROP.md)·[Core primary/MVC/PG](MEMBER_AUTHORITY_CORE_REVIEW.md)와 실제 Core→Go→Core HTTP/TLS/DB fixture 수용 | Core 회원 초기화/DDL 인계·production Bean/키/secret/제어 운영은 미완료. test launcher 조립과 production root를 구분 |
 | 인증된 두 metadata 조회 | [명시 capability/검증](OWNER_QUERY_ADMISSION_VERIFICATION.md): jwt/v5·strict profile·service caller→Core HTTPS authority→현재 DB Guard 조립 | [Main/서비스 E2E](OWNER_QUERY_RUNTIME_VERIFICATION.md): 명시 TLS·Core 실제 컴포넌트/11개 fixture 수용. 기본 비활성화·key/회원·DB/단일 writer 인계·부하/운영 수용은 별도 |
 | Aggregate ID | durable Snowflake allocator·격리 PostgreSQL 동시/재생성 검증 | node registry·legacy seed·schema 인계·실제 쓰기 소비자 연결 |
 | 오류·version·시간/NULL | 23~26번 내부 규약 정리 | 실제 consumer별 mapping/CAS/precision/관측 검증 |
@@ -96,7 +97,7 @@
 
 | 항목 | 현재 기본 방향 | 추가 확정/구현 위치 |
 |---|---|---|
-| 두 GET auth/위임·Member authority | ADR-086 채택, Core 명시 준비와 Go 인증 capability 격리 구현 | 실제 HTTP/proxy/Main·운영 key/철회·회원 초기화·DB 인계/부하 수용. 다른 operation은 별도 profile |
+| 두 GET auth/위임·Member authority | ADR-086 채택, Go 명시 TLS Main·Core proxy·실제 컴포넌트 fixture 11개 수용 | Core production root/신뢰 공급·운영 key/철회·회원 초기화·DB 인계/부하 수용. 다른 operation은 별도 profile |
 | 공개 오류 상세 | 기존 ErrorResponse 유지, 내부 분류와 구분 | 새 code/status/message/retryable 필요 시 context 먼저 |
 | client expectedVersion | 서버 내부 CAS와 별개로 stale 편집 방지 | 기존 응답에 필드 없음; wire 제안/전파 후 구현 |
 | idempotency | 기존 namespace 유지. 재처리 원칙/receipt 정책은 ADR-080/081 채택 | profile/legacy·실제 durable admission/cleanup·UNKNOWN 복구. 다른 명령의 수명은 해당 계약 확인 |

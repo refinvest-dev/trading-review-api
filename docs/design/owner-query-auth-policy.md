@@ -76,11 +76,12 @@ runtime readiness는 [ADR-0007](../adr/0007-capability-startup-and-activation.md
 
 ## 다음 구현 순서와 gate
 
-1. Core 전용 issuer의 명시 준비와 선택한 Kotlin→Go vector·기존 브라우저 회귀는 [첫 구현/검증](../../engineering/KOTLIN_DELEGATION_INTEROP.md)했다. 자동 Bean/proxy·실제 키 공급/운영 소비자는 남아 있다.
+1. Core 전용 issuer의 명시 준비와 선택한 Kotlin→Go vector·기존 브라우저 회귀는 [첫 구현/검증](../../engineering/KOTLIN_DELEGATION_INTEROP.md)했다. 명시 proxy와 서비스 fixture는 후속 수용했으며 production Bean·실제 키 공급/운영 소비자는 남아 있다.
 2. Core의 state/CAS·primary 판정·service-only endpoint는 [명시 구현/격리 SQL·MVC 검증](../../engineering/MEMBER_AUTHORITY_CORE_REVIEW.md)했다. actual migration·signup/승인 초기화/backfill·제어/키 공급과 활성화는 남아 있다.
 3. 키/credential 공급·교체/철회·reload 실패와 차단 commit 전후의 실제 판정 검증.
-4. Go production verifier/authority adapter와 현재 DB Guard까지의 명시 capability는 [설계/소유권](owner-query-admission.md)·[실제 검증](../../engineering/OWNER_QUERY_ADMISSION_VERIFICATION.md) 범위로 구현했다. 두 GET의 [HTTP 경계](owner-query-http.md)·[실제 검증](../../engineering/OWNER_QUERY_HTTP_VERIFICATION.md)은 명시 Handler까지다. Core proxy·Main 연결은 후속이다.
-5. 계약 sync 후 실제 TLS/HTTP→authority→Go DB owner/parent/Guard, callback 부하·timeout/cancel·오류/trace 수용.
+4. Go production verifier/authority adapter와 현재 DB Guard까지의 명시 capability는 [설계/소유권](owner-query-admission.md)·[실제 검증](../../engineering/OWNER_QUERY_ADMISSION_VERIFICATION.md) 범위로 구현했다. 두 GET의 [HTTP 경계](owner-query-http.md)·[실제 검증](../../engineering/OWNER_QUERY_HTTP_VERIFICATION.md)은 명시 Handler까지다. 후속 [Go 명시 TLS Main·Core proxy/실제 서비스 fixture](../../engineering/OWNER_QUERY_RUNTIME_VERIFICATION.md)를 수용했다. Core production root 연결은 별도다.
+5. 계약 sync 후 실제 TLS/HTTP→authority→Go DB owner/parent/Guard·timeout/cancel·오류/trace는 서비스 fixture 11개에서 수용했다. 제한된 동시 callback을 운영 부하 수용으로 확대하지 않는다.
+6. [Core production 조립 계획](https://github.com/refinvest-dev/core-api/blob/f19d312e5a44c3d19895a423617038477c5adc8a/engineering/OWNER_QUERY_PRODUCTION_COMPOSITION.md)에 따라 strict loader/명시 preparation부터 구현한다. 실제 Boot root·security chain·전체 종료 예산/순서와 일반 Main 재수용·rotation은 별도 PR/증거로 검증한다.
 
 이 순서 안의 세부 PR은 분리할 수 있다. 업무 route 활성화 전 선택한 두 GET의 증거와 기존 DB history/ID·
 단일 writer/복원 gate를 충족해야 한다. unrelated 모듈 전체 완성을 요구하거나 문서 채택을 재승인하지 않는다.

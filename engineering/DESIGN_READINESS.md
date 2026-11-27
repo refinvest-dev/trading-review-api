@@ -3,7 +3,7 @@
 > **두 GET Main 연결:** 명시 owner-query TLS 모드와 실제 Core callback fixture 11개 수용의 범위는 [Main/서비스 검증](OWNER_QUERY_RUNTIME_VERIFICATION.md)을 따른다. 기본 health-only·Core 기본 proxy 비활성화와 운영 인계 gate는 유지한다.
 
 > **Owner Query 보안 채택:** Context ADR-086은 두 metadata 단건 GET의 서비스 인증·RS256 위임·현재 authority·오류/키 운영 정책을 확정했다.
-> [Go 적용 지도](../docs/design/owner-query-auth-policy.md)를 먼저 읽는다. Core issuer/state·Go 인증 capability와 [HTTP Handler](OWNER_QUERY_HTTP_VERIFICATION.md)는 명시 준비/격리 검증했다. Core proxy/Main·운영 수용과 ADR-074 전체·목록/쓰기/Worker는 별도다.
+> [Go 적용 지도](../docs/design/owner-query-auth-policy.md)를 먼저 읽는다. Core issuer/state·Go 인증 capability와 [HTTP Handler](OWNER_QUERY_HTTP_VERIFICATION.md)는 명시 준비/격리 검증했다. Go Main/Core proxy·서비스 fixture는 명시 범위에서 수용했다. Core production 조립·운영 수용과 ADR-074 전체·목록/쓰기/Worker는 별도다.
 
 기준일:2026-11-19. **주요 업무의 상세 설계와 source 대조/리뷰는 작성돼 있다. 현재는 관련 정책·계약 확정과 실제 구현 전 검증을 구분해 진행하는 단계다.**
 이 표는 Go의 상태 요약이며 제품 정책 정본이 아니다. Context의 채택 상태가 우선한다. 자료 경로는 [업무 지도](../docs/design/README.md), 코드 사실은 [구현 현황](IMPLEMENTATION_STATUS.md)을 따른다.
@@ -88,6 +88,8 @@
 | 계약/배포 / 각 consumer·integration | 최신 snapshot/marker·실제 ingress·전용 fixture/E2E·배포/부하 | 정확 revision별 sync·정상 인증/HTTP/DB/Compute 경로·실패/미실행 구분 |
 
 ## 다음 범위 선택
+
+두 metadata GET의 다음 기술 범위는 [Core production 조립 계획](https://github.com/refinvest-dev/core-api/blob/f19d312e5a44c3d19895a423617038477c5adc8a/engineering/OWNER_QUERY_PRODUCTION_COMPOSITION.md)의 strict loader/명시 preparation이다. 신뢰 snapshot·실패 cleanup을 먼저 검증하고 실제 Boot Bean/security chain·종료 순서와 일반 Main E2E를 뒤 PR로 나눈다. 이 계획의 PCP-01~12·운영 조건은 미실행이며 기존 fixture 11개 PASS로 대체하지 않는다.
 
 1. 제품 결정을 진행한다면 해당 기능의 미채택 후보·권고/보류·consumer 영향을 대상으로 한다. ADR-082 원칙/수치와 후속 wire/consumer 계약 설계는 완료됐으며 실제 구현/검증·다른 미결 정책을 구분한다.
 2. 독립 기술 실험은 제품 미결 사항과 분리한다. receipt SQL 선택 범위는 격리 PostgreSQL에서 검증했고 실제 운영 Guard/모든 writer/업무 수용은 완료하지 않았다. 같은 실험을 반복하기보다 첫 기능에 필요한 남은 조건을 좁혀 적용한다.
