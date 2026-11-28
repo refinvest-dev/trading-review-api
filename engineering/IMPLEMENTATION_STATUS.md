@@ -3,13 +3,13 @@
 > **Owner Query 보안 채택:** Context ADR-086은 두 metadata 단건 GET의 서비스 인증·RS256 위임·현재 authority·오류/키 운영 정책을 확정했다.
 > [Go 적용 지도](../docs/design/owner-query-auth-policy.md)를 먼저 읽는다. Core issuer/state·Go 인증 capability와 [두 GET HTTP Handler](OWNER_QUERY_HTTP_VERIFICATION.md)는 명시 준비/격리 검증했다. ADR-074 전체·목록/쓰기/Worker 권한, 실제 키/회원 초기화·HTTP/운영 수용은 별도다.
 
-기준일:2026-11-28. **이 문서는 실제 코드와 증적의 진입점**이다. CreateAccount·CreateBook 저장과 Account/Book metadata 단건·목록, CreateImportSession 접수/원 replay를 격리 구현·검증했으며 생성·Book 목록·Import의 HTTP 및 운영 연결은 남아 있다. Account 목록의 HTTP는 명시 capability로 격리 준비했다.
+기준일:2026-11-28. **이 문서는 실제 코드와 증적의 진입점**이다. CreateAccount·CreateBook 저장과 Account/Book metadata 단건·목록, CreateImportSession 접수/원 replay를 격리 구현·검증했으며 생성·Book 목록·Import의 HTTP 및 운영 연결은 남아 있다. Account 목록의 HTTP는 [명시 Main 선택/수명](ACCOUNT_LIST_RUNTIME_VERIFICATION.md)까지 연결했으며 실제 Core/Go 목록 E2E는 남아 있다.
 두 metadata GET의 명시 TLS Main·실제 Core callback fixture는 [새 검증](OWNER_QUERY_RUNTIME_VERIFICATION.md)을 따른다. 운영 인계는 별도다.
 [Core 일반 Main16개](https://github.com/refinvest-dev/core-api/blob/4537dd3a83d7b3b8040b503f54bb70a1d6dbf7cc/engineering/OWNER_QUERY_MAIN_VERIFICATION.md)·[snapshot 교체/fleet13개](https://github.com/refinvest-dev/core-api/blob/4537dd3a83d7b3b8040b503f54bb70a1d6dbf7cc/engineering/OWNER_QUERY_ROTATION_VERIFICATION.md)를 후속 격리 수용했다. 같은 build의 trust 구성 세대 검증이며 실제 secret/회원/DB/단일 writer/운영 인계는 별도다. PCP-01~12 전체·운영 조건을 일괄 완료 처리하지 않는다.
 제품 정책은 Context, 설계 작성/결정/미결 조건은 [준비도](DESIGN_READINESS.md), 업무 자료는 [읽기 지도](../docs/design/README.md)를 따른다.
 설계/PR merge·기존 기술 CI를 실제 새 업무 구현/배포·운영 수용으로 해석하지 않는다.
 
-Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-list-http-review.md)·[source/정책 기록](ACCOUNT_LIST_HTTP_REVIEW.md)에 AL-P01~04를 확정 반영했다. 기존 audience·목록 전용 scope/operation과 입력/가시성·응답 상한은 채택됐으나 [wire/consumer schema](../docs/design/account-list-wire-contract.md)는 정적으로 반영했다. [목록 capability 검증](ACCOUNT_LIST_HTTP_VERIFICATION.md)의 Go profile·admission·HTTP/DTO·실제 PostgreSQL 연결은 격리 구현했다. Core 목록 issuer/authority·relay, Main 연결과 AL-A01~12 서비스 수용은 남아 있다. 기존 단건 scope·runtime 범위는 유지한다.
+Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-list-http-review.md)·[source/정책 기록](ACCOUNT_LIST_HTTP_REVIEW.md)에 AL-P01~04를 확정 반영했다. 기존 audience·목록 전용 scope/operation과 입력/가시성·응답 상한은 채택됐으나 [wire/consumer schema](../docs/design/account-list-wire-contract.md)는 정적으로 반영했다. [목록 capability 검증](ACCOUNT_LIST_HTTP_VERIFICATION.md)의 Go profile·admission·HTTP/DTO·실제 PostgreSQL 연결은 격리 구현했다. Core 목록 issuer/authority·relay와 양쪽 Main 선택/수명은 구현했다. [새 Main 검증](ACCOUNT_LIST_RUNTIME_VERIFICATION.md)과 AL-A01~12 실제 서비스 수용을 구분한다. 기존 단건 scope·runtime 범위는 유지한다.
 
 ## 현재 진행: 설계 재검토와 기능별 격리 구현
 
@@ -42,7 +42,7 @@ Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-lis
 | Worker | live 200/ready 503 standby | durable claim/dispatch/poll/publication/ACK job 연결 |
 | DB Tx | production Runner/Scope·Account/Book 격리 binding/원자 생성 | 실제 UNKNOWN 장애 복구/전체 writer·운영 retry |
 | Account/Book | ownerquery·Domain 모델 + [CreateAccount](ACCOUNT_CREATION_VERIFICATION.md)·[CreateBook/Tx Store·replay](BOOK_CREATION_VERIFICATION.md) 격리 구현 | 생성의 authority/HTTP·전체 writer·UNKNOWN 복구·기존 DB 인계. 두 단건 GET의 명시 Main/서비스 fixture 수용은 별도 행 |
-| Account 목록 | 기존 Query/Result·Tx-bound Reader에 목록 전용 profile/권한·authority binding·strict query·bounded DTO와 별도 module capability 연결 | [Application/PG](ACCOUNT_LIST_VERIFICATION.md)·[HTTP/TLS/PG](ACCOUNT_LIST_HTTP_VERIFICATION.md); Core 목록 consumer·Main/E2E·대량 count/offset 성능·운영은 미완료 |
+| Account 목록 | 기존 Query/Result·Tx-bound Reader에 목록 전용 profile/권한·authority binding·strict query·bounded DTO와 별도 module capability 연결 | [Application/PG](ACCOUNT_LIST_VERIFICATION.md)·[HTTP/TLS/PG](ACCOUNT_LIST_HTTP_VERIFICATION.md); [Main 선택/수명](ACCOUNT_LIST_RUNTIME_VERIFICATION.md) 연결; 실제 서비스 E2E·대량 count/offset 성능·운영은 미완료 |
 | Book metadata/목록 | ADR-083 GetBook read Guard·작은 ListBooks Query/Result·parent/items/count 동일 statement·삭제 proof·Tx-bound 조립 구현 | [격리 검증](BOOK_METADATA_VERIFICATION.md); GetBook은 명시 Main/서비스 fixture 수용, ListBooks authority/HTTP·Core consumer·전체 writer/성능·운영은 미완료 |
 | Application Tx 가독성 | 생성 세 흐름의 createOrReplay·Account/Book validateInserted와 Tx 경계/준비 분리. 생성/목록의 withTx 명명 | [적용/회귀](APPLICATION_TX_FLOW_VERIFICATION.md). Runner/Port/SQL·공개 API·Tx 개수 유지, 결과 반환형 Tx/자동화 미도입 |
 | 모듈 조립 정책 | [ADR-0004](../docs/adr/0004-explicit-module-composition.md) 명시적 DI·root 공개 API/internal composition·기능별 파일·수명 확정 | [정책 검토](COMPOSITION_POLICY_REVIEW.md) 후 [기존 TR 조립 이전/회귀](COMPOSITION_REFACTOR_VERIFICATION.md) 적용. 새 DI 도구·HTTP/Worker·DB 동작 활성화 없음 |

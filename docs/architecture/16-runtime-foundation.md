@@ -92,6 +92,15 @@ bind 전후 취소/만료를 확인하며 준비 함수는 반환 전에 startup
 bind/후속 취소 실패는 소유 pool·listener를 정리하고 Serve를 시작하지 않는다. bind가 만든 소켓과 HTTP Serve 시작을 구분한다.
 실패 시 이미 연 자원을 정리하고 종료 코드 1을 반환한다. API는 Worker 전용 설정을 요구하지 않는다.
 
+## Owner read의 명시 선택
+
+[목록 Main 검증](../../engineering/ACCOUNT_LIST_RUNTIME_VERIFICATION.md)의 보호된 JSON 선택을 사용한다.
+`TRADING_REVIEW_API_MODE=owner-query`·`TRADING_REVIEW_OWNER_QUERY_FILE`은 기존 입력이다.
+새 optional boolean `metadataEnabled`(기본 true)·`accountListEnabled`(기본 false)는 route 선택,
+caller의 `readAllowed`·optional `listAccountsAllowed`(기본 false)는 서비스 권한이다.
+목록 전용은 metadataEnabled=false/accountListEnabled=true와 별도 목록 권한을 모두 명시한다.
+세 선택 조합이 하나의 Gate/authority client/소유 close를 공유하며 기본 API health-only·Worker standby는 유지한다.
+
 ## Import pin의 명시 설정·준비
 
 [36번](36-import-bootstrap-preparation.md)의 config.ImportPins와 LoadImportPins/LoadImportPinsWithDotEnv는
