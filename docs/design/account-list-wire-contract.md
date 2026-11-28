@@ -1,7 +1,7 @@
 # Account 목록 wire·consumer 적용
 
 기준일:2026-11-28. [Context wire/consumer 정본](https://github.com/refinvest-dev/context/blob/04a5b3d7aacb4ed8117eb75b051eb1c76c9823d4/docs/TRADING_REVIEW_ACCOUNT_LIST_WIRE_CONTRACT.md)을 고정해 읽는다.
-ADR-087은 채택됐으며 public/internal schema·정적 reference는 반영했다. Go/Core 목록 ingress/profile/HTTP는 아직 미구현이다.
+ADR-087은 채택됐으며 public/internal schema·정적 reference는 반영했다. Go의 목록 ingress/profile/HTTP는 [명시 capability](../../engineering/ACCOUNT_LIST_HTTP_VERIFICATION.md)로 격리 구현했다. Core 목록 issuer/authority·relay와 Main 연결은 미구현이다.
 운영 key/Member/DB·전체 writer/복구·SLO와 실제 AL-A01~12는 별도다. 정책을 재승인하지 않는다.
 
 ## 소비할 schema
@@ -57,5 +57,5 @@ public Go-proxy runtime false 표기는 기존 Core legacy route를 삭제하는
 
 [정적 검토 기록](../../engineering/ACCOUNT_LIST_WIRE_REVIEW.md)에 query/schema/관계·profile/authority mismatch·변경 보존의 결과와 제약을 둔다.
 Context의 Python reference를 Go production parser/verifier/serializer로 import하지 않는다.
-Go admission/profile/authority·HTTP/DTO→Core issuer/authority·bounded proxy/Controller→계약 sync 뒤 실제 Main 순서로 구현한다.
-AL-A01~12는 전부 실제 수용 미실행이다. 기존 단건/PG/Main/fleet/transport 성공을 목록 성공으로 합산하지 않는다.
+Go capability의 후속은 Core 목록 issuer/authority·bounded proxy/Controller이며, 계약 sync 뒤 목록 Main 연결과 실제 서비스 수용을 진행한다.
+AL-A01~12의 서비스 전체 수용은 열려 있다. Go component의 해당 assertion과 잔여 경로는 [새 검증](../../engineering/ACCOUNT_LIST_HTTP_VERIFICATION.md)으로 구분한다. 기존 단건/PG/Main/fleet/transport 성공을 목록 성공으로 합산하지 않는다.
