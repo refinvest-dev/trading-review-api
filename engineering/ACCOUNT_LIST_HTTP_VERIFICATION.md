@@ -40,7 +40,7 @@ collection의 resource404/410은 unavailable로 변환하며 DB/authority 실패
 | AL-A01~04 관련 Go 측 | 실제 RSA list token, 단건↔목록 교차·미채택 audience·scope 배열/복수·actor, 독립 caller 권한, TLS authority profile mismatch·zero/unknown·Member 거절/취소 검사 | 실제 Kotlin 목록 issuer·Core primary authority state·kid/jti/Member 차단 왕복 |
 | AL-A05 | production parser positive6·malformed34 case, 인코딩 alias 중복·max page/size·input callback 우회 거절 | public Core 재구성과400 일치 |
 | AL-A06/07 | 실제 PostgreSQL owner/foreign·ACTIVE/ARCHIVED·Account pending/tombstone 제외·Book tombstone의 Account 보존, authority I/O 중 삭제 commit 뒤 새 count/items·범위 밖 실제 total | 전체 삭제 writer/late write·서비스 경합·실제 부하 |
-| AL-A08/09 | bigint/max total 무손실·UTC·관계/정렬/중복·잘못된 문자열/시각, encoded item16,384/16,385 bytes·escape/UTF-8 거절, 100개1.6MiB 이상 페이지 성공 | Core 수신 duplicate/unknown JSON·declared/stream cap+1·subscription 취소·slot 회수 |
+| AL-A08/09 | bigint/max total 무손실·UTC·관계/정렬/중복·잘못된 문자열/시각, encoded item16,384/16,385 bytes·escape/UTF-8 거절, 100개1,600,000 bytes 이상 페이지 성공 | Core 수신 duplicate/unknown JSON·declared/stream cap+1·subscription 취소·slot 회수 |
 | AL-A10/11 | 취소 시 body/결과 미반환·deadline 오류·DB relation 부재503·close 뒤 admission 차단·borrowed pool 생존·TLS trace/baggage/no-store·기존 단건 회귀 | browser abort·Core proxy/legacy fallback·실제 목록 Main drain/fleet·browser 인증/CSRF |
 | AL-A12 | Module→production Gate/HTTP/Application/Reader→실제 PostgreSQL, 별도 TLS authority contract fixture | 계약 sync 뒤 실제 Core/Main 목록 서비스 수용 |
 
