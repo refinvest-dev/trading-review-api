@@ -7,6 +7,7 @@ const Scope = "trading-review:owner:read"
 
 // Expected is produced by the ingress verifier. Exported fields alone are not an authentication proof.
 type Expected struct {
+	Profile                            Profile
 	Token, Subject, Actor, Issuer, JTI string
 	IssuedAt, NotBefore, ExpiresAt     int64
 }

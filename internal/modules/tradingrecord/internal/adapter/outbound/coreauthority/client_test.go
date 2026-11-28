@@ -23,7 +23,8 @@ const outboundCredential = "B000000000000000000000000000000000000000000"
 
 func expected() authority.Expected {
 	return authority.Expected{
-		Token: "original.compact.token", Subject: "9007199254740993", Actor: "core-api",
+		Profile: authority.MetadataProfile,
+		Token:   "original.compact.token", Subject: "9007199254740993", Actor: "core-api",
 		Issuer: "https://issuer.invalid/delegation", JTI: "test-jti", IssuedAt: 1794096000,
 		NotBefore: 1794096000, ExpiresAt: 1794096060,
 	}
@@ -34,7 +35,7 @@ func reply(e authority.Expected, nonce string) map[string]any {
 	return map[string]any{
 		"active": true, "checkId": nonce, "tokenSha256": hex.EncodeToString(hash[:]),
 		"checkedAt": "2026-11-08T00:00:00Z", "sub": e.Subject, "actor": e.Actor,
-		"iss": e.Issuer, "aud": authority.Audience, "scope": authority.Scope, "jti": e.JTI,
+		"iss": e.Issuer, "aud": e.Profile.Audience(), "scope": e.Profile.Scope(), "jti": e.JTI,
 		"exp": e.ExpiresAt, "policyRevision": "9223372036854775807",
 	}
 }

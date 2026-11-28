@@ -17,8 +17,8 @@ import (
 
 type keyID struct{ issuer, kid string }
 
-func (g *Gate) verify(compact, actor string, now int64) (authority.Expected, error) {
-	if len(compact) == 0 || len(compact) > 4096 {
+func (g *Gate) verify(compact, actor string, now int64, profile authority.Profile) (authority.Expected, error) {
+	if !profile.Valid() || len(compact) == 0 || len(compact) > 4096 {
 		return authority.Expected{}, owneradmission.ErrDelegation
 	}
 	parts := strings.Split(compact, ".")
@@ -78,12 +78,13 @@ func (g *Gate) verify(compact, actor string, now int64) (authority.Expected, err
 	nbf, nbfOK := integer(claims["nbf"])
 	exp, expOK := integer(claims["exp"])
 	if !audienceOK || !subjectOK || !scopeOK || !jtiOK || !actorOK || !iatOK || !nbfOK || !expOK ||
-		audience != authority.Audience || scope != authority.Scope ||
+		audience != profile.Audience() || scope != profile.Scope() ||
 		!positiveID(subject) || boundActor != actor || !boundedText(jti, 128) || !validTime(iat, nbf, exp, now) {
 		return authority.Expected{}, owneradmission.ErrDelegation
 	}
 	return authority.Expected{
-		Token: compact, Subject: subject, Actor: actor, Issuer: issuer, JTI: jti,
+		Profile: profile,
+		Token:   compact, Subject: subject, Actor: actor, Issuer: issuer, JTI: jti,
 		IssuedAt: iat, NotBefore: nbf, ExpiresAt: exp,
 	}, nil
 }

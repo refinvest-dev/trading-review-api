@@ -1,4 +1,4 @@
-// Package ownerquery adapts the two authenticated metadata reads to HTTP. It mounts no runtime route.
+// Package ownerquery adapts explicitly supplied metadata/list capabilities to HTTP. It mounts no runtime route.
 package ownerquery
 
 import (
@@ -15,22 +15,24 @@ import (
 )
 
 type Handler struct {
-	account func(context.Context, owneradmission.Request, func() (string, error)) (query.Account, error)
-	book    func(context.Context, owneradmission.Request, func() (string, error)) (query.Book, error)
-	timeout time.Duration
+	account      func(context.Context, owneradmission.Request, func() (string, error)) (query.Account, error)
+	book         func(context.Context, owneradmission.Request, func() (string, error)) (query.Book, error)
+	listAccounts func(context.Context, owneradmission.Request, func() (owneradmission.AccountListQuery, error)) (query.AccountPage, error)
+	timeout      time.Duration
 }
 
 type Options struct {
-	Account func(context.Context, owneradmission.Request, func() (string, error)) (query.Account, error)
-	Book    func(context.Context, owneradmission.Request, func() (string, error)) (query.Book, error)
-	Timeout time.Duration
+	Account      func(context.Context, owneradmission.Request, func() (string, error)) (query.Account, error)
+	Book         func(context.Context, owneradmission.Request, func() (string, error)) (query.Book, error)
+	ListAccounts func(context.Context, owneradmission.Request, func() (owneradmission.AccountListQuery, error)) (query.AccountPage, error)
+	Timeout      time.Duration
 }
 
 func New(o Options) (*Handler, error) {
-	if o.Account == nil || o.Book == nil || o.Timeout <= 0 {
+	if (o.Account == nil) != (o.Book == nil) || (o.Account == nil && o.ListAccounts == nil) || o.Timeout <= 0 {
 		return nil, owneradmission.ErrConfig
 	}
-	return &Handler{account: o.Account, book: o.Book, timeout: o.Timeout}, nil
+	return &Handler{account: o.Account, book: o.Book, listAccounts: o.ListAccounts, timeout: o.Timeout}, nil
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -58,7 +60,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	account, id, route := resource(r.URL.Path)
-	if r.Method != http.MethodGet || !route {
+	list := r.URL.Path == accountListPath && h.listAccounts != nil
+	if !list && (account && h.account == nil || !account && h.book == nil) {
+		route = false
+	}
+	if r.Method != http.MethodGet || (!route && !list) {
 		if r.Method == http.MethodHead {
 			w.WriteHeader(http.StatusNotFound)
 		} else {
@@ -73,6 +79,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	credentials, err := readCredentials(r.Header)
 	if err != nil {
 		writeError(w, traceID, err)
+		return
+	}
+	if list {
+		h.serveAccountList(w, r, ctx, traceID, credentials)
 		return
 	}
 	decode := func() (string, error) { return resourceID(r, id) }

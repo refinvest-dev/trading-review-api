@@ -17,15 +17,16 @@ import (
 )
 
 type Gate struct {
-	keys    map[keyID]*rsa.PublicKey
-	callers []credential
-	check   authority.Check
-	now     func() time.Time
-	account func(context.Context, ownerquery.Request) (ownerquery.Account, error)
-	book    func(context.Context, ownerquery.Request) (ownerquery.Book, error)
-	budget  time.Duration
-	slots   chan struct{}
-	closed  atomic.Bool
+	keys         map[keyID]*rsa.PublicKey
+	callers      []credential
+	check        authority.Check
+	now          func() time.Time
+	account      func(context.Context, ownerquery.Request) (ownerquery.Account, error)
+	book         func(context.Context, ownerquery.Request) (ownerquery.Book, error)
+	listAccounts func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
+	budget       time.Duration
+	slots        chan struct{}
+	closed       atomic.Bool
 }
 
 type Key struct {
@@ -34,26 +35,29 @@ type Key struct {
 }
 
 type Caller struct {
-	ID          string
-	Credentials []string
-	ReadAllowed bool
+	ID                  string
+	Credentials         []string
+	ReadAllowed         bool
+	ListAccountsAllowed bool
 }
 
 type Options struct {
-	Keys        []Key
-	Callers     []Caller
-	Check       authority.Check
-	Now         func() time.Time
-	Account     func(context.Context, ownerquery.Request) (ownerquery.Account, error)
-	Book        func(context.Context, ownerquery.Request) (ownerquery.Book, error)
-	Timeout     time.Duration
-	MaxInFlight int
+	Keys         []Key
+	Callers      []Caller
+	Check        authority.Check
+	Now          func() time.Time
+	Account      func(context.Context, ownerquery.Request) (ownerquery.Account, error)
+	Book         func(context.Context, ownerquery.Request) (ownerquery.Book, error)
+	ListAccounts func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
+	Timeout      time.Duration
+	MaxInFlight  int
 }
 
 type credential struct {
-	hash    [32]byte
-	actor   string
-	allowed bool
+	hash        [32]byte
+	actor       string
+	readAllowed bool
+	listAllowed bool
 }
 
 var actorPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
@@ -61,12 +65,13 @@ var credentialPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
 
 func New(o Options) (*Gate, error) {
 	if len(o.Keys) == 0 || len(o.Keys) > 32 || len(o.Callers) == 0 || len(o.Callers) > 64 ||
-		o.Check == nil || o.Now == nil || o.Account == nil || o.Book == nil || o.Timeout <= 0 || o.MaxInFlight < 1 || o.MaxInFlight > 1024 {
+		o.Check == nil || o.Now == nil || (o.Account == nil) != (o.Book == nil) ||
+		(o.Account == nil && o.ListAccounts == nil) || o.Timeout <= 0 || o.MaxInFlight < 1 || o.MaxInFlight > 1024 {
 		return nil, owneradmission.ErrConfig
 	}
 	g := &Gate{
 		keys: make(map[keyID]*rsa.PublicKey), check: o.Check, now: o.Now,
-		account: o.Account, book: o.Book, budget: o.Timeout, slots: make(chan struct{}, o.MaxInFlight),
+		account: o.Account, book: o.Book, listAccounts: o.ListAccounts, budget: o.Timeout, slots: make(chan struct{}, o.MaxInFlight),
 	}
 	for _, key := range o.Keys {
 		id := keyID{key.Issuer, key.KID}
@@ -83,6 +88,9 @@ func New(o Options) (*Gate, error) {
 		if !actorPattern.MatchString(caller.ID) || actors[caller.ID] || len(caller.Credentials) < 1 || len(caller.Credentials) > 2 {
 			return nil, owneradmission.ErrConfig
 		}
+		if caller.ListAccountsAllowed && o.ListAccounts == nil {
+			return nil, owneradmission.ErrConfig
+		}
 		actors[caller.ID] = true
 		for _, raw := range caller.Credentials {
 			hash := sha256.Sum256([]byte(raw))
@@ -90,7 +98,7 @@ func New(o Options) (*Gate, error) {
 				return nil, owneradmission.ErrConfig
 			}
 			hashes[hash] = true
-			g.callers = append(g.callers, credential{hash: hash, actor: caller.ID, allowed: caller.ReadAllowed})
+			g.callers = append(g.callers, credential{hash: hash, actor: caller.ID, readAllowed: caller.ReadAllowed, listAllowed: caller.ListAccountsAllowed})
 		}
 	}
 	return g, nil
@@ -110,8 +118,8 @@ func (g *Gate) Account(ctx context.Context, request owneradmission.Request) (own
 // AccountInput decodes bounded input after authentication/authority and before the query.
 func (g *Gate) AccountInput(ctx context.Context, request owneradmission.Request, decode func() (string, error)) (ownerquery.Account, error) {
 	var result ownerquery.Account
-	err := g.run(ctx, request, func(ctx context.Context, member string) error {
-		if decode == nil {
+	err := g.run(ctx, request, authority.MetadataProfile, func(ctx context.Context, member string) error {
+		if decode == nil || g.account == nil {
 			return ownerquery.ErrUnavailable
 		}
 		resourceID, err := decode()
@@ -137,8 +145,8 @@ func (g *Gate) Book(ctx context.Context, request owneradmission.Request) (ownerq
 // BookInput decodes bounded input after authentication/authority and before the query.
 func (g *Gate) BookInput(ctx context.Context, request owneradmission.Request, decode func() (string, error)) (ownerquery.Book, error) {
 	var result ownerquery.Book
-	err := g.run(ctx, request, func(ctx context.Context, member string) error {
-		if decode == nil {
+	err := g.run(ctx, request, authority.MetadataProfile, func(ctx context.Context, member string) error {
+		if decode == nil || g.book == nil {
 			return ownerquery.ErrUnavailable
 		}
 		resourceID, err := decode()
@@ -157,8 +165,8 @@ func (g *Gate) BookInput(ctx context.Context, request owneradmission.Request, de
 	return result, nil
 }
 
-func (g *Gate) run(parent context.Context, request owneradmission.Request, query func(context.Context, string) error) (err error) {
-	if parent == nil || g == nil || g.now == nil || g.closed.Load() {
+func (g *Gate) run(parent context.Context, request owneradmission.Request, profile authority.Profile, query func(context.Context, string) error) (err error) {
+	if parent == nil || g == nil || g.now == nil || !profile.Valid() || g.closed.Load() {
 		return owneradmission.ErrUnavailable
 	}
 	ctx, cancel := context.WithTimeout(parent, g.budget)
@@ -188,13 +196,16 @@ func (g *Gate) run(parent context.Context, request owneradmission.Request, query
 	var allowed bool
 	for _, candidate := range g.callers {
 		if subtle.ConstantTimeCompare(hash[:], candidate.hash[:]) == 1 {
-			actor, allowed = candidate.actor, candidate.allowed
+			actor, allowed = candidate.actor, candidate.readAllowed
+			if profile == authority.AccountListProfile {
+				allowed = candidate.listAllowed
+			}
 		}
 	}
 	if actor == "" {
 		return owneradmission.ErrService
 	}
-	expected, err := g.verify(request.Delegation, actor, g.now().Unix())
+	expected, err := g.verify(request.Delegation, actor, g.now().Unix(), profile)
 	if err != nil {
 		return err
 	}
@@ -227,6 +238,9 @@ func (g *Gate) run(parent context.Context, request owneradmission.Request, query
 	err = query(ctx, decision.MemberID)
 	if err == nil {
 		return nil
+	}
+	if profile == authority.AccountListProfile && (errors.Is(err, ownerquery.ErrNotFound) || errors.Is(err, ownerquery.ErrDeleted)) {
+		return ownerquery.ErrUnavailable
 	}
 	for _, kind := range []error{context.Canceled, context.DeadlineExceeded, ownerquery.ErrInvalidArgument, ownerquery.ErrNotFound, ownerquery.ErrDeleted} {
 		if errors.Is(err, kind) {
