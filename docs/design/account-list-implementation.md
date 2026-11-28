@@ -169,3 +169,5 @@ assertion으로 재명명하지 않는다. 실제 DB snapshot은 fixture 전용 
 [검증 기록](../../engineering/ACCOUNT_LIST_VERIFICATION.md)의 실제 수용과 초기 취소 테스트 실패/보완·미실행 범위를 따른다.
 HTTP/Member 권위·ListBooks·큰 offset/count 성능·운영 DB 인계·전체 writer/실제 commit 응답 유실 복구는 수행하지 않았다.
 HTTP 연결에는 ADR-074/075의 해당 authority·wire/오류·consumer 의미를 먼저 확정한다. ListBooks archive·삭제/Import는 별도 단위다.
+
+후속 [Account 목록 HTTP/위임 검토](account-list-http-review.md)는 ADR-087 DRAFT·미채택이다. 현재 in-process 구현의 실제 검증과 새 profile/HTTP/Core consumer·AL-A01~12 미실행을 구분한다.

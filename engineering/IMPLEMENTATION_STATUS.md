@@ -9,6 +9,8 @@
 제품 정책은 Context, 설계 작성/결정/미결 조건은 [준비도](DESIGN_READINESS.md), 업무 자료는 [읽기 지도](../docs/design/README.md)를 따른다.
 설계/PR merge·기존 기술 CI를 실제 새 업무 구현/배포·운영 수용으로 해석하지 않는다.
 
+Account 목록의 [HTTP/위임 후보 검토](../docs/design/account-list-http-review.md)·[source 기록](ACCOUNT_LIST_HTTP_REVIEW.md)을 작성했다. ADR-087은 DRAFT·미채택이며 새 profile/목록 HTTP/Core relay·AL-A01~12는 미구현/미실행이다. 기존 단건 권한·runtime 범위는 유지한다.
+
 ## 현재 진행: 설계 재검토와 기능별 격리 구현
 
 주요 업무의 Domain·Use Case/API·저장/Worker·Port/SQL·수용 계획은 작성/리뷰돼 있다.
