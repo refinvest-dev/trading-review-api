@@ -9,7 +9,7 @@
 제품 정책은 Context, 설계 작성/결정/미결 조건은 [준비도](DESIGN_READINESS.md), 업무 자료는 [읽기 지도](../docs/design/README.md)를 따른다.
 설계/PR merge·기존 기술 CI를 실제 새 업무 구현/배포·운영 수용으로 해석하지 않는다.
 
-Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-list-http-review.md)·[source/정책 기록](ACCOUNT_LIST_HTTP_REVIEW.md)에 AL-P01~04를 확정 반영했다. 기존 audience·목록 전용 scope/operation과 입력/가시성·응답 상한은 채택됐으나 schema/consumer·새 profile/목록 HTTP/Core relay·AL-A01~12는 미구현/미실행이다. 기존 단건 scope·runtime 범위는 유지한다.
+Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-list-http-review.md)·[source/정책 기록](ACCOUNT_LIST_HTTP_REVIEW.md)에 AL-P01~04를 확정 반영했다. 기존 audience·목록 전용 scope/operation과 입력/가시성·응답 상한은 채택됐으나 [wire/consumer schema](../docs/design/account-list-wire-contract.md)는 정적으로 반영했다. 실제 consumer·새 profile/목록 HTTP/Core relay·AL-A01~12는 미구현/미실행이다. 기존 단건 scope·runtime 범위는 유지한다.
 
 ## 현재 진행: 설계 재검토와 기능별 격리 구현
 

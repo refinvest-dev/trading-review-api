@@ -171,3 +171,5 @@ HTTP/Member 권위·ListBooks·큰 offset/count 성능·운영 DB 인계·전체
 HTTP 연결에는 ADR-074/075의 해당 authority·wire/오류·consumer 의미를 먼저 확정한다. ListBooks archive·삭제/Import는 별도 단위다.
 
 후속 [Account 목록 HTTP/위임 적용](account-list-http-review.md)은 ADR-087 AL-P01~04가 채택됐다. 현재 in-process 구현의 실제 검증과 schema/새 profile/HTTP/Core consumer·AL-A01~12 미실행을 구분한다.
+
+후속 [wire/consumer 계약](account-list-wire-contract.md)은 정적으로 반영했다. 기존 in-process/정책/초기 source 기록과 실제 목록 profile/HTTP·AL-A01~12 미실행을 구분한다.

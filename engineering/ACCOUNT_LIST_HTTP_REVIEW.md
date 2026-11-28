@@ -36,3 +36,5 @@ Go 문서 PR의 기존 build/vet/PostgreSQL/race CI도 새 목록 수용 증거�
 - AL-P01~04 채택은 완료됐다. public/internal schema와 authority scope·consumer/전파를 후속 반영한다. 채택을 재승인하지 않는다.
 - Go/Core는 검증된 profile/identity·입력/DTO·명시 조립/수명 범위에서 구현한다.
 - AL-A01~12의 실제 실행 범위별로 증적을 연결한다. 현재 모두 미실행이며 운영 인계와 구분한다.
+
+후속 [wire/consumer 계약](../docs/design/account-list-wire-contract.md)은 정적으로 반영했다. 기존 in-process/정책/초기 source 기록과 실제 목록 profile/HTTP·AL-A01~12 미실행을 구분한다.
