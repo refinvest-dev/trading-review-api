@@ -1,11 +1,14 @@
 package bootstrap
 
 import (
+	"context"
+	"net/http"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
-	"net/http"
 )
 
 // NewAuthenticatedOwnerQueries prepares the two reads; Main/HTTP mounting and secret provisioning are separate.
@@ -26,4 +29,27 @@ func NewOwnerQueryHTTP(pool *pgxpool.Pool, runner *database.Runner, options trad
 		return nil, nil, owneradmission.ErrConfig
 	}
 	return tradingrecord.NewOwnerQueryHTTP(options, queries.Account, queries.Book)
+}
+
+// NewOwnerReadHTTP uses one Gate, authority client and in-flight window for the selected read operations.
+func NewOwnerReadHTTP(pool *pgxpool.Pool, runner *database.Runner, options tradingrecord.OwnerQueryAdmissionOptions, metadata, accountList bool) (http.Handler, func(), error) {
+	if !metadata && !accountList {
+		return nil, nil, owneradmission.ErrConfig
+	}
+
+	var account func(context.Context, ownerquery.Request) (ownerquery.Account, error)
+	var book func(context.Context, ownerquery.Request) (ownerquery.Book, error)
+	if metadata {
+		queries, err := NewOwnerQueries(pool, runner)
+		if err != nil {
+			return nil, nil, owneradmission.ErrConfig
+		}
+		account, book = queries.Account, queries.Book
+	}
+
+	records, err := tradingrecord.New(pool)
+	if err != nil {
+		return nil, nil, owneradmission.ErrConfig
+	}
+	return records.NewOwnerReadHTTP(runner, options, account, book, accountList)
 }

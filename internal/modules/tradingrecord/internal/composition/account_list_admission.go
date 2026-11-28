@@ -11,6 +11,7 @@ import (
 )
 
 func NewAccountListAdmission(pool *pgxpool.Pool, runner *database.Runner, options OwnerAdmissionOptions) (owneradmission.AccountLister, func(), error) {
+	options.Account, options.Book = nil, nil
 	prepared, err := accountListAdmissionOptions(pool, runner, options)
 	if err != nil {
 		return nil, nil, err
@@ -25,6 +26,7 @@ func NewAccountListAdmission(pool *pgxpool.Pool, runner *database.Runner, option
 }
 
 func NewAccountListHTTP(pool *pgxpool.Pool, runner *database.Runner, options OwnerAdmissionOptions) (http.Handler, func(), error) {
+	options.Account, options.Book = nil, nil
 	prepared, err := accountListAdmissionOptions(pool, runner, options)
 	if err != nil {
 		return nil, nil, err
@@ -38,7 +40,6 @@ func accountListAdmissionOptions(pool *pgxpool.Pool, runner *database.Runner, op
 		return OwnerAdmissionOptions{}, owneradmission.ErrConfig
 	}
 
-	options.Account, options.Book = nil, nil
 	// Gate alone calls this private consumer, after validating the list token/current authority.
 	// The authorization closure is request-local and bound to that verified owner, never default allow.
 	options.ListAccounts = func(ctx context.Context, request ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error) {
@@ -64,4 +65,19 @@ func accountListAdmissionOptions(pool *pgxpool.Pool, runner *database.Runner, op
 	}
 
 	return options, nil
+}
+
+func NewOwnerReadHTTP(pool *pgxpool.Pool, runner *database.Runner, options OwnerAdmissionOptions, accountList bool) (http.Handler, func(), error) {
+	if pool == nil || runner == nil {
+		return nil, nil, owneradmission.ErrConfig
+	}
+	if accountList {
+		var err error
+		options, err = accountListAdmissionOptions(pool, runner, options)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+
+	return NewOwnerHTTP(options)
 }
