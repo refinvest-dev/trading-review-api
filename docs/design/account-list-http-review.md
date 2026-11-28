@@ -83,3 +83,5 @@ AL-A01~12는 모두 미실행이다. 기존 PostgreSQL 목록 검증·Core 전�
 새 목록 HTTP 수용으로 합산하지 않는다. 운영 자료 미수집을 격리 구현 전체의 중단 이유로 쓰지 않으며,
 실제 배포는 Core의 [별도 인계 표](https://github.com/refinvest-dev/core-api/blob/5ed414e45c595c93078b465feaeccc9ac72695bc/engineering/OWNER_QUERY_ACTIVATION_READINESS.md)를 따른다.
 Book 목록과 생성/Import·삭제/재처리·Worker는 다음 개별 범위다. 이번 작업은 정책 채택의 문서 적용이며 runtime/route/SQL/DDL/환경을 변경하지 않았다.
+
+후속 [wire/consumer 계약](account-list-wire-contract.md)은 정적으로 반영했다. 기존 in-process/정책/초기 source 기록과 실제 목록 profile/HTTP·AL-A01~12 미실행을 구분한다.
