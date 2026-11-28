@@ -5,7 +5,7 @@
 > **Owner Query 보안 채택:** Context ADR-086은 두 metadata 단건 GET의 서비스 인증·RS256 위임·현재 authority·오류/키 운영 정책을 확정했다.
 > [Go 적용 지도](docs/design/owner-query-auth-policy.md)를 먼저 읽는다. Core issuer/state·Go 인증 capability와 [두 GET HTTP Handler](engineering/OWNER_QUERY_HTTP_VERIFICATION.md)는 명시 준비/격리 검증했다. ADR-074 전체·목록/쓰기/Worker 권한, 실제 키/회원 초기화·미이관 operation의 HTTP/운영 수용은 별도다.
 
-Account 목록의 [ADR-087 채택 적용](docs/design/account-list-http-review.md)은 기존 audience·목록 전용 scope/operation, query/가시성·응답/오류·상한을 확정했다. 단건 read scope/flag를 상속하지 않으며 [wire/consumer 계약](docs/design/account-list-wire-contract.md)은 정적으로 반영했으며 실제 consumer·목록 HTTP/Core relay·수용은 후속이다. 과거 DRAFT로 정책을 재승인하지 않는다.
+Account 목록의 [ADR-087 채택 적용](docs/design/account-list-http-review.md)은 기존 audience·목록 전용 scope/operation, query/가시성·응답/오류·상한을 확정했다. 단건 read scope/flag를 상속하지 않으며 [wire/consumer 계약](docs/design/account-list-wire-contract.md)은 정적으로 반영했다. [Go 목록 capability 검증](engineering/ACCOUNT_LIST_HTTP_VERIFICATION.md)에 typed profile·별도 caller 권한·strict query/DTO·실제 PostgreSQL 연결을 기록했다. 명시 모듈 capability이며 Main/Core 목록 relay·서비스 수용은 후속이다. 과거 DRAFT로 정책을 재승인하지 않는다.
 
 이 저장소는 독립 Trading Review Go API/Worker를 소유한다. 제품 정본은 `../../context`,
 실행 조합·E2E는 `../../integration`이다. sibling checkout을 runtime dependency나 submodule로 넣지 않는다.

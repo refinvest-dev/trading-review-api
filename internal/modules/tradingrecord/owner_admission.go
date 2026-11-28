@@ -10,6 +10,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/composition"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
 type OwnerQueryVerificationKey struct {
@@ -18,9 +19,10 @@ type OwnerQueryVerificationKey struct {
 }
 
 type OwnerQueryCaller struct {
-	ID          string
-	Credentials []string
-	ReadAllowed bool
+	ID                  string
+	Credentials         []string
+	ReadAllowed         bool
+	ListAccountsAllowed bool
 }
 
 func (OwnerQueryCaller) String() string     { return "OwnerQueryCaller(redacted)" }
@@ -73,7 +75,25 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 		options.Keys = append(options.Keys, composition.OwnerAdmissionKey{Issuer: key.Issuer, KID: key.KID, Public: key.Public})
 	}
 	for _, caller := range o.Callers {
-		options.Callers = append(options.Callers, composition.OwnerAdmissionCaller{ID: caller.ID, Credentials: caller.Credentials, ReadAllowed: caller.ReadAllowed})
+		options.Callers = append(options.Callers, composition.OwnerAdmissionCaller{ID: caller.ID, Credentials: caller.Credentials, ReadAllowed: caller.ReadAllowed, ListAccountsAllowed: caller.ListAccountsAllowed})
 	}
 	return options
+}
+
+// NewAccountListAdmission borrows the module pool/Runner and prepares only the ADR-087 list capability.
+// It performs current authority per request and exposes no raw owner override.
+func (m *Module) NewAccountListAdmission(runner *database.Runner, options OwnerQueryAdmissionOptions) (owneradmission.AccountLister, func(), error) {
+	if m == nil {
+		return nil, nil, owneradmission.ErrConfig
+	}
+	return composition.NewAccountListAdmission(m.pool, runner, ownerAdmissionOptions(options, nil, nil))
+}
+
+// NewAccountListHTTP prepares the TLS list handler; it does not change Main or Core routing.
+// The owner calls close after stopping admission and joining its requests. The pool remains borrowed.
+func (m *Module) NewAccountListHTTP(runner *database.Runner, options OwnerQueryAdmissionOptions) (http.Handler, func(), error) {
+	if m == nil {
+		return nil, nil, owneradmission.ErrConfig
+	}
+	return composition.NewAccountListHTTP(m.pool, runner, ownerAdmissionOptions(options, nil, nil))
 }

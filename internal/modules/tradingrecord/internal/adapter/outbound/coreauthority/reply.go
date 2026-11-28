@@ -14,6 +14,9 @@ import (
 )
 
 func decision(data []byte, expected authority.Expected, checkID string) (authority.Decision, error) {
+	if !expected.Profile.Valid() {
+		return authority.Decision{}, owneradmission.ErrAuthorityUnavailable
+	}
 	values, err := strictjson.Object(data, "active", "checkId", "tokenSha256", "checkedAt", "sub", "actor", "iss", "aud", "scope", "jti", "exp", "policyRevision")
 	if err != nil {
 		return authority.Decision{}, owneradmission.ErrAuthorityUnavailable
@@ -42,7 +45,7 @@ func decision(data []byte, expected authority.Expected, checkID string) (authori
 	}
 	for field, want := range map[string]string{
 		"sub": expected.Subject, "actor": expected.Actor, "iss": expected.Issuer,
-		"aud": authority.Audience, "scope": authority.Scope, "jti": expected.JTI,
+		"aud": expected.Profile.Audience(), "scope": expected.Profile.Scope(), "jti": expected.JTI,
 	} {
 		actual, ok := stringValue(values[field])
 		if !ok || actual != want {

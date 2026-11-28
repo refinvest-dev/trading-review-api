@@ -20,9 +20,10 @@ type OwnerAdmissionKey struct {
 }
 
 type OwnerAdmissionCaller struct {
-	ID          string
-	Credentials []string
-	ReadAllowed bool
+	ID                  string
+	Credentials         []string
+	ReadAllowed         bool
+	ListAccountsAllowed bool
 }
 
 type OwnerAdmissionOptions struct {
@@ -38,6 +39,7 @@ type OwnerAdmissionOptions struct {
 	AuthorityConnections int
 	Account              func(context.Context, ownerquery.Request) (ownerquery.Account, error)
 	Book                 func(context.Context, ownerquery.Request) (ownerquery.Book, error)
+	ListAccounts         func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
 }
 
 func NewOwnerAdmission(o OwnerAdmissionOptions) (owneradmission.Queries, func(), error) {
@@ -53,7 +55,14 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	handler, err := ownerhttp.New(ownerhttp.Options{Account: gate.AccountInput, Book: gate.BookInput, Timeout: o.RequestTimeout})
+	inputs := ownerhttp.Options{Timeout: o.RequestTimeout}
+	if o.Account != nil {
+		inputs.Account, inputs.Book = gate.AccountInput, gate.BookInput
+	}
+	if o.ListAccounts != nil {
+		inputs.ListAccounts = gate.ListAccountsInput
+	}
+	handler, err := ownerhttp.New(inputs)
 	if err != nil {
 		close()
 		return nil, nil, err
@@ -67,14 +76,14 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	}
 	options := delegation.Options{
 		Now: o.Now, Timeout: o.RequestTimeout, MaxInFlight: o.MaxInFlight,
-		Account: o.Account, Book: o.Book,
+		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts,
 	}
 	var forbidden []string
 	for _, key := range o.Keys {
 		options.Keys = append(options.Keys, delegation.Key{Issuer: key.Issuer, KID: key.KID, Public: key.Public})
 	}
 	for _, caller := range o.Callers {
-		options.Callers = append(options.Callers, delegation.Caller{ID: caller.ID, Credentials: caller.Credentials, ReadAllowed: caller.ReadAllowed})
+		options.Callers = append(options.Callers, delegation.Caller{ID: caller.ID, Credentials: caller.Credentials, ReadAllowed: caller.ReadAllowed, ListAccountsAllowed: caller.ListAccountsAllowed})
 		forbidden = append(forbidden, caller.Credentials...)
 	}
 	client, err := coreauthority.New(coreauthority.Options{

@@ -177,7 +177,7 @@ func classify(ctx context.Context) error {
 }
 
 func validExpected(e authority.Expected) bool {
-	return len(e.Token) > 0 && len(e.Token) <= 4096 && positiveID(e.Subject) && actorPattern.MatchString(e.Actor) &&
+	return e.Profile.Valid() && len(e.Token) > 0 && len(e.Token) <= 4096 && positiveID(e.Subject) && actorPattern.MatchString(e.Actor) &&
 		e.Issuer != "" && e.JTI != "" && e.IssuedAt > 0 && e.NotBefore == e.IssuedAt &&
 		e.ExpiresAt > e.IssuedAt && e.ExpiresAt-e.IssuedAt <= 60
 }

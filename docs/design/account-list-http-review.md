@@ -3,10 +3,10 @@
 기준일:2026-11-28. 상태: **Context ADR-087 AL-P01~04 채택 적용 설계**.
 사용자의 재논의 후 정책 확정 요청을 [고정 Context 정본](https://github.com/refinvest-dev/context/blob/fc4946de726c05eda362bdb21e41105a2cdc4158/docs/TRADING_REVIEW_ACCOUNT_LIST_POLICY.md)에 연결한다.
 기존 audience를 유지하고 목록 전용 scope/caller operation을 분리한다. 초안의 별도 account-list audience는 채택하지 않았다.
-기존 목록 Application/Reader는 격리 구현돼 있지만 목록용 token/authority·HTTP/DTO·Core relay는 아직 미구현이다.
+기존 Application/Reader에 목록용 profile/authority binding·HTTP/DTO·모듈 capability를 격리 연결했다. [새 검증](../../engineering/ACCOUNT_LIST_HTTP_VERIFICATION.md)을 따르며 Core 목록 issuer/authority·relay와 Main 연결은 후속이다.
 과거 DRAFT 표기로 이 좁은 정책을 재승인하지 않으며 schema/consumer·실제 수용/운영은 후속이다.
 
-## 현재 구현과 좁은 차이
+## 채택 시점 source와 적용 경계
 
 | 영역 | 확인한 현재 코드 | 후속 변경 경계 |
 |---|---|---|
@@ -32,8 +32,8 @@ Web `79b11966c37717f8683a124325f40a990cb28197`의 src/tests 검색에서 목록 
 Core issuer/verifier·Go ingress·authority request/response binding 모두 새 pair를 지원해야 한다.
 
 - service credential 검증→고정 profile/actor·operation 허용→현재 authority→semantic query→기존 ListAccounts를 유지한다.
-- 현재 Expected에 aud/scope가 없고 authority reply가 전역 단건 상수를 비교한다. 상수 값을 목록으로 교체하지 않는다.
-  서버가 선택한 지원 pair를 검증 결과로 전달하고 검증한 Member만 Application에 넘기는 기술안을 후속 구현에서 구체화한다.
+- 채택 전 Expected/reply는 단건 pair로 고정됐다. 현재는 서버가 선택한 typed Profile을 검증 결과에 보존해 authority 응답과 비교한다.
+  기존 단건 상수는 유지하며 zero/unknown profile은 거절한다. 검증한 Member만 Application에 넘긴다.
 - Core authority는 기존/목록 pair를 각각 지원하고 실제 검증된 aud/scope를 반환한다. 동일 audience라도 route가 요구하는 단일 scope를 정확히 비교하며 복수/배열/prefix scope를 허용하지 않는다.
 - 한 요청의 authority를 ingress와 Application에서 중복 원격 호출하지 않는다. 기존 작은 authorize 함수 주입을 유지하되
   raw OwnerID에 대한 default allow를 추가하지 않는다. 검증된 admission 경로와 조립의 결합을 실제 시험으로 입증한다.
@@ -79,9 +79,9 @@ Core의 선택된 proxy 실패는 legacy fallback을 만들지 않는다. 단건
 | 3 | Core issuer/authority·bounded list proxy/decoder·명시 준비/Controller | profile 왕복·기존 browser/CSRF·단건 회귀·legacy 미호출·body slot/취소 |
 | 4 | integration의 실제 Main 목록 수용 | 계약 sync 뒤 AL-A01~12·소유 process/schema/handler 정리·고정 source/미실행 범위 |
 
-AL-A01~12는 모두 미실행이다. 기존 PostgreSQL 목록 검증·Core 전체688/PG166·단건 서비스11/Main16/fleet13/transport9를
+AL-A01~12의 서비스 전체 수용은 미완료다. Go 부분 증거와 Core/서비스 잔여 경로는 [capability 검증](../../engineering/ACCOUNT_LIST_HTTP_VERIFICATION.md)으로 구분한다. 기존 PostgreSQL 목록 검증·Core 전체688/PG166·단건 서비스11/Main16/fleet13/transport9를
 새 목록 HTTP 수용으로 합산하지 않는다. 운영 자료 미수집을 격리 구현 전체의 중단 이유로 쓰지 않으며,
 실제 배포는 Core의 [별도 인계 표](https://github.com/refinvest-dev/core-api/blob/5ed414e45c595c93078b465feaeccc9ac72695bc/engineering/OWNER_QUERY_ACTIVATION_READINESS.md)를 따른다.
-Book 목록과 생성/Import·삭제/재처리·Worker는 다음 개별 범위다. 이번 작업은 정책 채택의 문서 적용이며 runtime/route/SQL/DDL/환경을 변경하지 않았다.
+Book 목록과 생성/Import·삭제/재처리·Worker는 다음 개별 범위다. 정책 채택 당시 문서 작업과 현재 Go capability 구현을 구분한다. Main/Core routing·기존 SQL/DDL·환경은 이번 capability에서 변경하지 않았다.
 
-후속 [wire/consumer 계약](account-list-wire-contract.md)은 정적으로 반영했다. 기존 in-process/정책/초기 source 기록과 실제 목록 profile/HTTP·AL-A01~12 미실행을 구분한다.
+후속 [wire/consumer 계약](account-list-wire-contract.md)은 정적으로 반영했다. 기존 in-process/정책/초기 source 기록과 현재 Go 목록 capability의 실제 검증과 Core/Main·AL-A01~12 서비스 전체 수용의 미완료를 구분한다.
