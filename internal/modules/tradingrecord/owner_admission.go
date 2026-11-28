@@ -97,3 +97,16 @@ func (m *Module) NewAccountListHTTP(runner *database.Runner, options OwnerQueryA
 	}
 	return composition.NewAccountListHTTP(m.pool, runner, ownerAdmissionOptions(options, nil, nil))
 }
+
+// NewOwnerReadHTTP combines explicitly selected reads under a single admission/authority owner.
+// Metadata callbacks are supplied only by trusted composition. Pool/Runner stay borrowed.
+func (m *Module) NewOwnerReadHTTP(runner *database.Runner, options OwnerQueryAdmissionOptions,
+	account func(context.Context, ownerquery.Request) (ownerquery.Account, error),
+	book func(context.Context, ownerquery.Request) (ownerquery.Book, error),
+	accountList bool,
+) (http.Handler, func(), error) {
+	if m == nil {
+		return nil, nil, owneradmission.ErrConfig
+	}
+	return composition.NewOwnerReadHTTP(m.pool, runner, ownerAdmissionOptions(options, account, book), accountList)
+}
