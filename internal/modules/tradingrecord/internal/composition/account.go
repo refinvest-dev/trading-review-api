@@ -24,7 +24,7 @@ func NewAccountCreator(
 	runner *database.Runner,
 	nextID func(context.Context) (int64, error),
 	now func() time.Time,
-	authorizeOwner func(context.Context, string) error,
+	authorizeOwner func(context.Context, string) (int64, error),
 ) (func(context.Context, command.Command) (command.Result, error), error) {
 	if pool == nil ||
 		runner == nil ||
@@ -52,6 +52,8 @@ func NewAccountCreator(
 			command.ErrDeleted,
 			command.ErrIntegrity,
 			command.ErrUnavailable,
+			command.ErrAuthorityDenied,
+			command.ErrAuthorityUnavailable,
 			context.Canceled,
 			context.DeadlineExceeded,
 		} {
@@ -73,7 +75,7 @@ func NewAccountCreator(
 			return account.ID(id), nil
 		},
 		now,
-		func(ctx context.Context, owner account.OwnerID) error {
+		func(ctx context.Context, owner account.OwnerID) (int64, error) {
 			return authorizeOwner(ctx, strconv.FormatInt(int64(owner), 10))
 		},
 	)

@@ -17,6 +17,8 @@ type AccountCreationClaim struct {
 // AccountCreationStore is a command capability, including its mutation-related loads.
 // Lookup does not create a reservation. Claim/Insert/Complete share one actual transaction.
 type AccountCreationStore interface {
+	// LockOwnerAuthority rechecks the receipt and holds the Auth row lock through Tx end.
+	LockOwnerAuthority(ctx context.Context, owner account.OwnerID, revision int64) error
 	Lookup(context.Context, account.OwnerID, string) (AccountCreationClaim, error)
 	Claim(context.Context, account.OwnerID, string, string) (AccountCreationClaim, error)
 	LoadByID(context.Context, account.OwnerID, account.ID) (*account.Account, error)

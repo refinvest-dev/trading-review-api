@@ -7,12 +7,14 @@ import (
 )
 
 var (
-	ErrInvalidArgument = errors.New("invalid account creation input")
-	ErrConflict        = errors.New("account creation key payload conflict")
-	ErrDeleted         = errors.New("account creation result deleted")
-	ErrIntegrity       = errors.New("account creation state inconsistent")
-	ErrUnavailable     = errors.New("account creation unavailable")
-	ErrOutcomeUnknown  = errors.New("account creation commit outcome unknown")
+	ErrInvalidArgument      = errors.New("invalid account creation input")
+	ErrConflict             = errors.New("account creation key payload conflict")
+	ErrDeleted              = errors.New("account creation result deleted")
+	ErrIntegrity            = errors.New("account creation state inconsistent")
+	ErrUnavailable          = errors.New("account creation unavailable")
+	ErrAuthorityDenied      = errors.New("account creation member authority denied")
+	ErrAuthorityUnavailable = errors.New("account creation member authority unavailable")
+	ErrOutcomeUnknown       = errors.New("account creation commit outcome unknown")
 )
 
 // Command.OwnerID must come from a verified caller. A numeric string is not authority.

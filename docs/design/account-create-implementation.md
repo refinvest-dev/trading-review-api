@@ -1,5 +1,7 @@
 # CreateAccount 첫 구현 범위와 착수 조건
 
+후속 ADR-089의 권한 적용과 검증은 [회원 권한 잠금](../../engineering/ACCOUNT_CREATION_AUTHORITY_VERIFICATION.md)을 따른다.
+
 검토일: 2026-11-16. **기존 동작 대조와 첫 격리 구현 범위**다. 아래 Application·PostgreSQL 저장 경로를
 명시 범위로 구현·검증했다. [실제 검증 기록](../../engineering/ACCOUNT_CREATION_VERIFICATION.md)과 미실행 범위를 함께 읽는다.
 제품 정책 전체 채택·HTTP/운영 인계를 선언하지 않는다.

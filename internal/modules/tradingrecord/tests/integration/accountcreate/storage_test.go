@@ -236,9 +236,18 @@ func TestAccountCreationCASAndSQLFailuresRollBack(t *testing.T) {
 		c := request()
 		c.OwnerID = "12345"
 		_, err := h.service(t, nil).Execute(h.ctx, c)
+		if !errors.Is(err, command.ErrAuthorityUnavailable) || h.ids.Load() != 1000 {
+			t.Fatal("missing authority did not stop creation", err)
+		}
+
+		err = h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
+			store := adapter.New(h.pool, scope)
+			_, err := store.Claim(ctx, 12345, c.Key, "fixture")
+			return err
+		})
 		var pg *pgconn.PgError
 		if !errors.As(err, &pg) || pg.Code != "23503" {
-			t.Fatal("FK failure not preserved")
+			t.Fatal("Store did not retain the Member FK", err)
 		}
 
 		h.assertEmpty(t)
@@ -270,6 +279,10 @@ func TestAccountCreationStoreRequiresLiveMatchingScope(t *testing.T) {
 	}, metadata)
 	check := func(s *adapter.Store, want error) {
 		t.Helper()
+		if err := s.LockOwnerAuthority(h.ctx, account.OwnerID(owner), 1); !errors.Is(err, want) {
+			t.Fatal(err)
+		}
+
 		if _, err := s.Lookup(h.ctx, account.OwnerID(owner), "key"); !errors.Is(err, want) {
 			t.Fatal(err)
 		}

@@ -1,5 +1,5 @@
 // Package accountcreate implements Tx-bound Account creation against existing TR relation names.
-// It neither installs schemas nor establishes caller/Member authority.
+// It uses the Auth-owned lock capability and installs no schemas.
 package account
 
 import (

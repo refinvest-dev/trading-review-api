@@ -16,14 +16,14 @@ type Service struct {
 	withTx    persistence.AccountCreationTx
 	nextID    func(context.Context) (account.ID, error)
 	now       func() time.Time
-	authorize func(context.Context, account.OwnerID) error
+	authorize func(context.Context, account.OwnerID) (int64, error)
 }
 
 func New(
 	withTx persistence.AccountCreationTx,
 	nextID func(context.Context) (account.ID, error),
 	now func() time.Time,
-	authorize func(context.Context, account.OwnerID) error,
+	authorize func(context.Context, account.OwnerID) (int64, error),
 ) (*Service, error) {
 	if withTx == nil || nextID == nil || now == nil || authorize == nil {
 		return nil, command.ErrUnavailable
@@ -57,10 +57,14 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 	}
 
 	owner := account.OwnerID(ownerID)
-	// Authority is checked on every invocation, including committed replay, outside the DB Tx.
-	// The callback must enforce the agreed authority policy; this does not solve remote revocation races.
-	if err := s.authorize(ctx, owner); err != nil {
+	// The verified authority receipt is obtained before either business transaction.
+	revision, err := s.authorize(ctx, owner)
+	if err != nil {
 		return command.Result{}, err
+	}
+
+	if revision <= 0 {
+		return command.Result{}, command.ErrAuthorityUnavailable
 	}
 
 	if err := ctx.Err(); err != nil {
@@ -71,6 +75,10 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 	var result command.Result
 	var replayed bool
 	err = s.withTx(ctx, func(ctx context.Context, store persistence.AccountCreationStore) error {
+		if err := store.LockOwnerAuthority(ctx, owner, revision); err != nil {
+			return err
+		}
+
 		claim, err := store.Lookup(ctx, owner, cmd.Key)
 		if err != nil || claim.New {
 			return err
@@ -110,6 +118,10 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 	}
 
 	err = s.withTx(ctx, func(ctx context.Context, store persistence.AccountCreationStore) error {
+		if err := store.LockOwnerAuthority(ctx, owner, revision); err != nil {
+			return err
+		}
+
 		created, err := createOrReplay(ctx, store, owner, cmd, newAccount, allocatedID, requestFingerprint)
 		if err != nil {
 			return err
