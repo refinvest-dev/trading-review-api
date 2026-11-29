@@ -19,4 +19,5 @@ Auth가 `auth_member_access`와 잠금 함수를 소유한다. Go의 [PG fixture
 - 권한 행/함수 부재와 DB lock timeout은 성공이나 ID 발급으로 이어지지 않는다.
 - 권한 테스트는 함수 기본 실행 권한의 차단과 Auth 테이블 직접 조회·변경 권한 없는 역할의 함수 실행을 확인한다.
 
-실제 Core 위임/authority HTTP, 신규 POST·DTO와 오류 매핑, 업무 경로의 commit 응답 유실 및 같은 키 복구, 운영 DB의 전체 writer·role·schema 수용, 단일 writer 인계가 남아 있다.
+업무 경로의 커밋 응답 유실과 같은 키 복구는 [후속 검증](ACCOUNT_CREATION_UNKNOWN_RECOVERY_VERIFICATION.md)을 따른다.
+실제 Core 위임/authority HTTP, 신규 POST·DTO와 오류 매핑, 운영 DB의 전체 writer·role·schema 수용, 단일 writer 인계가 남아 있다.

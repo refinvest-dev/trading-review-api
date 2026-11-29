@@ -7,7 +7,7 @@
 
 아래 source 상대 링크는 구조 정리 후의 현재 경로다. 최초 구현 검증은 위 기준 commit, 후속 구조 회귀는 마지막 절로 구분한다.
 
-이 기록 이후 [회원 권한 잠금](ACCOUNT_CREATION_AUTHORITY_VERIFICATION.md)을 생성·재호출 트랜잭션에 연결했다. 아래 코드는 첫 구현 당시의 실행 경계를 설명한다.
+이 기록 이후 [회원 권한 잠금](ACCOUNT_CREATION_AUTHORITY_VERIFICATION.md)을 생성·재호출 트랜잭션에 연결했고 [실제 커밋 응답 유실과 같은 키 복구](ACCOUNT_CREATION_UNKNOWN_RECOVERY_VERIFICATION.md)를 검증했다. 아래 코드는 첫 구현 당시의 실행 경계를 설명한다.
 
 ## 구현 경로
 

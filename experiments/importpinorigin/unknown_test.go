@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
+	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 )
 
 func TestCommitTransportLoss_OriginalReceiptResolutionWithoutReadmission(t *testing.T) {
@@ -14,8 +15,8 @@ func TestCommitTransportLoss_OriginalReceiptResolutionWithoutReadmission(t *test
 		name string
 		mode int32
 	}{
-		{name: "commit-not-sent", mode: commitNotSent},
-		{name: "server-committed-response-hidden", mode: commitResponseHidden},
+		{name: "commit-not-sent", mode: postgres.CommitNotSent},
+		{name: "server-committed-response-hidden", mode: postgres.CommitResponseHidden},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			h := setup(t)
@@ -28,14 +29,14 @@ func TestCommitTransportLoss_OriginalReceiptResolutionWithoutReadmission(t *test
 			f.replaced(t, attempt.pid)
 
 			result, err := h.resolve(h.ctx, req)
-			if test.mode == commitNotSent {
-				if attempt.conn.sent.Load() || !errors.Is(err, errNoCommittedReceipt) || result != (receipt{}) {
+			if test.mode == postgres.CommitNotSent {
+				if attempt.conn.Sent() || !errors.Is(err, errNoCommittedReceipt) || result != (receipt{}) {
 					t.Fatalf("unsent commit produced a receipt or another admission: %v", err)
 				}
 				expectNativeRows(t, h, 0)
 				return
 			}
-			if !attempt.conn.sent.Load() || attempt.conn.tag.Load() != "COMMIT" || err != nil {
+			if !attempt.conn.Sent() || attempt.conn.Tag() != "COMMIT" || err != nil {
 				t.Fatalf("server commit/original recovery not observed: %v", err)
 			}
 			requireOriginal(t, result, p)
@@ -59,9 +60,9 @@ func TestCommitResponseLoss_CancelledRequest_UsesIndependentRecoveryContext(t *t
 	requestCtx, cancel := context.WithCancel(h.ctx)
 	defer cancel()
 
-	attempt := f.admit(requestCtx, req, p, commitResponseHidden, cancel)
+	attempt := f.admit(requestCtx, req, p, postgres.CommitResponseHidden, cancel)
 	f.requireUnknown(t, attempt)
-	if requestCtx.Err() != context.Canceled || attempt.conn.tag.Load() != "COMMIT" {
+	if requestCtx.Err() != context.Canceled || attempt.conn.Tag() != "COMMIT" {
 		t.Fatal("request cancellation was not after the actual server commit")
 	}
 	result, err := h.resolve(requestCtx, req)
@@ -114,9 +115,9 @@ func TestUnknownWhileBackendCanCommit_ReadMissAndExpiredProbeDoNotAuthorizeCreat
 
 	// A real COMMIT reaches the backend; the proxy's client side fails while
 	// its server side can still commit. Cleanup/cancel traffic is also lost.
-	attempt := f.admit(h.ctx, req, p, commitResponseDetached, nil)
+	attempt := f.admit(h.ctx, req, p, postgres.CommitResponseDetached, nil)
 	f.requireUnknown(t, attempt)
-	if !attempt.conn.sent.Load() {
+	if !attempt.conn.Sent() {
 		t.Fatal("COMMIT did not reach the actual socket")
 	}
 	blockedBy(t, h, job{pid: attempt.pid}, blocker)
@@ -186,7 +187,7 @@ func TestUnknownRecovery_CurrentGuardFingerprintAndOwnerRemainRequired(t *testin
 			f := wireCommit(t, h)
 			req := baseRequest()
 			p := fixturePrepared(t, 1501)
-			attempt := f.admit(h.ctx, req, p, commitResponseHidden, nil)
+			attempt := f.admit(h.ctx, req, p, postgres.CommitResponseHidden, nil)
 			f.requireUnknown(t, attempt)
 			f.replaced(t, attempt.pid)
 
