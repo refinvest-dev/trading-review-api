@@ -103,4 +103,4 @@ Account 목록의 [ADR-087 HTTP/위임 적용](../docs/design/account-list-http-
 
 ## Book 목록 HTTP 후속
 
-[ADR-088 적용 지도](../docs/design/book-list-http-review.md)의 BL-P01~04와 wire/schema·오류·consumer 계약은 확정/정적 반영됐다. 내부 ListBooks Query/Reader는 기존 구현을 유지한다. [Book exact profile/admission/Handler](BOOK_LIST_HTTP_VERIFICATION.md)는 기존 Query/Reader·실제 TLS/PG에 격리 연결했다. Core #164의 issuer/authority/proxy에 이어 Go [독립 Main·공통 종료](BOOK_LIST_RUNTIME_VERIFICATION.md)를 연결했다. 전체 BL-A·consumer/운영 수용은 남아 있다.
+[ADR-088 적용 지도](../docs/design/book-list-http-review.md)의 BL-P01~04와 wire/schema·오류·consumer 계약은 확정/정적 반영됐다. 내부 ListBooks Query/Reader는 기존 구현을 유지한다. [Book exact profile/admission/Handler](BOOK_LIST_HTTP_VERIFICATION.md)는 기존 Query/Reader·실제 TLS/PG에 격리 연결했다. Core #164의 issuer/authority/proxy에 이어 Go [독립 Main·공통 종료](BOOK_LIST_RUNTIME_VERIFICATION.md)를 연결했다. [Book 목록 실제 수용](BOOK_LIST_SERVICE_ACCEPTANCE.md)에서 서비스에서 검증한 범위와 남은 소비자·운영 조건을 추적한다.
