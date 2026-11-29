@@ -5,6 +5,8 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"net/http"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
@@ -12,6 +14,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
 	ownerhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
 type OwnerAdmissionKey struct {
@@ -114,4 +117,27 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 		gate.Close()
 		client.Close()
 	}, nil
+}
+
+func NewOwnerReadHTTP(pool *pgxpool.Pool, runner *database.Runner, options OwnerAdmissionOptions, accountList, bookList bool) (http.Handler, func(), error) {
+	if pool == nil || runner == nil {
+		return nil, nil, owneradmission.ErrConfig
+	}
+	if accountList {
+		var err error
+		options, err = accountListAdmissionOptions(pool, runner, options)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+
+	if bookList {
+		var err error
+		options, err = bookListAdmissionOptions(pool, runner, options)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+
+	return NewOwnerHTTP(options)
 }

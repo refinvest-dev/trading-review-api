@@ -31,30 +31,42 @@ import (
 
 func TestOwnerRuntimeSelectionAndCallerFieldsStayStrict(t *testing.T) {
 	original := ownerMaterial(t)
-	for _, mode := range []struct{ metadata, list bool }{{true, false}, {false, true}, {true, true}} {
+	for _, mode := range []struct{ metadata, list, books bool }{
+		{true, false, false}, {false, true, false}, {true, true, false}, {false, false, true}, {true, true, true},
+	} {
 		fields := make(map[string]any)
 		for key, value := range original {
 			fields[key] = value
 		}
-		fields["metadataEnabled"], fields["accountListEnabled"] = mode.metadata, mode.list
-		fields["callers"] = []any{map[string]any{"id": "core-api", "credentials": []string{strings.Repeat("A", 43)}, "readAllowed": mode.metadata, "listAccountsAllowed": mode.list}}
+		fields["metadataEnabled"], fields["accountListEnabled"], fields["bookListEnabled"] = mode.metadata, mode.list, mode.books
+		fields["callers"] = []any{map[string]any{"id": "core-api", "credentials": []string{strings.Repeat("A", 43)}, "readAllowed": mode.metadata, "listAccountsAllowed": mode.list, "listBooksAllowed": mode.books}}
 		raw, _ := json.Marshal(fields)
 		decoded, err := decodeOwnerRuntime(raw, 10*time.Second)
-		if err != nil || decoded.metadataEnabled != mode.metadata || decoded.accountListEnabled != mode.list || decoded.admission.Callers[0].ListAccountsAllowed != mode.list {
+		if err != nil || decoded.metadataEnabled != mode.metadata || decoded.accountListEnabled != mode.list || decoded.admission.Callers[0].ListAccountsAllowed != mode.list ||
+			decoded.bookListEnabled != mode.books || decoded.admission.Callers[0].ListBooksAllowed != mode.books {
 			t.Fatal("selection or permission lost", err)
 		}
 	}
 	raw, _ := json.Marshal(original)
 	legacy, err := decodeOwnerRuntime(raw, 10*time.Second)
-	if err != nil || !legacy.metadataEnabled || legacy.accountListEnabled || legacy.admission.Callers[0].ListAccountsAllowed {
+	if err != nil || !legacy.metadataEnabled || legacy.accountListEnabled || legacy.admission.Callers[0].ListAccountsAllowed ||
+		legacy.bookListEnabled || legacy.admission.Callers[0].ListBooksAllowed {
 		t.Fatal("legacy file implicitly enabled list")
 	}
 
 	for name, change := range map[string]func(map[string]any){
-		"empty selection":  func(v map[string]any) { v["metadataEnabled"] = false; v["accountListEnabled"] = false },
-		"null selection":   func(v map[string]any) { v["accountListEnabled"] = nil },
-		"string selection": func(v map[string]any) { v["metadataEnabled"] = "true" },
-		"unknown":          func(v map[string]any) { v["listEnabled"] = true },
+		"empty selection":       func(v map[string]any) { v["metadataEnabled"] = false; v["accountListEnabled"] = false },
+		"null selection":        func(v map[string]any) { v["accountListEnabled"] = nil },
+		"string selection":      func(v map[string]any) { v["metadataEnabled"] = "true" },
+		"null book selection":   func(v map[string]any) { v["bookListEnabled"] = nil },
+		"string book selection": func(v map[string]any) { v["bookListEnabled"] = "true" },
+		"null book permission": func(v map[string]any) {
+			v["callers"] = []any{map[string]any{"id": "core-api", "credentials": []string{strings.Repeat("A", 43)}, "readAllowed": true, "listBooksAllowed": nil}}
+		},
+		"string book permission": func(v map[string]any) {
+			v["callers"] = []any{map[string]any{"id": "core-api", "credentials": []string{strings.Repeat("A", 43)}, "readAllowed": true, "listBooksAllowed": "true"}}
+		},
+		"unknown": func(v map[string]any) { v["listEnabled"] = true },
 		"null permission": func(v map[string]any) {
 			v["callers"] = []any{map[string]any{"id": "core-api", "credentials": []string{strings.Repeat("A", 43)}, "readAllowed": true, "listAccountsAllowed": nil}}
 		},
@@ -180,7 +192,13 @@ func newListRuntimeFixture(t *testing.T) *listRuntimeFixture {
 	return f
 }
 
-func (f *listRuntimeFixture) config(t *testing.T, metadata, list, permit bool) config.Config {
+type listRuntimeMode struct {
+	metadata, accountList, accountPermission bool
+	bookList, bookPermission                 bool
+	maxInFlight                              int
+}
+
+func (f *listRuntimeFixture) config(t *testing.T, mode listRuntimeMode) config.Config {
 	t.Helper()
 	db := accountbook.Open(t)
 	// pgx Config.ConnString preserves the original DSN, not runtime parameter edits.
@@ -207,8 +225,14 @@ func (f *listRuntimeFixture) config(t *testing.T, metadata, list, permit bool) c
 	for key, value := range f.material {
 		values[key] = value
 	}
-	values["metadataEnabled"], values["accountListEnabled"] = metadata, list
-	values["callers"] = []any{map[string]any{"id": "core-api", "credentials": []string{strings.Repeat("A", 43)}, "readAllowed": metadata, "listAccountsAllowed": permit}}
+	values["metadataEnabled"], values["accountListEnabled"], values["bookListEnabled"] = mode.metadata, mode.accountList, mode.bookList
+	values["callers"] = []any{map[string]any{
+		"id": "core-api", "credentials": []string{strings.Repeat("A", 43)}, "readAllowed": mode.metadata,
+		"listAccountsAllowed": mode.accountPermission, "listBooksAllowed": mode.bookPermission,
+	}}
+	if mode.maxInFlight > 0 {
+		values["maxInFlight"] = mode.maxInFlight
+	}
 	cfg.OwnerQueryFile = ownerFile(t, values)
 	return cfg
 }
@@ -229,7 +253,7 @@ func TestMainCompositionSelectsListAndMetadataIndependently(t *testing.T) {
 		{"metadata", true, false, false}, {"list only", false, true, true}, {"both", true, true, true}, {"list permission absent", false, true, false},
 	} {
 		t.Run(mode.name, func(t *testing.T) {
-			cfg := f.config(t, mode.metadata, mode.list, mode.permit)
+			cfg := f.config(t, listRuntimeMode{metadata: mode.metadata, accountList: mode.list, accountPermission: mode.permit})
 			r, err := open(testStartup(t), cfg, logging.New(io.Discard, slog.LevelInfo, config.API))
 			if err != nil {
 				t.Fatal(err)
@@ -274,9 +298,97 @@ func TestMainCompositionSelectsListAndMetadataIndependently(t *testing.T) {
 	}
 }
 
-func TestListRuntimeTLSDrainKeepsAuthorityAndPoolUntilHandlerJoin(t *testing.T) {
+const bookRuntimePath = "/internal/trading-review/v1/accounts/9223372036854775806/books"
+const bookRuntimeScope = "trading-review:owner:books:list"
+
+func TestMainCompositionSelectsBookListAndRequiresItsOwnPermission(t *testing.T) {
 	f := newListRuntimeFixture(t)
-	cfg := f.config(t, false, true, true)
+	for _, test := range []struct {
+		name   string
+		mode   listRuntimeMode
+		status int
+	}{
+		{"Book only", listRuntimeMode{bookList: true, bookPermission: true}, 200},
+		{"combined", listRuntimeMode{metadata: true, accountList: true, accountPermission: true, bookList: true, bookPermission: true}, 200},
+		{"other permissions only", listRuntimeMode{metadata: true, accountList: true, accountPermission: true, bookList: true}, 403},
+		{"unselected", listRuntimeMode{metadata: true}, 404},
+		{"permission without route", listRuntimeMode{metadata: true, bookPermission: true}, 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r, err := open(testStartup(t), f.config(t, test.mode), logging.New(io.Discard, slog.LevelInfo, config.API))
+			if test.status == 0 {
+				if r != nil || !errors.Is(err, errOwnerRuntime) {
+					t.Fatal("Book permission without a route must fail startup")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer r.closeResources()
+
+			read := func(path, scope string) *httptest.ResponseRecorder {
+				w := httptest.NewRecorder()
+				r.handler.ServeHTTP(w, listRuntimeRequest(path, f.sign(scope)))
+				return w
+			}
+			before := f.calls.Load()
+			w := read(bookRuntimePath, bookRuntimeScope)
+			if w.Code != test.status {
+				t.Fatalf("Book status %d, want %d: %s", w.Code, test.status, w.Body.String())
+			}
+			if w.Code == 200 {
+				var page struct {
+					Items []struct{ ID, TradingAccountID string }
+					Total int64
+				}
+				if json.Unmarshal(w.Body.Bytes(), &page) != nil || page.Total != 1 || len(page.Items) != 1 ||
+					page.Items[0].ID != "9223372036854775807" || page.Items[0].TradingAccountID != "9223372036854775806" ||
+					f.calls.Load() != before+1 {
+					t.Fatal("Book route did not return the verified owner's database page")
+				}
+				before++
+				if w := read(bookRuntimePath, "trading-review:owner:accounts:list"); w.Code == 200 {
+					t.Fatal("Account list delegation worked on the Book list")
+				}
+			}
+			if f.calls.Load() != before {
+				t.Fatal("inactive or denied operation called authority")
+			}
+			for _, operation := range []struct {
+				path, scope string
+				selected    bool
+			}{
+				{"/internal/trading-review/v1/accounts", "trading-review:owner:accounts:list", test.mode.accountList},
+				{"/internal/trading-review/v1/books/9223372036854775807", "trading-review:owner:read", test.mode.metadata},
+			} {
+				want := 404
+				if operation.selected {
+					want = 200
+				}
+				if w := read(operation.path, operation.scope); w.Code != want {
+					t.Fatalf("%s: status %d, want %d", operation.path, w.Code, want)
+				}
+			}
+		})
+	}
+}
+
+func TestListRuntimeTLSDrainKeepsAuthorityAndPoolUntilHandlerJoin(t *testing.T) {
+	t.Run("Account", func(t *testing.T) { exerciseListRuntimeTLSDrain(t, false) })
+	t.Run("Book", func(t *testing.T) { exerciseListRuntimeTLSDrain(t, true) })
+}
+
+func exerciseListRuntimeTLSDrain(t *testing.T, books bool) {
+	t.Helper()
+	f := newListRuntimeFixture(t)
+	path, scope := "/internal/trading-review/v1/accounts", "trading-review:owner:accounts:list"
+	mode := listRuntimeMode{accountList: true, accountPermission: true, maxInFlight: 1}
+	if books {
+		path, scope = bookRuntimePath, bookRuntimeScope
+		mode.bookList, mode.bookPermission = true, true
+	}
+	cfg := f.config(t, mode)
 	f.block.Store(true)
 	listenerConfig := net.ListenConfig{}
 	r, listener, err := prepareRuntime(context.Background(), cfg, logging.New(io.Discard, slog.LevelInfo, config.API), open, listenerConfig.Listen)
@@ -292,10 +404,10 @@ func TestListRuntimeTLSDrainKeepsAuthorityAndPoolUntilHandlerJoin(t *testing.T) 
 	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport, Timeout: 4 * time.Second}
 	response := make(chan error, 1)
-	compact := f.sign("trading-review:owner:accounts:list")
+	compact := f.sign(scope)
 	go func() {
 		defer close(response)
-		request, _ := http.NewRequest("GET", "https://"+listener.Addr().String()+"/internal/trading-review/v1/accounts", nil)
+		request, _ := http.NewRequest("GET", "https://"+listener.Addr().String()+path, nil)
 		request.Header.Set("Authorization", "Bearer "+strings.Repeat("A", 43))
 		request.Header.Set("X-RefInvest-User-Delegation", compact)
 		reply, err := client.Do(request)
@@ -330,6 +442,13 @@ func TestListRuntimeTLSDrainKeepsAuthorityAndPoolUntilHandlerJoin(t *testing.T) 
 	case <-f.entered:
 	case <-time.After(2 * time.Second):
 		t.Fatal("authority did not receive list")
+	}
+	if books {
+		w := httptest.NewRecorder()
+		r.handler.ServeHTTP(w, listRuntimeRequest("/internal/trading-review/v1/accounts", f.sign("trading-review:owner:accounts:list")))
+		if w.Code != 503 || f.calls.Load() != 1 {
+			t.Fatal("Book and Account requests did not share the same admission window")
+		}
 	}
 	cancel()
 	select {

@@ -66,18 +66,3 @@ func accountListAdmissionOptions(pool *pgxpool.Pool, runner *database.Runner, op
 
 	return options, nil
 }
-
-func NewOwnerReadHTTP(pool *pgxpool.Pool, runner *database.Runner, options OwnerAdmissionOptions, accountList bool) (http.Handler, func(), error) {
-	if pool == nil || runner == nil {
-		return nil, nil, owneradmission.ErrConfig
-	}
-	if accountList {
-		var err error
-		options, err = accountListAdmissionOptions(pool, runner, options)
-		if err != nil {
-			return nil, nil, err
-		}
-	}
-
-	return NewOwnerHTTP(options)
-}
