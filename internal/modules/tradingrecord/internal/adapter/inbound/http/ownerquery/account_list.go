@@ -3,12 +3,8 @@ package ownerquery
 import (
 	"context"
 	"errors"
-	"math"
 	"net/http"
-	"net/url"
-	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
@@ -27,42 +23,11 @@ func accountListInput(r *http.Request) (owneradmission.AccountListQuery, error) 
 		}
 	}
 
-	raw := r.URL.RawQuery
-	if raw != "" {
-		for _, part := range strings.Split(raw, "&") {
-			if part == "" || !strings.Contains(part, "=") {
-				return owneradmission.AccountListQuery{}, invalid
-			}
-		}
-	}
-	values, err := url.ParseQuery(raw)
+	page, size, err := listPagination(r.URL.RawQuery)
 	if err != nil {
-		return owneradmission.AccountListQuery{}, invalid
+		return owneradmission.AccountListQuery{}, err
 	}
-
-	result := owneradmission.AccountListQuery{Page: 0, Size: 20}
-	for key, entries := range values {
-		if !utf8.ValidString(key) || (key != "page" && key != "size") || len(entries) != 1 {
-			return owneradmission.AccountListQuery{}, invalid
-		}
-		text := entries[0]
-		number, err := strconv.ParseInt(text, 10, 32)
-		if err != nil || !utf8.ValidString(text) || strconv.FormatInt(number, 10) != text || number < 0 {
-			return owneradmission.AccountListQuery{}, invalid
-		}
-		if key == "page" {
-			if number > math.MaxInt32 {
-				return owneradmission.AccountListQuery{}, invalid
-			}
-			result.Page = number
-		} else {
-			if number < 1 || number > 100 {
-				return owneradmission.AccountListQuery{}, invalid
-			}
-			result.Size = int32(number)
-		}
-	}
-	return result, nil
+	return owneradmission.AccountListQuery{Page: page, Size: size}, nil
 }
 
 func (h *Handler) serveAccountList(w http.ResponseWriter, r *http.Request, ctx context.Context, traceID string, credentials owneradmission.Request) {

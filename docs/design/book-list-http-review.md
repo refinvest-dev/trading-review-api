@@ -1,8 +1,8 @@
 # Book 목록 HTTP·권한 채택 적용
 
-적용일:2026-11-29. [Context ADR-088/BL-P01~04 정본](https://github.com/refinvest-dev/context/blob/b507b163c22e445bb3c0160b87e3f50db3d4408d/docs/TRADING_REVIEW_BOOK_LIST_POLICY.md)은 채택됐다. [wire/consumer 상세](https://github.com/refinvest-dev/context/blob/b507b163c22e445bb3c0160b87e3f50db3d4408d/docs/TRADING_REVIEW_BOOK_LIST_WIRE_CONTRACT.md)는 정적으로 반영했다. **Go Book 목록 HTTP·실제 authority·consumer/운영 수용은 미구현·미실행**이다.
+적용일:2026-11-29. [Context ADR-088/BL-P01~04 정본](https://github.com/refinvest-dev/context/blob/b507b163c22e445bb3c0160b87e3f50db3d4408d/docs/TRADING_REVIEW_BOOK_LIST_POLICY.md)은 채택됐다. [wire/consumer 상세](https://github.com/refinvest-dev/context/blob/b507b163c22e445bb3c0160b87e3f50db3d4408d/docs/TRADING_REVIEW_BOOK_LIST_WIRE_CONTRACT.md)는 정적으로 반영했다. **[Go module admission/HTTP](../../engineering/BOOK_LIST_HTTP_VERIFICATION.md)는 격리 구현했고 실제 Core authority/consumer·Main/E2E·운영 수용은 후속**이다.
 [ADR-083 ListBooks 의미/기존 구현](book-list-implementation.md)와 [격리 SQL 검증](../../engineering/BOOK_METADATA_VERIFICATION.md)은 이미 존재한다.
-이번 작업은 새 Handler/profile/Store·authority registry·runtime flag·migration을 만들지 않는다.
+기존 Query/Reader/Application·SQL은 유지하고 Book profile/permission·명시 module admission/HTTP Handler를 연결했다. Core authority registry·Main flag·migration은 추가하지 않는다.
 
 ## 기존 코드와 재사용 경계
 
@@ -20,7 +20,7 @@
 3. 9필드 item·optional pointer 미제공·ID string/total int64·16 KiB/2 MiB 상한을 operation 전용 schema로 고정한다.
 4. 기존 오류 registry/no-store/trace·독립 선택·요청 deadline/body/drain 원칙을 적용한다. Account 목록의404/410 거절을 그대로 복사하지 않는다.
 
-세부 의미/오류 registry·BL-A01~07은 Context 정본이 소유한다. 과거 DRAFT로 재승인하지 않는다. 이번 변경은 policy/wire 적용 지도이며 Book HTTP/Main 코드를 추가하거나 활성화하지 않는다.
+세부 의미/오류 registry·BL-A01~07은 Context 정본이 소유한다. 과거 DRAFT로 재승인하지 않는다. Go Book admission/HTTP의 명시 격리 구현 범위와 남은 Core/Main 수용을 구분한다. 이번 capability를 Main route에 자동 mount하지 않는다.
 
 ## 채택 후 구현 순서
 

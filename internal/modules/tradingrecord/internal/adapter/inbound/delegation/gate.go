@@ -24,6 +24,7 @@ type Gate struct {
 	account      func(context.Context, ownerquery.Request) (ownerquery.Account, error)
 	book         func(context.Context, ownerquery.Request) (ownerquery.Book, error)
 	listAccounts func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
+	listBooks    func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
 	budget       time.Duration
 	slots        chan struct{}
 	closed       atomic.Bool
@@ -39,6 +40,7 @@ type Caller struct {
 	Credentials         []string
 	ReadAllowed         bool
 	ListAccountsAllowed bool
+	ListBooksAllowed    bool
 }
 
 type Options struct {
@@ -49,15 +51,17 @@ type Options struct {
 	Account      func(context.Context, ownerquery.Request) (ownerquery.Account, error)
 	Book         func(context.Context, ownerquery.Request) (ownerquery.Book, error)
 	ListAccounts func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
+	ListBooks    func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
 	Timeout      time.Duration
 	MaxInFlight  int
 }
 
 type credential struct {
-	hash        [32]byte
-	actor       string
-	readAllowed bool
-	listAllowed bool
+	hash               [32]byte
+	actor              string
+	readAllowed        bool
+	accountListAllowed bool
+	bookListAllowed    bool
 }
 
 var actorPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
@@ -66,12 +70,12 @@ var credentialPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
 func New(o Options) (*Gate, error) {
 	if len(o.Keys) == 0 || len(o.Keys) > 32 || len(o.Callers) == 0 || len(o.Callers) > 64 ||
 		o.Check == nil || o.Now == nil || (o.Account == nil) != (o.Book == nil) ||
-		(o.Account == nil && o.ListAccounts == nil) || o.Timeout <= 0 || o.MaxInFlight < 1 || o.MaxInFlight > 1024 {
+		(o.Account == nil && o.ListAccounts == nil && o.ListBooks == nil) || o.Timeout <= 0 || o.MaxInFlight < 1 || o.MaxInFlight > 1024 {
 		return nil, owneradmission.ErrConfig
 	}
 	g := &Gate{
 		keys: make(map[keyID]*rsa.PublicKey), check: o.Check, now: o.Now,
-		account: o.Account, book: o.Book, listAccounts: o.ListAccounts, budget: o.Timeout, slots: make(chan struct{}, o.MaxInFlight),
+		account: o.Account, book: o.Book, listAccounts: o.ListAccounts, listBooks: o.ListBooks, budget: o.Timeout, slots: make(chan struct{}, o.MaxInFlight),
 	}
 	for _, key := range o.Keys {
 		id := keyID{key.Issuer, key.KID}
@@ -91,6 +95,9 @@ func New(o Options) (*Gate, error) {
 		if caller.ListAccountsAllowed && o.ListAccounts == nil {
 			return nil, owneradmission.ErrConfig
 		}
+		if caller.ListBooksAllowed && o.ListBooks == nil {
+			return nil, owneradmission.ErrConfig
+		}
 		actors[caller.ID] = true
 		for _, raw := range caller.Credentials {
 			hash := sha256.Sum256([]byte(raw))
@@ -98,7 +105,12 @@ func New(o Options) (*Gate, error) {
 				return nil, owneradmission.ErrConfig
 			}
 			hashes[hash] = true
-			g.callers = append(g.callers, credential{hash: hash, actor: caller.ID, readAllowed: caller.ReadAllowed, listAllowed: caller.ListAccountsAllowed})
+			g.callers = append(g.callers, credential{
+				hash: hash, actor: caller.ID,
+				readAllowed:        caller.ReadAllowed,
+				accountListAllowed: caller.ListAccountsAllowed,
+				bookListAllowed:    caller.ListBooksAllowed,
+			})
 		}
 	}
 	return g, nil
@@ -197,8 +209,11 @@ func (g *Gate) run(parent context.Context, request owneradmission.Request, profi
 	for _, candidate := range g.callers {
 		if subtle.ConstantTimeCompare(hash[:], candidate.hash[:]) == 1 {
 			actor, allowed = candidate.actor, candidate.readAllowed
-			if profile == authority.AccountListProfile {
-				allowed = candidate.listAllowed
+			switch profile {
+			case authority.AccountListProfile:
+				allowed = candidate.accountListAllowed
+			case authority.BookListProfile:
+				allowed = candidate.bookListAllowed
 			}
 		}
 	}

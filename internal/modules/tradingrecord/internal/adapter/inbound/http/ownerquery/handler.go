@@ -18,6 +18,7 @@ type Handler struct {
 	account      func(context.Context, owneradmission.Request, func() (string, error)) (query.Account, error)
 	book         func(context.Context, owneradmission.Request, func() (string, error)) (query.Book, error)
 	listAccounts func(context.Context, owneradmission.Request, func() (owneradmission.AccountListQuery, error)) (query.AccountPage, error)
+	listBooks    func(context.Context, owneradmission.Request, func() (owneradmission.BookListQuery, error)) (query.BookPage, error)
 	timeout      time.Duration
 }
 
@@ -25,14 +26,15 @@ type Options struct {
 	Account      func(context.Context, owneradmission.Request, func() (string, error)) (query.Account, error)
 	Book         func(context.Context, owneradmission.Request, func() (string, error)) (query.Book, error)
 	ListAccounts func(context.Context, owneradmission.Request, func() (owneradmission.AccountListQuery, error)) (query.AccountPage, error)
+	ListBooks    func(context.Context, owneradmission.Request, func() (owneradmission.BookListQuery, error)) (query.BookPage, error)
 	Timeout      time.Duration
 }
 
 func New(o Options) (*Handler, error) {
-	if (o.Account == nil) != (o.Book == nil) || (o.Account == nil && o.ListAccounts == nil) || o.Timeout <= 0 {
+	if (o.Account == nil) != (o.Book == nil) || (o.Account == nil && o.ListAccounts == nil && o.ListBooks == nil) || o.Timeout <= 0 {
 		return nil, owneradmission.ErrConfig
 	}
-	return &Handler{account: o.Account, book: o.Book, listAccounts: o.ListAccounts, timeout: o.Timeout}, nil
+	return &Handler{account: o.Account, book: o.Book, listAccounts: o.ListAccounts, listBooks: o.ListBooks, timeout: o.Timeout}, nil
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -61,7 +63,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	account, id, route := resource(r.URL.Path)
 	list := r.URL.Path == accountListPath && h.listAccounts != nil
-	if !list && (account && h.account == nil || !account && h.book == nil) {
+	bookList := isBookListPath(r.URL.Path)
+	if bookList {
+		route = h.listBooks != nil
+	} else if !list && (account && h.account == nil || !account && h.book == nil) {
 		route = false
 	}
 	if r.Method != http.MethodGet || (!route && !list) {
@@ -79,6 +84,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	credentials, err := readCredentials(r.Header)
 	if err != nil {
 		writeError(w, traceID, err)
+		return
+	}
+	if bookList {
+		h.serveBookList(w, r, ctx, traceID, credentials)
 		return
 	}
 	if list {

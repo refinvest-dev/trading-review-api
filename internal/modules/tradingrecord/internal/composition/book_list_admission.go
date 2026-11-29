@@ -1,0 +1,70 @@
+package composition
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
+)
+
+func NewBookListAdmission(
+	pool *pgxpool.Pool,
+	runner *database.Runner,
+	options OwnerAdmissionOptions,
+) (owneradmission.BookLister, func(), error) {
+	prepared, err := bookListAdmissionOptions(pool, runner, options)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	gate, close, err := prepareOwnerAdmission(prepared)
+	if err != nil {
+		return nil, nil, err
+	}
+	return gate, close, nil
+}
+
+func NewBookListHTTP(
+	pool *pgxpool.Pool,
+	runner *database.Runner,
+	options OwnerAdmissionOptions,
+) (http.Handler, func(), error) {
+	prepared, err := bookListAdmissionOptions(pool, runner, options)
+	if err != nil {
+		return nil, nil, err
+	}
+	return NewOwnerHTTP(prepared)
+}
+
+func bookListAdmissionOptions(pool *pgxpool.Pool, runner *database.Runner, options OwnerAdmissionOptions) (OwnerAdmissionOptions, error) {
+	if pool == nil || runner == nil {
+		return OwnerAdmissionOptions{}, owneradmission.ErrConfig
+	}
+
+	options.Account, options.Book, options.ListAccounts = nil, nil, nil
+
+	// Only Gate invokes this private consumer, with the owner from current authority.
+	// The request-local check cannot authorize another member or initiate another RPC in the DB Tx.
+	options.ListBooks = func(ctx context.Context, request ownerquery.ListBooksQuery) (ownerquery.BookPage, error) {
+		member := request.OwnerID
+		authorize := func(ctx context.Context, owner string) error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if owner != member {
+				return owneradmission.ErrMemberDenied
+			}
+			return nil
+		}
+
+		list, err := NewBookLister(pool, runner, authorize)
+		if err != nil {
+			return ownerquery.BookPage{}, err
+		}
+		return list(ctx, request)
+	}
+	return options, nil
+}
