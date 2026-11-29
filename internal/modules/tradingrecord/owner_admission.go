@@ -23,6 +23,7 @@ type OwnerQueryCaller struct {
 	Credentials         []string
 	ReadAllowed         bool
 	ListAccountsAllowed bool
+	ListBooksAllowed    bool
 }
 
 func (OwnerQueryCaller) String() string     { return "OwnerQueryCaller(redacted)" }
@@ -75,7 +76,12 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 		options.Keys = append(options.Keys, composition.OwnerAdmissionKey{Issuer: key.Issuer, KID: key.KID, Public: key.Public})
 	}
 	for _, caller := range o.Callers {
-		options.Callers = append(options.Callers, composition.OwnerAdmissionCaller{ID: caller.ID, Credentials: caller.Credentials, ReadAllowed: caller.ReadAllowed, ListAccountsAllowed: caller.ListAccountsAllowed})
+		options.Callers = append(options.Callers, composition.OwnerAdmissionCaller{
+			ID: caller.ID, Credentials: caller.Credentials,
+			ReadAllowed:         caller.ReadAllowed,
+			ListAccountsAllowed: caller.ListAccountsAllowed,
+			ListBooksAllowed:    caller.ListBooksAllowed,
+		})
 	}
 	return options
 }
@@ -109,4 +115,27 @@ func (m *Module) NewOwnerReadHTTP(runner *database.Runner, options OwnerQueryAdm
 		return nil, nil, owneradmission.ErrConfig
 	}
 	return composition.NewOwnerReadHTTP(m.pool, runner, ownerAdmissionOptions(options, account, book), accountList)
+}
+
+// NewBookListAdmission borrows the pool/Runner and prepares only the ADR-088 Book list.
+func (m *Module) NewBookListAdmission(
+	runner *database.Runner,
+	options OwnerQueryAdmissionOptions,
+) (owneradmission.BookLister, func(), error) {
+	if m == nil {
+		return nil, nil, owneradmission.ErrConfig
+	}
+	return composition.NewBookListAdmission(m.pool, runner, ownerAdmissionOptions(options, nil, nil))
+}
+
+// NewBookListHTTP prepares a Book-list-only handler, without mounting Main or Core routes.
+// Its owner stops and joins requests before close; the PostgreSQL pool remains borrowed.
+func (m *Module) NewBookListHTTP(
+	runner *database.Runner,
+	options OwnerQueryAdmissionOptions,
+) (http.Handler, func(), error) {
+	if m == nil {
+		return nil, nil, owneradmission.ErrConfig
+	}
+	return composition.NewBookListHTTP(m.pool, runner, ownerAdmissionOptions(options, nil, nil))
 }

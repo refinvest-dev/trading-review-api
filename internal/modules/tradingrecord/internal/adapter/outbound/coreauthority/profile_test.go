@@ -14,7 +14,7 @@ import (
 )
 
 func TestTLSAuthorityBindsTheValidatedOperationProfile(t *testing.T) {
-	for _, profile := range []authority.Profile{authority.MetadataProfile, authority.AccountListProfile} {
+	for _, profile := range []authority.Profile{authority.MetadataProfile, authority.AccountListProfile, authority.BookListProfile} {
 		t.Run(profile.Scope(), func(t *testing.T) {
 			e := expected()
 			e.Profile = profile
@@ -41,14 +41,15 @@ func TestTLSAuthorityBindsTheValidatedOperationProfile(t *testing.T) {
 			if _, err := client.Check(context.Background(), e); err != nil {
 				t.Fatal("supported profile rejected", err)
 			}
-			other := authority.MetadataProfile
-			if profile == other {
-				other = authority.AccountListProfile
-			}
-			scope.Store(other.Scope())
-			result, err := client.Check(context.Background(), e)
-			if !errors.Is(err, owneradmission.ErrAuthorityUnavailable) || result.MemberID != "" {
-				t.Fatal("schema-valid reply for other operation accepted")
+			for _, other := range []authority.Profile{authority.MetadataProfile, authority.AccountListProfile, authority.BookListProfile} {
+				if other == profile {
+					continue
+				}
+				scope.Store(other.Scope())
+				result, err := client.Check(context.Background(), e)
+				if !errors.Is(err, owneradmission.ErrAuthorityUnavailable) || result.MemberID != "" {
+					t.Fatal("schema-valid reply for another operation accepted")
+				}
 			}
 		})
 	}

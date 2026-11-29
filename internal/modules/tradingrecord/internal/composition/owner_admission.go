@@ -24,6 +24,7 @@ type OwnerAdmissionCaller struct {
 	Credentials         []string
 	ReadAllowed         bool
 	ListAccountsAllowed bool
+	ListBooksAllowed    bool
 }
 
 type OwnerAdmissionOptions struct {
@@ -40,6 +41,7 @@ type OwnerAdmissionOptions struct {
 	Account              func(context.Context, ownerquery.Request) (ownerquery.Account, error)
 	Book                 func(context.Context, ownerquery.Request) (ownerquery.Book, error)
 	ListAccounts         func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
+	ListBooks            func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
 }
 
 func NewOwnerAdmission(o OwnerAdmissionOptions) (owneradmission.Queries, func(), error) {
@@ -62,6 +64,9 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	if o.ListAccounts != nil {
 		inputs.ListAccounts = gate.ListAccountsInput
 	}
+	if o.ListBooks != nil {
+		inputs.ListBooks = gate.ListBooksInput
+	}
 	handler, err := ownerhttp.New(inputs)
 	if err != nil {
 		close()
@@ -76,14 +81,19 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	}
 	options := delegation.Options{
 		Now: o.Now, Timeout: o.RequestTimeout, MaxInFlight: o.MaxInFlight,
-		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts,
+		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks,
 	}
 	var forbidden []string
 	for _, key := range o.Keys {
 		options.Keys = append(options.Keys, delegation.Key{Issuer: key.Issuer, KID: key.KID, Public: key.Public})
 	}
 	for _, caller := range o.Callers {
-		options.Callers = append(options.Callers, delegation.Caller{ID: caller.ID, Credentials: caller.Credentials, ReadAllowed: caller.ReadAllowed, ListAccountsAllowed: caller.ListAccountsAllowed})
+		options.Callers = append(options.Callers, delegation.Caller{
+			ID: caller.ID, Credentials: caller.Credentials,
+			ReadAllowed:         caller.ReadAllowed,
+			ListAccountsAllowed: caller.ListAccountsAllowed,
+			ListBooksAllowed:    caller.ListBooksAllowed,
+		})
 		forbidden = append(forbidden, caller.Credentials...)
 	}
 	client, err := coreauthority.New(coreauthority.Options{

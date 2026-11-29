@@ -6,12 +6,14 @@ type Profile uint8
 const (
 	MetadataProfile Profile = iota + 1
 	AccountListProfile
+	BookListProfile
 )
 
 const AccountListScope = "trading-review:owner:accounts:list"
+const BookListScope = "trading-review:owner:books:list"
 
 func (p Profile) Valid() bool {
-	return p == MetadataProfile || p == AccountListProfile
+	return p == MetadataProfile || p == AccountListProfile || p == BookListProfile
 }
 
 func (p Profile) Audience() string {
@@ -27,6 +29,8 @@ func (p Profile) Scope() string {
 		return Scope
 	case AccountListProfile:
 		return AccountListScope
+	case BookListProfile:
+		return BookListScope
 	default:
 		return ""
 	}
