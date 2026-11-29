@@ -8,7 +8,7 @@
 기준일:2026-11-19. **주요 업무의 상세 설계와 source 대조/리뷰는 작성돼 있다. 현재는 관련 정책·계약 확정과 실제 구현 전 검증을 구분해 진행하는 단계다.**
 이 표는 Go의 상태 요약이며 제품 정책 정본이 아니다. Context의 채택 상태가 우선한다. 자료 경로는 [업무 지도](../docs/design/README.md), 코드 사실은 [구현 현황](IMPLEMENTATION_STATUS.md)을 따른다.
 
-Account 목록의 [ADR-087 HTTP/위임 적용](../docs/design/account-list-http-review.md)은 AL-P01~04가 채택됐다. 기존 audience·목록 전용 scope/operation·query/가시성/응답 상한을 확정했으며 [wire/consumer schema](../docs/design/account-list-wire-contract.md)는 정적으로 반영했다. [Go capability 검증](ACCOUNT_LIST_HTTP_VERIFICATION.md)의 profile/authority binding·HTTP/DTO·PostgreSQL은 격리 구현했고 Core issuer/authority·bounded decoder/proxy와 [양쪽 Main 선택/수명](ACCOUNT_LIST_RUNTIME_VERIFICATION.md)은 구현했다. AL-A01~12 실제 서비스 수용은 남아 있다. 과거 DRAFT로 정책을 재승인하지 않는다.
+Account 목록의 [ADR-087 HTTP/위임 적용](../docs/design/account-list-http-review.md)은 AL-P01~04가 채택됐다. 기존 audience·목록 전용 scope/operation·query/가시성/응답 상한을 확정했으며 [wire/consumer schema](../docs/design/account-list-wire-contract.md)는 정적으로 반영했다. [Go capability 검증](ACCOUNT_LIST_HTTP_VERIFICATION.md)의 profile/authority binding·HTTP/DTO·PostgreSQL은 격리 구현했고 Core issuer/authority·bounded decoder/proxy와 [양쪽 Main 선택/수명](ACCOUNT_LIST_RUNTIME_VERIFICATION.md)은 구현했다. [일반 Main16개·snapshot8개 실제 수용](ACCOUNT_LIST_SERVICE_ACCEPTANCE.md)을 각각 연결했다. 실제 Web UI·전체 AL-A·성능/운영은 별도다. 과거 DRAFT로 정책을 재승인하지 않는다.
 
 ## 상태를 읽는 세 축
 

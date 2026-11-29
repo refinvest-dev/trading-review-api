@@ -14,6 +14,7 @@
 | Context | `33647a697dab68fe0636f5a8518061cada81f605`의 [ADR-074/075](https://github.com/refinvest-dev/context/blob/33647a697dab68fe0636f5a8518061cada81f605/docs/DECISIONS.md)·[P01 후보](https://github.com/refinvest-dev/context/blob/33647a697dab68fe0636f5a8518061cada81f605/docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN_DRAFT.md)·[public OpenAPI](https://github.com/refinvest-dev/context/blob/33647a697dab68fe0636f5a8518061cada81f605/openapi/core-api.yaml). archive metadata 허용은 후보이며 public wire/인증 전체 채택이 아님 |
 
 착수 검토에서는 source와 정본/후보의 의미를 대조했고 runtime/HTTP 수용은 실행하지 않았다. 이후 Go 목록·metadata Guard·DB snapshot/취소 검증은 [실제 기록](../../engineering/BOOK_METADATA_VERIFICATION.md)을 따르며 Core JVM·HTTP/소비자 E2E는 여전히 미실행이다.
+현재 ListBooks HTTP/권한 후속은 [별도 착수 검토](book-list-http-review.md)를 따른다. 단건 GetBook의 후속 HTTP 증거를 목록으로 확대하지 않는다.
 [Book Use Case 카드](account-book-usecases/books.md)와 [판정표](account-book-decisions.md)의 미결 조건을 유지한다.
 
 ## 채택한 archive 범위와 기존 차이

@@ -57,5 +57,5 @@ public Go-proxy runtime false 표기는 기존 Core legacy route를 삭제하는
 
 [정적 검토 기록](../../engineering/ACCOUNT_LIST_WIRE_REVIEW.md)에 query/schema/관계·profile/authority mismatch·변경 보존의 결과와 제약을 둔다.
 Context의 Python reference를 Go production parser/verifier/serializer로 import하지 않는다.
-Core 목록 issuer/authority·bounded proxy/Controller와 [양쪽 Main 선택/수명](../../engineering/ACCOUNT_LIST_RUNTIME_VERIFICATION.md)은 구현했다. 계약 sync 뒤 실제 목록 서비스 수용을 진행한다.
+Core 목록 issuer/authority·bounded proxy/Controller와 [양쪽 Main 선택/수명](../../engineering/ACCOUNT_LIST_RUNTIME_VERIFICATION.md)은 구현했다. [실제 서비스 수용 지도](../../engineering/ACCOUNT_LIST_SERVICE_ACCEPTANCE.md)에서 일반 Main/snapshot 증거와 남은 운영 경계를 확인한다.
 AL-A01~12의 서비스 전체 수용은 열려 있다. Go component의 해당 assertion과 잔여 경로는 [새 검증](../../engineering/ACCOUNT_LIST_HTTP_VERIFICATION.md)으로 구분한다. 기존 단건/PG/Main/fleet/transport 성공을 목록 성공으로 합산하지 않는다.
