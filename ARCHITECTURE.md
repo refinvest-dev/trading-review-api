@@ -8,7 +8,7 @@
 상태: 목표 설계와 기술 실행 기반 구현을 함께 관리한다. 승인된 방향과 미확정 선택을 구분한다. 폴더는 목표 소유권이며
 실제 소비자가 없는 패키지는 생성하지 않는다. 제품 계약은 context ADR-072와 Trading Review 정본이다.
 
-[현재 구현·잔여 gate](engineering/IMPLEMENTATION_STATUS.md)를 먼저 확인한다. [Account 목록 Main/snapshot 실제 수용](engineering/ACCOUNT_LIST_SERVICE_ACCEPTANCE.md)과 [Book 목록 미채택 HTTP 검토](docs/design/book-list-http-review.md)를 구분한다. [Account 목록 Main 조립](engineering/ACCOUNT_LIST_RUNTIME_VERIFICATION.md)은 모듈 root→internal composition을 거쳐 두 metadata route와 독립 선택하되 하나의 Gate/client/수명을 공유한다. 확정 규약·후보·설명 예제와
+[현재 구현·잔여 gate](engineering/IMPLEMENTATION_STATUS.md)를 먼저 확인한다. [Account 목록 Main/snapshot 실제 수용](engineering/ACCOUNT_LIST_SERVICE_ACCEPTANCE.md)과 [Book 목록 ADR-088 HTTP 적용](docs/design/book-list-http-review.md)를 구분한다. [Account 목록 Main 조립](engineering/ACCOUNT_LIST_RUNTIME_VERIFICATION.md)은 모듈 root→internal composition을 거쳐 두 metadata route와 독립 선택하되 하나의 Gate/client/수명을 공유한다. 확정 규약·후보·설명 예제와
 실제 구현/검증 상태는 [26번](docs/architecture/26-test-reference-docs.md)의 표기로 구분한다.
 
 ## 전체 흐름

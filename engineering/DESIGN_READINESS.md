@@ -100,3 +100,7 @@ Account 목록의 [ADR-087 HTTP/위임 적용](../docs/design/account-list-http-
 
 일반 ‘다음 작업’ 요청을 새 업무 구현/SQL 실행/운영 활성화로 자동 확대하지 않는다. 이미 승인된 구현 범위의 작은 함수마다 재승인을 요구하는 뜻도 아니다.
 기존 [초기 설계 재검토](PRE_IMPLEMENTATION_DESIGN_REVIEW.md)·모듈 판정표·리뷰의 고정 SHA/당시 미채택 기록은 보존한다. 상태를 바꾸려면 관련 결정/실제 증거와 이 표의 해당 항목을 함께 갱신한다.
+
+## Book 목록 HTTP 후속
+
+[ADR-088 적용 지도](../docs/design/book-list-http-review.md)의 BL-P01~04와 wire/schema·오류·consumer 계약은 확정/정적 반영됐다. 내부 ListBooks Query/Reader는 기존 구현을 유지한다. Book exact profile/authority·Handler/Core proxy·독립 Main·BL-A/운영 수용은 후속이며 현재 runtime false를 정책 미채택으로 해석하지 않는다.
