@@ -35,6 +35,12 @@ fixture는 IPv4/IPv6 loopback SAN을 모두 명시하고 TLS hostname/CA 검증�
 - 첫 신규 테스트 실패에서 fixture IPv6 SAN 누락과 새 pool의 schema 누락을 수정했다. 이 실패를 성공으로 기록하지 않는다. Linux PR head CI 결과는 PR에 연결한다.
 - 환경/사용자 파일20개의 hash와 다른 저장소 변경을 보존했다. 전체 성공·성능/heap/OS SLO 또는 실제 서비스 E2E를 주장하지 않는다.
 
+## 현재 후속 수용
+
+[일반 Main16개·snapshot8개 실제 수용](ACCOUNT_LIST_SERVICE_ACCEPTANCE.md)을 각각 연결했다. 실제 Web UI·전체 AL-A·성능/운영은 별도다.
+
+아래는2026-11-28 당시 미실행 범위를 보존한 기록이다. Web #49와 integration #68/#69는 이후 병합됐다.
+
 ## 다음 수용 경계
 
 이번 검사는 각 저장소의 Boot/Main 조립과 component 경로다. 실제 일반 Core Main→Go Main→Core authority→Go Guard/SQL의 목록 왕복은 실행하지 않았다.
