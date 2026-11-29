@@ -31,15 +31,15 @@ func NewOwnerQueryHTTP(pool *pgxpool.Pool, runner *database.Runner, options trad
 	return tradingrecord.NewOwnerQueryHTTP(options, queries.Account, queries.Book)
 }
 
-// NewOwnerReadHTTP uses one Gate, authority client and in-flight window for the selected read operations.
-func NewOwnerReadHTTP(pool *pgxpool.Pool, runner *database.Runner, options tradingrecord.OwnerQueryAdmissionOptions, metadata, accountList bool) (http.Handler, func(), error) {
-	if !metadata && !accountList {
+// newOwnerReadHTTP uses one Gate, authority client and in-flight window for the selected read operations.
+func newOwnerReadHTTP(pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime) (http.Handler, func(), error) {
+	if !selection.metadataEnabled && !selection.accountListEnabled && !selection.bookListEnabled {
 		return nil, nil, owneradmission.ErrConfig
 	}
 
 	var account func(context.Context, ownerquery.Request) (ownerquery.Account, error)
 	var book func(context.Context, ownerquery.Request) (ownerquery.Book, error)
-	if metadata {
+	if selection.metadataEnabled {
 		queries, err := NewOwnerQueries(pool, runner)
 		if err != nil {
 			return nil, nil, owneradmission.ErrConfig
@@ -51,5 +51,8 @@ func NewOwnerReadHTTP(pool *pgxpool.Pool, runner *database.Runner, options tradi
 	if err != nil {
 		return nil, nil, owneradmission.ErrConfig
 	}
-	return records.NewOwnerReadHTTP(runner, options, account, book, accountList)
+	return records.NewOwnerReadHTTP(runner, selection.admission, account, book, tradingrecord.OwnerListSelection{
+		Accounts: selection.accountListEnabled,
+		Books:    selection.bookListEnabled,
+	})
 }

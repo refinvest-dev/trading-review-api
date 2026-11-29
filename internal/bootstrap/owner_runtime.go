@@ -23,6 +23,7 @@ var errOwnerRuntime = errors.New("owner query startup configuration invalid")
 type ownerRuntime struct {
 	metadataEnabled    bool
 	accountListEnabled bool
+	bookListEnabled    bool
 	tls                *tls.Config
 	admission          tradingrecord.OwnerQueryAdmissionOptions
 	maxConnections     int
@@ -68,19 +69,22 @@ func readOwnerRuntime(ctx context.Context, path string, writeTimeout time.Durati
 
 func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, error) {
 	var result ownerRuntime
-	fields, err := optionalOwnerObject(raw, []string{"metadataEnabled", "accountListEnabled"}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
+	fields, err := optionalOwnerObject(raw, []string{"metadataEnabled", "accountListEnabled", "bookListEnabled"}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
 		"authorityEndpoint", "authorityRootCAs", "authorityCredential", "requestTimeout", "authorityTimeout",
 		"maxInFlight", "authorityConnections", "maxConnections")
 	if err != nil {
 		return result, err
 	}
-	result.metadataEnabled = true // Preserve the original two-GET file when both selectors are absent.
-	for name, target := range map[string]*bool{"metadataEnabled": &result.metadataEnabled, "accountListEnabled": &result.accountListEnabled} {
+	result.metadataEnabled = true // Preserve the original two-GET file when selectors are absent.
+	for name, target := range map[string]*bool{
+		"metadataEnabled": &result.metadataEnabled, "accountListEnabled": &result.accountListEnabled,
+		"bookListEnabled": &result.bookListEnabled,
+	} {
 		if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
 			return result, errOwnerRuntime
 		}
 	}
-	if !result.metadataEnabled && !result.accountListEnabled {
+	if !result.metadataEnabled && !result.accountListEnabled && !result.bookListEnabled {
 		return result, errOwnerRuntime
 	}
 
@@ -225,7 +229,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 	}
 	var callers []tradingrecord.OwnerQueryCaller
 	for _, entry := range entries {
-		fields, err := optionalOwnerObject(entry, []string{"listAccountsAllowed"}, "id", "credentials", "readAllowed")
+		fields, err := optionalOwnerObject(entry, []string{"listAccountsAllowed", "listBooksAllowed"}, "id", "credentials", "readAllowed")
 		if err != nil {
 			return nil, err
 		}
@@ -234,8 +238,13 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			json.Unmarshal(fields["readAllowed"], &caller.ReadAllowed) != nil {
 			return nil, errOwnerRuntime
 		}
-		if value, present := fields["listAccountsAllowed"]; present && json.Unmarshal(value, &caller.ListAccountsAllowed) != nil {
-			return nil, errOwnerRuntime
+		for name, target := range map[string]*bool{
+			"listAccountsAllowed": &caller.ListAccountsAllowed,
+			"listBooksAllowed":    &caller.ListBooksAllowed,
+		} {
+			if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
+				return nil, errOwnerRuntime
+			}
 		}
 
 		callers = append(callers, caller)

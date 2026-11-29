@@ -15,6 +15,7 @@ func NewBookListAdmission(
 	runner *database.Runner,
 	options OwnerAdmissionOptions,
 ) (owneradmission.BookLister, func(), error) {
+	options.Account, options.Book, options.ListAccounts = nil, nil, nil
 	prepared, err := bookListAdmissionOptions(pool, runner, options)
 	if err != nil {
 		return nil, nil, err
@@ -32,6 +33,7 @@ func NewBookListHTTP(
 	runner *database.Runner,
 	options OwnerAdmissionOptions,
 ) (http.Handler, func(), error) {
+	options.Account, options.Book, options.ListAccounts = nil, nil, nil
 	prepared, err := bookListAdmissionOptions(pool, runner, options)
 	if err != nil {
 		return nil, nil, err
@@ -43,8 +45,6 @@ func bookListAdmissionOptions(pool *pgxpool.Pool, runner *database.Runner, optio
 	if pool == nil || runner == nil {
 		return OwnerAdmissionOptions{}, owneradmission.ErrConfig
 	}
-
-	options.Account, options.Book, options.ListAccounts = nil, nil, nil
 
 	// Only Gate invokes this private consumer, with the owner from current authority.
 	// The request-local check cannot authorize another member or initiate another RPC in the DB Tx.
