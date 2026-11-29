@@ -22,4 +22,4 @@ Core primary의 Book operation 허용은 별도 권한이며 Go의 caller flag�
 [Main 회귀 테스트](../internal/bootstrap/account_list_runtime_test.go)는 Book 단독/혼합 선택, 미선택 route, 권한 비상속,
 권한 없는 요청의 callback 미실행, 실제 PostgreSQL 페이지와 TLS 종료 중 공통 슬롯을 검증한다.
 로컬에서 Go build·vet과 대상 테스트가 통과했다. 최초 Account TLS listener 기동 실패 뒤 동일 테스트를 재실행해 Account와 Book 모두 통과했다.
-TLS authority fixture는 이 범위의 검증용이며 운영 DB 인계·회원 허용·부하는 별도 수용 대상이다.
+TLS authority fixture에 이어 일반 Core·Go 서버의 [Book 목록 실제 수용](BOOK_LIST_SERVICE_ACCEPTANCE.md)을 연결했다. 운영 DB 인계·회원 허용·부하는 별도 수용 대상이다.
