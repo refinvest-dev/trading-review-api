@@ -10,11 +10,12 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-// AccountCreationOptions requires explicit trusted authority and durable ID capabilities.
+// AccountCreationOptions requires an owner-bound authority check that returns the approved
+// Member policy revision, and an independent durable ID capability.
 type AccountCreationOptions struct {
 	NextID         func(context.Context) (int64, error)
 	Now            func() time.Time
-	AuthorizeOwner func(context.Context, string) error
+	AuthorizeOwner func(context.Context, string) (int64, error)
 }
 
 type AccountListOptions struct {

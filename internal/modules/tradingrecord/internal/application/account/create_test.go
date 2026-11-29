@@ -31,6 +31,14 @@ type fakeStore struct {
 	calls         []string
 }
 
+func (f *fakeStore) LockOwnerAuthority(_ context.Context, owner account.OwnerID, revision int64) error {
+	f.calls = append(f.calls, "authority")
+	if owner != 11 || revision != 7 {
+		return command.ErrAuthorityUnavailable
+	}
+	return nil
+}
+
 func (f *fakeStore) Lookup(context.Context, account.OwnerID, string) (persistence.AccountCreationClaim, error) {
 	f.calls = append(f.calls, "lookup")
 	return f.lookup, nil
@@ -143,7 +151,7 @@ func TestExecuteCreationAndCommitBoundary(t *testing.T) {
 					return 21, nil
 				},
 				func() time.Time { return instant },
-				func(context.Context, account.OwnerID) error { return nil },
+				func(context.Context, account.OwnerID) (int64, error) { return 7, nil },
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -172,7 +180,7 @@ func TestExecuteCreationAndCommitBoundary(t *testing.T) {
 				t.Fatalf("unexpected result %+v %v", result, err)
 			}
 
-			if strings.Join(f.calls, ",") != "lookup,claim,insert,complete" {
+			if strings.Join(f.calls, ",") != "authority,lookup,authority,claim,insert,complete" {
 				t.Fatal(f.calls)
 			}
 		})
@@ -209,9 +217,9 @@ func TestReplayCurrentGuardBeforeConflict(t *testing.T) {
 					t.Fatal("replay clock")
 					return time.Time{}
 				},
-				func(context.Context, account.OwnerID) error {
+				func(context.Context, account.OwnerID) (int64, error) {
 					checks++
-					return nil
+					return 7, nil
 				})
 			got, err := s.Execute(context.Background(), input())
 			if !errors.Is(err, tc.want) || checks != 1 {
@@ -225,7 +233,7 @@ func TestReplayCurrentGuardBeforeConflict(t *testing.T) {
 				t.Fatal("success on failure")
 			}
 
-			if strings.Join(f.calls, ",") != "lookup,load" {
+			if strings.Join(f.calls, ",") != "authority,lookup,load" {
 				t.Fatal(f.calls)
 			}
 		})
@@ -245,9 +253,9 @@ func TestReplayWinsCreationRace(t *testing.T) {
 		func(context.Context) (account.ID, error) {
 			ids++
 			return 22, nil
-		}, func() time.Time { return instant }, func(context.Context, account.OwnerID) error { return nil })
+		}, func() time.Time { return instant }, func(context.Context, account.OwnerID) (int64, error) { return 7, nil })
 	got, err := s.Execute(context.Background(), input())
-	if err != nil || got.ID != "21" || ids != 1 || strings.Join(f.calls, ",") != "lookup,claim,load" {
+	if err != nil || got.ID != "21" || ids != 1 || strings.Join(f.calls, ",") != "authority,lookup,authority,claim,load" {
 		t.Fatalf("race result %+v %v %v", got, err, f.calls)
 	}
 }
@@ -272,9 +280,9 @@ func TestInvalidInputAndAuthorityFailBeforeIDOrDB(t *testing.T) {
 				func(context.Context) (account.ID, error) {
 					t.Fatal("ID called")
 					return 0, nil
-				}, func() time.Time { return instant }, func(context.Context, account.OwnerID) error {
+				}, func() time.Time { return instant }, func(context.Context, account.OwnerID) (int64, error) {
 					t.Fatal("authority called")
-					return nil
+					return 0, nil
 				})
 			c := input()
 			tc.change(&c)
@@ -293,7 +301,7 @@ func TestInvalidInputAndAuthorityFailBeforeIDOrDB(t *testing.T) {
 		func(context.Context) (account.ID, error) {
 			t.Fatal("ID called")
 			return 0, nil
-		}, func() time.Time { return instant }, func(context.Context, account.OwnerID) error { return denied })
+		}, func() time.Time { return instant }, func(context.Context, account.OwnerID) (int64, error) { return 0, denied })
 	if r, err := s.Execute(context.Background(), input()); !errors.Is(err, denied) || r != (command.Result{}) {
 		t.Fatal(r, err)
 	}
@@ -323,7 +331,7 @@ func TestUnknownAndInvalidStoredResultsNeverBecomeSuccess(t *testing.T) {
 		withTx,
 		func(context.Context) (account.ID, error) { return 22, nil },
 		func() time.Time { return instant },
-		func(context.Context, account.OwnerID) error { return nil },
+		func(context.Context, account.OwnerID) (int64, error) { return 7, nil },
 	)
 	if r, err := s.Execute(context.Background(), input()); !errors.Is(err, command.ErrIntegrity) ||
 		r != (command.Result{}) {
@@ -337,7 +345,7 @@ func TestUnknownAndInvalidStoredResultsNeverBecomeSuccess(t *testing.T) {
 			return err
 		}
 
-		if len(f.calls) > 1 {
+		if len(f.calls) > 2 {
 			return command.ErrOutcomeUnknown
 		}
 

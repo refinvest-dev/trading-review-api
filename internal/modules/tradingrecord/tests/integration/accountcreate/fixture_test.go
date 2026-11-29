@@ -2,6 +2,7 @@ package accountcreate_test
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"sync/atomic"
 	"testing"
@@ -18,6 +19,9 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
 )
+
+//go:embed testdata/member-authority-account-create-candidate.sql
+var authorityFenceSQL string
 
 const owner int64 = 9007199254740993
 
@@ -57,6 +61,15 @@ INSERT INTO trading_review_snowflake_nodes VALUES(23,-1,0);`); err != nil {
 		t.Fatal("creation fixture setup failed")
 	}
 
+	// The fixture pins the Auth-owned candidate independently of a Core checkout.
+	if _, err := db.Pool.Exec(ctx, `CREATE TABLE auth_member_access(
+member_id bigint PRIMARY KEY REFERENCES members(id) ON DELETE RESTRICT,
+allowed boolean NOT NULL DEFAULT FALSE, revision bigint NOT NULL DEFAULT 1 CHECK (revision > 0));
+INSERT INTO auth_member_access(member_id, allowed) VALUES(9007199254740993, true), (9007199254740994, true);
+`+authorityFenceSQL); err != nil {
+		t.Fatal("authority fixture setup failed", err)
+	}
+
 	r, err := database.NewRunner(db.Pool, database.Options{
 		CleanupTimeout: 3 * time.Second,
 		ObserveCleanup: func(error) { t.Error("cleanup failed; details suppressed") },
@@ -78,6 +91,14 @@ INSERT INTO trading_review_snowflake_nodes VALUES(23,-1,0);`); err != nil {
 type hookedStore struct {
 	persistence.AccountCreationStore
 	hook func(string) error
+}
+
+func (s hookedStore) LockOwnerAuthority(ctx context.Context, owner account.OwnerID, revision int64) error {
+	if err := s.hook("before authority"); err != nil {
+		return err
+	}
+
+	return s.AccountCreationStore.LockOwnerAuthority(ctx, owner, revision)
 }
 
 func (s hookedStore) Claim(ctx context.Context, o account.OwnerID, key, fp string) (persistence.AccountCreationClaim, error) {
@@ -135,7 +156,7 @@ func (h *harness) service(t *testing.T, hook func(context.Context, *database.Sco
 		})
 	}
 	s, err := app.New(tx, func(context.Context) (account.ID, error) { return account.ID(h.ids.Add(1)), nil },
-		func() time.Time { return metadata }, func(context.Context, account.OwnerID) error { return nil }) // Explicit TEST authority stub.
+		func() time.Time { return metadata }, func(context.Context, account.OwnerID) (int64, error) { return 1, nil }) // Test receipt, real SQL fence.
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,13 +208,13 @@ func TestAccountCreationModuleWithDurableSnowflake(t *testing.T) {
 			return generator.Next(ctx)
 		},
 		Now: func() time.Time { return metadata.Add(789 * time.Nanosecond) },
-		AuthorizeOwner: func(_ context.Context, id string) error {
+		AuthorizeOwner: func(_ context.Context, id string) (int64, error) {
 			checks++
 			if id != request().OwnerID {
-				return errors.New("unexpected fixture owner")
+				return 0, errors.New("unexpected fixture owner")
 			}
 
-			return nil
+			return 1, nil
 		},
 	}
 	create, err := m.NewAccountCreator(h.runner, options)
@@ -236,7 +257,7 @@ func TestAccountCreationModuleWithDurableSnowflake(t *testing.T) {
 	}
 
 	denied := errors.New("fixture current authority denied")
-	options.AuthorizeOwner = func(context.Context, string) error { return denied }
+	options.AuthorizeOwner = func(context.Context, string) (int64, error) { return 0, denied }
 	blocked, _ := m.NewAccountCreator(h.runner, options)
 	if r, err := blocked(h.ctx, request()); !errors.Is(err, denied) ||
 		r != (command.Result{}) ||
