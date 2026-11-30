@@ -1,25 +1,8 @@
 package accountcreate
 
+import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/idempotency"
+
 // ValidKey reports whether the opaque Account creation key has its wire form.
 func ValidKey(key string) bool {
-	if len(key) < 1 || len(key) > 128 {
-		return false
-	}
-
-	for _, b := range []byte(key) {
-		if !(b >= 'A' &&
-			b <= 'Z' ||
-			b >= 'a' &&
-				b <= 'z' ||
-			b >= '0' &&
-				b <= '9' ||
-			b == '.' ||
-			b == '_' ||
-			b == '~' ||
-			b == '-') {
-			return false
-		}
-	}
-
-	return true
+	return idempotency.ValidKey(key)
 }

@@ -13,6 +13,7 @@ import (
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownertransport"
 )
 
 const traceID = "12345678901234567890123456789012"
@@ -60,7 +61,7 @@ func TestAccountPOSTRejectsMalformedInput(t *testing.T) {
 		{"invalid UTF8", `{"venue":"BINANCE","displayName":"` + string([]byte{0xff}) + `"}`, nil, "REQUEST_INVALID"},
 		{"UTF16 101", `{"venue":"BINANCE","displayName":"` + strings.Repeat("😀", 50) + `a"}`, nil, "REQUEST_INVALID"},
 		{"additional root", validBody + "{}", nil, "REQUEST_INVALID"},
-		{"oversized body", validBody + strings.Repeat(" ", maxRequestBody), func(r *http.Request) { r.ContentLength = -1 }, "REQUEST_INVALID"},
+		{"oversized body", validBody + strings.Repeat(" ", ownertransport.MaxWriteBodyBytes), func(r *http.Request) { r.ContentLength = -1 }, "REQUEST_INVALID"},
 		{"encoded body", validBody, func(r *http.Request) { r.Header.Set("Content-Encoding", "gzip") }, "REQUEST_INVALID"},
 		{"invalid media", validBody, func(r *http.Request) { r.Header.Set("Content-Type", "application/json; other=wrong") }, "REQUEST_INVALID"},
 		{"query", validBody, func(r *http.Request) { r.URL.RawQuery = "ownerId=42" }, "REQUEST_INVALID"},

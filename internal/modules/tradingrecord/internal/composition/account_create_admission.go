@@ -36,18 +36,7 @@ func accountCreateAdmissionOptions(
 ) OwnerAdmissionOptions {
 	now := options.Now
 	options.CreateAccount = func(ctx context.Context, input command.Command, revision int64) (command.Result, error) {
-		member := input.OwnerID
-		// Gate already checked Core authority with the request context. Bind
-		// that receipt to this command; AccountCreationStore rechecks its revision.
-		authorize := func(ctx context.Context, owner string) (int64, error) {
-			if err := ctx.Err(); err != nil {
-				return 0, err
-			}
-			if owner != member {
-				return 0, owneradmission.ErrMemberDenied
-			}
-			return revision, nil
-		}
+		authorize := bindOwnerRevision(input.OwnerID, revision)
 		create, err := NewAccountCreator(pool, runner, nextID, now, authorize)
 		if err != nil {
 			return command.Result{}, err
