@@ -13,6 +13,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
+	createhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/accountcreate"
 	ownerhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -63,6 +64,14 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	var createHandler http.Handler
+	if o.CreateAccount != nil {
+		createHandler = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
+		if o.Account == nil && o.ListAccounts == nil && o.ListBooks == nil {
+			return createHandler, close, nil
+		}
+	}
+
 	inputs := ownerhttp.Options{Timeout: o.RequestTimeout}
 	if o.Account != nil {
 		inputs.Account, inputs.Book = gate.AccountInput, gate.BookInput
@@ -78,7 +87,17 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		close()
 		return nil, nil, err
 	}
-	return handler, close, nil
+	if createHandler == nil {
+		return handler, close, nil
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == createhttp.Path {
+			createHandler.ServeHTTP(w, r)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	}), close, nil
 }
 
 func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), error) {
@@ -123,7 +142,10 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	}, nil
 }
 
-func NewOwnerReadHTTP(pool *pgxpool.Pool, runner *database.Runner, options OwnerAdmissionOptions, accountList, bookList bool) (http.Handler, func(), error) {
+func NewOwnerHTTPWithStore(
+	pool *pgxpool.Pool, runner *database.Runner, options OwnerAdmissionOptions, accountList, bookList bool,
+	nextAccountID func(context.Context) (int64, error),
+) (http.Handler, func(), error) {
 	if pool == nil || runner == nil {
 		return nil, nil, owneradmission.ErrConfig
 	}
@@ -141,6 +163,10 @@ func NewOwnerReadHTTP(pool *pgxpool.Pool, runner *database.Runner, options Owner
 		if err != nil {
 			return nil, nil, err
 		}
+	}
+
+	if nextAccountID != nil {
+		options = accountCreateAdmissionOptions(pool, runner, options, nextAccountID)
 	}
 
 	return NewOwnerHTTP(options)
