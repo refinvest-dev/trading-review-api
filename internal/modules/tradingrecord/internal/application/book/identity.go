@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/idempotency"
 )
 
 // The field binding is specific to createTradingBook; it is not a reprocessing logical hash.
@@ -43,26 +44,7 @@ func validFingerprint(value string) bool {
 }
 
 func validKey(value string) bool {
-	if len(value) < 1 || len(value) > 128 {
-		return false
-	}
-
-	for _, ch := range []byte(value) {
-		if !(ch >= 'A' &&
-			ch <= 'Z' ||
-			ch >= 'a' &&
-				ch <= 'z' ||
-			ch >= '0' &&
-				ch <= '9' ||
-			ch == '.' ||
-			ch == '_' ||
-			ch == '~' ||
-			ch == '-') {
-			return false
-		}
-	}
-
-	return true
+	return idempotency.ValidKey(value)
 }
 
 func parseID(value string) (int64, error) {
