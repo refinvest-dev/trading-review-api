@@ -14,7 +14,7 @@ import (
 )
 
 func TestTLSAuthorityBindsTheValidatedOperationProfile(t *testing.T) {
-	for _, profile := range []authority.Profile{authority.MetadataProfile, authority.AccountListProfile, authority.BookListProfile} {
+	for _, profile := range []authority.Profile{authority.MetadataProfile, authority.AccountListProfile, authority.BookListProfile, authority.AccountCreateProfile} {
 		t.Run(profile.Scope(), func(t *testing.T) {
 			e := expected()
 			e.Profile = profile
@@ -41,7 +41,7 @@ func TestTLSAuthorityBindsTheValidatedOperationProfile(t *testing.T) {
 			if _, err := client.Check(context.Background(), e); err != nil {
 				t.Fatal("supported profile rejected", err)
 			}
-			for _, other := range []authority.Profile{authority.MetadataProfile, authority.AccountListProfile, authority.BookListProfile} {
+			for _, other := range []authority.Profile{authority.MetadataProfile, authority.AccountListProfile, authority.BookListProfile, authority.AccountCreateProfile} {
 				if other == profile {
 					continue
 				}

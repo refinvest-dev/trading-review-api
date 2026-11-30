@@ -14,4 +14,4 @@
 
 세 경우 모두 첫 호출은 `ErrOutcomeUnknown`과 빈 결과를 반환했다. 진행 중 커밋 시험은 `pg_blocking_pids`로 이전 커밋과 재시도 양쪽의 대기를 실제로 확인했다. 같은 키의 사전 조회가 비어 있으면 기존 경로가 ID 후보를 발급할 수 있다. 최종 claim에서 이전 커밋이 확인되면 그 후보는 쓰이지 않고 기존 Account를 반환한다.
 
-테스트에서 권위 응답과 새 ID는 제어된 값을 공급했다. 회원 권한 재검사와 멱등 매핑, Account 행 저장은 실제 PostgreSQL에서 실행했다. 후속 HTTP 수용에서는 `503 CREATE_ACCOUNT_OUTCOME_UNKNOWN`, Core의 중계 오류, 새 인증으로 같은 키와 입력을 재사용하는 경로를 확인한다.
+테스트에서 권위 응답과 새 ID는 제어된 값을 공급했다. 회원 권한 재검사와 멱등 매핑, Account 행 저장은 실제 PostgreSQL에서 실행했다. [후속 Go HTTP 검증](ACCOUNT_CREATION_HTTP_VERIFICATION.md)에서 `503 CREATE_ACCOUNT_OUTCOME_UNKNOWN`과 같은 키 재호출을 확인했다. Core의 실제 인증·중계 수용은 별도다.

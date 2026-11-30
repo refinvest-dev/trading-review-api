@@ -51,7 +51,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 		ownerID <= 0 ||
 		strconv.FormatInt(ownerID, 10) != cmd.OwnerID ||
 		cmd.Venue != "BINANCE" ||
-		!validKey(cmd.Key) ||
+		!command.ValidKey(cmd.Key) ||
 		displayname.Validate(cmd.DisplayName) != nil {
 		return command.Result{}, command.ErrInvalidArgument
 	}

@@ -5,10 +5,11 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"net/http"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
@@ -23,11 +24,12 @@ type OwnerAdmissionKey struct {
 }
 
 type OwnerAdmissionCaller struct {
-	ID                  string
-	Credentials         []string
-	ReadAllowed         bool
-	ListAccountsAllowed bool
-	ListBooksAllowed    bool
+	ID                   string
+	Credentials          []string
+	ReadAllowed          bool
+	ListAccountsAllowed  bool
+	ListBooksAllowed     bool
+	CreateAccountAllowed bool
 }
 
 type OwnerAdmissionOptions struct {
@@ -45,6 +47,7 @@ type OwnerAdmissionOptions struct {
 	Book                 func(context.Context, ownerquery.Request) (ownerquery.Book, error)
 	ListAccounts         func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
 	ListBooks            func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
+	CreateAccount        func(context.Context, accountcreate.Command, int64) (accountcreate.Result, error)
 }
 
 func NewOwnerAdmission(o OwnerAdmissionOptions) (owneradmission.Queries, func(), error) {
@@ -84,7 +87,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	}
 	options := delegation.Options{
 		Now: o.Now, Timeout: o.RequestTimeout, MaxInFlight: o.MaxInFlight,
-		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks,
+		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks, CreateAccount: o.CreateAccount,
 	}
 	var forbidden []string
 	for _, key := range o.Keys {
@@ -93,9 +96,10 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	for _, caller := range o.Callers {
 		options.Callers = append(options.Callers, delegation.Caller{
 			ID: caller.ID, Credentials: caller.Credentials,
-			ReadAllowed:         caller.ReadAllowed,
-			ListAccountsAllowed: caller.ListAccountsAllowed,
-			ListBooksAllowed:    caller.ListBooksAllowed,
+			ReadAllowed:          caller.ReadAllowed,
+			ListAccountsAllowed:  caller.ListAccountsAllowed,
+			ListBooksAllowed:     caller.ListBooksAllowed,
+			CreateAccountAllowed: caller.CreateAccountAllowed,
 		})
 		forbidden = append(forbidden, caller.Credentials...)
 	}
