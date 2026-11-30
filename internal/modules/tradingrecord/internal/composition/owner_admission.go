@@ -15,6 +15,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
 	createhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/accountcreate"
+	bookhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate"
 	ownerhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -67,11 +68,15 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	var createHandler http.Handler
+	var createAccount, createBook, fallback http.Handler
 	if o.CreateAccount != nil {
-		createHandler = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
-		if o.Account == nil && o.ListAccounts == nil && o.ListBooks == nil {
-			return createHandler, close, nil
+		createAccount = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
+		fallback = createAccount
+	}
+	if o.CreateBook != nil {
+		createBook = bookhttp.New(gate.CreateBookInput, o.RequestTimeout)
+		if fallback == nil {
+			fallback = createBook
 		}
 	}
 
@@ -85,21 +90,23 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	if o.ListBooks != nil {
 		inputs.ListBooks = gate.ListBooksInput
 	}
-	handler, err := ownerhttp.New(inputs)
-	if err != nil {
-		close()
-		return nil, nil, err
-	}
-	if createHandler == nil {
-		return handler, close, nil
+	if inputs.Account != nil || inputs.ListAccounts != nil || inputs.ListBooks != nil {
+		fallback, err = ownerhttp.New(inputs)
+		if err != nil {
+			close()
+			return nil, nil, err
+		}
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && r.URL.Path == createhttp.Path {
-			createHandler.ServeHTTP(w, r)
-			return
+		switch {
+		case createAccount != nil && r.Method == http.MethodPost && r.URL.Path == createhttp.Path:
+			createAccount.ServeHTTP(w, r)
+		case createBook != nil && bookhttp.Matches(r):
+			createBook.ServeHTTP(w, r)
+		default:
+			fallback.ServeHTTP(w, r)
 		}
-		handler.ServeHTTP(w, r)
 	}), close, nil
 }
 
@@ -148,7 +155,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 
 func NewOwnerHTTPWithStore(
 	pool *pgxpool.Pool, runner *database.Runner, options OwnerAdmissionOptions, accountList, bookList bool,
-	nextAccountID func(context.Context) (int64, error),
+	nextAccountID, nextBookID func(context.Context) (int64, error),
 ) (http.Handler, func(), error) {
 	if pool == nil || runner == nil {
 		return nil, nil, owneradmission.ErrConfig
@@ -171,6 +178,10 @@ func NewOwnerHTTPWithStore(
 
 	if nextAccountID != nil {
 		options = accountCreateAdmissionOptions(pool, runner, options, nextAccountID)
+	}
+
+	if nextBookID != nil {
+		options = bookCreateAdmissionOptions(pool, runner, options, nextBookID)
 	}
 
 	return NewOwnerHTTP(options)

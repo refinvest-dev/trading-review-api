@@ -23,6 +23,12 @@ func New(create func(context.Context, owneradmission.Request, func() (command.Co
 	return &Handler{create: create, timeout: timeout}
 }
 
+// Matches identifies the Book POST resource shape. The handler validates the parent ID.
+func Matches(r *http.Request) bool {
+	_, matches := accountSegment(r.URL.Path)
+	return r.Method == http.MethodPost && matches
+}
+
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")

@@ -131,7 +131,7 @@ func newListRuntimeFixture(t *testing.T) *listRuntimeFixture {
 		t.Helper()
 		now := time.Now().Unix()
 		audience := "refinvest:trading-review:owner-query:v1"
-		if scope == accountCreateRuntimeScope {
+		if scope == accountCreateRuntimeScope || scope == bookCreateRuntimeScope {
 			audience = "refinvest:trading-review:account-book:v1"
 		}
 		claims := jwt.MapClaims{"iss": "https://fixture.invalid/delegation", "aud": audience, "sub": "9007199254740993",
@@ -198,6 +198,7 @@ func newListRuntimeFixture(t *testing.T) *listRuntimeFixture {
 
 type listRuntimeMode struct {
 	accountCreate, createPermission          bool
+	bookCreate, bookCreatePermission         bool
 	metadata, accountList, accountPermission bool
 	bookList, bookPermission                 bool
 	maxInFlight                              int
@@ -234,9 +235,15 @@ func (f *listRuntimeFixture) config(t *testing.T, mode listRuntimeMode) config.C
 	values["callers"] = []any{map[string]any{
 		"id": "core-api", "credentials": []string{strings.Repeat("A", 43)}, "readAllowed": mode.metadata,
 		"listAccountsAllowed": mode.accountPermission, "listBooksAllowed": mode.bookPermission, "createAccountAllowed": mode.createPermission,
+		"createBookAllowed": mode.bookCreatePermission,
 	}}
 	if mode.accountCreate {
 		values["accountCreateEnabled"] = true
+	}
+	if mode.bookCreate {
+		values["bookCreateEnabled"] = true
+	}
+	if mode.accountCreate || mode.bookCreate {
 		values["snowflakeNode"] = 23
 		values["snowflakeTimeout"] = "1s"
 	}
