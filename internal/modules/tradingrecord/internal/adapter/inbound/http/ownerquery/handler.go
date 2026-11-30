@@ -11,6 +11,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownertransport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/tracecontext"
 )
 
@@ -57,7 +58,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	traceID := tracecontext.ID(ctx)
-	if !withinBudget(r) {
+	if !ownertransport.WithinRequestBudget(r) {
 		writeError(w, traceID, query.ErrInvalidArgument)
 		return
 	}
@@ -81,7 +82,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, traceID, owneradmission.ErrService)
 		return
 	}
-	credentials, err := readCredentials(r.Header)
+	credentials, err := ownertransport.ReadCredentials(r.Header)
 	if err != nil {
 		writeError(w, traceID, err)
 		return

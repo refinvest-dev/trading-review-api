@@ -104,13 +104,13 @@ func TestFingerprintAndKeyCompatibility(t *testing.T) {
 	}
 
 	for _, key := range []string{"a", "AZaz09._~-", strings.Repeat("a", 128)} {
-		if !validKey(key) {
+		if !command.ValidKey(key) {
 			t.Fatal("valid key rejected")
 		}
 	}
 
 	for _, key := range []string{"", strings.Repeat("a", 129), "a b", "한글", "a\n", "a/", "a\x00"} {
-		if validKey(key) {
+		if command.ValidKey(key) {
 			t.Fatal("invalid key accepted")
 		}
 	}

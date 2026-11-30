@@ -9,7 +9,8 @@ import (
 
 var ErrInvalid = errors.New("invalid display name")
 
-// Validate preserves the original text; the wire and PostgreSQL count characters, not bytes or UTF-16 units.
+// Validate preserves the original text and uses the storage character limit.
+// Wire adapters enforce any operation-specific limits before calling the use case.
 func Validate(value string) error {
 	if !utf8.ValidString(value) || strings.IndexByte(value, 0) >= 0 {
 		return ErrInvalid

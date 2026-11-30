@@ -18,26 +18,3 @@ func fingerprint(venue, name string) string {
 
 	return hex.EncodeToString(hash.Sum(nil))
 }
-
-func validKey(key string) bool {
-	if len(key) < 1 || len(key) > 128 {
-		return false
-	}
-
-	for _, b := range []byte(key) {
-		if !(b >= 'A' &&
-			b <= 'Z' ||
-			b >= 'a' &&
-				b <= 'z' ||
-			b >= '0' &&
-				b <= '9' ||
-			b == '.' ||
-			b == '_' ||
-			b == '~' ||
-			b == '-') {
-			return false
-		}
-	}
-
-	return true
-}
