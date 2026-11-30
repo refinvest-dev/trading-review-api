@@ -124,23 +124,7 @@ func (b *Book) Snapshot() (Snapshot, error) {
 		return Snapshot{}, err
 	}
 
-	return copySnapshot(Snapshot{
-		ID:                     b.id,
-		AccountID:              b.accountID,
-		Owner:                  b.owner,
-		Venue:                  b.venue,
-		DisplayName:            b.displayName,
-		ProductFamily:          b.productFamily,
-		PositionMode:           b.positionMode,
-		SettlementAsset:        b.settlementAsset,
-		ReviewTimezone:         b.reviewTimezone,
-		Status:                 b.status,
-		DeletionGeneration:     b.deletionGeneration,
-		CreatedAt:              b.createdAt,
-		UpdatedAt:              b.updatedAt,
-		Version:                b.version,
-		LatestLedgerRevisionID: b.latestLedgerRevisionID,
-	}), nil
+	return copySnapshot(b.snapshot()), nil
 }
 
 func (b *Book) Rename(name string, now time.Time) (bool, error) {
@@ -173,6 +157,26 @@ func (b *Book) Rename(name string, now time.Time) (bool, error) {
 	return true, nil
 }
 
+func (b *Book) snapshot() Snapshot {
+	return Snapshot{
+		ID:                     b.id,
+		AccountID:              b.accountID,
+		Owner:                  b.owner,
+		Venue:                  b.venue,
+		DisplayName:            b.displayName,
+		ProductFamily:          b.productFamily,
+		PositionMode:           b.positionMode,
+		SettlementAsset:        b.settlementAsset,
+		ReviewTimezone:         b.reviewTimezone,
+		Status:                 b.status,
+		DeletionGeneration:     b.deletionGeneration,
+		CreatedAt:              b.createdAt,
+		UpdatedAt:              b.updatedAt,
+		Version:                b.version,
+		LatestLedgerRevisionID: b.latestLedgerRevisionID,
+	}
+}
+
 func copySnapshot(saved Snapshot) Snapshot {
 	if saved.LatestLedgerRevisionID != nil {
 		value := *saved.LatestLedgerRevisionID
@@ -192,32 +196,39 @@ func validLegacyRevision(value string) bool {
 }
 
 func (b *Book) validate() error {
-	if b == nil {
+	if b == nil || !ValidReviewTimezone(b.reviewTimezone) {
 		return account.ErrInvalidState
 	}
-	if b.id <= 0 ||
-		b.accountID <= 0 ||
-		b.owner <= 0 ||
-		b.venue != "BINANCE" ||
-		displayname.Validate(b.displayName) != nil ||
-		b.productFamily != "LINEAR_PERPETUAL" ||
-		b.positionMode != "ONE_WAY" ||
-		b.settlementAsset != "USDT" ||
-		!ValidReviewTimezone(b.reviewTimezone) ||
-		b.version < 0 ||
-		account.ValidateLifecycle(b.status, b.deletionGeneration) != nil {
+
+	return b.snapshot().ValidatePersistedMetadata()
+}
+
+// ValidatePersistedMetadata validates a locked replay record without restoring an Aggregate.
+// The caller must separately match the original request and verify access before returning it.
+func (s Snapshot) ValidatePersistedMetadata() error {
+	if s.ID <= 0 ||
+		s.AccountID <= 0 ||
+		s.Owner <= 0 ||
+		s.Venue != "BINANCE" ||
+		displayname.Validate(s.DisplayName) != nil ||
+		s.ProductFamily != "LINEAR_PERPETUAL" ||
+		s.PositionMode != "ONE_WAY" ||
+		s.SettlementAsset != "USDT" ||
+		!ValidReviewTimezoneText(s.ReviewTimezone) ||
+		s.Version < 0 ||
+		account.ValidateLifecycle(s.Status, s.DeletionGeneration) != nil {
 		return account.ErrInvalidState
 	}
-	if b.createdAt.IsZero() ||
-		b.updatedAt.IsZero() ||
-		b.createdAt.Year() < 1 ||
-		b.createdAt.Year() > 9999 ||
-		b.updatedAt.Year() < 1 ||
-		b.updatedAt.Year() > 9999 ||
-		b.updatedAt.Before(b.createdAt) {
+	if s.CreatedAt.IsZero() ||
+		s.UpdatedAt.IsZero() ||
+		s.CreatedAt.UTC().Year() < 1 ||
+		s.CreatedAt.UTC().Year() > 9999 ||
+		s.UpdatedAt.UTC().Year() < 1 ||
+		s.UpdatedAt.UTC().Year() > 9999 ||
+		s.UpdatedAt.Before(s.CreatedAt) {
 		return account.ErrInvalidState
 	}
-	if b.latestLedgerRevisionID != nil && !validLegacyRevision(*b.latestLedgerRevisionID) {
+	if s.LatestLedgerRevisionID != nil && !validLegacyRevision(*s.LatestLedgerRevisionID) {
 		return account.ErrInvalidState
 	}
 

@@ -11,6 +11,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	create "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
+	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
 )
 
 func TestBookMetadataReadMatrix(t *testing.T) {
@@ -102,14 +103,17 @@ func TestBookMetadataReadDoesNotPermitCreateOrReplay(t *testing.T) {
 	for _, mode := range []string{"archived parent", "archived book"} {
 		t.Run(mode, func(t *testing.T) {
 			h := setup(t)
+			accountbook.InstallBookCreationAuthority(t, h.ctx, h.pool)
 			allocations := 0
 			creator, err := h.module.NewBookCreator(h.runner, tradingrecord.BookCreationOptions{
 				NextID: func(context.Context) (int64, error) {
 					allocations++
 					return 1001, nil
 				},
-				Now:            func() time.Time { return metadata },
-				AuthorizeOwner: allowFixtureOwner,
+				Now: func() time.Time { return metadata },
+				AuthorizeOwner: func(ctx context.Context, owner string) (int64, error) {
+					return 1, allowFixtureOwner(ctx, owner)
+				},
 			})
 			if err != nil {
 				t.Fatal(err)

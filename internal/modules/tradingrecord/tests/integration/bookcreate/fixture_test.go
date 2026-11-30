@@ -60,6 +60,8 @@ VALUES(9007199254740993,9007199254740993,'BINANCE','fixture parent','ACTIVE','20
 		t.Fatal("Book fixture setup failed")
 	}
 
+	accountbook.InstallBookCreationAuthority(t, ctx, db.Pool)
+
 	runner, err := database.NewRunner(db.Pool, database.Options{
 		CleanupTimeout: 3 * time.Second,
 		ObserveCleanup: func(error) { t.Error("cleanup failed; details suppressed") },
@@ -81,6 +83,20 @@ VALUES(9007199254740993,9007199254740993,'BINANCE','fixture parent','ACTIVE','20
 type hookedStore struct {
 	persistence.BookCreationStore
 	hook func(string) error
+}
+
+func (s hookedStore) LockOwnerAuthority(ctx context.Context, owner account.OwnerID, revision int64) error {
+	if err := s.hook("before authority"); err != nil {
+		return err
+	}
+	return s.BookCreationStore.LockOwnerAuthority(ctx, owner, revision)
+}
+
+func (s hookedStore) LoadReplayByID(ctx context.Context, owner account.OwnerID, id book.ID) (book.Snapshot, error) {
+	if err := s.hook("before replay"); err != nil {
+		return book.Snapshot{}, err
+	}
+	return s.BookCreationStore.LoadReplayByID(ctx, owner, id)
 }
 
 func (s hookedStore) Claim(ctx context.Context, o account.OwnerID, key, fp string) (persistence.BookCreationClaim, error) {
@@ -146,8 +162,8 @@ func (h *harness) service(t *testing.T, hook func(context.Context, *database.Sco
 		tx,
 		func(context.Context) (book.ID, error) { return book.ID(h.ids.Add(1)), nil },
 		func() time.Time { return metadata },
-		func(context.Context, account.OwnerID) error { return nil },
-	) // Explicit fixture authority, never production wiring.
+		func(context.Context, account.OwnerID) (int64, error) { return 1, nil },
+	) // The receipt is synthetic. The lock uses the actual transaction and fixture SQL.
 	if err != nil {
 		t.Fatal(err)
 	}

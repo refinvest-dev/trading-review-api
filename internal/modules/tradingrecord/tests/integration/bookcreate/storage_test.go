@@ -31,13 +31,13 @@ func TestBookModuleUsesDurableIDAndStoredMetadata(t *testing.T) {
 			return generator.Next(ctx)
 		},
 		Now: func() time.Time { return metadata.Add(789 * time.Nanosecond) },
-		AuthorizeOwner: func(_ context.Context, o string) error {
+		AuthorizeOwner: func(_ context.Context, o string) (int64, error) {
 			checks++
 			if o != request().OwnerID {
-				return errors.New("unexpected fixture owner")
+				return 0, errors.New("unexpected fixture owner")
 			}
 
-			return nil
+			return 1, nil
 		},
 	}
 	create, err := m.NewBookCreator(h.runner, options)
@@ -87,7 +87,7 @@ func TestBookModuleUsesDurableIDAndStoredMetadata(t *testing.T) {
 	}
 
 	denied := errors.New("fixture authority denied")
-	options.AuthorizeOwner = func(context.Context, string) error { return denied }
+	options.AuthorizeOwner = func(context.Context, string) (int64, error) { return 0, denied }
 	blocked, _ := m.NewBookCreator(h.runner, options)
 	if r, err := blocked(h.ctx, request()); !errors.Is(err, denied) ||
 		r != (command.Result{}) ||
@@ -274,7 +274,7 @@ func TestBookNamespaceAndFinalParentRecheck(t *testing.T) {
 			return h.ids.Add(1), err
 		},
 		Now:            func() time.Time { return metadata },
-		AuthorizeOwner: func(context.Context, string) error { return nil },
+		AuthorizeOwner: func(context.Context, string) (int64, error) { return 1, nil },
 	})
 	fresh := cmd
 	fresh.Key = "after-preflight"
@@ -419,7 +419,7 @@ func TestBookStoreRejectsInvalidScopes(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if _, err := s.LoadByID(h.ctx, account.OwnerID(owner), 1); !errors.Is(err, want) {
+		if _, err := s.LoadReplayByID(h.ctx, account.OwnerID(owner), 1); !errors.Is(err, want) {
 			t.Fatal(err)
 		}
 

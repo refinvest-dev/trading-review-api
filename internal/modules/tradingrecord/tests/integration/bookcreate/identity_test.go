@@ -31,7 +31,7 @@ func TestBookIDPreparationErrorsAreSafeAndCreateNothing(t *testing.T) {
 			create, err := m.NewBookCreator(h.runner, tradingrecord.BookCreationOptions{
 				NextID:         func(context.Context) (int64, error) { return 12345, tc.cause },
 				Now:            func() time.Time { return metadata },
-				AuthorizeOwner: func(context.Context, string) error { return nil },
+				AuthorizeOwner: func(context.Context, string) (int64, error) { return 1, nil },
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -64,7 +64,7 @@ func TestBookOriginalReceiptDoesNotNeedAllocatorState(t *testing.T) {
 			return g.Next(ctx)
 		},
 		Now:            func() time.Time { return metadata },
-		AuthorizeOwner: func(context.Context, string) error { return nil },
+		AuthorizeOwner: func(context.Context, string) (int64, error) { return 1, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
