@@ -21,12 +21,15 @@ import (
 var errOwnerRuntime = errors.New("owner query startup configuration invalid")
 
 type ownerRuntime struct {
-	metadataEnabled    bool
-	accountListEnabled bool
-	bookListEnabled    bool
-	tls                *tls.Config
-	admission          tradingrecord.OwnerQueryAdmissionOptions
-	maxConnections     int
+	metadataEnabled      bool
+	accountListEnabled   bool
+	bookListEnabled      bool
+	accountCreateEnabled bool
+	snowflakeNode        int64
+	snowflakeTimeout     time.Duration
+	tls                  *tls.Config
+	admission            tradingrecord.OwnerQueryAdmissionOptions
+	maxConnections       int
 }
 
 func readOwnerRuntime(ctx context.Context, path string, writeTimeout time.Duration) (ownerRuntime, error) {
@@ -69,7 +72,7 @@ func readOwnerRuntime(ctx context.Context, path string, writeTimeout time.Durati
 
 func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, error) {
 	var result ownerRuntime
-	fields, err := optionalOwnerObject(raw, []string{"metadataEnabled", "accountListEnabled", "bookListEnabled"}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
+	fields, err := optionalOwnerObject(raw, []string{"metadataEnabled", "accountListEnabled", "bookListEnabled", "accountCreateEnabled", "snowflakeNode", "snowflakeTimeout"}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
 		"authorityEndpoint", "authorityRootCAs", "authorityCredential", "requestTimeout", "authorityTimeout",
 		"maxInFlight", "authorityConnections", "maxConnections")
 	if err != nil {
@@ -78,13 +81,20 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 	result.metadataEnabled = true // Preserve the original two-GET file when selectors are absent.
 	for name, target := range map[string]*bool{
 		"metadataEnabled": &result.metadataEnabled, "accountListEnabled": &result.accountListEnabled,
-		"bookListEnabled": &result.bookListEnabled,
+		"bookListEnabled":      &result.bookListEnabled,
+		"accountCreateEnabled": &result.accountCreateEnabled,
 	} {
 		if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
 			return result, errOwnerRuntime
 		}
 	}
-	if !result.metadataEnabled && !result.accountListEnabled && !result.bookListEnabled {
+	if !result.metadataEnabled && !result.accountListEnabled && !result.bookListEnabled && !result.accountCreateEnabled {
+		return result, errOwnerRuntime
+	}
+
+	_, hasNode := fields["snowflakeNode"]
+	_, hasIDTimeout := fields["snowflakeTimeout"]
+	if hasNode != result.accountCreateEnabled || hasIDTimeout != result.accountCreateEnabled {
 		return result, errOwnerRuntime
 	}
 
@@ -119,6 +129,18 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 	result.admission.AuthorityTimeout, err = time.ParseDuration(text["authorityTimeout"])
 	if err != nil || result.admission.AuthorityTimeout <= 0 || result.admission.AuthorityTimeout > result.admission.RequestTimeout {
 		return result, errOwnerRuntime
+	}
+	if result.accountCreateEnabled {
+		var duration string
+		if json.Unmarshal(fields["snowflakeNode"], &result.snowflakeNode) != nil ||
+			result.snowflakeNode < 0 || result.snowflakeNode > 1023 ||
+			json.Unmarshal(fields["snowflakeTimeout"], &duration) != nil {
+			return result, errOwnerRuntime
+		}
+		result.snowflakeTimeout, err = time.ParseDuration(duration)
+		if err != nil || result.snowflakeTimeout <= 0 || result.snowflakeTimeout > result.admission.RequestTimeout {
+			return result, errOwnerRuntime
+		}
 	}
 	for name, target := range map[string]*int{"maxInFlight": &result.admission.MaxInFlight,
 		"authorityConnections": &result.admission.AuthorityConnections, "maxConnections": &result.maxConnections} {
@@ -229,7 +251,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 	}
 	var callers []tradingrecord.OwnerQueryCaller
 	for _, entry := range entries {
-		fields, err := optionalOwnerObject(entry, []string{"listAccountsAllowed", "listBooksAllowed"}, "id", "credentials", "readAllowed")
+		fields, err := optionalOwnerObject(entry, []string{"listAccountsAllowed", "listBooksAllowed", "createAccountAllowed"}, "id", "credentials", "readAllowed")
 		if err != nil {
 			return nil, err
 		}
@@ -239,8 +261,9 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			return nil, errOwnerRuntime
 		}
 		for name, target := range map[string]*bool{
-			"listAccountsAllowed": &caller.ListAccountsAllowed,
-			"listBooksAllowed":    &caller.ListBooksAllowed,
+			"listAccountsAllowed":  &caller.ListAccountsAllowed,
+			"listBooksAllowed":     &caller.ListBooksAllowed,
+			"createAccountAllowed": &caller.CreateAccountAllowed,
 		} {
 			if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
 				return nil, errOwnerRuntime

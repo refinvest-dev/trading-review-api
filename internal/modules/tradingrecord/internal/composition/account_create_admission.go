@@ -7,7 +7,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -26,6 +25,15 @@ func NewAccountCreateHTTP(
 		options.Callers[i].ListAccountsAllowed = false
 		options.Callers[i].ListBooksAllowed = false
 	}
+	return NewOwnerHTTP(accountCreateAdmissionOptions(pool, runner, options, nextID))
+}
+
+func accountCreateAdmissionOptions(
+	pool *pgxpool.Pool,
+	runner *database.Runner,
+	options OwnerAdmissionOptions,
+	nextID func(context.Context) (int64, error),
+) OwnerAdmissionOptions {
 	now := options.Now
 	options.CreateAccount = func(ctx context.Context, input command.Command, revision int64) (command.Result, error) {
 		member := input.OwnerID
@@ -47,9 +55,5 @@ func NewAccountCreateHTTP(
 		return create(ctx, input)
 	}
 
-	gate, close, err := prepareOwnerAdmission(options)
-	if err != nil {
-		return nil, nil, err
-	}
-	return accountcreate.New(gate.CreateAccountInput, options.RequestTimeout), close, nil
+	return options
 }

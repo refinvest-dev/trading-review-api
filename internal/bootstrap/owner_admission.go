@@ -9,6 +9,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 )
 
 // NewAuthenticatedOwnerQueries prepares the two reads; Main/HTTP mounting and secret provisioning are separate.
@@ -31,9 +32,9 @@ func NewOwnerQueryHTTP(pool *pgxpool.Pool, runner *database.Runner, options trad
 	return tradingrecord.NewOwnerQueryHTTP(options, queries.Account, queries.Book)
 }
 
-// newOwnerReadHTTP uses one Gate, authority client and in-flight window for the selected read operations.
-func newOwnerReadHTTP(pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime) (http.Handler, func(), error) {
-	if !selection.metadataEnabled && !selection.accountListEnabled && !selection.bookListEnabled {
+// newOwnerRuntimeHTTP uses one Gate, authority client and in-flight window for the selected operations.
+func newOwnerRuntimeHTTP(pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime) (http.Handler, func(), error) {
+	if !selection.metadataEnabled && !selection.accountListEnabled && !selection.bookListEnabled && !selection.accountCreateEnabled {
 		return nil, nil, owneradmission.ErrConfig
 	}
 
@@ -51,8 +52,16 @@ func newOwnerReadHTTP(pool *pgxpool.Pool, runner *database.Runner, selection own
 	if err != nil {
 		return nil, nil, owneradmission.ErrConfig
 	}
-	return records.NewOwnerReadHTTP(runner, selection.admission, account, book, tradingrecord.OwnerListSelection{
+	var nextAccountID func(context.Context) (int64, error)
+	if selection.accountCreateEnabled {
+		allocator, err := identity.NewSnowflake(pool, runner, selection.snowflakeNode, selection.snowflakeTimeout)
+		if err != nil {
+			return nil, nil, err
+		}
+		nextAccountID = allocator.Next
+	}
+	return records.NewOwnerRuntimeHTTP(runner, selection.admission, account, book, tradingrecord.OwnerListSelection{
 		Accounts: selection.accountListEnabled,
 		Books:    selection.bookListEnabled,
-	})
+	}, nextAccountID)
 }

@@ -122,7 +122,22 @@ func (m *Module) NewOwnerReadHTTP(runner *database.Runner, options OwnerQueryAdm
 	if m == nil {
 		return nil, nil, owneradmission.ErrConfig
 	}
-	return composition.NewOwnerReadHTTP(m.pool, runner, ownerAdmissionOptions(options, account, book), lists.Accounts, lists.Books)
+	return m.NewOwnerRuntimeHTTP(runner, options, account, book, lists, nil)
+}
+
+// NewOwnerRuntimeHTTP combines the selected operations in one admission gate.
+// An explicit ID supplier selects CreateAccount. The pool and Runner are borrowed.
+func (m *Module) NewOwnerRuntimeHTTP(
+	runner *database.Runner, options OwnerQueryAdmissionOptions,
+	account func(context.Context, ownerquery.Request) (ownerquery.Account, error),
+	book func(context.Context, ownerquery.Request) (ownerquery.Book, error),
+	lists OwnerListSelection, nextAccountID func(context.Context) (int64, error),
+) (http.Handler, func(), error) {
+	if m == nil {
+		return nil, nil, owneradmission.ErrConfig
+	}
+	return composition.NewOwnerHTTPWithStore(m.pool, runner, ownerAdmissionOptions(options, account, book),
+		lists.Accounts, lists.Books, nextAccountID)
 }
 
 // NewBookListAdmission borrows the pool/Runner and prepares only the ADR-088 Book list.

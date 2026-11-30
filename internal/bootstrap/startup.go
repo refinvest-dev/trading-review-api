@@ -108,7 +108,7 @@ func open(startup context.Context, cfg config.Config, logger *slog.Logger) (*run
 	r := &runtime{cfg: cfg, logger: logger, pool: pool, runner: runner}
 	r.handler = r.healthHandler()
 	if cfg.APIMode == config.OwnerQuery {
-		handler, close, err := newOwnerReadHTTP(pool, runner, owner)
+		handler, close, err := newOwnerRuntimeHTTP(pool, runner, owner)
 		if err != nil {
 			pool.Close()
 			return nil, errOwnerRuntime

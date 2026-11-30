@@ -130,7 +130,11 @@ func newListRuntimeFixture(t *testing.T) *listRuntimeFixture {
 	f.sign = func(scope string) string {
 		t.Helper()
 		now := time.Now().Unix()
-		claims := jwt.MapClaims{"iss": "https://fixture.invalid/delegation", "aud": "refinvest:trading-review:owner-query:v1", "sub": "9007199254740993",
+		audience := "refinvest:trading-review:owner-query:v1"
+		if scope == accountCreateRuntimeScope {
+			audience = "refinvest:trading-review:account-book:v1"
+		}
+		claims := jwt.MapClaims{"iss": "https://fixture.invalid/delegation", "aud": audience, "sub": "9007199254740993",
 			"act": map[string]string{"sub": "core-api"}, "scope": scope, "iat": now, "nbf": now, "exp": now + 60, "jti": "list-runtime-fixture"}
 		token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
 		token.Header["typ"], token.Header["kid"] = "refinvest-user-delegation+jwt", "fixture-key"
@@ -193,6 +197,7 @@ func newListRuntimeFixture(t *testing.T) *listRuntimeFixture {
 }
 
 type listRuntimeMode struct {
+	accountCreate, createPermission          bool
 	metadata, accountList, accountPermission bool
 	bookList, bookPermission                 bool
 	maxInFlight                              int
@@ -228,8 +233,13 @@ func (f *listRuntimeFixture) config(t *testing.T, mode listRuntimeMode) config.C
 	values["metadataEnabled"], values["accountListEnabled"], values["bookListEnabled"] = mode.metadata, mode.accountList, mode.bookList
 	values["callers"] = []any{map[string]any{
 		"id": "core-api", "credentials": []string{strings.Repeat("A", 43)}, "readAllowed": mode.metadata,
-		"listAccountsAllowed": mode.accountPermission, "listBooksAllowed": mode.bookPermission,
+		"listAccountsAllowed": mode.accountPermission, "listBooksAllowed": mode.bookPermission, "createAccountAllowed": mode.createPermission,
 	}}
+	if mode.accountCreate {
+		values["accountCreateEnabled"] = true
+		values["snowflakeNode"] = 23
+		values["snowflakeTimeout"] = "1s"
+	}
 	if mode.maxInFlight > 0 {
 		values["maxInFlight"] = mode.maxInFlight
 	}
