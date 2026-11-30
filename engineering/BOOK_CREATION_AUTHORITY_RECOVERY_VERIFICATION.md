@@ -30,5 +30,5 @@ Go Store는 Auth 경계의 `lock_trading_book_create_member(bigint, bigint)`를 
 | 레거시 timezone | 동일 입력의 저장 원문 재호출, 새 키와 다른 입력 거절, 보관된 parent·삭제 Book·다른 owner·불일치 timezone·손상된 메타데이터 거절 |
 | 커밋 응답 유실 | `COMMIT`은 성공했지만 응답 유실, `COMMIT` 미전송, `COMMIT` 진행 중 응답 연결 유실. `pg_blocking_pids`로 진행 중인 커밋의 경합을 확인하고 한 Book과 한 완료 매핑으로 수렴하는지 검증 |
 
-기존 Account 및 Book 조회의 회귀, Go build·vet·패키지 경계도 검사했다. HTTP 상태·code·메시지와 내부 위임은 다음 단계에서 검증한다.
+기존 Account 및 Book 조회의 회귀, Go build·vet·패키지 경계도 검사했다. HTTP 상태·code·메시지와 내부 위임은 [내부 POST 검증](BOOK_CREATION_HTTP_VERIFICATION.md)에 기록한다.
 운영 DB의 레거시 timezone 및 멱등 매핑 조사, 단일 쓰기 인계, 배포 활성화는 남아 있다.
