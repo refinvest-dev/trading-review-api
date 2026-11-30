@@ -17,4 +17,4 @@
 - [HTTP 입력·출력 테스트](../internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate/handler_test.go)는 경로·UTF-16·strict JSON·오류 registry를 검사한다.
 - [TLS·PostgreSQL 테스트](../internal/modules/tradingrecord/tests/integration/bookcreate/http_test.go)는 실제 RS256·서비스 자격, 권위 TLS fixture, Member 잠금 SQL을 지나 생성과 재호출을 검증한다. Account 생성 및 읽기 scope, 다른 actor·authority reply와 revision을 거절하고 `404/409/410/422/500`을 확인한다. 실제 `COMMIT` 응답을 숨긴 `503` 뒤 새 HTTPS 요청에서 원 ID와 한 건의 멱등 매핑을 확인한다.
 
-실제 Core issuer·권위 operation과 Auth 함수 설치, Core 공개 중계, 양쪽 Main 조립과 운영 DB 이관은 후속이다.
+[Go Main 선택과 수명](BOOK_CREATION_RUNTIME_VERIFICATION.md)과 [Core 공개 중계](https://github.com/refinvest-dev/core-api/pull/172)를 연결했다. 운영의 Auth 함수 설치·권위 operation 활성화·DB 이관은 별도다.
