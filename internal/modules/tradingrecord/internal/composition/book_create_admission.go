@@ -7,7 +7,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
-	createhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -28,6 +27,15 @@ func NewBookCreateHTTP(
 		options.Callers[i].CreateAccountAllowed = false
 	}
 
+	return NewOwnerHTTP(bookCreateAdmissionOptions(pool, runner, options, nextID))
+}
+
+func bookCreateAdmissionOptions(
+	pool *pgxpool.Pool,
+	runner *database.Runner,
+	options OwnerAdmissionOptions,
+	nextID func(context.Context) (int64, error),
+) OwnerAdmissionOptions {
 	now := options.Now
 	options.CreateBook = func(ctx context.Context, input command.Command, revision int64) (command.Result, error) {
 		create, err := NewBookCreator(pool, runner, nextID, now, bindOwnerRevision(input.OwnerID, revision))
@@ -37,9 +45,5 @@ func NewBookCreateHTTP(
 		return create(ctx, input)
 	}
 
-	gate, close, err := prepareOwnerAdmission(options)
-	if err != nil {
-		return nil, nil, err
-	}
-	return createhttp.New(gate.CreateBookInput, options.RequestTimeout), close, nil
+	return options
 }

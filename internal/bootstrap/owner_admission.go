@@ -34,7 +34,7 @@ func NewOwnerQueryHTTP(pool *pgxpool.Pool, runner *database.Runner, options trad
 
 // newOwnerRuntimeHTTP uses one Gate, authority client and in-flight window for the selected operations.
 func newOwnerRuntimeHTTP(pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime) (http.Handler, func(), error) {
-	if !selection.metadataEnabled && !selection.accountListEnabled && !selection.bookListEnabled && !selection.accountCreateEnabled {
+	if !selection.metadataEnabled && !selection.accountListEnabled && !selection.bookListEnabled && !selection.accountCreateEnabled && !selection.bookCreateEnabled {
 		return nil, nil, owneradmission.ErrConfig
 	}
 
@@ -52,16 +52,21 @@ func newOwnerRuntimeHTTP(pool *pgxpool.Pool, runner *database.Runner, selection 
 	if err != nil {
 		return nil, nil, owneradmission.ErrConfig
 	}
-	var nextAccountID func(context.Context) (int64, error)
-	if selection.accountCreateEnabled {
+	var nextAccountID, nextBookID func(context.Context) (int64, error)
+	if selection.accountCreateEnabled || selection.bookCreateEnabled {
 		allocator, err := identity.NewSnowflake(pool, runner, selection.snowflakeNode, selection.snowflakeTimeout)
 		if err != nil {
 			return nil, nil, err
 		}
-		nextAccountID = allocator.Next
+		if selection.accountCreateEnabled {
+			nextAccountID = allocator.Next
+		}
+		if selection.bookCreateEnabled {
+			nextBookID = allocator.Next
+		}
 	}
 	return records.NewOwnerRuntimeHTTP(runner, selection.admission, account, book, tradingrecord.OwnerListSelection{
 		Accounts: selection.accountListEnabled,
 		Books:    selection.bookListEnabled,
-	}, nextAccountID)
+	}, nextAccountID, nextBookID)
 }
