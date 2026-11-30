@@ -28,6 +28,20 @@ func fingerprint(cmd command.Command) string {
 	return hex.EncodeToString(hash.Sum(nil))
 }
 
+func validFingerprint(value string) bool {
+	if len(value) != sha256.Size*2 {
+		return false
+	}
+
+	for _, ch := range []byte(value) {
+		if (ch < '0' || ch > '9') && (ch < 'a' || ch > 'f') {
+			return false
+		}
+	}
+
+	return true
+}
+
 func validKey(value string) bool {
 	if len(value) < 1 || len(value) > 128 {
 		return false

@@ -132,33 +132,29 @@ FROM trading_accounts WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`,
 	return parent, nil
 }
 
-func (s *Store) LoadByID(ctx context.Context, owner account.OwnerID, id book.ID) (*book.Book, error) {
+func (s *Store) LoadReplayByID(ctx context.Context, owner account.OwnerID, id book.ID) (book.Snapshot, error) {
 	if err := s.check(ctx); err != nil {
-		return nil, err
+		return book.Snapshot{}, err
 	}
 
 	var row book.Snapshot
 	err := s.scope.Scan(ctx, s.pool, `SELECT `+columns+` FROM trading_books WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`,
 		[]any{int64(id), int64(owner)}, destinations(&row)...)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
+		return book.Snapshot{}, err
 	}
 
 	missing := errors.Is(err, pgx.ErrNoRows)
 	if err := s.checkTombstone(ctx, owner, int64(id), "TRADING_BOOK"); err != nil {
-		return nil, err
+		return book.Snapshot{}, err
 	}
 
 	if missing {
-		return nil, command.ErrIntegrity
+		return book.Snapshot{}, command.ErrIntegrity
 	}
 
-	restored, err := book.Restore(row)
-	if err != nil {
-		return nil, errors.Join(command.ErrIntegrity, err)
-	}
-
-	return restored, nil
+	// This locked projection is only consumed by same-key replay.
+	return row, nil
 }
 
 func (s *Store) Insert(ctx context.Context, aggregate *book.Book) (*book.Book, error) {

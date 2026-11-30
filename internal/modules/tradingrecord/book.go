@@ -11,9 +11,10 @@ import (
 )
 
 type BookCreationOptions struct {
-	NextID         func(context.Context) (int64, error)
-	Now            func() time.Time
-	AuthorizeOwner func(context.Context, string) error
+	NextID func(context.Context) (int64, error)
+	Now    func() time.Time
+	// AuthorizeOwner returns the verified Member policy revision.
+	AuthorizeOwner func(context.Context, string) (int64, error)
 }
 
 type BookListOptions struct {

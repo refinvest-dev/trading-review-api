@@ -1,5 +1,7 @@
 # CreateBook 격리 구현·검증
 
+> ADR-090 후속 [Member 권한·레거시 재호출·커밋 유실 검증](BOOK_CREATION_AUTHORITY_RECOVERY_VERIFICATION.md)이 이 초기 기록의 승인/복구 공백을 갱신한다.
+
 검증일: 2026-11-17. 기준 main `c76f063eef5bea32c036ba81d4c301de045263be`(Go #83 병합).
 [착수 검토](../docs/design/book-create-implementation.md)의 권고 범위로 진행한 **Application·PostgreSQL 저장 경로**다.
 Core에 없는 부모·자식 metadata 시각 비교를 제거했다. HTTP·실제 Member 권위·DB/운영 인계는 활성화하지 않았다.
