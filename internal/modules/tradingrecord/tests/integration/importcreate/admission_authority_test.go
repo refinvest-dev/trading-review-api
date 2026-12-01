@@ -3,12 +3,14 @@ package importcreate_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -184,13 +186,23 @@ INSERT INTO trading_source_artifacts VALUES(701,700,'TRADE_HISTORY',NULL,'text/c
 	if err != nil {
 		t.Fatal(err)
 	}
+	get := h.getSession(t)
+	input := importsession.Query{OwnerID: request().OwnerID, SessionID: "700"}
+	current, err := get(h.ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	err = h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
 		if err := adapter.LockMember(ctx, h.pool, scope, owner, 1); err != nil {
 			return err
 		}
-		view, err := adapter.NewSessionReader(h.pool, scope).GetByID(ctx, owner, bookID, session, instant)
+		view, err := adapter.NewSessionReader(h.pool, scope).GetForBook(ctx, owner, bookID, session, instant)
 		if err != nil {
 			return err
+		}
+		if !reflect.DeepEqual(view, current) {
+			t.Fatal("GET and the post-Create projection differ for the same Session")
 		}
 		if view.Status != "ACCEPTED" || view.CreatedLedgerRevisionID == nil || view.CompletedAt == nil ||
 			string(view.Versions) != pins.VersionSetJSON || len(view.QualitySummary) == 0 ||
@@ -202,5 +214,12 @@ INSERT INTO trading_source_artifacts VALUES(701,700,'TRADE_HISTORY',NULL,'text/c
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	if _, err := h.pool.Exec(h.ctx, `UPDATE trading_import_sessions SET created_ledger_revision_id=NULL WHERE id=700`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := get(h.ctx, input); !errors.Is(err, importsession.ErrIntegrity) {
+		t.Fatal("GET returned ACCEPTED without its own publication or hid the integrity error", err)
 	}
 }

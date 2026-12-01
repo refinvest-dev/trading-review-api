@@ -8,6 +8,7 @@ import (
 	"time"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 )
 
 type sessionResponse struct {
@@ -62,7 +63,7 @@ type failureResponse struct {
 	OccurredAt time.Time `json:"occurredAt"`
 }
 
-func writeResult(ctx context.Context, w http.ResponseWriter, r *http.Request, traceID, book string, view command.SessionView) {
+func writeResult(ctx context.Context, w http.ResponseWriter, r *http.Request, traceID, book string, view importsession.SessionView) {
 	dto, err := toResponse(book, view)
 	if err != nil {
 		writeError(w, r, traceID, err)
@@ -81,7 +82,7 @@ func writeResult(ctx context.Context, w http.ResponseWriter, r *http.Request, tr
 	w.Write(data)
 }
 
-func toResponse(book string, view command.SessionView) (sessionResponse, error) {
+func toResponse(book string, view importsession.SessionView) (sessionResponse, error) {
 	if !canonicalID(view.ID) || view.TradingBookID != book || view.CreatedAt.IsZero() ||
 		view.DeclaredPositionMode != "ONE_WAY" || view.EvidenceRetention != "BOOK_LIFECYCLE" ||
 		view.SourceTimezone == "" || view.ReviewTimezone == "" || view.DataPolicyVersion == "" ||

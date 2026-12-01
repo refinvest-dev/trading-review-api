@@ -1,7 +1,15 @@
 // Package importcreate defines an in-process command, not a public HTTP/auth profile.
 package importcreate
 
-import "errors"
+import (
+	"context"
+	"errors"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
+)
+
+// Admit requires a Member revision from the caller's verified Import creation authority response.
+type Admit func(ctx context.Context, command Command, memberRevision int64) (importsession.SessionView, error)
 
 // PinProfile is supplied by trusted composition, not an HTTP caller or user body.
 // ResolvePins must approve registration, exact hashes/digests and support in one bounded snapshot.
@@ -49,11 +57,11 @@ var (
 	ErrInvalidSourceTimezone = errors.New("invalid import source timezone")
 	ErrInvalidReviewTimezone = errors.New("invalid import review timezone")
 	ErrVersionUnavailable    = errors.New("import creation policy unavailable")
-	ErrNotFound              = errors.New("import creation scope not found")
-	ErrDeleted               = errors.New("import creation scope unavailable")
+	ErrNotFound              = importsession.ErrNotFound
+	ErrDeleted               = importsession.ErrDeleted
 	ErrConflict              = errors.New("import creation key payload conflict")
-	ErrIntegrity             = errors.New("import creation state inconsistent")
-	ErrUnavailable           = errors.New("import creation unavailable")
+	ErrIntegrity             = importsession.ErrIntegrity
+	ErrUnavailable           = importsession.ErrUnavailable
 	ErrAuthorityDenied       = errors.New("import creation member access denied")
 	ErrAuthorityUnavailable  = errors.New("import creation member authority unavailable")
 	ErrOutcomeUnknown        = errors.New("import creation commit outcome unknown")

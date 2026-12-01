@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/authority"
 )
@@ -14,8 +15,8 @@ func (g *Gate) CreateImportInput(
 	ctx context.Context,
 	request owneradmission.Request,
 	decode func() (command.Command, error),
-) (command.SessionView, error) {
-	var result command.SessionView
+) (importsession.SessionView, error) {
+	var result importsession.SessionView
 	err := g.runWithDecision(ctx, request, authority.ImportCreateProfile, func(ctx context.Context, decision authority.Decision) error {
 		if decode == nil || g.createImport == nil {
 			return command.ErrUnavailable
@@ -38,7 +39,7 @@ func (g *Gate) CreateImportInput(
 		return err
 	})
 	if err != nil {
-		return command.SessionView{}, err
+		return importsession.SessionView{}, err
 	}
 	return result, nil
 }

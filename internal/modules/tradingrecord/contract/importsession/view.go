@@ -1,16 +1,11 @@
-package importcreate
+package importsession
 
 import (
-	"context"
 	"encoding/json"
 	"time"
 )
 
-// Admit requires a Member revision from the caller's verified Import creation authority response.
-type Admit func(ctx context.Context, command Command, memberRevision int64) (SessionView, error)
-
-// SessionView is the current read projection after a successful admission commit.
-// An HTTP adapter maps it to the public DTO.
+// SessionView is the current read projection. Transport adapters map it to their DTOs.
 type SessionView struct {
 	ID, TradingBookID                           string
 	SourceTimezone, ReviewTimezone              string

@@ -9,17 +9,18 @@ import (
 	"time"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownertransport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/tracecontext"
 )
 
 type Handler struct {
-	create  func(context.Context, owneradmission.Request, func() (command.Command, error)) (command.SessionView, error)
+	create  func(context.Context, owneradmission.Request, func() (command.Command, error)) (importsession.SessionView, error)
 	timeout time.Duration
 }
 
-func New(create func(context.Context, owneradmission.Request, func() (command.Command, error)) (command.SessionView, error), timeout time.Duration) *Handler {
+func New(create func(context.Context, owneradmission.Request, func() (command.Command, error)) (importsession.SessionView, error), timeout time.Duration) *Handler {
 	return &Handler{create: create, timeout: timeout}
 }
 
