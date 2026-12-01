@@ -1,4 +1,4 @@
-package importcreate
+package importsession
 
 import (
 	"context"

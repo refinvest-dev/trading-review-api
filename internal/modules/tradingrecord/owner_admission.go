@@ -19,14 +19,15 @@ type OwnerQueryVerificationKey struct {
 }
 
 type OwnerQueryCaller struct {
-	ID                   string
-	Credentials          []string
-	ReadAllowed          bool
-	ListAccountsAllowed  bool
-	ListBooksAllowed     bool
-	CreateAccountAllowed bool
-	CreateBookAllowed    bool
-	CreateImportAllowed  bool
+	ID                      string
+	Credentials             []string
+	ReadAllowed             bool
+	ListAccountsAllowed     bool
+	ListBooksAllowed        bool
+	CreateAccountAllowed    bool
+	CreateBookAllowed       bool
+	CreateImportAllowed     bool
+	GetImportSessionAllowed bool
 }
 
 func (OwnerQueryCaller) String() string     { return "OwnerQueryCaller(redacted)" }
@@ -81,12 +82,13 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 	for _, caller := range o.Callers {
 		options.Callers = append(options.Callers, composition.OwnerAdmissionCaller{
 			ID: caller.ID, Credentials: caller.Credentials,
-			ReadAllowed:          caller.ReadAllowed,
-			ListAccountsAllowed:  caller.ListAccountsAllowed,
-			ListBooksAllowed:     caller.ListBooksAllowed,
-			CreateAccountAllowed: caller.CreateAccountAllowed,
-			CreateBookAllowed:    caller.CreateBookAllowed,
-			CreateImportAllowed:  caller.CreateImportAllowed,
+			ReadAllowed:             caller.ReadAllowed,
+			ListAccountsAllowed:     caller.ListAccountsAllowed,
+			ListBooksAllowed:        caller.ListBooksAllowed,
+			CreateAccountAllowed:    caller.CreateAccountAllowed,
+			CreateBookAllowed:       caller.CreateBookAllowed,
+			CreateImportAllowed:     caller.CreateImportAllowed,
+			GetImportSessionAllowed: caller.GetImportSessionAllowed,
 		})
 	}
 	return options
@@ -126,7 +128,7 @@ func (m *Module) NewOwnerReadHTTP(runner *database.Runner, options OwnerQueryAdm
 	if m == nil {
 		return nil, nil, owneradmission.ErrConfig
 	}
-	return m.NewOwnerRuntimeHTTP(runner, options, account, book, lists, nil, nil, nil)
+	return m.NewOwnerRuntimeHTTP(runner, options, account, book, lists, nil, nil, false, nil)
 }
 
 // NewOwnerRuntimeHTTP combines the selected operations in one admission gate.
@@ -136,12 +138,20 @@ func (m *Module) NewOwnerRuntimeHTTP(
 	account func(context.Context, ownerquery.Request) (ownerquery.Account, error),
 	book func(context.Context, ownerquery.Request) (ownerquery.Book, error),
 	lists OwnerListSelection, nextAccountID, nextBookID func(context.Context) (int64, error),
-	importCreation *ImportAdmissionOptions,
+	importSessionGet bool, importCreation *ImportAdmissionOptions,
 ) (http.Handler, func(), error) {
 	if m == nil {
 		return nil, nil, owneradmission.ErrConfig
 	}
 	admission := ownerAdmissionOptions(options, account, book)
+	if importSessionGet {
+		get, err := m.NewImportSessionQuery(runner, options.Now)
+		if err != nil {
+			return nil, nil, owneradmission.ErrConfig
+		}
+		admission.GetImportSession = get
+	}
+
 	if importCreation != nil {
 		create, err := m.NewImportAdmission(runner, *importCreation)
 		if err != nil {

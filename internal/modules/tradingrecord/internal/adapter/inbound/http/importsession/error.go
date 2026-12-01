@@ -1,4 +1,4 @@
-package importcreate
+package importsession
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 )
 
@@ -54,6 +55,7 @@ func classification(err error) (int, string, string, bool) {
 		{command.ErrUnavailable, 503, "TRADING_REVIEW_UNAVAILABLE", true},
 		{errKeyInvalid, 400, "IDEMPOTENCY_KEY_INVALID", false},
 		{command.ErrInvalidArgument, 400, "REQUEST_INVALID", false},
+		{query.ErrInvalidArgument, 400, "REQUEST_INVALID", false},
 		{command.ErrNotFound, 404, "RESOURCE_NOT_FOUND", false},
 		{command.ErrConflict, 409, "IDEMPOTENCY_PAYLOAD_CONFLICT", false},
 		{command.ErrDeleted, 410, "RESOURCE_DELETED", false},

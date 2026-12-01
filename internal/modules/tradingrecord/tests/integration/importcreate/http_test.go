@@ -28,6 +28,7 @@ import (
 const (
 	importAudience = "refinvest:trading-review:import:v1"
 	importScope    = "trading-review:import:create"
+	importGetScope = "trading-review:import:session:read"
 	bookScope      = "trading-review:owner:books:create"
 	importTrace    = "00-12345678901234567890123456789012-1234567890123456-01"
 	importBody     = `{"sourceTimezone":"Asia/Seoul","reviewTimezone":"America/New_York","declaredPositionMode":"ONE_WAY","clientRequestReference":"😀�"}`
@@ -36,8 +37,10 @@ const (
 type importHTTPIdentity struct {
 	options        tradingrecord.OwnerQueryAdmissionOptions
 	sign           func(audience, scope string) string
+	signFor        func(audience, scope, subject string) string
 	calls          atomic.Int32
 	wrongScope     atomic.Bool
+	denied         atomic.Bool
 	tlsCertificate tls.Certificate
 }
 
@@ -54,10 +57,10 @@ func newImportHTTPIdentityAt(t *testing.T, clock func() time.Time, beforeReply f
 		t.Fatal(err)
 	}
 	const issuer = "https://fixture.invalid/import"
-	f.sign = func(audience, scope string) string {
+	f.signFor = func(audience, scope, subject string) string {
 		now := clock().Unix()
 		token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
-			"iss": issuer, "aud": audience, "scope": scope, "jti": "import-fixture", "sub": request().OwnerID,
+			"iss": issuer, "aud": audience, "scope": scope, "jti": "import-fixture", "sub": subject,
 			"act": map[string]string{"sub": "core-api"}, "iat": now, "nbf": now, "exp": now + 60,
 		})
 		token.Header["typ"], token.Header["kid"] = "refinvest-user-delegation+jwt", "import-key"
@@ -67,6 +70,8 @@ func newImportHTTPIdentityAt(t *testing.T, clock func() time.Time, beforeReply f
 		}
 		return signed
 	}
+
+	f.sign = func(audience, scope string) string { return f.signFor(audience, scope, request().OwnerID) }
 
 	authority := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		call := f.calls.Add(1)
@@ -87,7 +92,8 @@ func newImportHTTPIdentityAt(t *testing.T, clock func() time.Time, beforeReply f
 		}
 		raw, err := base64.RawURLEncoding.DecodeString(parts[1])
 		var claims map[string]json.RawMessage
-		if err != nil || json.Unmarshal(raw, &claims) != nil || string(claims["scope"]) != `"`+importScope+`"` {
+		if err != nil || json.Unmarshal(raw, &claims) != nil ||
+			(string(claims["scope"]) != `"`+importScope+`"` && string(claims["scope"]) != `"`+importGetScope+`"`) {
 			t.Error("wrong scope reached authority fixture")
 			w.WriteHeader(400)
 			return
@@ -104,6 +110,13 @@ func newImportHTTPIdentityAt(t *testing.T, clock func() time.Time, beforeReply f
 		}
 		if f.wrongScope.Load() {
 			reply["scope"] = bookScope
+			if string(claims["scope"]) == `"`+importGetScope+`"` {
+				reply["scope"] = importScope
+			}
+		}
+		if f.denied.Load() {
+			reply = map[string]any{"active": false, "checkId": input.CheckID,
+				"tokenSha256": hex.EncodeToString(digest[:]), "checkedAt": clock().UTC().Format(time.RFC3339Nano)}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")

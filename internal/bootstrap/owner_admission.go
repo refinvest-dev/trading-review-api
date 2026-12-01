@@ -37,7 +37,7 @@ func NewOwnerQueryHTTP(pool *pgxpool.Pool, runner *database.Runner, options trad
 func newOwnerRuntimeHTTP(
 	startup context.Context, pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime, pins config.ImportPins,
 ) (http.Handler, func(), error) {
-	if !selection.metadataEnabled && !selection.accountListEnabled && !selection.bookListEnabled && !selection.accountCreateEnabled && !selection.bookCreateEnabled && !selection.importCreateEnabled {
+	if !selection.hasRoute() {
 		return nil, nil, owneradmission.ErrConfig
 	}
 
@@ -78,5 +78,5 @@ func newOwnerRuntimeHTTP(
 	return records.NewOwnerRuntimeHTTP(runner, selection.admission, account, book, tradingrecord.OwnerListSelection{
 		Accounts: selection.accountListEnabled,
 		Books:    selection.bookListEnabled,
-	}, nextAccountID, nextBookID, importAdmission)
+	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission)
 }

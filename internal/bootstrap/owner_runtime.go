@@ -21,18 +21,24 @@ import (
 var errOwnerRuntime = errors.New("owner query startup configuration invalid")
 
 type ownerRuntime struct {
-	metadataEnabled      bool
-	accountListEnabled   bool
-	bookListEnabled      bool
-	accountCreateEnabled bool
-	bookCreateEnabled    bool
-	importCreateEnabled  bool
-	importCreate         importCreateRuntime
-	snowflakeNode        int64
-	snowflakeTimeout     time.Duration
-	tls                  *tls.Config
-	admission            tradingrecord.OwnerQueryAdmissionOptions
-	maxConnections       int
+	metadataEnabled         bool
+	accountListEnabled      bool
+	bookListEnabled         bool
+	accountCreateEnabled    bool
+	bookCreateEnabled       bool
+	importCreateEnabled     bool
+	importSessionGetEnabled bool
+	importCreate            importCreateRuntime
+	snowflakeNode           int64
+	snowflakeTimeout        time.Duration
+	tls                     *tls.Config
+	admission               tradingrecord.OwnerQueryAdmissionOptions
+	maxConnections          int
+}
+
+func (s ownerRuntime) hasRoute() bool {
+	return s.metadataEnabled || s.accountListEnabled || s.bookListEnabled ||
+		s.accountCreateEnabled || s.bookCreateEnabled || s.importCreateEnabled || s.importSessionGetEnabled
 }
 
 func readOwnerRuntime(ctx context.Context, path string, writeTimeout time.Duration) (ownerRuntime, error) {
@@ -75,7 +81,11 @@ func readOwnerRuntime(ctx context.Context, path string, writeTimeout time.Durati
 
 func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, error) {
 	var result ownerRuntime
-	fields, err := optionalOwnerObject(raw, []string{"metadataEnabled", "accountListEnabled", "bookListEnabled", "accountCreateEnabled", "bookCreateEnabled", "importCreateEnabled", "importCreateSettings", "snowflakeNode", "snowflakeTimeout"}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
+	fields, err := optionalOwnerObject(raw, []string{
+		"metadataEnabled", "accountListEnabled", "bookListEnabled", "importSessionGetEnabled",
+		"accountCreateEnabled", "bookCreateEnabled", "importCreateEnabled",
+		"importCreateSettings", "snowflakeNode", "snowflakeTimeout",
+	}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
 		"authorityEndpoint", "authorityRootCAs", "authorityCredential", "requestTimeout", "authorityTimeout",
 		"maxInFlight", "authorityConnections", "maxConnections")
 	if err != nil {
@@ -84,16 +94,17 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 	result.metadataEnabled = true // Preserve the original two-GET file when selectors are absent.
 	for name, target := range map[string]*bool{
 		"metadataEnabled": &result.metadataEnabled, "accountListEnabled": &result.accountListEnabled,
-		"bookListEnabled":      &result.bookListEnabled,
-		"accountCreateEnabled": &result.accountCreateEnabled,
-		"bookCreateEnabled":    &result.bookCreateEnabled,
-		"importCreateEnabled":  &result.importCreateEnabled,
+		"bookListEnabled":         &result.bookListEnabled,
+		"accountCreateEnabled":    &result.accountCreateEnabled,
+		"bookCreateEnabled":       &result.bookCreateEnabled,
+		"importCreateEnabled":     &result.importCreateEnabled,
+		"importSessionGetEnabled": &result.importSessionGetEnabled,
 	} {
 		if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
 			return result, errOwnerRuntime
 		}
 	}
-	if !result.metadataEnabled && !result.accountListEnabled && !result.bookListEnabled && !result.accountCreateEnabled && !result.bookCreateEnabled && !result.importCreateEnabled {
+	if !result.hasRoute() {
 		return result, errOwnerRuntime
 	}
 
@@ -178,6 +189,9 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 	}
 	for _, caller := range result.admission.Callers {
 		if caller.CreateImportAllowed && (!result.importCreateEnabled || caller.ID != "core-api") {
+			return result, errOwnerRuntime
+		}
+		if caller.GetImportSessionAllowed && (!result.importSessionGetEnabled || caller.ID != "core-api") {
 			return result, errOwnerRuntime
 		}
 		for _, inbound := range caller.Credentials {
@@ -270,7 +284,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 	}
 	var callers []tradingrecord.OwnerQueryCaller
 	for _, entry := range entries {
-		fields, err := optionalOwnerObject(entry, []string{"listAccountsAllowed", "listBooksAllowed", "createAccountAllowed", "createBookAllowed", "createImportAllowed"}, "id", "credentials", "readAllowed")
+		fields, err := optionalOwnerObject(entry, []string{"listAccountsAllowed", "listBooksAllowed", "createAccountAllowed", "createBookAllowed", "createImportAllowed", "getImportSessionAllowed"}, "id", "credentials", "readAllowed")
 		if err != nil {
 			return nil, err
 		}
@@ -280,11 +294,12 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			return nil, errOwnerRuntime
 		}
 		for name, target := range map[string]*bool{
-			"listAccountsAllowed":  &caller.ListAccountsAllowed,
-			"listBooksAllowed":     &caller.ListBooksAllowed,
-			"createAccountAllowed": &caller.CreateAccountAllowed,
-			"createBookAllowed":    &caller.CreateBookAllowed,
-			"createImportAllowed":  &caller.CreateImportAllowed,
+			"listAccountsAllowed":     &caller.ListAccountsAllowed,
+			"listBooksAllowed":        &caller.ListBooksAllowed,
+			"createAccountAllowed":    &caller.CreateAccountAllowed,
+			"createBookAllowed":       &caller.CreateBookAllowed,
+			"createImportAllowed":     &caller.CreateImportAllowed,
+			"getImportSessionAllowed": &caller.GetImportSessionAllowed,
 		} {
 			if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
 				return nil, errOwnerRuntime

@@ -1,4 +1,4 @@
-package importcreate
+package importsession
 
 import (
 	"context"
@@ -10,15 +10,15 @@ import (
 	"time"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
+	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 )
 
 const validImportBody = `{"sourceTimezone":"UTC","reviewTimezone":"Asia/Seoul","declaredPositionMode":"ONE_WAY"}`
 const internalPath = "/internal/trading-review/v1/books/9223372036854775807/imports"
 
-func validProjection() importsession.SessionView {
-	return importsession.SessionView{
+func validProjection() query.SessionView {
+	return query.SessionView{
 		ID: "9007199254740993", TradingBookID: "9223372036854775807", Status: "RECEIVED",
 		SourceTimezone: "UTC", ReviewTimezone: "Asia/Seoul", DeclaredPositionMode: "ONE_WAY",
 		DataPolicyVersion: "POLICY", RetentionPolicy: "RETENTION", MaskingPolicyVersion: "MASKING",
@@ -49,7 +49,7 @@ func TestImportPOSTStrictFieldsUnicodeAndByteLimit(t *testing.T) {
 		{"empty query", internalPath + "?", validImportBody, 400, "REQUEST_INVALID"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			h := New(func(_ context.Context, _ owneradmission.Request, decode func() (command.Command, error)) (importsession.SessionView, error) {
+			h := NewCreate(func(_ context.Context, _ owneradmission.Request, decode func() (command.Command, error)) (query.SessionView, error) {
 				data, err := decode()
 				if err == nil && (data.BookID != "9223372036854775807" || data.OwnerID != "" || data.Key != "test-key") {
 					t.Fatalf("unexpected command identity %+v", data)

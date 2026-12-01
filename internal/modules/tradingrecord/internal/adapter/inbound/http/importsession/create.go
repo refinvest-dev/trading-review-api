@@ -1,5 +1,5 @@
-// Package importcreate serves the explicitly composed internal Import POST.
-package importcreate
+// Package importsession serves the explicitly composed internal ImportSession operations.
+package importsession
 
 import (
 	"context"
@@ -9,28 +9,28 @@ import (
 	"time"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
+	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownertransport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/tracecontext"
 )
 
-type Handler struct {
-	create  func(context.Context, owneradmission.Request, func() (command.Command, error)) (importsession.SessionView, error)
+type CreateHandler struct {
+	create  func(context.Context, owneradmission.Request, func() (command.Command, error)) (query.SessionView, error)
 	timeout time.Duration
 }
 
-func New(create func(context.Context, owneradmission.Request, func() (command.Command, error)) (importsession.SessionView, error), timeout time.Duration) *Handler {
-	return &Handler{create: create, timeout: timeout}
+func NewCreate(create func(context.Context, owneradmission.Request, func() (command.Command, error)) (query.SessionView, error), timeout time.Duration) *CreateHandler {
+	return &CreateHandler{create: create, timeout: timeout}
 }
 
-// Matches identifies Import POST routing before the handler validates the Book ID.
-func Matches(r *http.Request) bool {
+// MatchesCreate identifies Import POST routing before the handler validates the Book ID.
+func MatchesCreate(r *http.Request) bool {
 	_, matches := bookSegment(r.URL.Path)
 	return r.Method == http.MethodPost && matches
 }
 
-func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *CreateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
