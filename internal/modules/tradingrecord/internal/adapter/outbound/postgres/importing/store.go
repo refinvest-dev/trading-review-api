@@ -223,6 +223,11 @@ AND EXISTS(
 	return nil
 }
 
+// HasPendingAdmission distinguishes a queued business commit from a preflight or replay commit.
+func (s *Store) HasPendingAdmission() bool {
+	return s != nil && s.inserted > 0 && !s.newFence
+}
+
 func (s *Store) check(ctx context.Context) error {
 	if s == nil {
 		return command.ErrUnavailable

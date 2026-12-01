@@ -29,15 +29,38 @@ func NewImportCreator(
 	resolvePins func(context.Context, *string) (command.PinProfile, error),
 	probeTimeout time.Duration,
 ) (func(context.Context, command.Command) (command.Result, error), error) {
+	return newImportCreator(pool, runner, nextID, now, authorizeOwner, resolvePins, probeTimeout, nil)
+}
+
+func newImportCreator(
+	pool *pgxpool.Pool,
+	runner *database.Runner,
+	nextID func(context.Context) (int64, error),
+	now func() time.Time,
+	authorizeOwner func(context.Context, string) error,
+	resolvePins func(context.Context, *string) (command.PinProfile, error),
+	probeTimeout time.Duration,
+	lockMember func(context.Context, *database.Scope) error,
+) (func(context.Context, command.Command) (command.Result, error), error) {
 	if pool == nil || runner == nil || nextID == nil || now == nil ||
-		authorizeOwner == nil || resolvePins == nil || probeTimeout <= 0 {
+		(authorizeOwner == nil) == (lockMember == nil) || resolvePins == nil || probeTimeout <= 0 {
 		return nil, command.ErrUnavailable
 	}
 
 	withTx := func(ctx context.Context, fn func(context.Context, persistence.ImportCreationStore) error) error {
+		var operationStore *store.Store
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			return fn(ctx, store.New(pool, scope))
+			if lockMember != nil {
+				if err := lockMember(ctx, scope); err != nil {
+					return err
+				}
+			}
+			operationStore = store.New(pool, scope)
+			return fn(ctx, operationStore)
 		})
+		if lockMember != nil && errors.Is(err, database.ErrCommitUnknown) && !operationStore.HasPendingAdmission() {
+			return command.ErrUnavailable
+		}
 		return importCreationTxError(ctx, err)
 	}
 	selectPins := func(ctx context.Context, requested *string) (pinport.PreparedSelection, error) {
@@ -86,6 +109,9 @@ func NewImportCreator(
 			return importing.ID(id), nil
 		}, now,
 		func(ctx context.Context, owner account.OwnerID) error {
+			if authorizeOwner == nil {
+				return nil
+			}
 			return importPreparationError(authorizeOwner(ctx, strconv.FormatInt(int64(owner), 10)))
 		},
 		probeTimeout,
@@ -135,6 +161,7 @@ func importCreationError(err error) error {
 		command.ErrInvalidArgument, command.ErrInvalidSourceTimezone, command.ErrInvalidReviewTimezone,
 		command.ErrVersionUnavailable, command.ErrNotFound, command.ErrDeleted, command.ErrConflict,
 		command.ErrIntegrity, command.ErrUnavailable, command.ErrOutcomeUnknown,
+		command.ErrAuthorityDenied, command.ErrAuthorityUnavailable,
 		context.Canceled, context.DeadlineExceeded,
 	} {
 		if errors.Is(err, expected) {

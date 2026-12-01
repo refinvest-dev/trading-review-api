@@ -54,5 +54,7 @@ var (
 	ErrConflict              = errors.New("import creation key payload conflict")
 	ErrIntegrity             = errors.New("import creation state inconsistent")
 	ErrUnavailable           = errors.New("import creation unavailable")
+	ErrAuthorityDenied       = errors.New("import creation member access denied")
+	ErrAuthorityUnavailable  = errors.New("import creation member authority unavailable")
 	ErrOutcomeUnknown        = errors.New("import creation commit outcome unknown")
 )
