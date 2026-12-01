@@ -105,7 +105,7 @@ caller의 `readAllowed`·optional `listAccountsAllowed`(기본 false)는 서비�
 
 [36번](36-import-bootstrap-preparation.md)의 config.ImportPins와 LoadImportPins/LoadImportPinsWithDotEnv는
 Import capability를 명시적으로 조립하는 호출자만 사용한다. 네 입력은 모두 필수이며 기본 승인/경로/timeout은 없다.
-runtime Config.Load/Main은 이를 소비하지 않으므로 health-only API/Worker에 pin 설정을 요구하거나 기능을 켜지 않는다.
+Main은 [Import 생성의 명시 선택](../../engineering/IMPORT_CREATE_RUNTIME_VERIFICATION.md)에서 같은 설정 snapshot의 pin 입력을 읽는다. health-only API와 Worker는 pin 설정 없이 실행한다.
 공통 dotenv parser/우선순위는 위 규칙을 재사용하며 기존 .env/.env.example은 변경하지 않았다.
 
 PrepareImportCreator는 호출자가 전달한 유한 parent 아래 파일 준비·root 조립을 수행하며 pool을 빌려 쓴다.

@@ -1,0 +1,73 @@
+package bootstrap
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"strings"
+	"time"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
+)
+
+type importCreateRuntime struct {
+	builds             tradingrecord.ImportPinBuildBindings
+	replayProbeTimeout time.Duration
+}
+
+func decodeImportCreateRuntime(raw []byte, requestTimeout time.Duration) (importCreateRuntime, error) {
+	var result importCreateRuntime
+	fields, err := requiredObject(raw, "producerArtifactSha256", "readerArtifactSha256", "computeArtifactSha256", "replayProbeTimeout")
+	if err != nil {
+		return result, err
+	}
+
+	for _, field := range []struct {
+		name  string
+		value *string
+	}{
+		{"producerArtifactSha256", &result.builds.ProducerSHA256},
+		{"readerArtifactSha256", &result.builds.ReaderSHA256},
+		{"computeArtifactSha256", &result.builds.ComputeSHA256},
+	} {
+		if json.Unmarshal(fields[field.name], field.value) != nil || !isBuildSHA256(*field.value) {
+			return importCreateRuntime{}, errOwnerRuntime
+		}
+	}
+
+	var budget string
+	if json.Unmarshal(fields["replayProbeTimeout"], &budget) != nil {
+		return importCreateRuntime{}, errOwnerRuntime
+	}
+	result.replayProbeTimeout, err = time.ParseDuration(budget)
+	if err != nil || result.replayProbeTimeout <= 0 || result.replayProbeTimeout > requestTimeout {
+		return importCreateRuntime{}, errOwnerRuntime
+	}
+	return result, nil
+}
+
+func isBuildSHA256(value string) bool {
+	if len(value) != sha256.Size*2 || value != strings.ToLower(value) {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
+
+func prepareImportCreateRuntime(
+	startup context.Context, selection ownerRuntime, pins config.ImportPins, nextID func(context.Context) (int64, error),
+) (*tradingrecord.ImportAdmissionOptions, error) {
+	resolve, err := prepareImportPinResolver(startup, pins, selection.importCreate.builds)
+	if err != nil {
+		return nil, err
+	}
+
+	return &tradingrecord.ImportAdmissionOptions{
+		NextID:             nextID,
+		Now:                selection.admission.Now,
+		ResolvePins:        resolve,
+		ReplayProbeTimeout: selection.importCreate.replayProbeTimeout,
+	}, nil
+}

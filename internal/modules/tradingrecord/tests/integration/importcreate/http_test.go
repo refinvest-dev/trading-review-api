@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
@@ -33,13 +34,19 @@ const (
 )
 
 type importHTTPIdentity struct {
-	options    tradingrecord.OwnerQueryAdmissionOptions
-	sign       func(audience, scope string) string
-	calls      atomic.Int32
-	wrongScope atomic.Bool
+	options        tradingrecord.OwnerQueryAdmissionOptions
+	sign           func(audience, scope string) string
+	calls          atomic.Int32
+	wrongScope     atomic.Bool
+	tlsCertificate tls.Certificate
 }
 
 func newImportHTTPIdentity(t *testing.T) *importHTTPIdentity {
+	t.Helper()
+	return newImportHTTPIdentityAt(t, func() time.Time { return instant }, nil)
+}
+
+func newImportHTTPIdentityAt(t *testing.T, clock func() time.Time, beforeReply func(context.Context, int32)) *importHTTPIdentity {
 	t.Helper()
 	f := &importHTTPIdentity{}
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -48,7 +55,7 @@ func newImportHTTPIdentity(t *testing.T) *importHTTPIdentity {
 	}
 	const issuer = "https://fixture.invalid/import"
 	f.sign = func(audience, scope string) string {
-		now := instant.Unix()
+		now := clock().Unix()
 		token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
 			"iss": issuer, "aud": audience, "scope": scope, "jti": "import-fixture", "sub": request().OwnerID,
 			"act": map[string]string{"sub": "core-api"}, "iat": now, "nbf": now, "exp": now + 60,
@@ -62,7 +69,7 @@ func newImportHTTPIdentity(t *testing.T) *importHTTPIdentity {
 	}
 
 	authority := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		f.calls.Add(1)
+		call := f.calls.Add(1)
 		var input struct{ Delegation, ExpectedActor, CheckID string }
 		if r.Method != http.MethodPost || r.URL.Path != "/internal/trading-review/v1/delegations/check" ||
 			r.Header.Get("Authorization") != "Bearer "+strings.Repeat("B", 43) || r.Header.Get("Baggage") != "" ||
@@ -86,9 +93,12 @@ func newImportHTTPIdentity(t *testing.T) *importHTTPIdentity {
 			return
 		}
 
+		if beforeReply != nil {
+			beforeReply(r.Context(), call)
+		}
 		digest := sha256.Sum256([]byte(input.Delegation))
 		reply := map[string]any{"active": true, "checkId": input.CheckID, "actor": input.ExpectedActor,
-			"tokenSha256": hex.EncodeToString(digest[:]), "checkedAt": instant.Format(time.RFC3339Nano), "policyRevision": "1"}
+			"tokenSha256": hex.EncodeToString(digest[:]), "checkedAt": clock().UTC().Format(time.RFC3339Nano), "policyRevision": "1"}
 		for _, name := range []string{"sub", "iss", "aud", "scope", "jti", "exp"} {
 			reply[name] = claims[name]
 		}
@@ -100,13 +110,14 @@ func newImportHTTPIdentity(t *testing.T) *importHTTPIdentity {
 		json.NewEncoder(w).Encode(reply)
 	}))
 	t.Cleanup(authority.Close)
+	f.tlsCertificate = authority.TLS.Certificates[0]
 
 	trust := x509.NewCertPool()
 	trust.AddCert(authority.Certificate())
 	f.options = tradingrecord.OwnerQueryAdmissionOptions{
 		Keys:    []tradingrecord.OwnerQueryVerificationKey{{Issuer: issuer, KID: "import-key", Public: &key.PublicKey}},
 		Callers: []tradingrecord.OwnerQueryCaller{{ID: "core-api", Credentials: []string{strings.Repeat("A", 43)}, CreateImportAllowed: true}},
-		Now:     func() time.Time { return instant }, RequestTimeout: 5 * time.Second, MaxInFlight: 2,
+		Now:     clock, RequestTimeout: 5 * time.Second, MaxInFlight: 2,
 		AuthorityEndpoint: authority.URL + "/internal/trading-review/v1/delegations/check", AuthorityRootCAs: trust,
 		AuthorityCredential: func(context.Context) (string, error) { return strings.Repeat("B", 43), nil },
 		AuthorityTimeout:    time.Second, AuthorityConnections: 2,
@@ -137,7 +148,12 @@ func (h *harness) serveImportHTTP(t *testing.T, pool *pgxpool.Pool, options trad
 
 func postImport(t *testing.T, server *httptest.Server, token, key, body string, status int, code string) map[string]any {
 	t.Helper()
-	r, err := http.NewRequest(http.MethodPost, server.URL+"/internal/trading-review/v1/books/"+request().BookID+"/imports", strings.NewReader(body))
+	return postImportAt(t, server.Client(), server.URL, token, key, body, status, code)
+}
+
+func newImportRequest(t *testing.T, base, token, key, body string) *http.Request {
+	t.Helper()
+	r, err := http.NewRequest(http.MethodPost, base+"/internal/trading-review/v1/books/"+request().BookID+"/imports", strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +164,12 @@ func postImport(t *testing.T, server *httptest.Server, token, key, body string, 
 	r.Header.Set("Traceparent", importTrace)
 	r.Header.Set("Baggage", "discard=1")
 	r.Header.Set("X-Owner-ID", "9007199254740994")
-	response, err := server.Client().Do(r)
+	return r
+}
+
+func postImportAt(t *testing.T, client *http.Client, base, token, key, body string, status int, code string) map[string]any {
+	t.Helper()
+	response, err := client.Do(newImportRequest(t, base, token, key, body))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -67,6 +67,10 @@ func prepareRuntime(
 // open borrows an already bounded startup context. It neither renews its budget
 // nor retains it in the returned runtime/handler.
 func open(startup context.Context, cfg config.Config, logger *slog.Logger) (*runtime, error) {
+	return openWithSettings(startup, cfg, logger, config.Settings{})
+}
+
+func openWithSettings(startup context.Context, cfg config.Config, logger *slog.Logger, settings config.Settings) (*runtime, error) {
 	if startup == nil || logger == nil {
 		return nil, fmt.Errorf("startup context and logger required")
 	}
@@ -81,11 +85,18 @@ func open(startup context.Context, cfg config.Config, logger *slog.Logger) (*run
 	}
 
 	var owner ownerRuntime
+	var pins config.ImportPins
 	if cfg.APIMode == config.OwnerQuery {
 		var err error
 		owner, err = readOwnerRuntime(startup, cfg.OwnerQueryFile, cfg.WriteTimeout)
 		if err != nil {
 			return nil, err
+		}
+		if owner.importCreateEnabled {
+			pins, err = settings.ImportPins()
+			if err != nil {
+				return nil, errOwnerRuntime
+			}
 		}
 	}
 
@@ -108,9 +119,12 @@ func open(startup context.Context, cfg config.Config, logger *slog.Logger) (*run
 	r := &runtime{cfg: cfg, logger: logger, pool: pool, runner: runner}
 	r.handler = r.healthHandler()
 	if cfg.APIMode == config.OwnerQuery {
-		handler, close, err := newOwnerRuntimeHTTP(pool, runner, owner)
+		handler, close, err := newOwnerRuntimeHTTP(startup, pool, runner, owner, pins)
 		if err != nil {
 			pool.Close()
+			if cause := startup.Err(); cause != nil {
+				return nil, cause
+			}
 			return nil, errOwnerRuntime
 		}
 		r.ownerClose = close

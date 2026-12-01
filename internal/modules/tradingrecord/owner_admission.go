@@ -126,21 +126,30 @@ func (m *Module) NewOwnerReadHTTP(runner *database.Runner, options OwnerQueryAdm
 	if m == nil {
 		return nil, nil, owneradmission.ErrConfig
 	}
-	return m.NewOwnerRuntimeHTTP(runner, options, account, book, lists, nil, nil)
+	return m.NewOwnerRuntimeHTTP(runner, options, account, book, lists, nil, nil, nil)
 }
 
 // NewOwnerRuntimeHTTP combines the selected operations in one admission gate.
-// An explicit ID supplier selects CreateAccount. The pool and Runner are borrowed.
+// Only explicit creation dependencies select write paths. The pool and Runner are borrowed.
 func (m *Module) NewOwnerRuntimeHTTP(
 	runner *database.Runner, options OwnerQueryAdmissionOptions,
 	account func(context.Context, ownerquery.Request) (ownerquery.Account, error),
 	book func(context.Context, ownerquery.Request) (ownerquery.Book, error),
 	lists OwnerListSelection, nextAccountID, nextBookID func(context.Context) (int64, error),
+	importCreation *ImportAdmissionOptions,
 ) (http.Handler, func(), error) {
 	if m == nil {
 		return nil, nil, owneradmission.ErrConfig
 	}
-	return composition.NewOwnerHTTPWithStore(m.pool, runner, ownerAdmissionOptions(options, account, book),
+	admission := ownerAdmissionOptions(options, account, book)
+	if importCreation != nil {
+		create, err := m.NewImportAdmission(runner, *importCreation)
+		if err != nil {
+			return nil, nil, owneradmission.ErrConfig
+		}
+		admission.CreateImport = create
+	}
+	return composition.NewOwnerHTTPWithStore(m.pool, runner, admission,
 		lists.Accounts, lists.Books, nextAccountID, nextBookID)
 }
 

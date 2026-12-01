@@ -103,6 +103,10 @@ func (r *runtime) closeResources() {
 }
 
 func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
+	return run(ctx, cfg, logger, open)
+}
+
+func run(ctx context.Context, cfg config.Config, logger *slog.Logger, openRuntime func(context.Context, config.Config, *slog.Logger) (*runtime, error)) error {
 	if ctx == nil {
 		return fmt.Errorf("runtime context required")
 	}
@@ -111,7 +115,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 
 	listenConfig := net.ListenConfig{}
-	r, listener, err := prepareRuntime(ctx, cfg, logger, open, listenConfig.Listen)
+	r, listener, err := prepareRuntime(ctx, cfg, logger, openRuntime, listenConfig.Listen)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil
@@ -139,7 +143,10 @@ func Main(ctx context.Context, role string, lookup func(string) (string, bool), 
 		return 1
 	}
 
-	if err = Run(ctx, cfg, logger); err != nil {
+	openRuntime := func(startup context.Context, cfg config.Config, logger *slog.Logger) (*runtime, error) {
+		return openWithSettings(startup, cfg, logger, settings)
+	}
+	if err = run(ctx, cfg, logger, openRuntime); err != nil {
 		logger.Error("process_failed", "code", "RUNTIME_FAILED")
 		return 1
 	}

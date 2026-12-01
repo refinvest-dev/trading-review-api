@@ -8,6 +8,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 )
@@ -33,8 +34,10 @@ func NewOwnerQueryHTTP(pool *pgxpool.Pool, runner *database.Runner, options trad
 }
 
 // newOwnerRuntimeHTTP uses one Gate, authority client and in-flight window for the selected operations.
-func newOwnerRuntimeHTTP(pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime) (http.Handler, func(), error) {
-	if !selection.metadataEnabled && !selection.accountListEnabled && !selection.bookListEnabled && !selection.accountCreateEnabled && !selection.bookCreateEnabled {
+func newOwnerRuntimeHTTP(
+	startup context.Context, pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime, pins config.ImportPins,
+) (http.Handler, func(), error) {
+	if !selection.metadataEnabled && !selection.accountListEnabled && !selection.bookListEnabled && !selection.accountCreateEnabled && !selection.bookCreateEnabled && !selection.importCreateEnabled {
 		return nil, nil, owneradmission.ErrConfig
 	}
 
@@ -53,7 +56,8 @@ func newOwnerRuntimeHTTP(pool *pgxpool.Pool, runner *database.Runner, selection 
 		return nil, nil, owneradmission.ErrConfig
 	}
 	var nextAccountID, nextBookID func(context.Context) (int64, error)
-	if selection.accountCreateEnabled || selection.bookCreateEnabled {
+	var importAdmission *tradingrecord.ImportAdmissionOptions
+	if selection.accountCreateEnabled || selection.bookCreateEnabled || selection.importCreateEnabled {
 		allocator, err := identity.NewSnowflake(pool, runner, selection.snowflakeNode, selection.snowflakeTimeout)
 		if err != nil {
 			return nil, nil, err
@@ -64,9 +68,15 @@ func newOwnerRuntimeHTTP(pool *pgxpool.Pool, runner *database.Runner, selection 
 		if selection.bookCreateEnabled {
 			nextBookID = allocator.Next
 		}
+		if selection.importCreateEnabled {
+			importAdmission, err = prepareImportCreateRuntime(startup, selection, pins, allocator.Next)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
 	}
 	return records.NewOwnerRuntimeHTTP(runner, selection.admission, account, book, tradingrecord.OwnerListSelection{
 		Accounts: selection.accountListEnabled,
 		Books:    selection.bookListEnabled,
-	}, nextAccountID, nextBookID)
+	}, nextAccountID, nextBookID, importAdmission)
 }
