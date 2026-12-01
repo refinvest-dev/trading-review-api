@@ -4,7 +4,7 @@
 [확정 정책](../adr/0007-capability-startup-and-activation.md)·[정책 검토/미실행](../../engineering/RUNTIME_ACTIVATION_POLICY_REVIEW.md)을 따른다.
 [ADR-0005](../adr/0005-protected-import-pin-installation.md)·[34번 installer](../architecture/34-import-pin-installer.md)를 적용할 다음 경계를 구체화한다.
 [초기 source 검토](../../engineering/IMPORT_PIN_RUNTIME_READINESS_REVIEW.md)와 후속 [36번 구현](../architecture/36-import-bootstrap-preparation.md)·[실제 검증](../../engineering/IMPORT_PIN_BOOTSTRAP_VERIFICATION.md)을 구분한다.
-전용 설정/준비와 [health-only Main 설정/startup·cleanup](../../engineering/STARTUP_LIFECYCLE_VERIFICATION.md)은 구현했다. 실제 Import Main/HTTP·권위/운영 활성화와 Context 보안 상세 채택은 별도다.
+전용 설정/준비와 [기능별 startup·cleanup](../../engineering/STARTUP_LIFECYCLE_VERIFICATION.md)을 [Import 생성 Main 선택](../../engineering/IMPORT_CREATE_RUNTIME_VERIFICATION.md)에 연결했다. 실제 승인 공급·Core 권위와 중계의 서비스 수용·운영 인계는 후속이다.
 
 ## 현재 코드와 준비의 의미
 
@@ -110,7 +110,7 @@ exact pin/build/terms 승인 준비와 실제 Validate/실행 시 지원/가용�
 | IRT-G02 | node registry/원 고수위·초기화/seed와 정상 발급 분리·missing/reset/restore fail-closed | 정상 Next 자동 INSERT 제거·missing ErrState 격리 검증. 실제 registry/seed·권한/restore 수용은 미완료 |
 | IRT-G03 | 명시 target/history·TR schema/FK/index·legacy pin/원 mapping·권한·backup/단일 writer 인계 | test-only SQL/fixture 성공은 설치/upgrade 증거가 아님 |
 | IRT-G04 | 실제 Core issuer/서비스 인증·위임 검증·Member current authority와 owner binding·consumer 오류/trace | callback/서명 실험만 존재. ADR-074 등 미채택 부분을 확대 적용하지 않음 |
-| IRT-G05 | role/capability별 config·공유 startup deadline·실패/정리·준비 상태·중단/회수 경로 | Settings 공유와 health-only Main 단일 startup/실패 cleanup·listener 수명 구현. 실제 Import 등록/업무 readiness·운영 회수는 미연결 |
+| IRT-G05 | role/capability별 config·공유 startup deadline·실패/정리·준비 상태·중단/회수 경로 | Settings 공유·단일 startup/실패 cleanup·listener 수명을 [Import 생성 Main](../../engineering/IMPORT_CREATE_RUNTIME_VERIFICATION.md)에 적용했다. 운영의 중단·회수 수용은 후속 |
 
 G02는 [ADR-0002 T04](../adr/0002-durable-snowflake-allocation.md#t04-후속-source-확인-초기화-gate와-현재-구현)를 따른다.
 정상 Next의 기존 row 전용·missing row ErrState와 명시 준비/seed 분리는 [ADR-0006](../adr/0006-explicit-snowflake-state-provisioning.md)·[35번 계약/수용](../architecture/35-snowflake-allocation-lifecycle.md)을 따른다.
