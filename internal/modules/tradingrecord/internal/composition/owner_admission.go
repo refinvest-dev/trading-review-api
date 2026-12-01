@@ -12,12 +12,13 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
 	createhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/accountcreate"
 	bookhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate"
-	importhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/importcreate"
+	importhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/importsession"
 	ownerhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -29,14 +30,15 @@ type OwnerAdmissionKey struct {
 }
 
 type OwnerAdmissionCaller struct {
-	ID                   string
-	Credentials          []string
-	ReadAllowed          bool
-	ListAccountsAllowed  bool
-	ListBooksAllowed     bool
-	CreateAccountAllowed bool
-	CreateBookAllowed    bool
-	CreateImportAllowed  bool
+	ID                      string
+	Credentials             []string
+	ReadAllowed             bool
+	ListAccountsAllowed     bool
+	ListBooksAllowed        bool
+	CreateAccountAllowed    bool
+	CreateBookAllowed       bool
+	CreateImportAllowed     bool
+	GetImportSessionAllowed bool
 }
 
 type OwnerAdmissionOptions struct {
@@ -57,6 +59,7 @@ type OwnerAdmissionOptions struct {
 	CreateAccount        func(context.Context, accountcreate.Command, int64) (accountcreate.Result, error)
 	CreateBook           func(context.Context, bookcreate.Command, int64) (bookcreate.Result, error)
 	CreateImport         importcreate.Admit
+	GetImportSession     importsession.Get
 }
 
 func NewOwnerAdmission(o OwnerAdmissionOptions) (owneradmission.Queries, func(), error) {
@@ -72,7 +75,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	var createAccount, createBook, createImport, fallback http.Handler
+	var createAccount, createBook, createImport, getImportSession, fallback http.Handler
 	if o.CreateAccount != nil {
 		createAccount = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
 		fallback = createAccount
@@ -85,9 +88,16 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	}
 
 	if o.CreateImport != nil {
-		createImport = importhttp.New(gate.CreateImportInput, o.RequestTimeout)
+		createImport = importhttp.NewCreate(gate.CreateImportInput, o.RequestTimeout)
 		if fallback == nil {
 			fallback = createImport
+		}
+	}
+
+	if o.GetImportSession != nil {
+		getImportSession = importhttp.NewGet(gate.GetImportSessionInput, o.RequestTimeout)
+		if fallback == nil {
+			fallback = getImportSession
 		}
 	}
 
@@ -115,8 +125,10 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			createAccount.ServeHTTP(w, r)
 		case createBook != nil && bookhttp.Matches(r):
 			createBook.ServeHTTP(w, r)
-		case createImport != nil && importhttp.Matches(r):
+		case createImport != nil && importhttp.MatchesCreate(r):
 			createImport.ServeHTTP(w, r)
+		case getImportSession != nil && importhttp.MatchesGet(r):
+			getImportSession.ServeHTTP(w, r)
 		default:
 			fallback.ServeHTTP(w, r)
 		}
@@ -129,7 +141,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	}
 	options := delegation.Options{
 		Now: o.Now, Timeout: o.RequestTimeout, MaxInFlight: o.MaxInFlight,
-		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks, CreateAccount: o.CreateAccount, CreateBook: o.CreateBook, CreateImport: o.CreateImport,
+		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks, CreateAccount: o.CreateAccount, CreateBook: o.CreateBook, CreateImport: o.CreateImport, GetImportSession: o.GetImportSession,
 	}
 	var forbidden []string
 	for _, key := range o.Keys {
@@ -138,12 +150,13 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	for _, caller := range o.Callers {
 		options.Callers = append(options.Callers, delegation.Caller{
 			ID: caller.ID, Credentials: caller.Credentials,
-			ReadAllowed:          caller.ReadAllowed,
-			ListAccountsAllowed:  caller.ListAccountsAllowed,
-			ListBooksAllowed:     caller.ListBooksAllowed,
-			CreateAccountAllowed: caller.CreateAccountAllowed,
-			CreateBookAllowed:    caller.CreateBookAllowed,
-			CreateImportAllowed:  caller.CreateImportAllowed,
+			ReadAllowed:             caller.ReadAllowed,
+			ListAccountsAllowed:     caller.ListAccountsAllowed,
+			ListBooksAllowed:        caller.ListBooksAllowed,
+			CreateAccountAllowed:    caller.CreateAccountAllowed,
+			CreateBookAllowed:       caller.CreateBookAllowed,
+			CreateImportAllowed:     caller.CreateImportAllowed,
+			GetImportSessionAllowed: caller.GetImportSessionAllowed,
 		})
 		forbidden = append(forbidden, caller.Credentials...)
 	}

@@ -1,4 +1,4 @@
-package importcreate
+package importsession
 
 import (
 	"bytes"
@@ -8,7 +8,7 @@ import (
 	"time"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
+	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 )
 
 type sessionResponse struct {
@@ -63,15 +63,15 @@ type failureResponse struct {
 	OccurredAt time.Time `json:"occurredAt"`
 }
 
-func writeResult(ctx context.Context, w http.ResponseWriter, r *http.Request, traceID, book string, view importsession.SessionView) {
-	dto, err := toResponse(book, view)
-	if err != nil {
-		writeError(w, r, traceID, err)
+func writeResult(ctx context.Context, w http.ResponseWriter, r *http.Request, traceID, book string, view query.SessionView) {
+	if view.TradingBookID != book {
+		writeError(w, r, traceID, command.ErrIntegrity)
 		return
 	}
-	data, err := json.Marshal(dto)
+
+	data, err := marshalSession(view)
 	if err != nil {
-		writeError(w, r, traceID, command.ErrIntegrity)
+		writeError(w, r, traceID, err)
 		return
 	}
 	if err := ctx.Err(); err != nil {
@@ -82,8 +82,21 @@ func writeResult(ctx context.Context, w http.ResponseWriter, r *http.Request, tr
 	w.Write(data)
 }
 
-func toResponse(book string, view importsession.SessionView) (sessionResponse, error) {
-	if !canonicalID(view.ID) || view.TradingBookID != book || view.CreatedAt.IsZero() ||
+func marshalSession(view query.SessionView) ([]byte, error) {
+	dto, err := toResponse(view)
+	if err != nil {
+		return nil, err
+	}
+
+	body, err := json.Marshal(dto)
+	if err != nil {
+		return nil, query.ErrIntegrity
+	}
+	return body, nil
+}
+
+func toResponse(view query.SessionView) (sessionResponse, error) {
+	if !canonicalID(view.ID) || !canonicalID(view.TradingBookID) || view.CreatedAt.IsZero() ||
 		view.DeclaredPositionMode != "ONE_WAY" || view.EvidenceRetention != "BOOK_LIFECYCLE" ||
 		view.SourceTimezone == "" || view.ReviewTimezone == "" || view.DataPolicyVersion == "" ||
 		view.RetentionPolicy == "" || view.MaskingPolicyVersion == "" || view.DeletionPolicyVersion == "" ||

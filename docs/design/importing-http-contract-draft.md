@@ -1,6 +1,6 @@
 # Import 내부 HTTP draft와 Go 적용 경계
 
-상태: **구현 전 설계·계약 후보 미채택·business HTTP/Worker 미구현**.
+생성 POST는 [ADR-091 검증](../../engineering/IMPORT_CREATE_HTTP_VERIFICATION.md), 단건 GET은 [ADR-092 검증](../../engineering/IMPORT_SESSION_GET_VERIFICATION.md)을 따른다. 아래 내용은 나머지 Import 작업 설계의 배경이 되는 초기 계약 후보와 당시 상태를 기록한다.
 Context [내부 HTTP 설명](https://github.com/refinvest-dev/context/blob/abcf671b1dba5a356e78490e462be21146203740/docs/TRADING_REVIEW_IMPORT_HTTP_DRAFT.md)·
 [9개 operation OpenAPI](https://github.com/refinvest-dev/context/blob/abcf671b1dba5a356e78490e462be21146203740/openapi/drafts/trading-review-import.yaml)·
 [정적 checker](https://github.com/refinvest-dev/context/blob/abcf671b1dba5a356e78490e462be21146203740/scripts/verify-trading-review-import-draft.py)를 먼저 읽는다.
