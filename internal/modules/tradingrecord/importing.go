@@ -36,6 +36,22 @@ func (m *Module) NewImportCreator(runner *database.Runner, options ImportCreatio
 	)
 }
 
+type ImportAdmissionOptions struct {
+	NextID             func(context.Context) (int64, error)
+	ReplayProbeTimeout time.Duration
+	Now                func() time.Time
+	ResolvePins        func(context.Context, *string) (ImportPinProfile, error)
+}
+
+// NewImportAdmission prepares ADR-091 admission and its post-commit response read.
+// The caller must supply the verified Import creation Member and policy revision.
+func (m *Module) NewImportAdmission(runner *database.Runner, options ImportAdmissionOptions) (command.Admit, error) {
+	if m == nil {
+		return nil, command.ErrUnavailable
+	}
+	return composition.NewImportAdmission(m.pool, runner, options.NextID, options.Now, options.ResolvePins, options.ReplayProbeTimeout)
+}
+
 // ImportPinBuildBindings and ImportPinSupportBinding are trusted composition data.
 // They do not assert approval or expose internal Domain/Adapter types.
 type ImportPinBuildBindings = command.PinBuildBindings

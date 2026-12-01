@@ -1,0 +1,55 @@
+package importing
+
+// All Scope, Session, Artifact, and Publication fields share one READ COMMITTED statement snapshot.
+// The caller holds the Member lock before issuing this query.
+const currentSessionSQL = `
+WITH requested AS (
+    SELECT $1::bigint AS owner_id, $2::bigint AS book_id, $3::bigint AS session_id
+), current_scope AS (
+    SELECT requested.*, CASE
+        WHEN EXISTS (SELECT 1 FROM trading_deleted_resources d
+                     WHERE d.owner_member_id=requested.owner_id AND d.target_type='TRADING_BOOK' AND d.target_id=requested.book_id)
+            THEN 'gone'
+        WHEN b.id IS NULL THEN 'missing'
+        WHEN b.status<>'ACTIVE' OR a.status<>'ACTIVE' OR EXISTS (SELECT 1 FROM trading_deleted_resources d
+                     WHERE d.owner_member_id=requested.owner_id AND d.target_type='TRADING_ACCOUNT' AND d.target_id=b.account_id)
+            THEN 'gone'
+        WHEN a.id IS NULL OR a.venue<>b.venue THEN 'corrupt'
+        WHEN s.deletion_pending OR EXISTS (SELECT 1 FROM trading_deleted_resources d
+                     WHERE d.owner_member_id=requested.owner_id AND d.target_type='TRADING_IMPORT_SESSION' AND d.target_id=requested.session_id)
+            THEN 'gone'
+        WHEN s.id IS NULL THEN 'missing'
+        ELSE 'current' END AS state
+    FROM requested
+    LEFT JOIN trading_books b ON (b.id,b.owner_member_id)=(requested.book_id,requested.owner_id)
+    LEFT JOIN trading_accounts a ON (a.id,a.owner_member_id)=(b.account_id,b.owner_member_id)
+    LEFT JOIN trading_import_sessions s ON (s.id,s.owner_member_id,s.trading_book_id)=(requested.session_id,requested.owner_id,requested.book_id)
+)
+SELECT c.state, CASE WHEN c.state='current' THEN jsonb_build_object(
+    'ID',s.id::text,'TradingBookID',s.trading_book_id::text,
+    'SourceTimezone',s.source_timezone,'ReviewTimezone',s.review_timezone,
+    'DeclaredPositionMode',s.declared_position_mode,'Status',s.status,
+    'DataPolicyVersion',s.data_policy_version,'RetentionPolicy',s.retention_policy,
+    'MaskingPolicyVersion',s.masking_policy_version,'EvidenceRetention',s.evidence_retention,
+    'DeletionPolicyVersion',s.deletion_policy_version,
+    'VersionText',CASE WHEN octet_length(s.version_set_json)<=$5 THEN s.version_set_json END,
+    'CreatedAt',s.created_at,'ValidationStartedAt',s.validation_started_at,
+    'Failure',CASE WHEN s.failure_code IS NOT NULL THEN jsonb_build_object(
+        'Code',s.failure_code,'Retryable',s.failure_retryable,'UserAction',s.failure_user_action,'OccurredAt',s.failure_occurred_at) END,
+    'CompletedAt',COALESCE(r.published_at,s.failure_occurred_at),
+    'CreatedLedgerRevisionID',r.id::text,
+    'QualitySummary',CASE WHEN octet_length(r.quality_report_json::text)+octet_length(r.capability_json::text)<=$6
+        AND jsonb_typeof(r.quality_report_json)='object' AND jsonb_typeof(r.capability_json)='array'
+        THEN r.quality_report_json || jsonb_build_object('capability',r.capability_json) END,
+    'Artifacts',COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'ID', d.id::text,'ImportSessionID',d.import_session_id::text,'Role',d.artifact_role,'Filename',d.filename,
+        'ContentType',d.content_type,'ByteSize',d.byte_size,'SHA256',d.content_sha256,'DialectCandidate',d.dialect_candidate,
+        'RetentionStatus',d.retention_status,'RawExpiresAt',d.raw_expires_at,'UploadedAt',d.uploaded_at,'DeletedAt',d.deleted_at,
+        'RawReparseAvailable',d.retention_status='ACTIVE' AND d.raw_expires_at>$4::timestamptz
+            AND d.object_key IS NOT NULL AND d.wrapped_dek IS NOT NULL AND d.key_version IS NOT NULL) ORDER BY d.id)
+        FROM (SELECT * FROM trading_source_artifacts WHERE import_session_id=s.id ORDER BY id LIMIT 3) d), '[]'::jsonb)
+    ) END
+FROM current_scope c
+LEFT JOIN trading_import_sessions s ON (s.id,s.owner_member_id,s.trading_book_id)=(c.session_id,c.owner_id,c.book_id)
+LEFT JOIN trading_ledger_revisions r ON (r.id,r.import_session_id,r.trading_book_id)=(s.created_ledger_revision_id,s.id,s.trading_book_id)
+    AND s.status='ACCEPTED'`
