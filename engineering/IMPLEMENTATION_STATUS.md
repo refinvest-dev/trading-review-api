@@ -13,6 +13,8 @@
 
 Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-list-http-review.md)·[source/정책 기록](ACCOUNT_LIST_HTTP_REVIEW.md)에 AL-P01~04를 확정 반영했다. 기존 audience·목록 전용 scope/operation과 입력/가시성·응답 상한은 채택됐으나 [wire/consumer schema](../docs/design/account-list-wire-contract.md)는 정적으로 반영했다. [목록 capability 검증](ACCOUNT_LIST_HTTP_VERIFICATION.md)의 Go profile·admission·HTTP/DTO·실제 PostgreSQL 연결은 격리 구현했다. Core 목록 issuer/authority·relay와 양쪽 Main 선택/수명은 구현했다. [새 Main 검증](ACCOUNT_LIST_RUNTIME_VERIFICATION.md) 이후 [일반 Main16개·snapshot8개 실제 수용](ACCOUNT_LIST_SERVICE_ACCEPTANCE.md)을 각각 연결했다. 실제 Web UI·전체 AL-A·성능/운영은 별도다. 기존 단건 scope·runtime 범위는 유지한다.
 
+[ADR-091 Import 생성 Tx·현재 Session 읽기](IMPORT_CREATE_AUTHORITY_VIEW_VERIFICATION.md)를 격리 구현했다. Core Auth 공급·레거시 키 재호출과 HTTP는 후속이다.
+
 ## 현재 진행: 설계 재검토와 기능별 격리 구현
 
 주요 업무의 Domain·Use Case/API·저장/Worker·Port/SQL·수용 계획은 작성/리뷰돼 있다.
