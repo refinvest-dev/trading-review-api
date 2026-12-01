@@ -17,6 +17,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
 	createhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/accountcreate"
 	bookhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate"
+	importhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/importcreate"
 	ownerhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -71,7 +72,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	var createAccount, createBook, fallback http.Handler
+	var createAccount, createBook, createImport, fallback http.Handler
 	if o.CreateAccount != nil {
 		createAccount = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
 		fallback = createAccount
@@ -80,6 +81,13 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		createBook = bookhttp.New(gate.CreateBookInput, o.RequestTimeout)
 		if fallback == nil {
 			fallback = createBook
+		}
+	}
+
+	if o.CreateImport != nil {
+		createImport = importhttp.New(gate.CreateImportInput, o.RequestTimeout)
+		if fallback == nil {
+			fallback = createImport
 		}
 	}
 
@@ -107,6 +115,8 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			createAccount.ServeHTTP(w, r)
 		case createBook != nil && bookhttp.Matches(r):
 			createBook.ServeHTTP(w, r)
+		case createImport != nil && importhttp.Matches(r):
+			createImport.ServeHTTP(w, r)
 		default:
 			fallback.ServeHTTP(w, r)
 		}

@@ -51,15 +51,7 @@ func PrepareImportCreator(
 		return nil, command.ErrUnavailable
 	}
 
-	prepare, cancel := context.WithTimeout(startup, pins.PrepareTimeout)
-	defer cancel()
-
-	resolve, err := tradingrecord.NewInstalledImportPinResolver(prepare, tradingrecord.ImportPinInstallationOptions{
-		ArtifactDirectory: pins.ArtifactDirectory,
-		ApprovalFile:      pins.ApprovalFile,
-		ReleaseSHA256:     pins.ExpectedReleaseSHA256,
-		ActualBuilds:      options.ActualBuilds,
-	})
+	resolve, err := prepareImportPinResolver(startup, pins, options.ActualBuilds)
 	if err != nil {
 		return nil, err
 	}
@@ -71,8 +63,24 @@ func PrepareImportCreator(
 		ReplayProbeTimeout: options.ReplayProbeTimeout,
 		ResolvePins:        resolve,
 	})
-	if err := prepare.Err(); err != nil {
+	if err := startup.Err(); err != nil {
 		return nil, err
 	}
 	return create, err
+}
+
+func prepareImportPinResolver(startup context.Context, pins config.ImportPins, builds tradingrecord.ImportPinBuildBindings) (func(context.Context, *string) (tradingrecord.ImportPinProfile, error), error) {
+	prepare, cancel := context.WithTimeout(startup, pins.PrepareTimeout)
+	defer cancel()
+
+	resolve, err := tradingrecord.NewInstalledImportPinResolver(prepare, tradingrecord.ImportPinInstallationOptions{
+		ArtifactDirectory: pins.ArtifactDirectory,
+		ApprovalFile:      pins.ApprovalFile,
+		ReleaseSHA256:     pins.ExpectedReleaseSHA256,
+		ActualBuilds:      builds,
+	})
+	if cause := prepare.Err(); cause != nil {
+		return nil, cause
+	}
+	return resolve, err
 }
