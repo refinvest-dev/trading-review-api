@@ -11,6 +11,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
@@ -34,6 +35,7 @@ type OwnerAdmissionCaller struct {
 	ListBooksAllowed     bool
 	CreateAccountAllowed bool
 	CreateBookAllowed    bool
+	CreateImportAllowed  bool
 }
 
 type OwnerAdmissionOptions struct {
@@ -53,6 +55,7 @@ type OwnerAdmissionOptions struct {
 	ListBooks            func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
 	CreateAccount        func(context.Context, accountcreate.Command, int64) (accountcreate.Result, error)
 	CreateBook           func(context.Context, bookcreate.Command, int64) (bookcreate.Result, error)
+	CreateImport         importcreate.Admit
 }
 
 func NewOwnerAdmission(o OwnerAdmissionOptions) (owneradmission.Queries, func(), error) {
@@ -116,7 +119,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	}
 	options := delegation.Options{
 		Now: o.Now, Timeout: o.RequestTimeout, MaxInFlight: o.MaxInFlight,
-		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks, CreateAccount: o.CreateAccount, CreateBook: o.CreateBook,
+		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks, CreateAccount: o.CreateAccount, CreateBook: o.CreateBook, CreateImport: o.CreateImport,
 	}
 	var forbidden []string
 	for _, key := range o.Keys {
@@ -130,6 +133,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 			ListBooksAllowed:     caller.ListBooksAllowed,
 			CreateAccountAllowed: caller.CreateAccountAllowed,
 			CreateBookAllowed:    caller.CreateBookAllowed,
+			CreateImportAllowed:  caller.CreateImportAllowed,
 		})
 		forbidden = append(forbidden, caller.Credentials...)
 	}

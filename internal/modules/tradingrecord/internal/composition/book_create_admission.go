@@ -25,6 +25,7 @@ func NewBookCreateHTTP(
 		options.Callers[i].ListAccountsAllowed = false
 		options.Callers[i].ListBooksAllowed = false
 		options.Callers[i].CreateAccountAllowed = false
+		options.Callers[i].CreateImportAllowed = false
 	}
 
 	return NewOwnerHTTP(bookCreateAdmissionOptions(pool, runner, options, nextID))

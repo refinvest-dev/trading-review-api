@@ -26,6 +26,7 @@ type OwnerQueryCaller struct {
 	ListBooksAllowed     bool
 	CreateAccountAllowed bool
 	CreateBookAllowed    bool
+	CreateImportAllowed  bool
 }
 
 func (OwnerQueryCaller) String() string     { return "OwnerQueryCaller(redacted)" }
@@ -85,6 +86,7 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 			ListBooksAllowed:     caller.ListBooksAllowed,
 			CreateAccountAllowed: caller.CreateAccountAllowed,
 			CreateBookAllowed:    caller.CreateBookAllowed,
+			CreateImportAllowed:  caller.CreateImportAllowed,
 		})
 	}
 	return options

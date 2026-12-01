@@ -13,6 +13,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/authority"
@@ -29,6 +30,7 @@ type Gate struct {
 	listBooks     func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
 	createAccount func(context.Context, accountcreate.Command, int64) (accountcreate.Result, error)
 	createBook    func(context.Context, bookcreate.Command, int64) (bookcreate.Result, error)
+	createImport  importcreate.Admit
 	budget        time.Duration
 	slots         chan struct{}
 	closed        atomic.Bool
@@ -47,6 +49,7 @@ type Caller struct {
 	ListBooksAllowed     bool
 	CreateAccountAllowed bool
 	CreateBookAllowed    bool
+	CreateImportAllowed  bool
 }
 
 type Options struct {
@@ -60,6 +63,7 @@ type Options struct {
 	ListBooks     func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
 	CreateAccount func(context.Context, accountcreate.Command, int64) (accountcreate.Result, error)
 	CreateBook    func(context.Context, bookcreate.Command, int64) (bookcreate.Result, error)
+	CreateImport  importcreate.Admit
 	Timeout       time.Duration
 	MaxInFlight   int
 }
@@ -72,6 +76,7 @@ type credential struct {
 	bookListAllowed      bool
 	accountCreateAllowed bool
 	bookCreateAllowed    bool
+	importCreateAllowed  bool
 }
 
 var actorPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
@@ -80,13 +85,13 @@ var credentialPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
 func New(o Options) (*Gate, error) {
 	if len(o.Keys) == 0 || len(o.Keys) > 32 || len(o.Callers) == 0 || len(o.Callers) > 64 ||
 		o.Check == nil || o.Now == nil || (o.Account == nil) != (o.Book == nil) ||
-		(o.Account == nil && o.ListAccounts == nil && o.ListBooks == nil && o.CreateAccount == nil && o.CreateBook == nil) || o.Timeout <= 0 || o.MaxInFlight < 1 || o.MaxInFlight > 1024 {
+		(o.Account == nil && o.ListAccounts == nil && o.ListBooks == nil && o.CreateAccount == nil && o.CreateBook == nil && o.CreateImport == nil) || o.Timeout <= 0 || o.MaxInFlight < 1 || o.MaxInFlight > 1024 {
 		return nil, owneradmission.ErrConfig
 	}
 	g := &Gate{
 		keys: make(map[keyID]*rsa.PublicKey), check: o.Check, now: o.Now,
 		account: o.Account, book: o.Book, listAccounts: o.ListAccounts, listBooks: o.ListBooks,
-		createAccount: o.CreateAccount, createBook: o.CreateBook, budget: o.Timeout, slots: make(chan struct{}, o.MaxInFlight),
+		createAccount: o.CreateAccount, createBook: o.CreateBook, createImport: o.CreateImport, budget: o.Timeout, slots: make(chan struct{}, o.MaxInFlight),
 	}
 	for _, key := range o.Keys {
 		id := keyID{key.Issuer, key.KID}
@@ -115,6 +120,9 @@ func New(o Options) (*Gate, error) {
 		if caller.CreateBookAllowed && (o.CreateBook == nil || caller.ID != "core-api") {
 			return nil, owneradmission.ErrConfig
 		}
+		if caller.CreateImportAllowed && (o.CreateImport == nil || caller.ID != "core-api") {
+			return nil, owneradmission.ErrConfig
+		}
 		actors[caller.ID] = true
 		for _, raw := range caller.Credentials {
 			hash := sha256.Sum256([]byte(raw))
@@ -129,6 +137,7 @@ func New(o Options) (*Gate, error) {
 				bookListAllowed:      caller.ListBooksAllowed,
 				accountCreateAllowed: caller.CreateAccountAllowed,
 				bookCreateAllowed:    caller.CreateBookAllowed,
+				importCreateAllowed:  caller.CreateImportAllowed,
 			})
 		}
 	}
@@ -212,7 +221,7 @@ func (g *Gate) runWithDecision(
 	ctx, cancel := context.WithTimeout(parent, g.budget)
 	defer cancel()
 	defer func() {
-		if ctx.Err() != nil && !errors.Is(err, accountcreate.ErrOutcomeUnknown) && !errors.Is(err, bookcreate.ErrOutcomeUnknown) {
+		if ctx.Err() != nil && !errors.Is(err, accountcreate.ErrOutcomeUnknown) && !errors.Is(err, bookcreate.ErrOutcomeUnknown) && !errors.Is(err, importcreate.ErrOutcomeUnknown) {
 			err = ctx.Err()
 		}
 	}()
@@ -246,6 +255,8 @@ func (g *Gate) runWithDecision(
 				allowed = candidate.accountCreateAllowed
 			case authority.BookCreateProfile:
 				allowed = candidate.bookCreateAllowed
+			case authority.ImportCreateProfile:
+				allowed = candidate.importCreateAllowed
 			}
 		}
 	}

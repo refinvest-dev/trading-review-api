@@ -9,12 +9,15 @@ const (
 	BookListProfile
 	AccountCreateProfile
 	BookCreateProfile
+	ImportCreateProfile
 )
 
 const AccountListScope = "trading-review:owner:accounts:list"
 const BookListScope = "trading-review:owner:books:list"
 const AccountCreateScope = "trading-review:owner:accounts:create"
 const BookCreateScope = "trading-review:owner:books:create"
+const ImportCreateScope = "trading-review:import:create"
+const ImportCreateAudience = "refinvest:trading-review:import:v1"
 const AccountBookWriteAudience = "refinvest:trading-review:account-book:v1"
 
 func (p Profile) Valid() bool {
@@ -22,12 +25,15 @@ func (p Profile) Valid() bool {
 }
 
 func (p Profile) IsWrite() bool {
-	return p == AccountCreateProfile || p == BookCreateProfile
+	return p == AccountCreateProfile || p == BookCreateProfile || p == ImportCreateProfile
 }
 
 func (p Profile) Audience() string {
 	if !p.Valid() {
 		return ""
+	}
+	if p == ImportCreateProfile {
+		return ImportCreateAudience
 	}
 	if p.IsWrite() {
 		return AccountBookWriteAudience
@@ -47,6 +53,8 @@ func (p Profile) Scope() string {
 		return AccountCreateScope
 	case BookCreateProfile:
 		return BookCreateScope
+	case ImportCreateProfile:
+		return ImportCreateScope
 	default:
 		return ""
 	}
