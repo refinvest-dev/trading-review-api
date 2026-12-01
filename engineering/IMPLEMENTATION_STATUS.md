@@ -13,7 +13,10 @@
 
 Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-list-http-review.md)·[source/정책 기록](ACCOUNT_LIST_HTTP_REVIEW.md)에 AL-P01~04를 확정 반영했다. 기존 audience·목록 전용 scope/operation과 입력/가시성·응답 상한은 채택됐으나 [wire/consumer schema](../docs/design/account-list-wire-contract.md)는 정적으로 반영했다. [목록 capability 검증](ACCOUNT_LIST_HTTP_VERIFICATION.md)의 Go profile·admission·HTTP/DTO·실제 PostgreSQL 연결은 격리 구현했다. Core 목록 issuer/authority·relay와 양쪽 Main 선택/수명은 구현했다. [새 Main 검증](ACCOUNT_LIST_RUNTIME_VERIFICATION.md) 이후 [일반 Main16개·snapshot8개 실제 수용](ACCOUNT_LIST_SERVICE_ACCEPTANCE.md)을 각각 연결했다. 실제 Web UI·전체 AL-A·성능/운영은 별도다. 기존 단건 scope·runtime 범위는 유지한다.
 
-[ADR-091 Import 생성 Tx·현재 Session 읽기](IMPORT_CREATE_AUTHORITY_VIEW_VERIFICATION.md)를 [격리 내부 POST](IMPORT_CREATE_HTTP_VERIFICATION.md)에 연결했다. [Go Main 선택·종료](IMPORT_CREATE_RUNTIME_VERIFICATION.md)까지 연결했다. Core 공개 POST 중계·실제 서비스 수용·레거시 키 재호출은 후속이다.
+[ADR-091 Import 생성 Tx·현재 Session 읽기](IMPORT_CREATE_AUTHORITY_VIEW_VERIFICATION.md)를 [격리 내부 POST](IMPORT_CREATE_HTTP_VERIFICATION.md)에 연결했다. [Go Main 선택·종료](IMPORT_CREATE_RUNTIME_VERIFICATION.md)까지 연결했다. [Core 공개 POST 중계](https://github.com/refinvest-dev/core-api/pull/176)와
+[격리 서비스 E2E](https://github.com/refinvest-dev/integration/pull/75)가 병합됐다. 운영 이관과 레거시 키 호환 수용은 후속이다.
+[ImportSession 단건 조회](IMPORT_SESSION_QUERY_VERIFICATION.md)는 in-process Query와 실제 PostgreSQL 검증을 연결했다.
+GET 위임 정책, HTTP/Main, Core 중계와 consumer 수용은 후속이다.
 
 ## 현재 진행: 설계 재검토와 기능별 격리 구현
 

@@ -4,6 +4,8 @@
 
 ## GetImportSession
 
+[격리 Query 구현·PostgreSQL 검증](../../../engineering/IMPORT_SESSION_QUERY_VERIFICATION.md)을 참고한다.
+
 입력은 검증된 Actor·SessionID, Result는 immutable ImportSessionView다. command key/body는 없다.
 Reader는 owner·현재 Account/Book/Session Guard와 status·artifact 최대 두 개·발행된 Revision 참조/quality를 일관되게 읽는다.
 Domain Aggregate/Storage key·DEK·Run dispatch/lease·raw JSON 결과를 HTTP에 직접 노출하지 않는다.

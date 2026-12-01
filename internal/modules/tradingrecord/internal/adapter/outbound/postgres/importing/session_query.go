@@ -1,29 +1,37 @@
 package importing
 
 // All Scope, Session, Artifact, and Publication fields share one READ COMMITTED statement snapshot.
-// The caller holds the Member lock before issuing this query.
+// Create holds the Member lock and supplies its Book. An independent read resolves the Book by Session ID.
 const currentSessionSQL = `
 WITH requested AS (
-    SELECT $1::bigint AS owner_id, $2::bigint AS book_id, $3::bigint AS session_id
+    SELECT $1::bigint AS owner_id, $2::bigint AS expected_book_id, $3::bigint AS session_id
+), target AS (
+    SELECT q.*, COALESCE(q.expected_book_id,s.trading_book_id) AS book_id,
+        s.id AS found_session_id, s.deletion_pending,
+        EXISTS (SELECT 1 FROM trading_deleted_resources d
+                WHERE d.owner_member_id=q.owner_id AND d.target_type='TRADING_IMPORT_SESSION' AND d.target_id=q.session_id)
+            AS session_deleted
+    FROM requested q
+    LEFT JOIN trading_import_sessions s ON (s.id,s.owner_member_id)=(q.session_id,q.owner_id)
+        AND (q.expected_book_id IS NULL OR s.trading_book_id=q.expected_book_id)
 ), current_scope AS (
-    SELECT requested.*, CASE
+    SELECT target.*, CASE
+        WHEN target.expected_book_id IS NULL AND (target.deletion_pending OR target.session_deleted) THEN 'gone'
+        WHEN target.expected_book_id IS NULL AND target.found_session_id IS NULL THEN 'missing'
         WHEN EXISTS (SELECT 1 FROM trading_deleted_resources d
-                     WHERE d.owner_member_id=requested.owner_id AND d.target_type='TRADING_BOOK' AND d.target_id=requested.book_id)
+                     WHERE d.owner_member_id=target.owner_id AND d.target_type='TRADING_BOOK' AND d.target_id=target.book_id)
             THEN 'gone'
         WHEN b.id IS NULL THEN 'missing'
         WHEN b.status<>'ACTIVE' OR a.status<>'ACTIVE' OR EXISTS (SELECT 1 FROM trading_deleted_resources d
-                     WHERE d.owner_member_id=requested.owner_id AND d.target_type='TRADING_ACCOUNT' AND d.target_id=b.account_id)
+                     WHERE d.owner_member_id=target.owner_id AND d.target_type='TRADING_ACCOUNT' AND d.target_id=b.account_id)
             THEN 'gone'
         WHEN a.id IS NULL OR a.venue<>b.venue THEN 'corrupt'
-        WHEN s.deletion_pending OR EXISTS (SELECT 1 FROM trading_deleted_resources d
-                     WHERE d.owner_member_id=requested.owner_id AND d.target_type='TRADING_IMPORT_SESSION' AND d.target_id=requested.session_id)
-            THEN 'gone'
-        WHEN s.id IS NULL THEN 'missing'
+        WHEN target.deletion_pending OR target.session_deleted THEN 'gone'
+        WHEN target.found_session_id IS NULL THEN 'missing'
         ELSE 'current' END AS state
-    FROM requested
-    LEFT JOIN trading_books b ON (b.id,b.owner_member_id)=(requested.book_id,requested.owner_id)
+    FROM target
+    LEFT JOIN trading_books b ON (b.id,b.owner_member_id)=(target.book_id,target.owner_id)
     LEFT JOIN trading_accounts a ON (a.id,a.owner_member_id)=(b.account_id,b.owner_member_id)
-    LEFT JOIN trading_import_sessions s ON (s.id,s.owner_member_id,s.trading_book_id)=(requested.session_id,requested.owner_id,requested.book_id)
 )
 SELECT c.state, CASE WHEN c.state='current' THEN jsonb_build_object(
     'ID',s.id::text,'TradingBookID',s.trading_book_id::text,
