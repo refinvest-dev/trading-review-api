@@ -1,7 +1,9 @@
 package importsession
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"strconv"
 	"time"
@@ -66,18 +68,37 @@ func encodeSessionPage(
 		seen[item.ID] = struct{}{}
 		previousID, previousTime = id, item.CreatedAt
 
-		bytes, err := marshalSession(item)
+		data, err := marshalListSession(item)
 		if err != nil {
 			return encodedSessionPage{}, err
 		}
-		if len(bytes) > limit-length {
+		if len(data) > limit-length {
 			return encodedSessionPage{}, query.ErrUnavailable
 		}
-		length += len(bytes)
-		encoded = append(encoded, bytes)
+		length += len(data)
+		encoded = append(encoded, data)
 	}
 
 	return encodedSessionPage{items: encoded, tail: tail, length: length}, nil
+}
+
+func marshalListSession(view query.SessionView) ([]byte, error) {
+	dto, err := toResponse(view)
+	if err != nil {
+		return nil, err
+	}
+
+	var buffer bytes.Buffer
+	encoder := json.NewEncoder(&buffer)
+	// This DTO is served as application/json with nosniff. HTML escaping can
+	// multiply a large quality report's wire size.
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(dto); err != nil {
+		return nil, query.ErrIntegrity
+	}
+
+	data := buffer.Bytes()
+	return data[:len(data)-1], nil // Encode writes a trailing newline.
 }
 
 func (p encodedSessionPage) write(ctx context.Context, w io.Writer) {
