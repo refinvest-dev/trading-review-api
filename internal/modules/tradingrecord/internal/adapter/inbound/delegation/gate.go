@@ -21,21 +21,22 @@ import (
 )
 
 type Gate struct {
-	keys             map[keyID]*rsa.PublicKey
-	callers          []credential
-	check            authority.Check
-	now              func() time.Time
-	account          func(context.Context, ownerquery.Request) (ownerquery.Account, error)
-	book             func(context.Context, ownerquery.Request) (ownerquery.Book, error)
-	listAccounts     func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
-	listBooks        func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
-	createAccount    func(context.Context, accountcreate.Command, int64) (accountcreate.Result, error)
-	createBook       func(context.Context, bookcreate.Command, int64) (bookcreate.Result, error)
-	createImport     importcreate.Admit
-	getImportSession importsession.Get
-	budget           time.Duration
-	slots            chan struct{}
-	closed           atomic.Bool
+	keys               map[keyID]*rsa.PublicKey
+	callers            []credential
+	check              authority.Check
+	now                func() time.Time
+	account            func(context.Context, ownerquery.Request) (ownerquery.Account, error)
+	book               func(context.Context, ownerquery.Request) (ownerquery.Book, error)
+	listAccounts       func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
+	listBooks          func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
+	createAccount      func(context.Context, accountcreate.Command, int64) (accountcreate.Result, error)
+	createBook         func(context.Context, bookcreate.Command, int64) (bookcreate.Result, error)
+	createImport       importcreate.Admit
+	getImportSession   importsession.Get
+	listImportSessions importsession.List
+	budget             time.Duration
+	slots              chan struct{}
+	closed             atomic.Bool
 }
 
 type Key struct {
@@ -44,44 +45,47 @@ type Key struct {
 }
 
 type Caller struct {
-	ID                      string
-	Credentials             []string
-	ReadAllowed             bool
-	ListAccountsAllowed     bool
-	ListBooksAllowed        bool
-	CreateAccountAllowed    bool
-	CreateBookAllowed       bool
-	CreateImportAllowed     bool
-	GetImportSessionAllowed bool
+	ID                        string
+	Credentials               []string
+	ReadAllowed               bool
+	ListAccountsAllowed       bool
+	ListBooksAllowed          bool
+	CreateAccountAllowed      bool
+	CreateBookAllowed         bool
+	CreateImportAllowed       bool
+	GetImportSessionAllowed   bool
+	ListImportSessionsAllowed bool
 }
 
 type Options struct {
-	Keys             []Key
-	Callers          []Caller
-	Check            authority.Check
-	Now              func() time.Time
-	Account          func(context.Context, ownerquery.Request) (ownerquery.Account, error)
-	Book             func(context.Context, ownerquery.Request) (ownerquery.Book, error)
-	ListAccounts     func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
-	ListBooks        func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
-	CreateAccount    func(context.Context, accountcreate.Command, int64) (accountcreate.Result, error)
-	CreateBook       func(context.Context, bookcreate.Command, int64) (bookcreate.Result, error)
-	CreateImport     importcreate.Admit
-	GetImportSession importsession.Get
-	Timeout          time.Duration
-	MaxInFlight      int
+	Keys               []Key
+	Callers            []Caller
+	Check              authority.Check
+	Now                func() time.Time
+	Account            func(context.Context, ownerquery.Request) (ownerquery.Account, error)
+	Book               func(context.Context, ownerquery.Request) (ownerquery.Book, error)
+	ListAccounts       func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
+	ListBooks          func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
+	CreateAccount      func(context.Context, accountcreate.Command, int64) (accountcreate.Result, error)
+	CreateBook         func(context.Context, bookcreate.Command, int64) (bookcreate.Result, error)
+	CreateImport       importcreate.Admit
+	GetImportSession   importsession.Get
+	ListImportSessions importsession.List
+	Timeout            time.Duration
+	MaxInFlight        int
 }
 
 type credential struct {
-	hash                    [32]byte
-	actor                   string
-	readAllowed             bool
-	accountListAllowed      bool
-	bookListAllowed         bool
-	accountCreateAllowed    bool
-	bookCreateAllowed       bool
-	importCreateAllowed     bool
-	importSessionGetAllowed bool
+	hash                     [32]byte
+	actor                    string
+	readAllowed              bool
+	accountListAllowed       bool
+	bookListAllowed          bool
+	accountCreateAllowed     bool
+	bookCreateAllowed        bool
+	importCreateAllowed      bool
+	importSessionGetAllowed  bool
+	importSessionListAllowed bool
 }
 
 var actorPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
@@ -89,7 +93,7 @@ var credentialPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
 
 func New(o Options) (*Gate, error) {
 	hasOperation := o.Account != nil || o.ListAccounts != nil || o.ListBooks != nil || o.GetImportSession != nil ||
-		o.CreateAccount != nil || o.CreateBook != nil || o.CreateImport != nil
+		o.ListImportSessions != nil || o.CreateAccount != nil || o.CreateBook != nil || o.CreateImport != nil
 	if len(o.Keys) == 0 || len(o.Keys) > 32 || len(o.Callers) == 0 || len(o.Callers) > 64 ||
 		o.Check == nil || o.Now == nil || (o.Account == nil) != (o.Book == nil) ||
 		!hasOperation || o.Timeout <= 0 || o.MaxInFlight < 1 || o.MaxInFlight > 1024 {
@@ -99,7 +103,8 @@ func New(o Options) (*Gate, error) {
 		keys: make(map[keyID]*rsa.PublicKey), check: o.Check, now: o.Now,
 		account: o.Account, book: o.Book, listAccounts: o.ListAccounts, listBooks: o.ListBooks,
 		createAccount: o.CreateAccount, createBook: o.CreateBook, createImport: o.CreateImport, getImportSession: o.GetImportSession,
-		budget: o.Timeout, slots: make(chan struct{}, o.MaxInFlight),
+		listImportSessions: o.ListImportSessions,
+		budget:             o.Timeout, slots: make(chan struct{}, o.MaxInFlight),
 	}
 	for _, key := range o.Keys {
 		id := keyID{key.Issuer, key.KID}
@@ -134,6 +139,9 @@ func New(o Options) (*Gate, error) {
 		if caller.GetImportSessionAllowed && (o.GetImportSession == nil || caller.ID != "core-api") {
 			return nil, owneradmission.ErrConfig
 		}
+		if caller.ListImportSessionsAllowed && (o.ListImportSessions == nil || caller.ID != "core-api") {
+			return nil, owneradmission.ErrConfig
+		}
 		actors[caller.ID] = true
 		for _, raw := range caller.Credentials {
 			hash := sha256.Sum256([]byte(raw))
@@ -143,13 +151,14 @@ func New(o Options) (*Gate, error) {
 			hashes[hash] = true
 			g.callers = append(g.callers, credential{
 				hash: hash, actor: caller.ID,
-				readAllowed:             caller.ReadAllowed,
-				accountListAllowed:      caller.ListAccountsAllowed,
-				bookListAllowed:         caller.ListBooksAllowed,
-				accountCreateAllowed:    caller.CreateAccountAllowed,
-				bookCreateAllowed:       caller.CreateBookAllowed,
-				importCreateAllowed:     caller.CreateImportAllowed,
-				importSessionGetAllowed: caller.GetImportSessionAllowed,
+				readAllowed:              caller.ReadAllowed,
+				accountListAllowed:       caller.ListAccountsAllowed,
+				bookListAllowed:          caller.ListBooksAllowed,
+				accountCreateAllowed:     caller.CreateAccountAllowed,
+				bookCreateAllowed:        caller.CreateBookAllowed,
+				importCreateAllowed:      caller.CreateImportAllowed,
+				importSessionGetAllowed:  caller.GetImportSessionAllowed,
+				importSessionListAllowed: caller.ListImportSessionsAllowed,
 			})
 		}
 	}
@@ -271,6 +280,8 @@ func (g *Gate) runWithDecision(
 				allowed = candidate.importCreateAllowed
 			case authority.ImportSessionGetProfile:
 				allowed = candidate.importSessionGetAllowed
+			case authority.ImportSessionListProfile:
+				allowed = candidate.importSessionListAllowed
 			}
 		}
 	}
@@ -311,7 +322,7 @@ func (g *Gate) runWithDecision(
 	if err == nil || profile.IsWrite() {
 		return err
 	}
-	if profile == authority.ImportSessionGetProfile {
+	if profile == authority.ImportSessionGetProfile || profile == authority.ImportSessionListProfile {
 		switch {
 		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded),
 			errors.Is(err, importsession.ErrInvalidArgument), errors.Is(err, importsession.ErrNotFound),

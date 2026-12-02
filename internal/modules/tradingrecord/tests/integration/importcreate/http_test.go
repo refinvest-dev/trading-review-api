@@ -26,12 +26,13 @@ import (
 )
 
 const (
-	importAudience = "refinvest:trading-review:import:v1"
-	importScope    = "trading-review:import:create"
-	importGetScope = "trading-review:import:session:read"
-	bookScope      = "trading-review:owner:books:create"
-	importTrace    = "00-12345678901234567890123456789012-1234567890123456-01"
-	importBody     = `{"sourceTimezone":"Asia/Seoul","reviewTimezone":"America/New_York","declaredPositionMode":"ONE_WAY","clientRequestReference":"😀�"}`
+	importAudience  = "refinvest:trading-review:import:v1"
+	importScope     = "trading-review:import:create"
+	importGetScope  = "trading-review:import:session:read"
+	importListScope = "trading-review:import:sessions:list"
+	bookScope       = "trading-review:owner:books:create"
+	importTrace     = "00-12345678901234567890123456789012-1234567890123456-01"
+	importBody      = `{"sourceTimezone":"Asia/Seoul","reviewTimezone":"America/New_York","declaredPositionMode":"ONE_WAY","clientRequestReference":"😀�"}`
 )
 
 type importHTTPIdentity struct {
@@ -92,8 +93,14 @@ func newImportHTTPIdentityAt(t *testing.T, clock func() time.Time, beforeReply f
 		}
 		raw, err := base64.RawURLEncoding.DecodeString(parts[1])
 		var claims map[string]json.RawMessage
-		if err != nil || json.Unmarshal(raw, &claims) != nil ||
-			(string(claims["scope"]) != `"`+importScope+`"` && string(claims["scope"]) != `"`+importGetScope+`"`) {
+		if err != nil || json.Unmarshal(raw, &claims) != nil {
+			t.Error("invalid authority claims")
+			w.WriteHeader(400)
+			return
+		}
+		switch string(claims["scope"]) {
+		case `"` + importScope + `"`, `"` + importGetScope + `"`, `"` + importListScope + `"`:
+		default:
 			t.Error("wrong scope reached authority fixture")
 			w.WriteHeader(400)
 			return

@@ -256,13 +256,8 @@ UPDATE fixture_source_artifacts SET retention_status='DELETED', deleted_at='2026
 	}
 }
 
-func TestImportSessionListReturnsFullMaximumPage(t *testing.T) {
-	h := admissionSetup(t)
-	const sessionCount = 10_000
-	h.seedSessionList(t, sessionCount)
-	// Each quality report is large enough to exercise the full projection without
-	// making the shared CI runner hold a production-sized response in memory.
-	const issueCount = 512
+func (h *harness) publishLargeSessionList(t *testing.T, issueCount, afterID int) {
+	t.Helper()
 	_, err := h.pool.Exec(h.ctx, `
 INSERT INTO trading_ledger_revisions
 SELECT ('12345678-1234-4234-8234-' || lpad(s.id::text,12,'0'))::uuid,s.id,s.trading_book_id,
@@ -272,13 +267,26 @@ SELECT ('12345678-1234-4234-8234-' || lpad(s.id::text,12,'0'))::uuid,s.id,s.trad
     'code','TEST_QUALITY_ISSUE','severity','WARNING','artifactRole','TRADE_HISTORY','sourceRowNumber',i,
     'field',repeat('x',80))) FROM generate_series(1,$1::int) i)),
  '["EXECUTION_ORIGIN_KNOWN"]','2026-11-19T13:00:00Z' FROM trading_import_sessions s
-WHERE s.id>$2`, issueCount, sessionCount-importsession.MaxPageSize)
+WHERE s.id>$2`, issueCount, afterID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = h.pool.Exec(h.ctx, `
 UPDATE trading_import_sessions s SET status='ACCEPTED',created_ledger_revision_id=r.id
-FROM trading_ledger_revisions r WHERE r.import_session_id=s.id;
+FROM trading_ledger_revisions r WHERE r.import_session_id=s.id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestImportSessionListReturnsFullMaximumPage(t *testing.T) {
+	h := admissionSetup(t)
+	const sessionCount = 10_000
+	h.seedSessionList(t, sessionCount)
+	// Use a moderately large report so the shared CI runner can exercise the whole page.
+	const issueCount = 512
+	h.publishLargeSessionList(t, issueCount, sessionCount-importsession.MaxPageSize)
+	_, err := h.pool.Exec(h.ctx, `
 CREATE INDEX trading_import_book_created_idx ON trading_import_sessions(trading_book_id, created_at DESC, id DESC);
 ANALYZE trading_import_sessions;
 ANALYZE trading_ledger_revisions`)

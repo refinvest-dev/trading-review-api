@@ -33,3 +33,31 @@ func (g *Gate) GetImportSessionInput(
 	}
 	return result, nil
 }
+
+func (g *Gate) ListImportSessionsInput(
+	ctx context.Context, request owneradmission.Request, decode func() (owneradmission.ImportSessionListQuery, error),
+) (importsession.Page, error) {
+	var result importsession.Page
+	err := g.run(ctx, request, authority.ImportSessionListProfile, func(ctx context.Context, owner string) error {
+		if decode == nil || g.listImportSessions == nil {
+			return importsession.ErrUnavailable
+		}
+
+		input, err := decode()
+		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
+		result, err = g.listImportSessions(ctx, importsession.ListQuery{
+			OwnerID: owner, BookID: input.BookID, Page: input.Page, Size: input.Size,
+		})
+		return err
+	})
+	if err != nil {
+		return importsession.Page{}, err
+	}
+	return result, nil
+}

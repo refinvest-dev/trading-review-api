@@ -19,15 +19,16 @@ type OwnerQueryVerificationKey struct {
 }
 
 type OwnerQueryCaller struct {
-	ID                      string
-	Credentials             []string
-	ReadAllowed             bool
-	ListAccountsAllowed     bool
-	ListBooksAllowed        bool
-	CreateAccountAllowed    bool
-	CreateBookAllowed       bool
-	CreateImportAllowed     bool
-	GetImportSessionAllowed bool
+	ID                        string
+	Credentials               []string
+	ReadAllowed               bool
+	ListAccountsAllowed       bool
+	ListBooksAllowed          bool
+	CreateAccountAllowed      bool
+	CreateBookAllowed         bool
+	CreateImportAllowed       bool
+	GetImportSessionAllowed   bool
+	ListImportSessionsAllowed bool
 }
 
 func (OwnerQueryCaller) String() string     { return "OwnerQueryCaller(redacted)" }
@@ -82,13 +83,14 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 	for _, caller := range o.Callers {
 		options.Callers = append(options.Callers, composition.OwnerAdmissionCaller{
 			ID: caller.ID, Credentials: caller.Credentials,
-			ReadAllowed:             caller.ReadAllowed,
-			ListAccountsAllowed:     caller.ListAccountsAllowed,
-			ListBooksAllowed:        caller.ListBooksAllowed,
-			CreateAccountAllowed:    caller.CreateAccountAllowed,
-			CreateBookAllowed:       caller.CreateBookAllowed,
-			CreateImportAllowed:     caller.CreateImportAllowed,
-			GetImportSessionAllowed: caller.GetImportSessionAllowed,
+			ReadAllowed:               caller.ReadAllowed,
+			ListAccountsAllowed:       caller.ListAccountsAllowed,
+			ListBooksAllowed:          caller.ListBooksAllowed,
+			CreateAccountAllowed:      caller.CreateAccountAllowed,
+			CreateBookAllowed:         caller.CreateBookAllowed,
+			CreateImportAllowed:       caller.CreateImportAllowed,
+			GetImportSessionAllowed:   caller.GetImportSessionAllowed,
+			ListImportSessionsAllowed: caller.ListImportSessionsAllowed,
 		})
 	}
 	return options

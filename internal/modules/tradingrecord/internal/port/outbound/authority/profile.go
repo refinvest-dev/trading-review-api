@@ -11,6 +11,7 @@ const (
 	BookCreateProfile
 	ImportCreateProfile
 	ImportSessionGetProfile
+	ImportSessionListProfile
 )
 
 const AccountListScope = "trading-review:owner:accounts:list"
@@ -19,11 +20,13 @@ const AccountCreateScope = "trading-review:owner:accounts:create"
 const BookCreateScope = "trading-review:owner:books:create"
 const ImportCreateScope = "trading-review:import:create"
 const ImportSessionGetScope = "trading-review:import:session:read"
+const ImportSessionListScope = "trading-review:import:sessions:list"
 const ImportAudience = "refinvest:trading-review:import:v1"
 const AccountBookWriteAudience = "refinvest:trading-review:account-book:v1"
 
 func (p Profile) Valid() bool {
-	return p == MetadataProfile || p == AccountListProfile || p == BookListProfile || p == ImportSessionGetProfile || p.IsWrite()
+	return p == MetadataProfile || p == AccountListProfile || p == BookListProfile ||
+		p == ImportSessionGetProfile || p == ImportSessionListProfile || p.IsWrite()
 }
 
 func (p Profile) IsWrite() bool {
@@ -34,7 +37,7 @@ func (p Profile) Audience() string {
 	if !p.Valid() {
 		return ""
 	}
-	if p == ImportCreateProfile || p == ImportSessionGetProfile {
+	if p == ImportCreateProfile || p == ImportSessionGetProfile || p == ImportSessionListProfile {
 		return ImportAudience
 	}
 	if p.IsWrite() {
@@ -59,6 +62,8 @@ func (p Profile) Scope() string {
 		return ImportCreateScope
 	case ImportSessionGetProfile:
 		return ImportSessionGetScope
+	case ImportSessionListProfile:
+		return ImportSessionListScope
 	default:
 		return ""
 	}
