@@ -18,7 +18,7 @@
   바이트 합계를 검사한다. 넘으면 503으로 종료한다. `total`을 int64 그대로 기록하고, 검증된 항목 bytes를 순서대로 전송한다.
 - 목록 handler의 in-flight 슬롯은 응답 write까지 유지한다. 이미 시작한 네트워크 write는 호스트 서버의 write deadline이 제어한다.
   헤더 전 전체 요청 예산 만료는 504, 요청 시간이 남은 권위 timeout은 503이다.
-  Main은 기존 선택 규칙을 유지하며 목록 handler를 마운트하지 않는다.
+  격리 실행의 후속 [Go Main 연결](IMPORT_SESSION_LIST_RUNTIME_VERIFICATION.md)에서 명시 목록 선택을 제공한다.
 
 ## 격리 수용
 
@@ -50,5 +50,5 @@ int64 정밀도와 타 Book 응답 거절, 응답 write 중의 슬롯 제한을 
 go test -count=1 -v -run '^TestImportSessionListHTTPMeasurement$' ./internal/modules/tradingrecord/tests/integration/importcreate
 ```
 
-Core 수신·검증·중계 메모리와 Go 비용을 함께 확인한 뒤 응답·동시성·시간 예산을 확정한다. 목록 전용 Core issuer·authority·relay,
-Go Main 선택, 실제 HTTP E2E와 런타임 활성화가 남아 있다.
+Core 수신·검증·중계 메모리와 Go 비용을 함께 확인한 뒤 응답·동시성·시간 예산을 확정한다.
+목록 전용 Core issuer·authority·relay와 Go Main 선택은 연결했다. 실제 HTTP 수용과 런타임 활성화는 별도 검증을 따른다.
