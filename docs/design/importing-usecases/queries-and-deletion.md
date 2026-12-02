@@ -29,21 +29,15 @@ polling은 Compute HTTP를 직접 대리 호출하지 않는다.
 
 ## ListImports
 
-입력은 Actor·BookID·Page·Size, Result는 `ImportPage{Items, Page, Size, Total}` 후보다.
-기본 page=0/size=20, page>=0·size 1~100을 유지하며 page*size의 정수 overflow를 checked 처리한다.
-새 임의 상한/cursor/filter/전체 이력 조회를 추가하지 않는다. 빈 Items는 []로 응답한다.
+[Context ADR-093](https://github.com/refinvest-dev/context/blob/f4481b38ed50ec0ce92a73753ece2a701fa24c7c/docs/TRADING_REVIEW_IMPORT_SESSION_LIST_POLICY.md)과
+[격리 Query 구현·PostgreSQL 검증](../../../engineering/IMPORT_SESSION_LIST_QUERY_VERIFICATION.md)을 따른다.
+입력은 현재 Member를 확인한 OwnerID·BookID와 정규화된 Page·Size, 결과는 `importsession.Page{Items, Page, Size, Total}`이다.
+HTTP 기본값은 page=0/size=20이며 Application은 page 0~2,147,483,647과 size 1~100을 검증해 int64 offset을 계산한다.
 
-현재 parent owner/Guard를 확인하고 허용 Session의 현재 view를 bounded page로 읽는다.
-page items/count/parent scope·각 accepted quality의 일관성을 명시한다. N+1 full Aggregate/Run history 로드 대신
-같은 의미의 projection/batch를 검토하며 현재 Core의 Session별 publication 조회를 그대로 강제하지 않는다.
-페이지 사이 변경을 frozen snapshot처럼 약속하지 않는다. 현 [목록 SQL](https://github.com/refinvest-dev/core-api/blob/8a537fa03ecd4ff14f2348acb6ff5a2c0a6e63c2/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/TradingImportSessionJpaStore.kt)은
-`createdAt DESC, id DESC`와 deletionPending=false를 사용한다. 이 순서를 보존하는 우선안이며
-parent/삭제 필터·count snapshot을 묶는 실제 SQL은 후속이다.
-공개 page metadata와 wire 이름은 보존하며 기능 없는 Reader/Store 메서드를 생성하지 않는다.
-
-수용: 빈/마지막/대형 offset·범위 밖 page 입력, 부모 삭제/다른 owner,
-publication/삭제 중 count/items의 합의된 일관성과 nil/누락 값 매핑.
-[source List](https://github.com/refinvest-dev/core-api/blob/8a537fa03ecd4ff14f2348acb6ff5a2c0a6e63c2/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/importsession/list/ListTradingImportsService.kt), [controller](https://github.com/refinvest-dev/core-api/blob/8a537fa03ecd4ff14f2348acb6ff5a2c0a6e63c2/tradingreview/adapter/web/src/main/kotlin/com/refinvest/core/tradingreview/adapter/web/importsession/TradingBookImportController.kt).
+하나의 SQL 문에서 owner·현재 Account/Book Guard, Session 필터, 정확한 total, 페이지를 평가한다.
+`createdAt DESC, id DESC`로 만든 페이지에 단건과 같은 전체 Session projection을 적용한다.
+빈 페이지는 빈 items와 정확한 total을 반환한다. 페이지 요청마다 새 스냅샷을 평가한다.
+목록 권위·HTTP, 응답 예산과 소비자 수용은 후속 범위다.
 
 ## GetImportQualityReport
 
