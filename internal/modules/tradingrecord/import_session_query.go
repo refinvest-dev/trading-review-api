@@ -10,6 +10,9 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
+// MaxImportSessionListResponseBytes is the ceiling supported by the Core relay decoder.
+const MaxImportSessionListResponseBytes = 128 << 20
+
 // NewImportSessionQuery prepares an in-process read for a caller that has checked current Member authority.
 func (m *Module) NewImportSessionQuery(runner *database.Runner, now func() time.Time) (importsession.Get, error) {
 	if m == nil {
@@ -33,13 +36,23 @@ func (m *Module) NewImportSessionList(runner *database.Runner, now func() time.T
 func (m *Module) NewImportSessionListHTTP(
 	runner *database.Runner, options OwnerQueryAdmissionOptions, responseBytes int,
 ) (http.Handler, func(), error) {
-	list, err := m.NewImportSessionList(runner, options.Now)
+	admission := ownerAdmissionOptions(options, nil, nil)
+	if err := m.bindImportSessionList(runner, &admission, responseBytes); err != nil {
+		return nil, nil, err
+	}
+	return composition.NewOwnerHTTP(admission)
+}
+
+func (m *Module) bindImportSessionList(runner *database.Runner, admission *composition.OwnerAdmissionOptions, responseBytes int) error {
+	if responseBytes <= 0 || responseBytes > MaxImportSessionListResponseBytes {
+		return owneradmission.ErrConfig
+	}
+	list, err := m.NewImportSessionList(runner, admission.Now)
 	if err != nil {
-		return nil, nil, owneradmission.ErrConfig
+		return owneradmission.ErrConfig
 	}
 
-	admission := ownerAdmissionOptions(options, nil, nil)
 	admission.ListImportSessions = list
 	admission.ImportSessionListResponseBytes = responseBytes
-	return composition.NewOwnerHTTP(admission)
+	return nil
 }

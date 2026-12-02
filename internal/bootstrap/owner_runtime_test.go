@@ -172,6 +172,7 @@ func TestOwnerRuntimeMountsTLSAndDrainsBeforeResourceClose(t *testing.T) {
 	}{
 		{"/livez", 200}, {"/readyz", 200}, {"/internal/trading-review/v1/accounts/1", 401},
 		{"/internal/trading-review/v1/books/1", 401}, {"/internal/trading-review/v1/accounts", 404},
+		{"/internal/trading-review/v1/books/1/imports", 404},
 	} {
 		response, err := client.Get("https://" + listener.Addr().String() + tc.path)
 		if err != nil {
