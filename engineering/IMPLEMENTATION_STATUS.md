@@ -16,7 +16,10 @@ Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-lis
 [ADR-091 Import 생성 Tx·현재 Session 읽기](IMPORT_CREATE_AUTHORITY_VIEW_VERIFICATION.md)를 [격리 내부 POST](IMPORT_CREATE_HTTP_VERIFICATION.md)에 연결했다. [Go Main 선택·종료](IMPORT_CREATE_RUNTIME_VERIFICATION.md)까지 연결했다. [Core 공개 POST 중계](https://github.com/refinvest-dev/core-api/pull/176)와
 [격리 서비스 E2E](https://github.com/refinvest-dev/integration/pull/75)가 병합됐다. 운영 이관과 레거시 키 호환 수용은 후속이다.
 [ImportSession 단건 조회](IMPORT_SESSION_QUERY_VERIFICATION.md)는 in-process Query와 실제 PostgreSQL 검증을 연결했다.
-[ADR-092 내부 GET과 Go Main 선택](IMPORT_SESSION_GET_VERIFICATION.md)을 실제 PostgreSQL 및 TLS 권위 fixture로 검증했다. Core 위임 발급·공개 중계 및 서비스 E2E는 후속이다.
+[ADR-092 내부 GET과 Go Main 선택](IMPORT_SESSION_GET_VERIFICATION.md)을 실제 PostgreSQL 및 TLS 권위 fixture로 검증했다.
+[Core 위임·중계](https://github.com/refinvest-dev/core-api/pull/178)와 [격리 서비스 E2E](https://github.com/refinvest-dev/integration/pull/76)도 병합됐다.
+[ADR-093 Book의 ImportSession 목록](IMPORT_SESSION_LIST_QUERY_VERIFICATION.md)은 in-process Query와 PostgreSQL Reader를 연결하고
+동일 스냅샷 경합과 큰 페이지를 격리 검증했다. 목록 HTTP·응답 예산·Core 중계는 남아 있다.
 
 ## 현재 진행: 설계 재검토와 기능별 격리 구현
 

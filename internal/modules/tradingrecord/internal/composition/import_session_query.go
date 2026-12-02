@@ -10,6 +10,7 @@ import (
 	store "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing"
 	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -26,19 +27,54 @@ func NewImportSessionQuery(pool *pgxpool.Pool, runner *database.Runner, now func
 			view, err = store.NewSessionReader(pool, scope).GetByID(ctx, owner, session, now())
 			return err
 		})
-		switch {
-		case err == nil:
-			return view, nil
-		case errors.Is(err, database.ErrRollbackCleanup):
-			return importsession.SessionView{}, importsession.ErrUnavailable
-		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded),
-			errors.Is(err, importsession.ErrNotFound), errors.Is(err, importsession.ErrDeleted),
-			errors.Is(err, importsession.ErrIntegrity):
-			return importsession.SessionView{}, err
-		default:
-			return importsession.SessionView{}, importsession.ErrUnavailable
+		if err != nil {
+			return importsession.SessionView{}, sessionReadError(err)
 		}
+		return view, nil
 	})
 
 	return get, nil
+}
+
+func NewImportSessionList(pool *pgxpool.Pool, runner *database.Runner, now func() time.Time) (importsession.List, error) {
+	if pool == nil || runner == nil || now == nil {
+		return nil, importsession.ErrUnavailable
+	}
+
+	list := app.NewListSessions(func(
+		ctx context.Context, owner account.OwnerID, bookID book.ID, offset int64, size int32,
+	) ([]importsession.SessionView, int64, error) {
+		var items []importsession.SessionView
+		var total int64
+		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
+			var err error
+			items, total, err = store.NewSessionReader(pool, scope).ListByBookID(ctx, owner, bookID, offset, size, now())
+			return err
+		})
+		if err != nil {
+			return nil, 0, sessionReadError(err)
+		}
+		return items, total, nil
+	})
+
+	return list, nil
+}
+
+func sessionReadError(err error) error {
+	switch {
+	case errors.Is(err, database.ErrRollbackCleanup):
+		return importsession.ErrUnavailable
+	case errors.Is(err, context.Canceled):
+		return context.Canceled
+	case errors.Is(err, context.DeadlineExceeded):
+		return context.DeadlineExceeded
+	case errors.Is(err, importsession.ErrNotFound):
+		return importsession.ErrNotFound
+	case errors.Is(err, importsession.ErrDeleted):
+		return importsession.ErrDeleted
+	case errors.Is(err, importsession.ErrIntegrity):
+		return importsession.ErrIntegrity
+	default:
+		return importsession.ErrUnavailable
+	}
 }
