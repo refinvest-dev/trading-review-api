@@ -37,7 +37,8 @@ HTTP 기본값은 page=0/size=20이며 Application은 page 0~2,147,483,647과 si
 하나의 SQL 문에서 owner·현재 Account/Book Guard, Session 필터, 정확한 total, 페이지를 평가한다.
 `createdAt DESC, id DESC`로 만든 페이지에 단건과 같은 전체 Session projection을 적용한다.
 빈 페이지는 빈 items와 정확한 total을 반환한다. 페이지 요청마다 새 스냅샷을 평가한다.
-목록 권위·HTTP, 응답 예산과 소비자 수용은 후속 범위다.
+[목록 권위와 내부 GET 격리 구현](../../../engineering/IMPORT_SESSION_LIST_HTTP_VERIFICATION.md)에서 전용 scope와 전체 DTO 및 상한 검증을 연결했다.
+운영 응답 예산과 양쪽 런타임 활성화·소비자 수용은 후속 범위다.
 
 ## GetImportQualityReport
 
