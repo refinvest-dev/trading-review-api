@@ -256,7 +256,7 @@ UPDATE fixture_source_artifacts SET retention_status='DELETED', deleted_at='2026
 	}
 }
 
-func (h *harness) publishLargeSessionList(t *testing.T, issueCount, afterID int) {
+func (h *harness) publishLargeSessionList(t *testing.T, issueCount, afterID int, field string) {
 	t.Helper()
 	_, err := h.pool.Exec(h.ctx, `
 INSERT INTO trading_ledger_revisions
@@ -265,9 +265,9 @@ SELECT ('12345678-1234-4234-8234-' || lpad(s.id::text,12,'0'))::uuid,s.id,s.trad
    "reconciliationStatusCounts":{},"excludedReasonCounts":{}}'::jsonb ||
  jsonb_build_object('validationIssues', (SELECT jsonb_agg(jsonb_build_object(
     'code','TEST_QUALITY_ISSUE','severity','WARNING','artifactRole','TRADE_HISTORY','sourceRowNumber',i,
-    'field',repeat('x',80))) FROM generate_series(1,$1::int) i)),
+    'field',$3::text)) FROM generate_series(1,$1::int) i)),
  '["EXECUTION_ORIGIN_KNOWN"]','2026-11-19T13:00:00Z' FROM trading_import_sessions s
-WHERE s.id>$2`, issueCount, afterID)
+WHERE s.id>$2`, issueCount, afterID, field)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +285,7 @@ func TestImportSessionListReturnsFullMaximumPage(t *testing.T) {
 	h.seedSessionList(t, sessionCount)
 	// Use a moderately large report so the shared CI runner can exercise the whole page.
 	const issueCount = 512
-	h.publishLargeSessionList(t, issueCount, sessionCount-importsession.MaxPageSize)
+	h.publishLargeSessionList(t, issueCount, sessionCount-importsession.MaxPageSize, strings.Repeat("x", 80))
 	_, err := h.pool.Exec(h.ctx, `
 CREATE INDEX trading_import_book_created_idx ON trading_import_sessions(trading_book_id, created_at DESC, id DESC);
 ANALYZE trading_import_sessions;
