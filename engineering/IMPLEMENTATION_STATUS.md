@@ -19,7 +19,8 @@ Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-lis
 [ADR-092 내부 GET과 Go Main 선택](IMPORT_SESSION_GET_VERIFICATION.md)을 실제 PostgreSQL 및 TLS 권위 fixture로 검증했다.
 [Core 위임·중계](https://github.com/refinvest-dev/core-api/pull/178)와 [격리 서비스 E2E](https://github.com/refinvest-dev/integration/pull/76)도 병합됐다.
 [ADR-093 Book의 ImportSession 목록](IMPORT_SESSION_LIST_QUERY_VERIFICATION.md)은 in-process Query와 PostgreSQL Reader를 연결하고
-동일 스냅샷 경합과 큰 페이지를 격리 검증했다. 목록 HTTP·응답 예산·Core 중계는 남아 있다.
+동일 스냅샷 경합과 큰 페이지를 격리 검증했다. [목록 전용 권위·내부 GET](IMPORT_SESSION_LIST_HTTP_VERIFICATION.md)을 격리 구현하고 TLS 응답·heap을 계측했다.
+응답 예산 확정·Main 선택·Core 중계는 남아 있다.
 
 ## 현재 진행: 설계 재검토와 기능별 격리 구현
 

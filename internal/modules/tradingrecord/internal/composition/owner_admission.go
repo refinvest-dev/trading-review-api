@@ -30,36 +30,39 @@ type OwnerAdmissionKey struct {
 }
 
 type OwnerAdmissionCaller struct {
-	ID                      string
-	Credentials             []string
-	ReadAllowed             bool
-	ListAccountsAllowed     bool
-	ListBooksAllowed        bool
-	CreateAccountAllowed    bool
-	CreateBookAllowed       bool
-	CreateImportAllowed     bool
-	GetImportSessionAllowed bool
+	ID                        string
+	Credentials               []string
+	ReadAllowed               bool
+	ListAccountsAllowed       bool
+	ListBooksAllowed          bool
+	CreateAccountAllowed      bool
+	CreateBookAllowed         bool
+	CreateImportAllowed       bool
+	GetImportSessionAllowed   bool
+	ListImportSessionsAllowed bool
 }
 
 type OwnerAdmissionOptions struct {
-	Keys                 []OwnerAdmissionKey
-	Callers              []OwnerAdmissionCaller
-	Now                  func() time.Time
-	RequestTimeout       time.Duration
-	MaxInFlight          int
-	AuthorityEndpoint    string
-	AuthorityRootCAs     *x509.CertPool
-	AuthorityCredential  func(context.Context) (string, error)
-	AuthorityTimeout     time.Duration
-	AuthorityConnections int
-	Account              func(context.Context, ownerquery.Request) (ownerquery.Account, error)
-	Book                 func(context.Context, ownerquery.Request) (ownerquery.Book, error)
-	ListAccounts         func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
-	ListBooks            func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
-	CreateAccount        func(context.Context, accountcreate.Command, int64) (accountcreate.Result, error)
-	CreateBook           func(context.Context, bookcreate.Command, int64) (bookcreate.Result, error)
-	CreateImport         importcreate.Admit
-	GetImportSession     importsession.Get
+	Keys                           []OwnerAdmissionKey
+	Callers                        []OwnerAdmissionCaller
+	Now                            func() time.Time
+	RequestTimeout                 time.Duration
+	MaxInFlight                    int
+	AuthorityEndpoint              string
+	AuthorityRootCAs               *x509.CertPool
+	AuthorityCredential            func(context.Context) (string, error)
+	AuthorityTimeout               time.Duration
+	AuthorityConnections           int
+	Account                        func(context.Context, ownerquery.Request) (ownerquery.Account, error)
+	Book                           func(context.Context, ownerquery.Request) (ownerquery.Book, error)
+	ListAccounts                   func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
+	ListBooks                      func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
+	CreateAccount                  func(context.Context, accountcreate.Command, int64) (accountcreate.Result, error)
+	CreateBook                     func(context.Context, bookcreate.Command, int64) (bookcreate.Result, error)
+	CreateImport                   importcreate.Admit
+	GetImportSession               importsession.Get
+	ListImportSessions             importsession.List
+	ImportSessionListResponseBytes int
 }
 
 func NewOwnerAdmission(o OwnerAdmissionOptions) (owneradmission.Queries, func(), error) {
@@ -75,7 +78,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	var createAccount, createBook, createImport, getImportSession, fallback http.Handler
+	var createAccount, createBook, createImport, getImportSession, listImportSessions, fallback http.Handler
 	if o.CreateAccount != nil {
 		createAccount = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
 		fallback = createAccount
@@ -98,6 +101,17 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		getImportSession = importhttp.NewGet(gate.GetImportSessionInput, o.RequestTimeout)
 		if fallback == nil {
 			fallback = getImportSession
+		}
+	}
+
+	if o.ListImportSessions != nil {
+		listImportSessions, err = importhttp.NewList(gate.ListImportSessionsInput, o.RequestTimeout, o.MaxInFlight, o.ImportSessionListResponseBytes)
+		if err != nil {
+			close()
+			return nil, nil, err
+		}
+		if fallback == nil {
+			fallback = listImportSessions
 		}
 	}
 
@@ -129,6 +143,8 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			createImport.ServeHTTP(w, r)
 		case getImportSession != nil && importhttp.MatchesGet(r):
 			getImportSession.ServeHTTP(w, r)
+		case listImportSessions != nil && importhttp.MatchesList(r):
+			listImportSessions.ServeHTTP(w, r)
 		default:
 			fallback.ServeHTTP(w, r)
 		}
@@ -142,6 +158,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	options := delegation.Options{
 		Now: o.Now, Timeout: o.RequestTimeout, MaxInFlight: o.MaxInFlight,
 		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks, CreateAccount: o.CreateAccount, CreateBook: o.CreateBook, CreateImport: o.CreateImport, GetImportSession: o.GetImportSession,
+		ListImportSessions: o.ListImportSessions,
 	}
 	var forbidden []string
 	for _, key := range o.Keys {
@@ -150,13 +167,14 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	for _, caller := range o.Callers {
 		options.Callers = append(options.Callers, delegation.Caller{
 			ID: caller.ID, Credentials: caller.Credentials,
-			ReadAllowed:             caller.ReadAllowed,
-			ListAccountsAllowed:     caller.ListAccountsAllowed,
-			ListBooksAllowed:        caller.ListBooksAllowed,
-			CreateAccountAllowed:    caller.CreateAccountAllowed,
-			CreateBookAllowed:       caller.CreateBookAllowed,
-			CreateImportAllowed:     caller.CreateImportAllowed,
-			GetImportSessionAllowed: caller.GetImportSessionAllowed,
+			ReadAllowed:               caller.ReadAllowed,
+			ListAccountsAllowed:       caller.ListAccountsAllowed,
+			ListBooksAllowed:          caller.ListBooksAllowed,
+			CreateAccountAllowed:      caller.CreateAccountAllowed,
+			CreateBookAllowed:         caller.CreateBookAllowed,
+			CreateImportAllowed:       caller.CreateImportAllowed,
+			GetImportSessionAllowed:   caller.GetImportSessionAllowed,
+			ListImportSessionsAllowed: caller.ListImportSessionsAllowed,
 		})
 		forbidden = append(forbidden, caller.Credentials...)
 	}
