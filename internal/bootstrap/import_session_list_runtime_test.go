@@ -103,3 +103,23 @@ func TestImportSessionListRuntimeMountsAlone(t *testing.T) {
 		t.Fatal("list-only runtime consulted authority before ingress authentication")
 	}
 }
+
+func TestImportSessionListRuntimePreservesLegacyBookRouting(t *testing.T) {
+	f := newListRuntimeFixture(t)
+	cfg := f.config(t, listRuntimeMode{metadata: true})
+	r, err := open(testStartup(t), cfg, logging.New(io.Discard, slog.LevelInfo, cfg.Role))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.closeResources()
+
+	// Metadata handles the legacy Book path prefix. After checking current
+	// authority it rejects the additional segment as an invalid Book ID.
+	response := httptest.NewRecorder()
+	r.handler.ServeHTTP(response, listRuntimeRequest(
+		"/internal/trading-review/v1/books/1/imports", f.sign("trading-review:owner:read"),
+	))
+	if response.Code != http.StatusBadRequest || f.calls.Load() != 1 {
+		t.Fatalf("legacy metadata routing changed: status=%d authority calls=%d", response.Code, f.calls.Load())
+	}
+}
