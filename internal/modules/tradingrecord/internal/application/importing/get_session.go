@@ -11,16 +11,21 @@ import (
 
 func NewGetSession(read func(context.Context, account.OwnerID, importing.ID) (importsession.SessionView, error)) importsession.Get {
 	return func(ctx context.Context, query importsession.Query) (importsession.SessionView, error) {
-		owner, err := strconv.ParseInt(query.OwnerID, 10, 64)
-		if err != nil || owner <= 0 || strconv.FormatInt(owner, 10) != query.OwnerID {
+		owner, ok := parsePositiveID(query.OwnerID)
+		if !ok {
 			return importsession.SessionView{}, importsession.ErrInvalidArgument
 		}
 
-		id, err := strconv.ParseInt(query.SessionID, 10, 64)
-		if err != nil || id <= 0 || strconv.FormatInt(id, 10) != query.SessionID {
+		id, ok := parsePositiveID(query.SessionID)
+		if !ok {
 			return importsession.SessionView{}, importsession.ErrInvalidArgument
 		}
 
 		return read(ctx, account.OwnerID(owner), importing.ID(id))
 	}
+}
+
+func parsePositiveID(value string) (int64, bool) {
+	id, err := strconv.ParseInt(value, 10, 64)
+	return id, err == nil && id > 0 && strconv.FormatInt(id, 10) == value
 }

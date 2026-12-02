@@ -33,7 +33,13 @@ WITH requested AS (
     LEFT JOIN trading_books b ON (b.id,b.owner_member_id)=(target.book_id,target.owner_id)
     LEFT JOIN trading_accounts a ON (a.id,a.owner_member_id)=(b.account_id,b.owner_member_id)
 )
-SELECT c.state, CASE WHEN c.state='current' THEN jsonb_build_object(
+SELECT c.state, CASE WHEN c.state='current' THEN ` + sessionProjectionSQL + ` END
+FROM current_scope c
+LEFT JOIN trading_import_sessions s ON (s.id,s.owner_member_id,s.trading_book_id)=(c.session_id,c.owner_id,c.book_id)
+` + sessionPublicationJoinSQL
+
+// Both reads project the full Session from the same stored fields and its own published Revision.
+const sessionProjectionSQL = `jsonb_build_object(
     'ID',s.id::text,'TradingBookID',s.trading_book_id::text,
     'SourceTimezone',s.source_timezone,'ReviewTimezone',s.review_timezone,
     'DeclaredPositionMode',s.declared_position_mode,'Status',s.status,
@@ -56,8 +62,8 @@ SELECT c.state, CASE WHEN c.state='current' THEN jsonb_build_object(
         'RawReparseAvailable',d.retention_status='ACTIVE' AND d.raw_expires_at>$4::timestamptz
             AND d.object_key IS NOT NULL AND d.wrapped_dek IS NOT NULL AND d.key_version IS NOT NULL) ORDER BY d.id)
         FROM (SELECT * FROM trading_source_artifacts WHERE import_session_id=s.id ORDER BY id LIMIT 3) d), '[]'::jsonb)
-    ) END
-FROM current_scope c
-LEFT JOIN trading_import_sessions s ON (s.id,s.owner_member_id,s.trading_book_id)=(c.session_id,c.owner_id,c.book_id)
-LEFT JOIN trading_ledger_revisions r ON (r.id,r.import_session_id,r.trading_book_id)=(s.created_ledger_revision_id,s.id,s.trading_book_id)
+    )`
+
+const sessionPublicationJoinSQL = `LEFT JOIN trading_ledger_revisions r
+    ON (r.id,r.import_session_id,r.trading_book_id)=(s.created_ledger_revision_id,s.id,s.trading_book_id)
     AND s.status='ACCEPTED'`
