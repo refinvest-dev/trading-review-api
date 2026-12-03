@@ -74,18 +74,44 @@ Snowflake ID 할당, source 읽기, 암호화, 키 보호와 파일 검증을 Tx
 검증된 파일을 같은 root에서 기존 경로를 덮어쓰지 않는 hard link로 Object 경로에 둔다. 접근은 보호된 테스트 root로 제한했다.
 운영 파일시스템의 전원 장애·공유 접근·Core 인계 검증은 별도다. [Go Root.Link](https://pkg.go.dev/os#Root.Link)
 
-- DB 채택이 성공하면 그 Object를 보존한다. 기존 Artifact로 수렴하거나 확정 실패한 새 후보만 private discard로
-  이동한 뒤 제거한다. 이동 뒤 프로세스가 끝나도 제한된 배치로 제거를 다시 시도할 수 있다.
-- DB 커밋이 UNKNOWN이면 새 Object를 보존한다. 같은 키로 재호출하면 실제 PostgreSQL의 기존 매핑으로
-  복구하며, 채택되지 않은 재호출 후보만 제거한다.
-- 프로세스가 준비 중 멈추거나 discard 이동 자체가 실패한 경우, 아직 판정되지 않은 후보는 보호된 위치에 남긴다.
-  이번 sweep의 대상은 이미 discard로 이동한 파일이다. 미결 Object를 재시작 뒤 자동 판정하려면 durable intent와
-  등록 Tx와 공유하는 fence가 필요하다. 시각이나 한 번의 DB 조회 miss로 삭제하지 않는다.
+- DB 채택이 성공하면 그 Object를 보존한다. 미채택을 확정한 후보는 private discard로 이동한 뒤 제거한다.
+  폐기 이동 뒤 제거가 실패하면 기존 제한 배치로 다시 시도할 수 있다.
+- DB 커밋이 UNKNOWN이면 새 Object를 보존한다. 같은 키 재호출은 실제 PostgreSQL의 기존 매핑으로 복구한다.
+  아래의 후보 원장이 만료 뒤 전송되지 않은 COMMIT과 채택 성공을 구분한다.
 
 [통합 테스트](../../../internal/modules/tradingrecord/tests/integration/importcreate/artifact_upload_test.go)에서
 정상 채택·replay, DB 실패, 실제 커밋 응답 유실, 준비 중 Book 삭제와 최종 재검증을 확인한다.
 [파일 테스트](../../../internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal/storage_test.go)는
 JVM fixture, 크기·해시·스트림 오류, 재시작 뒤 확정 폐기 재시도를 검증한다.
+
+## 프로세스 중단 뒤 후보 재조정
+
+[Go 전용 DDL](../../../migrations/tradingrecord/0001_raw_upload_candidates.sql)은 기존 Trading Review baseline 위에
+후보 원장 하나를 추가한다. 시작 시 자동 적용하지 않는다. 격리 테스트는 동일 SQL을 사용한다.
+로컬 root의 고정 UUID로 정리 범위를 제한하고 SQL에는 후보 ID·Object locator·Scope·만료와 폐기 여부만 보관한다.
+원장에 wrapped DEK, raw, filename, idempotency 원문을 보관하지 않는다. root/session 삭제 뒤에도 미결 파일을 찾을 수 있도록
+Candidate의 parent FK를 두지 않는다.
+
+1. 빈 staging inode를 예약한다. 현재 Session·세대와 Object 경로를 묶은 원장을 커밋한 뒤에만 upload source를 읽고
+   payload를 쓴다. 빈 예약은 다시 생성하지 않는다. 이 두 작업 사이에서 프로세스가 끝나면 데이터 없는 예약 파일이 남을 수 있다.
+2. 로컬 Upload의 등록 Tx는 후보 행을 먼저 `FOR UPDATE`로 잠근 뒤 기존 Account→Book→Session과 원 키 잠금 순서를 사용한다.
+   만료·폐기된 후보로는 등록할 수 없다. 새 Object 참조를 저장한 동일 Tx에서 후보 행을 없앤다.
+   기존 다른 Artifact로 수렴한 경우에는 같은 Tx에서 새 후보를 폐기로 바꾼다. 원장 관리 후보를 준비하는 호출자는 로컬 Upload 조립의 등록 경로를 사용한다.
+3. 복구는 자기 root의 만료 후보나 이미 폐기가 기록된 후보만 제한 개수로 조회한다. 채택과 같은 행을 잠근 뒤
+   다음 READ COMMITTED 문장에서 Object 참조를 확인한다. 예상 밖 참조가 있으면 보존한다.
+   정리 결정을 먼저 커밋하고 파일 I/O를 실행한 뒤 부재를 확인한 후보의 원장을 제거한다.
+   [PostgreSQL READ COMMITTED](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED)
+4. 최종 Link와 파일 정리는 같은 로컬 OS 파일 잠금으로 직렬화한다. Object 경로 hash로 선택하는 잠금 파일은 최대 256개이며
+   다른 프로세스가 열어 둔 잠금 파일은 지우지 않는다. 정리는 staging 경로부터 unlink하고 Object와 discard를
+   차례로 제거한다. 뒤늦은 준비는 같은 staging 파일을 다시 만들지 못한다. 로컬 파일시스템 오류가 나면
+   폐기 원장을 보존한다. 만료는 업로드 예약 기간이며 Browser 취소나 Book purge의 완료 시각을 뜻하지 않는다.
+
+[복구 테스트](../../../internal/modules/tradingrecord/tests/integration/importcreate/artifact_recovery_test.go)는
+동일 root 재개, 다른 root 격리, DB 잠금 대기, 실제 COMMIT 미전송, 늦은 준비 및 실패한 파일 제거의 재시도를 확인한다.
+[업로드 테스트](../../../internal/modules/tradingrecord/tests/integration/importcreate/artifact_upload_test.go)에서
+COMMIT 응답이 유실되어도 채택 상태와 Object가 함께 보존되는지 확인한다.
+`RecoverCandidates`는 명시 호출로 제공한다. 운영 Worker 스케줄링, DB baseline 권한 이관, 기존 원장 미보유
+Object/빈 예약 점검, Book purge의 실제 부재 증명과 다른 저장소의 게시 경쟁은 별도 수용 대상이다.
 
 ## durable 접수와 Worker 저장
 

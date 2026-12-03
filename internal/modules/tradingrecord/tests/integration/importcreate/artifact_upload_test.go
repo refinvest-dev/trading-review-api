@@ -30,6 +30,13 @@ var fixtureCSV = []byte("time,quantity\n2026-01-01,1\n")
 func uploadFixture(t *testing.T, h *harness) (tradingrecord.LocalArtifactUploadOptions, importartifact.UploadCommand) {
 	t.Helper()
 	_, registration := h.artifactRegistrar(t)
+	migration, err := os.ReadFile("../../../../../../migrations/tradingrecord/0001_raw_upload_candidates.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.pool.Exec(h.ctx, string(migration)); err != nil {
+		t.Fatal(err)
+	}
 	digest := sha256.Sum256(fixtureCSV)
 	cmd := importartifact.UploadCommand{
 		OwnerID: registration.Object.OwnerID, BookID: registration.Object.BookID, SessionID: registration.Object.SessionID,
@@ -46,7 +53,7 @@ func uploadFixture(t *testing.T, h *harness) (tradingrecord.LocalArtifactUploadO
 		t.Fatal(err)
 	}
 	return tradingrecord.LocalArtifactUploadOptions{
-		Root: t.TempDir(), MaxConcurrent: 1,
+		Root: t.TempDir(), MaxConcurrent: 1, CandidateTTL: time.Minute,
 		NextID:         func(context.Context) (int64, error) { return h.ids.Add(1), nil },
 		ObserveCleanup: func(error) { t.Error("unexpected upload cleanup failure") },
 		WrapDEK: func(_ context.Context, id int64, dek []byte) (string, []byte, error) {
@@ -189,6 +196,10 @@ ALTER TABLE trading_idempotency ADD CONSTRAINT reject_uploaded_artifact
 		t.Fatalf("commit response loss did not leave an unknown outcome: %v", err)
 	}
 	assertObjectCount(t, options.Root, 1)
+	assertNoRawCandidate(t, h)
+	if n, err := capabilities.RecoverCandidates(h.ctx, 1); n != 0 || err != nil {
+		t.Fatalf("committed adoption was visible to recovery: %d, %v", n, err)
+	}
 
 	replay, err := capabilities.Upload(h.ctx, cmd, bytes.NewReader(fixtureCSV))
 	if err != nil || replay.Created || replay.Artifact.ID == "" {
