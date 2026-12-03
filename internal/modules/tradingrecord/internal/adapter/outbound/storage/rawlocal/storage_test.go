@@ -11,6 +11,7 @@ import (
 	"path"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
@@ -84,7 +85,7 @@ func TestSweepDiscardedAfterReopenLeavesUndecidedObject(t *testing.T) {
 	if _, err := reopened.root.Stat(objectKey); err != nil {
 		t.Fatal("unresolved Object was deleted")
 	}
-	if err := reopened.Discard("../" + objectKey); !errors.Is(err, importartifact.ErrUploadCleanup) {
+	if err := reopened.Discard(t.Context(), "../"+objectKey); !errors.Is(err, importartifact.ErrUploadCleanup) {
 		t.Fatal("incorrect Object key accepted")
 	}
 }
@@ -108,7 +109,7 @@ func TestDiscardPreventsLaterLinkAndRemovesAlreadyLinkedObject(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := s.Discard(key); err != nil {
+		if err := s.Discard(t.Context(), key); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.root.Link(stage, key); !errors.Is(err, os.ErrNotExist) {
@@ -117,6 +118,37 @@ func TestDiscardPreventsLaterLinkAndRemovesAlreadyLinkedObject(t *testing.T) {
 		if _, err := s.root.Stat(key); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("discarded Object exists: %v", err)
 		}
+	}
+}
+
+func TestPublicationLockExcludesDiscardAcrossHandles(t *testing.T) {
+	root := t.TempDir()
+	writer := testStore(t, root, nil)
+	recovery := testStore(t, root, nil)
+	key, err := writer.Reserve(t.Context(), 1, "TRADE_HISTORY")
+	if err != nil {
+		t.Fatal(err)
+	}
+	publication, err := writer.lockPublication(t.Context(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer publication.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if err := recovery.Discard(ctx, key); !errors.Is(err, importartifact.ErrUploadCleanup) || ctx.Err() == nil {
+		t.Fatalf("recovery passed the live publication lock: %v", err)
+	}
+	stage := path.Join(stagingDir, path.Base(path.Dir(key))+"-"+path.Base(key))
+	if _, err := writer.root.Stat(stage); err != nil {
+		t.Fatal("staging was removed under a live publication lock:", err)
+	}
+	if err := publication.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := recovery.Discard(t.Context(), key); err != nil {
+		t.Fatal("recovery could not take released publication lock:", err)
 	}
 }
 

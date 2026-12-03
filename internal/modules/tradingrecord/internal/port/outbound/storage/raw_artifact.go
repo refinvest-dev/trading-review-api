@@ -18,5 +18,5 @@ type RawArtifactStorage interface {
 	Reserve(context.Context, importing.ID, string) (string, error)
 	ReleaseReservation(string) error
 	Prepare(context.Context, RawCandidate, io.Reader) (importing.RawObject, error)
-	Discard(string) error
+	Discard(context.Context, string) error
 }

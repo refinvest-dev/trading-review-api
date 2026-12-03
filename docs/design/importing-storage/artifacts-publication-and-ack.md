@@ -101,9 +101,10 @@ Candidate의 parent FK를 두지 않는다.
    다음 READ COMMITTED 문장에서 Object 참조를 확인한다. 예상 밖 참조가 있으면 보존한다.
    정리 결정을 먼저 커밋하고 파일 I/O를 실행한 뒤 부재를 확인한 후보의 원장을 제거한다.
    [PostgreSQL READ COMMITTED](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED)
-4. 파일 정리는 게시 전 경로를 먼저 unlink하고 Object와 discard 경로를 차례로 제거한다. 이미 Link된 파일은 최종 경로에서
-   제거하며, 뒤늦은 준비는 같은 staging 파일을 다시 만들지 못한다. 로컬 파일시스템 오류가 나면 폐기 원장을 보존한다.
-   만료는 업로드 예약 기간이며 Browser 취소나 Book purge의 완료 시각을 뜻하지 않는다.
+4. 최종 Link와 파일 정리는 같은 로컬 OS 파일 잠금으로 직렬화한다. Object 경로 hash로 선택하는 잠금 파일은 최대 256개이며
+   다른 프로세스가 열어 둔 잠금 파일은 지우지 않는다. 정리는 staging 경로부터 unlink하고 Object와 discard를
+   차례로 제거한다. 뒤늦은 준비는 같은 staging 파일을 다시 만들지 못한다. 로컬 파일시스템 오류가 나면
+   폐기 원장을 보존한다. 만료는 업로드 예약 기간이며 Browser 취소나 Book purge의 완료 시각을 뜻하지 않는다.
 
 [복구 테스트](../../../internal/modules/tradingrecord/tests/integration/importcreate/artifact_recovery_test.go)는
 동일 root 재개, 다른 root 격리, DB 잠금 대기, 실제 COMMIT 미전송, 늦은 준비 및 실패한 파일 제거의 재시도를 확인한다.

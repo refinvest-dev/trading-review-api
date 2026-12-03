@@ -38,7 +38,7 @@ func (u ArtifactUploader) discardCandidate(ctx context.Context, key string, only
 	if err != nil || !marked {
 		return false, err
 	}
-	if err := u.storage.Discard(key); err != nil {
+	if err := u.storage.Discard(ctx, key); err != nil {
 		return false, err
 	}
 	return u.journal.CompleteDiscard(ctx, key)

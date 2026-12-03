@@ -24,6 +24,7 @@ const (
 	objectsDir = "objects"
 	stagingDir = "go-upload-staging"
 	discardDir = "go-upload-discard"
+	locksDir   = "go-upload-locks"
 )
 
 type Store struct {
@@ -45,7 +46,7 @@ func Open(rootPath string, maxConcurrent int,
 	if err != nil {
 		return nil, importartifact.ErrStorage
 	}
-	for _, directory := range []string{objectsDir, stagingDir, discardDir} {
+	for _, directory := range []string{objectsDir, stagingDir, discardDir, locksDir} {
 		if err := ensureDirectory(root, directory); err != nil {
 			_ = root.Close()
 			return nil, importartifact.ErrStorage
@@ -158,6 +159,15 @@ func (s *Store) encryptAndPublish(ctx context.Context, input storage.RawCandidat
 
 	// Both locations are owned by this root. Link publishes the verified inode atomically
 	// without replacing an existing Object at the same path.
+	lock, err := s.lockPublication(ctx, object.Key)
+	if err != nil {
+		return importing.RawObject{}, storageError(ctx)
+	}
+	defer lock.Close()
+	info, err := s.root.Lstat(stage)
+	if err != nil || !info.Mode().IsRegular() {
+		return importing.RawObject{}, importartifact.ErrStorage
+	}
 	if err := ensureDirectory(s.root, directory); err != nil {
 		return importing.RawObject{}, importartifact.ErrStorage
 	}
@@ -174,13 +184,17 @@ func (s *Store) removeStage(stage string) {
 }
 
 // Discard moves an Object known to be unadopted into a private retry area before removing it.
-func (s *Store) Discard(key string) error {
+func (s *Store) Discard(ctx context.Context, key string) error {
 	scope, id, ok := objectParts(key)
 	if !ok {
 		return importartifact.ErrUploadCleanup
 	}
-	// Unlink the only publish source first. A concurrent Link either wins before
-	// this point (and the destination is removed below), or fails after it.
+	lock, err := s.lockPublication(ctx, key)
+	if err != nil {
+		return importartifact.ErrUploadCleanup
+	}
+	defer lock.Close()
+	// Unlink the only publish source first, while new Link operations are excluded.
 	if err := s.ReleaseReservation(key); err != nil {
 		return err
 	}
