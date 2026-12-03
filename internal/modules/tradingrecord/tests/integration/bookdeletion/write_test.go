@@ -10,19 +10,25 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/tests/integration/internal/bookdeletionfixture"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
+//go:embed testdata/book-deletion-sources.sql
+var bookDeleteSources string
+
 //go:embed testdata/book-deletion-write.sql
-var bookDeleteWriteSchema string
+var bookDeleteSeed string
 
 var freshBookDelete = bookdelete.Command{OwnerID: ownerID, BookID: bookID, Key: "new-delete"}
 
 func setupWrite(t *testing.T) fixture {
 	t.Helper()
 	f := setupWorkflow(t)
-	f.exec(t, bookDeleteWriteSchema)
+	f.exec(t, bookDeleteSources)
+	bookdeletionfixture.InstallWorksets(t, f.context, f.db.Pool)
+	f.exec(t, bookDeleteSeed)
 
 	return f
 }
@@ -32,34 +38,11 @@ func (f fixture) runAdmission(withRelatedInventory bool) deletion.RunBookAdmissi
 		return f.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			participants := deletion.BookParticipants{Record: f.module.BindBookDeletion(scope)}
 			if withRelatedInventory {
-				participants.CaptureReprocessing = f.captureRelated(scope, "REPROCESSING")
-				participants.CaptureAnalysis = f.captureRelated(scope, "ANALYSIS")
+				participants.CaptureReprocessing = bookdeletionfixture.CaptureRelated(f.db.Pool, scope, "REPROCESSING")
+				participants.CaptureAnalysis = bookdeletionfixture.CaptureRelated(f.db.Pool, scope, "ANALYSIS")
 			}
 			return fn(ctx, participants)
 		})
-	}
-}
-
-func (f fixture) captureRelated(scope *database.Scope, kind string) deletion.CaptureBookInventory {
-	return func(ctx context.Context, cmd bookdelete.Command, target bookdelete.Target) (deletion.BookInventory, error) {
-		var ids []int64
-		err := scope.Scan(ctx, f.db.Pool, `
-SELECT ARRAY(SELECT id FROM fixture_related_runs
-             WHERE owner_id=$1::text::bigint AND book_id=$2 AND kind=$3 ORDER BY id)`,
-			[]any{cmd.OwnerID, target.BookID, kind}, &ids)
-		if err != nil {
-			return deletion.BookInventory{}, err
-		}
-
-		return deletion.BookInventory{
-			Count: int64(len(ids)),
-			Persist: func(ctx context.Context, receipt bookdelete.Receipt) error {
-				_, err := scope.Exec(ctx, f.db.Pool, `
-INSERT INTO fixture_cleanup_intents (request_id,kind,run_id,generation)
-SELECT $1,$2,id,$4 FROM unnest($3::bigint[]) AS run(id)`, receipt.ID, kind, ids, receipt.Generation)
-				return err
-			},
-		}, nil
 	}
 }
 

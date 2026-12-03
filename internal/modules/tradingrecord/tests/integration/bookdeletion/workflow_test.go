@@ -2,38 +2,27 @@ package bookdeletion_test
 
 import (
 	"context"
-	_ "embed"
 	"errors"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/tests/integration/internal/bookdeletionfixture"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
-
-//go:embed testdata/member-authority-book-delete-candidate.sql
-var bookDeleteMemberCandidate string
 
 func setupWorkflow(t *testing.T) fixture {
 	t.Helper()
 	f := setup(t)
 	f.exec(t, `
-CREATE TABLE auth_authority_policy (singleton smallint PRIMARY KEY, schema_version smallint NOT NULL, ready boolean NOT NULL);
-CREATE TABLE auth_authority_callers (
-    caller_id text PRIMARY KEY, enabled boolean NOT NULL, ingress boolean NOT NULL, authority boolean NOT NULL,
-    book_create_allowed boolean NOT NULL, book_delete_allowed boolean NOT NULL DEFAULT FALSE
-);
 CREATE TABLE auth_member_access (
     member_id bigint PRIMARY KEY REFERENCES members(id), allowed boolean NOT NULL, revision bigint NOT NULL
 );
-INSERT INTO auth_authority_policy VALUES (1,1,TRUE);
-INSERT INTO auth_authority_callers (caller_id,enabled,ingress,authority,book_create_allowed) VALUES
-    ('core-api',TRUE,TRUE,FALSE,TRUE),('trading-review-api',TRUE,FALSE,TRUE,FALSE);
 INSERT INTO auth_member_access VALUES (9007199254740993,TRUE,7);
 `)
-	f.exec(t, bookDeleteMemberCandidate)
+	bookdeletionfixture.InstallAuthority(t, f.context, f.db.Pool)
 	return f
 }
 

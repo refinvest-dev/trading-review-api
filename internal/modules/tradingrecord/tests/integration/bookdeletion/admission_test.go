@@ -9,6 +9,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/tests/integration/internal/bookdeletionfixture"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
@@ -42,24 +43,11 @@ CREATE TABLE trading_idempotency (
     owner_member_id bigint NOT NULL REFERENCES members(id), operation_id varchar(80) NOT NULL,
     request_key varchar(128) NOT NULL, payload_fingerprint char(64) NOT NULL, resource_id bigint,
     PRIMARY KEY (owner_member_id, operation_id, request_key)
-);
-CREATE TABLE trading_deletion_requests (
-    id bigint PRIMARY KEY, owner_member_id bigint NOT NULL REFERENCES members(id),
-    target_type text NOT NULL, target_id bigint NOT NULL, requested_scope text NOT NULL,
-    deletion_generation bigint NOT NULL, state text NOT NULL,
-    account_count bigint NOT NULL, book_count bigint NOT NULL, import_session_count bigint NOT NULL, artifact_count bigint NOT NULL,
-    ledger_revision_count bigint NOT NULL, analysis_run_count bigint NOT NULL, reprocessing_run_count bigint NOT NULL,
-    count_snapshot_status text NOT NULL DEFAULT 'LEGACY_PARTIAL',
-    revoked_at timestamptz NOT NULL, requested_at timestamptz NOT NULL, updated_at timestamptz NOT NULL,
-    backup_purge_due_at timestamptz NOT NULL, completed_at timestamptz, failure_code text
-);
-CREATE TABLE trading_deletion_checkpoints (
-    request_id bigint NOT NULL REFERENCES trading_deletion_requests(id),
-    component text NOT NULL, verified_at timestamptz NOT NULL, PRIMARY KEY (request_id, component)
 );`)
 	if err != nil {
 		t.Fatal("Book deletion fixture:", err)
 	}
+	bookdeletionfixture.InstallRequests(t, ctx, db.Pool)
 	module, err := tradingrecord.New(db.Pool)
 	if err != nil {
 		t.Fatal(err)

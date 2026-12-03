@@ -89,7 +89,8 @@ COMMIT 응답 유실 수용은 남아 있다.
    같은 키의 동시 호출, 다른 키의 삭제 경합, Member 차단과 접수의 두 커밋 순서에서 관측 결과를 비교한다.
 3. Import/발행·삭제가 선행하는 두 순서를 각각 실제 DB에서 재현한다. Request-time count와 영향 범위를
    검증하고 Analysis 쓰기 실패 시 generation·tombstone·request·양 모듈의 영향 기록과 mapping이 모두 rollback되는지 확인한다.
-   [기존 Scope Guard 테스트](../../../engineering/BOOK_DELETION_SCOPE_VERIFICATION.md)의 row/tombstone 경합은 이 검증의 일부다.
+   [Scope Guard 검증](../../../engineering/BOOK_DELETION_SCOPE_VERIFICATION.md)에서 Go Import와 실제 Record 접수의
+   두 커밋 순서 및 삭제 rollback 순서를 확인했다. Artifact·발행과 운영 Run 참여자의 경합 검증은 남아 있다.
 4. 실제 COMMIT 응답 유실 뒤 같은 키로 최대 한 요청과 한 세대가 남는지 확인한다.
    정상 replay와 최종 결과 확인 불가를 구분한다. DB 밖에서는 접수 이후 Worker 재개·상태 GET 호환·Core fallback 차단을 별도로 검증한다.
 
