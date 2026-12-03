@@ -9,9 +9,9 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/tests/integration/internal/bookdeletionfixture"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
+	"github.com/refinvest-dev/trading-review-api/internal/testsupport/bookdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 )
 
@@ -47,7 +47,7 @@ CREATE TABLE trading_idempotency (
 	if err != nil {
 		t.Fatal("Book deletion fixture:", err)
 	}
-	bookdeletionfixture.InstallRequests(t, ctx, db.Pool)
+	bookdeletion.InstallRequests(t, ctx, db.Pool)
 	module, err := tradingrecord.New(db.Pool)
 	if err != nil {
 		t.Fatal(err)

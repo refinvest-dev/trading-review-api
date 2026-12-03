@@ -10,8 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/tests/integration/internal/bookdeletionfixture"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
+	"github.com/refinvest-dev/trading-review-api/internal/testsupport/bookdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
@@ -27,7 +27,7 @@ func setupWrite(t *testing.T) fixture {
 	t.Helper()
 	f := setupWorkflow(t)
 	f.exec(t, bookDeleteSources)
-	bookdeletionfixture.InstallWorksets(t, f.context, f.db.Pool)
+	bookdeletion.InstallWorksets(t, f.context, f.db.Pool)
 	f.exec(t, bookDeleteSeed)
 
 	return f
@@ -38,8 +38,8 @@ func (f fixture) runAdmission(withRelatedInventory bool) deletion.RunBookAdmissi
 		return f.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			participants := deletion.BookParticipants{Record: f.module.BindBookDeletion(scope)}
 			if withRelatedInventory {
-				participants.CaptureReprocessing = bookdeletionfixture.CaptureRelated(f.db.Pool, scope, "REPROCESSING")
-				participants.CaptureAnalysis = bookdeletionfixture.CaptureRelated(f.db.Pool, scope, "ANALYSIS")
+				participants.CaptureReprocessing = bookdeletion.CaptureRelated(f.db.Pool, scope, "REPROCESSING")
+				participants.CaptureAnalysis = bookdeletion.CaptureRelated(f.db.Pool, scope, "ANALYSIS")
 			}
 			return fn(ctx, participants)
 		})

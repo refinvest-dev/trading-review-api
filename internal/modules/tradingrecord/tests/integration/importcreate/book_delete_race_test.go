@@ -9,8 +9,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/tests/integration/internal/bookdeletionfixture"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
+	"github.com/refinvest-dev/trading-review-api/internal/testsupport/bookdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
@@ -177,9 +177,9 @@ SELECT (SELECT count(*)=$1 FROM trading_import_sessions)
 func setupBookDeletionRace(t *testing.T) *harness {
 	t.Helper()
 	h := admissionSetup(t)
-	bookdeletionfixture.InstallRequests(t, h.ctx, h.pool)
-	bookdeletionfixture.InstallAuthority(t, h.ctx, h.pool)
-	bookdeletionfixture.InstallWorksets(t, h.ctx, h.pool)
+	bookdeletion.InstallRequests(t, h.ctx, h.pool)
+	bookdeletion.InstallAuthority(t, h.ctx, h.pool)
+	bookdeletion.InstallWorksets(t, h.ctx, h.pool)
 	_, err := h.pool.Exec(h.ctx, `UPDATE auth_authority_callers SET book_delete_allowed=TRUE WHERE caller_id='core-api'`)
 	if err != nil {
 		t.Fatal(err)
@@ -202,10 +202,10 @@ func (h *harness) bookDeleteRunner(t *testing.T, afterRecord func(context.Contex
 
 	return func(ctx context.Context, fn func(context.Context, deletion.BookParticipants) error) error {
 		return h.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			analysis := bookdeletionfixture.CaptureRelated(h.pool, scope, "ANALYSIS")
+			analysis := bookdeletion.CaptureRelated(h.pool, scope, "ANALYSIS")
 			return fn(ctx, deletion.BookParticipants{
 				Record:              record.BindBookDeletion(scope),
-				CaptureReprocessing: bookdeletionfixture.CaptureRelated(h.pool, scope, "REPROCESSING"),
+				CaptureReprocessing: bookdeletion.CaptureRelated(h.pool, scope, "REPROCESSING"),
 				CaptureAnalysis: func(ctx context.Context, cmd bookdelete.Command, target bookdelete.Target) (deletion.BookInventory, error) {
 					inventory, err := analysis(ctx, cmd, target)
 					if err != nil || afterRecord == nil {

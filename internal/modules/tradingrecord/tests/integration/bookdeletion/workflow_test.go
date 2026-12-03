@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/tests/integration/internal/bookdeletionfixture"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
+	"github.com/refinvest-dev/trading-review-api/internal/testsupport/bookdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
@@ -22,7 +22,7 @@ CREATE TABLE auth_member_access (
 );
 INSERT INTO auth_member_access VALUES (9007199254740993,TRUE,7);
 `)
-	bookdeletionfixture.InstallAuthority(t, f.context, f.db.Pool)
+	bookdeletion.InstallAuthority(t, f.context, f.db.Pool)
 	return f
 }
 

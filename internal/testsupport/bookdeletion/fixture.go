@@ -1,5 +1,5 @@
-// Package bookdeletionfixture provides disposable schema and related-run participants for Book deletion tests.
-package bookdeletionfixture
+// Package bookdeletion provides disposable schema and related-run participants for Book deletion tests.
+package bookdeletion
 
 import (
 	"context"
