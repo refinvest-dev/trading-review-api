@@ -7,6 +7,8 @@ import (
 	"unicode/utf8"
 )
 
+const MaxRawArtifactBytes int64 = 52_428_800
+
 type ArtifactContent struct {
 	Role, ContentType        string
 	ByteSize                 int64
@@ -17,7 +19,7 @@ func (c ArtifactContent) Valid() bool {
 	dialect, ok := artifactDialect(c.Role)
 	return ok && (c.DialectCandidate == "AUTO" || c.DialectCandidate == dialect) &&
 		(c.ContentType == "text/csv" || c.ContentType == "application/vnd.ms-excel") &&
-		c.ByteSize >= 1 && c.ByteSize <= 52_428_800 && hexSHA256(c.SHA256)
+		c.ByteSize >= 1 && c.ByteSize <= MaxRawArtifactBytes && hexSHA256(c.SHA256)
 }
 
 func artifactDialect(role string) (string, bool) {

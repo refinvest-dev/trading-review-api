@@ -1,0 +1,234 @@
+// Package rawlocal stores private RIA1 ciphertext on a prepared local filesystem.
+package rawlocal
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
+)
+
+const (
+	objectsDir = "objects"
+	stagingDir = "go-upload-staging"
+	discardDir = "go-upload-discard"
+)
+
+type Store struct {
+	root           *os.Root
+	observeCleanup func(error)
+	slots          chan struct{}
+	wrap           func(context.Context, int64, []byte) (string, []byte, error)
+	unwrap         func(context.Context, int64, string, []byte) ([]byte, error)
+}
+
+func Open(rootPath string, maxConcurrent int,
+	wrap func(context.Context, int64, []byte) (string, []byte, error),
+	unwrap func(context.Context, int64, string, []byte) ([]byte, error), observeCleanup func(error)) (*Store, error) {
+	if !filepath.IsAbs(rootPath) || maxConcurrent <= 0 || wrap == nil || unwrap == nil || observeCleanup == nil {
+		return nil, importartifact.ErrInvalidArgument
+	}
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		return nil, importartifact.ErrStorage
+	}
+	for _, directory := range []string{objectsDir, stagingDir, discardDir} {
+		if err := ensureDirectory(root, directory); err != nil {
+			_ = root.Close()
+			return nil, importartifact.ErrStorage
+		}
+	}
+	return &Store{root: root, slots: make(chan struct{}, maxConcurrent), wrap: wrap, unwrap: unwrap, observeCleanup: observeCleanup}, nil
+}
+
+func (s *Store) Close() error {
+	if err := s.root.Close(); err != nil {
+		return importartifact.ErrStorage
+	}
+	return nil
+}
+
+func (s *Store) Prepare(ctx context.Context, input storage.RawCandidate, source io.Reader) (importing.RawObject, error) {
+	if input.SessionID <= 0 || input.ArtifactID <= 0 || !input.Content.Valid() || source == nil {
+		return importing.RawObject{}, importartifact.ErrInvalidArgument
+	}
+	select {
+	case <-ctx.Done():
+		return importing.RawObject{}, ctx.Err()
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	}
+
+	if err := ctx.Err(); err != nil {
+		return importing.RawObject{}, err
+	}
+
+	data := make([]byte, int(input.Content.ByteSize), int(input.Content.ByteSize)+tagSize)
+	defer clear(data[:cap(data)])
+	if err := readVerifiedPayload(ctx, source, data, input.Content.SHA256); err != nil {
+		return importing.RawObject{}, err
+	}
+	return s.encryptAndPublish(ctx, input, data)
+}
+
+func (s *Store) encryptAndPublish(ctx context.Context, input storage.RawCandidate, data []byte) (importing.RawObject, error) {
+	id, err := newObjectID()
+	if err != nil {
+		return importing.RawObject{}, importartifact.ErrStorage
+	}
+	scope := sha256.Sum256(fmt.Appendf(nil, "RAW:%d:%s", input.SessionID, input.Content.Role))
+	directory := path.Join(objectsDir, hex.EncodeToString(scope[:]))
+	key := path.Join(directory, id)
+
+	header, encrypted, keyVersion, wrapped, err := s.encrypt(ctx, input.ArtifactID, data)
+	if err != nil {
+		return importing.RawObject{}, err
+	}
+	object := importing.RawObject{Key: key, KeyVersion: keyVersion, WrappedDEK: wrapped}
+	if !object.Valid() {
+		return importing.RawObject{}, importartifact.ErrStorage
+	}
+
+	stage := path.Join(stagingDir, id)
+	if err := s.writeStage(stage, header, encrypted); err != nil {
+		return importing.RawObject{}, importartifact.ErrStorage
+	}
+	// In the event of a process interruption the staged ciphertext remains private.
+	defer s.removeStage(stage)
+
+	if err := s.verifyStage(ctx, stage, input, encrypted, object); err != nil {
+		return importing.RawObject{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return importing.RawObject{}, err
+	}
+
+	// Both locations are owned by this root. Link publishes the verified inode atomically
+	// without replacing an existing Object at the same path.
+	if err := ensureDirectory(s.root, directory); err != nil {
+		return importing.RawObject{}, importartifact.ErrStorage
+	}
+	if err := s.root.Link(stage, key); err != nil {
+		return importing.RawObject{}, importartifact.ErrStorage
+	}
+	return object, nil
+}
+
+func (s *Store) removeStage(stage string) {
+	if err := s.root.Remove(stage); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		s.observeCleanup(importartifact.ErrUploadCleanup)
+	}
+}
+
+// Discard moves an Object known to be unadopted into a private retry area before removing it.
+func (s *Store) Discard(object importing.RawObject) error {
+	components := strings.Split(object.Key, "/")
+	if len(components) != 3 || components[0] != objectsDir || !validComponent(components[1], 64, false) ||
+		!validComponent(components[2], 36, true) {
+		return importartifact.ErrUploadCleanup
+	}
+	quarantine := path.Join(discardDir, components[1]+"-"+components[2])
+	if err := s.root.Rename(object.Key, quarantine); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return importartifact.ErrUploadCleanup
+	}
+	if err := s.root.Remove(quarantine); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return importartifact.ErrUploadCleanup
+	}
+	return nil
+}
+
+// SweepDiscarded retries known discard work, including after a restart. It never scans published
+// Objects or workspace files whose admission outcome has not been resolved.
+func (s *Store) SweepDiscarded(ctx context.Context, limit int) (int, error) {
+	if limit <= 0 {
+		return 0, importartifact.ErrInvalidArgument
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	dir, err := s.root.Open(discardDir)
+	if err != nil {
+		return 0, importartifact.ErrUploadCleanup
+	}
+	entries, err := dir.ReadDir(limit)
+	closeErr := dir.Close()
+	if (err != nil && !errors.Is(err, io.EOF)) || closeErr != nil {
+		return 0, importartifact.ErrUploadCleanup
+	}
+
+	removed := 0
+	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return removed, err
+		}
+		name := entry.Name()
+		if !entry.Type().IsRegular() || len(name) != 101 || name[64] != '-' ||
+			!validComponent(name[:64], 64, false) || !validComponent(name[65:], 36, true) {
+			return removed, importartifact.ErrUploadCleanup
+		}
+		if err := s.root.Remove(path.Join(discardDir, name)); err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			return removed, importartifact.ErrUploadCleanup
+		}
+		removed++
+	}
+	return removed, nil
+}
+
+func validComponent(value string, size int, uuid bool) bool {
+	if len(value) != size {
+		return false
+	}
+	for i, ch := range []byte(value) {
+		if uuid && (i == 8 || i == 13 || i == 18 || i == 23) {
+			if ch != '-' {
+				return false
+			}
+			continue
+		}
+		if !(ch >= '0' && ch <= '9' || ch >= 'a' && ch <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+func ensureDirectory(root *os.Root, name string) error {
+	err := root.Mkdir(name, 0o700)
+	if err == nil || !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	info, err := root.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return importartifact.ErrStorage
+	}
+	return nil
+}
+
+func newObjectID() (string, error) {
+	var bytes [16]byte
+	if _, err := rand.Read(bytes[:]); err != nil {
+		return "", err
+	}
+	bytes[6] = bytes[6]&0x0f | 0x40
+	bytes[8] = bytes[8]&0x3f | 0x80
+	value := hex.EncodeToString(bytes[:])
+	return value[:8] + "-" + value[8:12] + "-" + value[12:16] + "-" + value[16:20] + "-" + value[20:], nil
+}
