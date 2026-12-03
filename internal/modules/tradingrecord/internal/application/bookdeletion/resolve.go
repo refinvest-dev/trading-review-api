@@ -61,6 +61,9 @@ func Bind(store persistence.BookDeletionStore) bookdelete.Admission {
 		},
 		Replay:     findReplay,
 		LockTarget: lockTarget,
+		StoreNew: func(ctx context.Context, cmd bookdelete.Command, target bookdelete.Target, id int64, counts bookdelete.RelatedCounts) (bookdelete.Receipt, error) {
+			return storeNew(ctx, store, cmd, target, id, counts)
+		},
 	}
 }
 
