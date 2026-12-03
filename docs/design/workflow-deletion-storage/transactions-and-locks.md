@@ -4,6 +4,9 @@
 [Analysis graph](../analysis-persistence/sql-locks-and-acceptance.md)를 유지하며 삭제 control row의 rank를 확장 검토한다.
 이는 실행한 SQL/잠금 검증 결과가 아니다.
 
+기존 Book 생성·Import 접수의 Account→Book 잠금과 삭제 표식 경합은
+[Go 구현 및 PostgreSQL 검증](../../../engineering/BOOK_DELETION_SCOPE_VERIFICATION.md)을 따른다.
+
 ## Tx owner와 참여 능력
 
 | 단계 | Tx owner·함께 저장할 것 | Tx 밖 |
