@@ -27,6 +27,31 @@ Core Storage/workspace는 publication 후보/lease·slot별 copy purge와 DB 참
 orphan service의 1시간 grace/20개 batch·600초 미만 중단 등 숫자는 현재 source 관측이며 Go 운영 정책으로 자동 채택하지 않는다.
 명확한 durable adoption/cleanup capability를 먼저 설계하고 실제 장애/재기동·DB UNKNOWN·copy 경합으로 확인한다.
 
+## Artifact 등록의 격리 구현
+
+[Go 등록 경계](../../../internal/modules/tradingrecord/contract/importartifact/register.go)는 신뢰된 호출자가
+현재 권위를 확인한 owner, 검증된 암호화 Object, 업로드 전 확인한 Book/Session/Session generation과
+미리 할당한 Artifact ID를 받는다. [저장 경로](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing/artifact_registration.go)는
+기존 PostgreSQL 테이블에서 Account→Book→Session을 잠그고 현재 owner, tombstone, ACTIVE 부모,
+RECEIVED 상태와 Session generation을 다시 확인한다. Object I/O는 이 경계 바깥이다.
+
+- 신규 slot은 Artifact와 Session row version, `uploadTradingImportArtifact` 키 매핑을 함께 커밋한다.
+  업로드 시각은 DB 저장 시각이고 초기 raw 만료는 그 시각의 24시간 뒤다. filename은 기존 Core 신규 행과 같이 NULL이다.
+- 원 키 fingerprint는 기존 Core의 UTF-8 길이+NUL framing으로 계산한다. Session ID·role·raw SHA-256·byte size·
+  content type·dialect가 입력이다. 같은 key와 동일 입력은 현재 원 Artifact 메타데이터를 반환한다. 다른 key의
+  같은 role/hash는 기존 ACTIVE Artifact에 그 key를 매핑하며 기존 descriptor와 Session row version을 보존한다.
+- Session이 아직 등록 가능한 경우, 현재 세대로 확인한 같은 키의 재호출은 Core처럼 raw 삭제 뒤 남은
+  원 Artifact 메타데이터를 반환할 수 있다. 이때 raw 접근 가능 여부는 false다. 삭제된 슬롯에 대한 신규 키는
+  같은 role/hash로도 Artifact를 다시 생성하지 않는다.
+- commit 응답이 유실되면 결과를 UNKNOWN으로 보존한다. 같은 원 키와 입력으로 영속 매핑을 확인한다.
+  `Created=false`에는 원래 후보가 이미 채택된 경우가 포함된다. 후보를 정리하려면 Artifact·Object
+  참조와 재조정 상태를 별도로 검증해야 한다.
+
+[PostgreSQL 테스트](../../../internal/modules/tradingrecord/tests/integration/importcreate/artifact_registration_test.go)에서
+Core fingerprint, slot 재호출, stale generation, 매핑 실패 rollback, commit 응답 유실 및 실제 Book 삭제와의
+두 커밋 순서를 검증한다. 전용 Member 권위 재검증, multipart/filename 공개 계약, 암호화·Object 검증과
+미채택 후보 정리, raw-only/Session 삭제 및 Validate의 운영 writer 경합은 후속 범위다.
+
 ## durable 접수와 Worker 저장
 
 AdmissionWriter는 current Session·정확 두 role/raw·input/version/결과 쌍·현재 generation을 검증한 계획을 받는다.
