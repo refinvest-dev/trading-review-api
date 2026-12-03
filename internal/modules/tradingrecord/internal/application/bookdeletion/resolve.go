@@ -42,7 +42,26 @@ func Bind(store persistence.BookDeletionStore) bookdelete.Admission {
 		return store.LockTarget(ctx, account.OwnerID(owner), book.ID(bookID))
 	}
 
-	return bookdelete.Admission{Replay: findReplay, LockTarget: lockTarget}
+	return bookdelete.Admission{
+		LockMemberAuthority: func(ctx context.Context, ownerID string, revision int64) error {
+			owner, ok := canonicalID(ownerID)
+			if !ok || revision <= 0 {
+				return bookdelete.ErrAuthorityUnavailable
+			}
+
+			return store.LockMemberAuthority(ctx, account.OwnerID(owner), revision)
+		},
+		LockKey: func(ctx context.Context, cmd bookdelete.Command) error {
+			if err := cmd.Validate(); err != nil {
+				return err
+			}
+			owner, _ := canonicalID(cmd.OwnerID)
+
+			return store.LockKey(ctx, account.OwnerID(owner), cmd.Key)
+		},
+		Replay:     findReplay,
+		LockTarget: lockTarget,
+	}
 }
 
 func replay(ctx context.Context, store persistence.BookDeletionStore, owner account.OwnerID, bookID int64, canonicalBookID string, mapping persistence.BookDeletionMapping) (*bookdelete.Receipt, error) {

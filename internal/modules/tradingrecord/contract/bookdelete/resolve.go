@@ -4,7 +4,10 @@ package bookdelete
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/idempotency"
 )
 
 type Command struct {
@@ -13,10 +16,25 @@ type Command struct {
 	Key     string
 }
 
-// Admission participates in the Workflow transaction after it has locked current
-// Member authority. The Workflow must claim a new key before calling LockTarget.
+func (c Command) Validate() error {
+	for _, value := range []string{c.OwnerID, c.BookID} {
+		id, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || id <= 0 || strconv.FormatInt(id, 10) != value {
+			return ErrInvalidArgument
+		}
+	}
+	if !idempotency.ValidKey(c.Key) {
+		return ErrInvalidKey
+	}
+
+	return nil
+}
+
+// Admission supplies capabilities bound to the Workflow transaction.
 type Admission struct {
-	// A nil receipt means there is no visible existing mapping; it reserves no key.
+	LockMemberAuthority func(ctx context.Context, ownerID string, revision int64) error
+	LockKey             func(ctx context.Context, command Command) error
+	// Callers lock Member authority and the key before checking for a replay or a new target.
 	Replay     func(context.Context, Command) (*Receipt, error)
 	LockTarget func(ctx context.Context, ownerID, bookID string) (Target, error)
 }
@@ -55,11 +73,13 @@ type AffectedResources struct {
 }
 
 var (
-	ErrInvalidArgument = errors.New("invalid Book deletion input")
-	ErrInvalidKey      = errors.New("invalid Book deletion key")
-	ErrNotFound        = errors.New("Book deletion target not found")
-	ErrDeleted         = errors.New("Book deletion target blocked")
-	ErrConflict        = errors.New("Book deletion key payload conflict")
-	ErrIntegrity       = errors.New("Book deletion storage inconsistent")
-	ErrUnavailable     = errors.New("Book deletion storage unavailable")
+	ErrInvalidArgument      = errors.New("invalid Book deletion input")
+	ErrInvalidKey           = errors.New("invalid Book deletion key")
+	ErrNotFound             = errors.New("Book deletion target not found")
+	ErrDeleted              = errors.New("Book deletion target blocked")
+	ErrConflict             = errors.New("Book deletion key payload conflict")
+	ErrIntegrity            = errors.New("Book deletion storage inconsistent")
+	ErrUnavailable          = errors.New("Book deletion storage unavailable")
+	ErrAuthorityDenied      = errors.New("Book deletion Member authority denied")
+	ErrAuthorityUnavailable = errors.New("Book deletion Member authority unavailable")
 )

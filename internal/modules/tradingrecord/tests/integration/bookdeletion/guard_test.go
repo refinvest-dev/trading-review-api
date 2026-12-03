@@ -55,7 +55,7 @@ WHERE id=$1::text::bigint`, bookID); err != nil {
 				close(done)
 			}()
 
-			waitForTargetLock(t, f, holder)
+			waitForBlocker(t, f, holder, "")
 			var want error
 			if tc.commit {
 				want = bookdelete.ErrDeleted
@@ -79,7 +79,7 @@ WHERE id=$1::text::bigint`, bookID); err != nil {
 	}
 }
 
-func waitForTargetLock(t *testing.T, f fixture, holder int32) {
+func waitForBlocker(t *testing.T, f fixture, holder int32, event string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(f.context, 6*time.Second)
 	defer cancel()
@@ -90,9 +90,10 @@ func waitForTargetLock(t *testing.T, f fixture, holder int32) {
 		var blocked bool
 		err := f.db.Pool.QueryRow(ctx, `SELECT EXISTS (
 SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND $1::integer=ANY(pg_blocking_pids(pid))
-)`, holder).Scan(&blocked)
+AND ($2::text='' OR wait_event=$2)
+)`, holder, event).Scan(&blocked)
 		if err != nil {
-			t.Fatal("Book target lock observation failed:", err)
+			t.Fatal("Book deletion lock observation failed:", err)
 		}
 		if blocked {
 			return
@@ -101,7 +102,7 @@ SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND $1::integer=
 		select {
 		case <-tick.C:
 		case <-ctx.Done():
-			t.Fatal("expected Account row lock wait was not observed")
+			t.Fatal("expected transaction lock wait was not observed")
 		}
 	}
 }

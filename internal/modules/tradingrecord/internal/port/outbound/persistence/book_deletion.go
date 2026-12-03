@@ -9,6 +9,8 @@ import (
 )
 
 type BookDeletionStore interface {
+	LockMemberAuthority(context.Context, account.OwnerID, int64) error
+	LockKey(context.Context, account.OwnerID, string) error
 	LockExistingKey(context.Context, account.OwnerID, string) (*BookDeletionMapping, error)
 	LoadByID(context.Context, account.OwnerID, int64) (BookDeletionReceipt, error)
 	LockTarget(context.Context, account.OwnerID, book.ID) (bookdelete.Target, error)
