@@ -58,6 +58,29 @@ Go는 Auth 테이블을 수정하지 않는다.
 손상 매핑과 Tx 누락을 검증한다. [실제 잠금 경합](../../../internal/modules/tradingrecord/tests/integration/bookdeletion/guard_test.go)은
 삭제 표식의 커밋과 롤백을 각각 재현한다.
 
+## 신규 요청 저장과 모듈 참여
+
+[`AdmitBook`](../../../internal/workflow/application/deletion/admit_book.go)은 Workflow가 시작한 한 Tx에서
+`PrepareBook`을 호출한다. 기존 요청이면 저장된 receipt를 반환한다. 신규 요청이면 Tx 밖에서 할당한 Snowflake
+ID를 쓰고, Record 소유 Reprocessing과 Analysis의 inventory를 확정한 다음 세 참여자의 저장을 모두 수행한다.
+각 inventory는 고정한 논리 Run count와 같은 Tx에 해당 범위를 저장하는 함수를 함께 제공한다. 실제 빈 집합은
+저장 함수를 동반한 0으로 표현한다. 참여자가 없거나 count의 근거를 저장할 수 없으면 접수에 실패한다.
+
+[Record 저장](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookdeletion/write.go)은 기존
+Core 테이블에 `REQUESTED` 요청, `REQUEST_TIME_SNAPSHOT` count, Book 상태·세대, tombstone과 원 키 매핑을 저장한다.
+요청·접근 차단 시각은 잠금 확보 후 PostgreSQL에서 정한다. 기존 backup due 계약의 30일을 유지한다.
+[Record workset](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookdeletion/workset.go)은
+Session·Artifact·Revision의 저장 개수를 원 count와 대조하고, Normalization의 현재·이전 attempt, dispatch,
+copy 범위를 보존한다. workset 표식은 영향 범위 고정을 뜻한다. Worker의 취소·grant 정리·실제 부재 검증과
+완료 checkpoint는 별도다. 이 경로는 외부 Compute·Object Storage를 호출하지 않는다.
+
+Workflow는 commit 성공 뒤 receipt를 반환하며 참여자가 하나라도 실패하면 원 키 매핑을 포함해 전부 rollback한다.
+[`bookdeletion` PostgreSQL 테스트](../../../internal/modules/tradingrecord/tests/integration/bookdeletion/write_test.go)는
+Core 호환 Record fixture와 같은 Tx에서 실제 row를 쓰는 테스트 전용 Reprocessing·Analysis 참여자를 사용한다.
+동일 키 동시 요청, Analysis 저장 실패, 지연 제약에 의한 commit 실패를 검증했다. 운영 Go의
+Reprocessing·Analysis 참여, 범위 중첩 control fence와 전체 membership writer의 공통 Guard,
+COMMIT 응답 유실 수용은 남아 있다.
+
 ## PostgreSQL 검증 순서
 
 1. Core가 실제로 생성한 기존 `deleteTradingBook` 매핑과 request를 보존한 fixture에서 시작한다.
@@ -71,5 +94,5 @@ Go는 Auth 테이블을 수정하지 않는다.
    정상 replay와 최종 결과 확인 불가를 구분한다. DB 밖에서는 접수 이후 Worker 재개·상태 GET 호환·Core fallback 차단을 별도로 검증한다.
 
 공개·내부 OpenAPI 및 Member authority의 프로파일은 [Context #100](https://github.com/refinvest-dev/context/pull/100)에
-반영됐다. 남은 구현은 실제 Core→Go 위임 및 권위 호출, Record/Analysis inventory와 접수 원자 저장이다.
+반영됐다. 남은 연결은 운영 Reprocessing·Analysis inventory/intent와 실제 Core→Go 위임 및 권위 호출이다.
 전환은 기존 Core의 read-only status GET 호환 또는 함께 전환할 status 경로와 Go Worker의 실제 처리 증거가 준비된 뒤 진행한다.

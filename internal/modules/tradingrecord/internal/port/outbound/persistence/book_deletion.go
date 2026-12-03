@@ -14,6 +14,16 @@ type BookDeletionStore interface {
 	LockExistingKey(context.Context, account.OwnerID, string) (*BookDeletionMapping, error)
 	LoadByID(context.Context, account.OwnerID, int64) (BookDeletionReceipt, error)
 	LockTarget(context.Context, account.OwnerID, book.ID) (bookdelete.Target, error)
+	StoreNew(context.Context, NewBookDeletion) error
+}
+
+type NewBookDeletion struct {
+	ID          int64
+	Owner       account.OwnerID
+	Target      bookdelete.Target
+	Key         string
+	Fingerprint string
+	Counts      bookdelete.RelatedCounts
 }
 
 type BookDeletionMapping struct {

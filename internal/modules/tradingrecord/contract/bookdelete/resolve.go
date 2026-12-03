@@ -37,6 +37,14 @@ type Admission struct {
 	// Callers lock Member authority and the key before checking for a replay or a new target.
 	Replay     func(context.Context, Command) (*Receipt, error)
 	LockTarget func(ctx context.Context, ownerID, bookID string) (Target, error)
+	// StoreNew requires the new target and key already locked in this transaction.
+	StoreNew func(context.Context, Command, Target, int64, RelatedCounts) (Receipt, error)
+}
+
+// RelatedCounts are supplied by the respective Analysis and Reprocessing inventory participants.
+type RelatedCounts struct {
+	AnalysisRuns     int64
+	ReprocessingRuns int64
 }
 
 // Target describes the Book locked for a potential new admission.
