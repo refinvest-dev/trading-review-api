@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 )
@@ -27,40 +28,23 @@ func (s *Store) LoadParentByBookID(ctx context.Context, owner account.OwnerID, i
 		return nil, safe(err)
 	}
 
-	if err := s.deleted(ctx, owner, int64(id), "TRADING_BOOK"); err != nil {
-		return nil, err
+	locks := bookscope.New(s.pool, s.scope)
+	if err := locks.CheckBookTombstone(ctx, owner, id); err != nil {
+		return nil, parentLockError(err)
 	}
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, command.ErrNotFound
 	}
 
-	var parent account.Snapshot
-	err = s.scope.Scan(
-		ctx,
-		s.pool,
-		`SELECT id,owner_member_id,venue,display_name,status,deletion_generation,created_at,updated_at,version
-FROM trading_accounts WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`,
-		[]any{accountID, int64(owner)},
-		&parent.ID,
-		&parent.Owner,
-		&parent.Venue,
-		&parent.DisplayName,
-		&parent.Status,
-		&parent.DeletionGeneration,
-		&parent.CreatedAt,
-		&parent.UpdatedAt,
-		&parent.Version,
-	)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, safe(err)
+	parent, err := locks.LockAccount(ctx, owner, account.ID(accountID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, command.ErrIntegrity
 	}
-
-	if err := s.deleted(ctx, owner, accountID, "TRADING_ACCOUNT"); err != nil {
-		return nil, err
+	if err != nil {
+		return nil, parentLockError(err)
 	}
-
-	if errors.Is(err, pgx.ErrNoRows) || parent.ID != account.ID(accountID) {
+	if parent.ID != account.ID(accountID) {
 		return nil, command.ErrIntegrity
 	}
 
@@ -72,40 +56,12 @@ FROM trading_accounts WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`,
 		return nil, command.ErrDeleted
 	}
 
-	var row book.Snapshot
-	err = s.scope.Scan(
-		ctx,
-		s.pool,
-		`SELECT id,account_id,owner_member_id,venue,display_name,product_family,position_mode,
-settlement_asset,review_timezone,status,deletion_generation,created_at,updated_at,version,latest_ledger_revision_id::text
-FROM trading_books WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`,
-		[]any{int64(id), int64(owner)},
-		&row.ID,
-		&row.AccountID,
-		&row.Owner,
-		&row.Venue,
-		&row.DisplayName,
-		&row.ProductFamily,
-		&row.PositionMode,
-		&row.SettlementAsset,
-		&row.ReviewTimezone,
-		&row.Status,
-		&row.DeletionGeneration,
-		&row.CreatedAt,
-		&row.UpdatedAt,
-		&row.Version,
-		&row.LatestLedgerRevisionID,
-	)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, safe(err)
-	}
-
-	if err := s.deleted(ctx, owner, int64(id), "TRADING_BOOK"); err != nil {
-		return nil, err
-	}
-
+	row, err := locks.LockBook(ctx, owner, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, command.ErrNotFound
+	}
+	if err != nil {
+		return nil, parentLockError(err)
 	}
 
 	if row.ID != id || row.AccountID != parent.ID || row.Owner != owner || row.Venue != parent.Venue {
@@ -122,4 +78,11 @@ FROM trading_books WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`,
 	}
 
 	return model, nil
+}
+
+func parentLockError(err error) error {
+	if errors.Is(err, bookscope.ErrTombstoned) {
+		return command.ErrDeleted
+	}
+	return safe(err)
 }
