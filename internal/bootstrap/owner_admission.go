@@ -76,7 +76,8 @@ func newOwnerRuntimeHTTP(
 		}
 	}
 	return records.NewOwnerRuntimeHTTP(runner, selection.admission, account, book, tradingrecord.OwnerListSelection{
-		Accounts: selection.accountListEnabled,
-		Books:    selection.bookListEnabled,
+		Accounts:                    selection.accountListEnabled,
+		Books:                       selection.bookListEnabled,
+		ImportSessionsResponseBytes: selection.importSessionListBytes,
 	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission)
 }

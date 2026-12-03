@@ -116,8 +116,9 @@ func (m *Module) NewAccountListHTTP(runner *database.Runner, options OwnerQueryA
 
 // OwnerListSelection identifies the list callbacks selected for Main.
 type OwnerListSelection struct {
-	Accounts bool
-	Books    bool
+	Accounts                    bool
+	Books                       bool
+	ImportSessionsResponseBytes int // zero leaves this route unmounted
 }
 
 // NewOwnerReadHTTP combines explicitly selected reads under a single admission/authority owner.
@@ -146,6 +147,11 @@ func (m *Module) NewOwnerRuntimeHTTP(
 		return nil, nil, owneradmission.ErrConfig
 	}
 	admission := ownerAdmissionOptions(options, account, book)
+	if lists.ImportSessionsResponseBytes != 0 {
+		if err := m.bindImportSessionList(runner, &admission, lists.ImportSessionsResponseBytes); err != nil {
+			return nil, nil, err
+		}
+	}
 	if importSessionGet {
 		get, err := m.NewImportSessionQuery(runner, options.Now)
 		if err != nil {
