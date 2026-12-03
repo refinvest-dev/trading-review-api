@@ -33,9 +33,25 @@ Import 및 CreateBook의 ACTIVE-only 판정을 삭제 접수로 재사용할 수
 - `LockTarget`은 owner로 제한해 Account→Book을 잠그고 현재 상태·세대·tombstone을 확인한다. ACTIVE와 ARCHIVED의
   네 조합을 허용한다. 같은 Tx에서 이후 저장 단계가 사용할 Account/Book ID와 현재 Book 세대를 반환한다.
 
-호출하는 Workflow가 Book 삭제 전용 Member 권위를 검증하고 잠금을 먼저 잡아야 한다. `Replay`의 miss는 새 키의
-선점이나 rollback 확인과 별개다. 신규 분기의 고유 키 선점과 경합 후 승자 재조회는 Workflow 접수 Tx에 연결한다.
-이 참여 기능은 요청 생성, 카운트 집계, tombstone·매핑 쓰기, HTTP 응답을 실행하지 않는다.
+## Workflow의 Member·멱등 키 잠금
+
+[`PrepareBook`](../../../internal/workflow/application/deletion/book.go)은 외부 권위 체크에서 승인된 Member
+revision을 받아, 같은 Tx에 결속된 TradingRecord의 Member → 키 → 기존 receipt 또는 Account→Book 순서를 실행한다.
+[Core Auth SQL](https://github.com/refinvest-dev/core-api/blob/10951fdb0752df0bd775364ca79e2e9436e2cdda/auth/adapter/persistence/src/main/resources/sql/member-authority-book-delete-candidate.sql)을
+호출해 현재 Member revision과 Book DELETE 전용 caller 권한을 잠금 아래 확인한다. 이 함수는 Core가 설치·소유하며
+Go는 Auth 테이블을 수정하지 않는다.
+
+키 선점은 현재 멱등 매핑 테이블의 OID와 owner·`deleteTradingBook`·key를 입력으로 하는 PostgreSQL
+트랜잭션 advisory lock을 사용한다. 다음 호출은 같은 키의 잠금이 풀린 뒤 READ COMMITTED의 다음 문장에서
+기존 요청을 확인한다. 선점만 한 트랜잭션에는 미완료 매핑이 남지 않는다. 신규 삭제 접수에서의 원 매핑 쓰기는
+기존 unique 제약을 유지하면서 요청·세대·영향 기록과 같은 Tx에 넣는다. Go로 전환한 Book DELETE writer는
+모두 이 잠금을 사용하며 기존 Kotlin writer의 종료가 전환 전제다.
+
+[권위 경합](../../../internal/modules/tradingrecord/tests/integration/bookdeletion/workflow_test.go)은 별도 Book 권한,
+재호출 시 현재 Member의 재검증, 두 커밋 순서를 확인한다.
+[멱등 키 경합](../../../internal/modules/tradingrecord/tests/integration/bookdeletion/key_test.go)은 테스트 트랜잭션의
+최종 매핑 쓰기를 사용해 advisory lock 대기, 승자 재호출, rollback에서의 키 해제, 다른 키의 독립 선점을 확인한다.
+`PrepareBook`은 원격 권위 조회나 실제 신규 접수 저장을 실행하지 않는다.
 
 [PostgreSQL 검증](../../../internal/modules/tradingrecord/tests/integration/bookdeletion/admission_test.go)은 Core 저장 형식의
 격리 fixture에서 원 hash/ID의 replay, Root 제거 뒤 현재 상태·체크포인트, ARCHIVED, foreign·retained tombstone,
@@ -54,6 +70,6 @@ Import 및 CreateBook의 ACTIVE-only 판정을 삭제 접수로 재사용할 수
 4. 실제 COMMIT 응답 유실 뒤 같은 키로 최대 한 요청과 한 세대가 남는지 확인한다.
    정상 replay와 최종 결과 확인 불가를 구분한다. DB 밖에서는 접수 이후 Worker 재개·상태 GET 호환·Core fallback 차단을 별도로 검증한다.
 
-공개·내부 OpenAPI 및 Member authority의 정확한 프로파일은 [Context #100](https://github.com/refinvest-dev/context/pull/100)에
-반영됐다. 남은 구현은 실제 Book 삭제 권위 결속, 신규 키 선점, Record/Analysis inventory와 접수 원자 저장이다.
+공개·내부 OpenAPI 및 Member authority의 프로파일은 [Context #100](https://github.com/refinvest-dev/context/pull/100)에
+반영됐다. 남은 구현은 실제 Core→Go 위임 및 권위 호출, Record/Analysis inventory와 접수 원자 저장이다.
 전환은 기존 Core의 read-only status GET 호환 또는 함께 전환할 status 경로와 Go Worker의 실제 처리 증거가 준비된 뒤 진행한다.
