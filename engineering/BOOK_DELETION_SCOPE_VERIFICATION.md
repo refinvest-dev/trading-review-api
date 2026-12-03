@@ -34,7 +34,7 @@ READ COMMITTED의 다음 문장에서 tombstone을 확인한다. Book·Import의
 
 ## Book 삭제 접수 연결 조건
 
-- ARCHIVED Book·상위 Account 삭제 접수는 Context의 P01 후보에 남아 있다. 기존 Core는 ACTIVE만 접수한다. ADR-083은 metadata 조회만 다룬다. [Context 계약 후보](https://github.com/refinvest-dev/context/blob/f4481b38ed50ec0ce92a73753ece2a701fa24c7c/docs/TRADING_REVIEW_ACCOUNT_BOOK_API_DESIGN_DRAFT.md)
-- 삭제 전용 위임과 현재 Member의 commit 권한, 기존 `deleteTradingBook` namespace의 원 요청 재호출과 새 키 충돌, 상태 조회 경계는 계약에서 확정한다.
+- Go Book DELETE의 ARCHIVED 허용, 전용 위임·Member 권위 잠금과 원 요청 재호출은 ADR-094를 따른다.
+  기존 Core의 ACTIVE-only 동작과 실제 위임 전환 조건은 [Go 구현 경계](../docs/design/workflow-deletion-storage/book-admission.md)에 기록했다.
 - Workflow의 접수 Tx는 Record의 차단·세대·요청·매핑·고정 inventory와 Analysis의 차단·정리 의도를 함께 저장해야 한다. 현재 프로덕션 코드에는 이 공동 저장 경로가 없다. [삭제 접수·inventory 설계](../docs/design/workflow-deletion-storage/admission-and-inventory.md)
 - 폐기·재처리·발행의 전체 writer 잠금 순서와 Analytics 실제 부재는 후속 검증 대상이다. [잠금 설계](../docs/design/workflow-deletion-storage/transactions-and-locks.md)

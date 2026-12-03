@@ -5,6 +5,8 @@
 [Workflow Domain/Use Case](../workflow/README.md)·[Analysis 통합 판정](../analysis-decisions.md)·
 [Context 후보 연결](../workflow-contract-review.md)을 입력으로 한다. ADR-079/WP01~04·삭제 control DRAFT는 여전히 미채택이다.
 
+Book DELETE는 [ADR-094의 Go 구현 경계](book-admission.md)에서 접수·동일 키 복구·공통 잠금의 적용 순서를 정한다.
+
 ## 읽는 순서
 
 | 문서 | 범위 |
