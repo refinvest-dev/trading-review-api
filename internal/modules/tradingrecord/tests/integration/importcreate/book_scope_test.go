@@ -95,7 +95,7 @@ VALUES ($1,'TRADING_BOOK',$2,1)`, owner, bookID)
 				_, err := create(ctx, cmd)
 				result <- err
 			}()
-			waitForBookScopeBlocker(t, h, holder, result)
+			waitForBookScopeBlocker(t, ctx, h, holder, result)
 
 			wantCount := 1
 			if tc.rollback {
@@ -127,23 +127,23 @@ VALUES ($1,'TRADING_BOOK',$2,1)`, owner, bookID)
 	}
 }
 
-func waitForBookScopeBlocker(t *testing.T, h *harness, holder int32, result <-chan error) {
+func waitForBookScopeBlocker(t *testing.T, ctx context.Context, h *harness, holder int32, result <-chan error) int32 {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(h.ctx, 6*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 	tick := time.NewTicker(15 * time.Millisecond)
 	defer tick.Stop()
 
 	for {
-		var blocked bool
-		err := h.pool.QueryRow(ctx, `SELECT EXISTS(
-SELECT 1 FROM pg_stat_activity a WHERE a.datname=current_database()
-AND $1::integer=ANY(pg_blocking_pids(a.pid)))`, holder).Scan(&blocked)
+		var pid int32
+		err := h.pool.QueryRow(ctx, `SELECT COALESCE(min(pid),0)
+FROM pg_stat_activity WHERE datname=current_database()
+AND $1::integer=ANY(pg_blocking_pids(pid))`, holder).Scan(&pid)
 		if err != nil {
 			t.Fatal("observe the Book scope lock:", err)
 		}
-		if blocked {
-			return
+		if pid != 0 {
+			return pid
 		}
 
 		select {
