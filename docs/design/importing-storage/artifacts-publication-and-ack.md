@@ -110,8 +110,9 @@ Candidate의 parent FK를 두지 않는다.
 동일 root 재개, 다른 root 격리, DB 잠금 대기, 실제 COMMIT 미전송, 늦은 준비 및 실패한 파일 제거의 재시도를 확인한다.
 [업로드 테스트](../../../internal/modules/tradingrecord/tests/integration/importcreate/artifact_upload_test.go)에서
 COMMIT 응답이 유실되어도 채택 상태와 Object가 함께 보존되는지 확인한다.
-`RecoverCandidates`는 명시 호출로 제공한다. 운영 Worker 스케줄링, DB baseline 권한 이관, 기존 원장 미보유
-Object/빈 예약 점검, Book purge의 실제 부재 증명과 다른 저장소의 게시 경쟁은 별도 수용 대상이다.
+[Worker의 명시 복구 모드](../../architecture/16-runtime-foundation.md#raw-upload-recovery-worker)가
+`RecoverCandidates`를 주기적으로 호출한다. 운영 DB baseline·role·root 인계, 원장이 없는 과거 Object/빈 예약 점검,
+Book purge의 실제 부재 증명과 다른 저장소의 게시 경쟁은 별도 수용 대상이다.
 
 ## durable 접수와 Worker 저장
 

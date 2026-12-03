@@ -12,15 +12,23 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-type RawUploadJournal struct {
+type RawCandidateJournal struct {
 	pool      *pgxpool.Pool
 	runner    *database.Runner
 	storageID string
-	ttl       time.Duration
+}
+
+type RawUploadJournal struct {
+	RawCandidateJournal
+	ttl time.Duration
+}
+
+func NewRawCandidateJournal(pool *pgxpool.Pool, runner *database.Runner, storageID string) RawCandidateJournal {
+	return RawCandidateJournal{pool: pool, runner: runner, storageID: storageID}
 }
 
 func NewRawUploadJournal(pool *pgxpool.Pool, runner *database.Runner, storageID string, ttl time.Duration) RawUploadJournal {
-	return RawUploadJournal{pool: pool, runner: runner, storageID: storageID, ttl: ttl}
+	return RawUploadJournal{RawCandidateJournal: NewRawCandidateJournal(pool, runner, storageID), ttl: ttl}
 }
 
 func (j RawUploadJournal) Reserve(ctx context.Context, candidate persistence.RawUploadCandidate) error {
@@ -36,21 +44,36 @@ VALUES ($1,$2,$3,$4,$5,$6,$7,statement_timestamp() + $8::bigint * interval '1 mi
 	})
 }
 
-func (j RawUploadJournal) ListDue(ctx context.Context, limit int) ([]string, error) {
+func (j RawCandidateJournal) ListDue(ctx context.Context, after persistence.DueRawCandidate, limit int) ([]persistence.DueRawCandidate, error) {
+	var expiresAfter *time.Time
+	if after.Key != "" {
+		expiresAfter = &after.ExpiresAt
+	}
 	var keys []string
+	var expiry []time.Time
 	err := j.run(ctx, func(ctx context.Context, scope *database.Scope) error {
 		return journalError(scope.Scan(ctx, j.pool, `
-SELECT ARRAY(SELECT object_key FROM trading_raw_upload_candidates
+WITH due AS (
+    SELECT object_key, expires_at FROM trading_raw_upload_candidates
     WHERE storage_id=$1 AND expires_at<=statement_timestamp()
-    ORDER BY expires_at, object_key LIMIT $2)`, []any{j.storageID, limit}, &keys))
+      AND ($2::timestamptz IS NULL OR (expires_at,object_key)>($2::timestamptz,$3))
+    ORDER BY expires_at,object_key LIMIT $4
+)
+SELECT ARRAY(SELECT object_key FROM due ORDER BY expires_at,object_key),
+       ARRAY(SELECT expires_at FROM due ORDER BY expires_at,object_key)`,
+			[]any{j.storageID, expiresAfter, after.Key, limit}, &keys, &expiry))
 	})
 	if err != nil {
 		return nil, err
 	}
-	return keys, nil
+	due := make([]persistence.DueRawCandidate, len(keys))
+	for i, key := range keys {
+		due[i] = persistence.DueRawCandidate{Key: key, ExpiresAt: expiry[i]}
+	}
+	return due, nil
 }
 
-func (j RawUploadJournal) MarkDiscard(ctx context.Context, key string, onlyDue bool) (bool, error) {
+func (j RawCandidateJournal) MarkDiscard(ctx context.Context, key string, onlyDue bool) (bool, error) {
 	var marked bool
 	err := j.run(ctx, func(ctx context.Context, scope *database.Scope) error {
 		var due bool
@@ -84,7 +107,7 @@ WHERE storage_id=$1 AND object_key=$2 FOR UPDATE`, []any{j.storageID, key}, &due
 	return err == nil && marked, err
 }
 
-func (j RawUploadJournal) CompleteDiscard(ctx context.Context, key string) (bool, error) {
+func (j RawCandidateJournal) CompleteDiscard(ctx context.Context, key string) (bool, error) {
 	var count int64
 	err := j.run(ctx, func(ctx context.Context, scope *database.Scope) error {
 		var err error
@@ -140,7 +163,7 @@ DELETE FROM trading_raw_upload_candidates WHERE storage_id=$1 AND object_key=$2 
 	return nil
 }
 
-func (j RawUploadJournal) referencedArtifact(ctx context.Context, scope *database.Scope, key string) (int64, error) {
+func (j RawCandidateJournal) referencedArtifact(ctx context.Context, scope *database.Scope, key string) (int64, error) {
 	var id int64
 	err := scope.Scan(ctx, j.pool, `
 SELECT id FROM trading_source_artifacts WHERE object_key=$1`, []any{key}, &id)
@@ -156,7 +179,7 @@ SELECT id FROM trading_source_artifacts WHERE object_key=$1`, []any{key}, &id)
 	return id, nil
 }
 
-func (j RawUploadJournal) setDiscard(ctx context.Context, scope *database.Scope, key string) error {
+func (j RawCandidateJournal) setDiscard(ctx context.Context, scope *database.Scope, key string) error {
 	count, err := scope.Exec(ctx, j.pool, `
 UPDATE trading_raw_upload_candidates SET discard=true, expires_at=LEAST(expires_at,statement_timestamp())
 WHERE storage_id=$1 AND object_key=$2`, j.storageID, key)
@@ -169,10 +192,24 @@ WHERE storage_id=$1 AND object_key=$2`, j.storageID, key)
 	return nil
 }
 
-func (j RawUploadJournal) run(ctx context.Context, fn func(context.Context, *database.Scope) error) error {
+func (j RawCandidateJournal) run(ctx context.Context, fn func(context.Context, *database.Scope) error) error {
 	var decisionErr error
 	err := j.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-		if decisionErr = New(j.pool, scope).check(ctx); decisionErr != nil {
+		var writable bool
+		err := scope.Scan(ctx, j.pool, `
+SELECT NOT pg_is_in_recovery() AND current_setting('transaction_read_only')='off'
+   AND current_setting('transaction_isolation')='read committed'`, nil, &writable)
+		if err != nil {
+			decisionErr = safe(err)
+			return decisionErr
+		}
+		if !writable {
+			decisionErr = importartifact.ErrUnavailable
+			return decisionErr
+		}
+		// A policy change must fail closed instead of hiding the Object reference.
+		if _, err := scope.Exec(ctx, j.pool, "SET LOCAL row_security=off"); err != nil {
+			decisionErr = safe(err)
 			return decisionErr
 		}
 		decisionErr = fn(ctx, scope)

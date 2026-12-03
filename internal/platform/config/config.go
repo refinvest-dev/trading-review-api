@@ -18,6 +18,7 @@ type Config struct {
 	Role              string
 	APIMode           string
 	OwnerQueryFile    string
+	RawRecovery       *RawRecovery
 	Address           string
 	DatabaseURL       string
 	LogLevel          slog.Level
@@ -78,6 +79,12 @@ func Load(role string, lookup func(string) (string, bool)) (Config, error) {
 	if role == API {
 		c.APIMode = get("TRADING_REVIEW_API_MODE", HealthOnly)
 		c.OwnerQueryFile = get("TRADING_REVIEW_OWNER_QUERY_FILE", "")
+	} else {
+		var err error
+		c.RawRecovery, err = loadRawRecovery(get)
+		if err != nil {
+			return c, err
+		}
 	}
 	if err := c.LogLevel.UnmarshalText([]byte(get("TRADING_REVIEW_LOG_LEVEL", "INFO"))); err != nil {
 		return c, fmt.Errorf("invalid TRADING_REVIEW_LOG_LEVEL")
@@ -123,6 +130,14 @@ func (c Config) Validate() error {
 	}
 	if err := c.validateAPIMode(); err != nil {
 		return err
+	}
+	if c.RawRecovery != nil {
+		if c.Role != Worker {
+			return fmt.Errorf("raw upload recovery requires the Worker role")
+		}
+		if err := c.RawRecovery.validate(); err != nil {
+			return err
+		}
 	}
 	if c.DatabaseURL == "" {
 		return fmt.Errorf("missing TRADING_REVIEW_DATABASE_URL")

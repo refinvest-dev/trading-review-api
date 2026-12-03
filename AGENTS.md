@@ -117,7 +117,7 @@ API/CLI로 생성·갱신하는 PR도 같은 기준을 적용한다. 이 작성 
 cmd는 signal/exit/bootstrap만 담당한다. bootstrap은 pool 소유·종료를 위한 SDK handle만 보관하며
 SQL/업무 판단을 넣지 않는다. runtime이 experiments/testsupport를 import하지 않도록 검사한다.
 테스트 지원은 internal/testsupport/postgres이며 loopback refinvest_integration만 허용한다.
-Worker는 job 없는 standby/ready 503이다. API readiness는 DB 기술 Tx 검사이며 제품 준비 완료가 아니다.
+Worker 기본은 standby/ready 503이다. 명시 [raw-upload-recovery 모드](docs/architecture/16-runtime-foundation.md#raw-upload-recovery-worker)는 준비된 원장/스토리지에서 복구 배치를 실행한다. API readiness는 DB 기술 Tx 검사다.
 종료는 요청 admission 중단→제한 drain→handler join→pool Close 순서다. ErrUndrained는 fatal process
 exit 경계이며 pool을 먼저 닫지 않는다. 상세 설정·실행/검증 명령은 16번 문서를 따른다.
 

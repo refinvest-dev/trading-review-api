@@ -17,6 +17,7 @@ import (
 type CheckArtifactUpload func(context.Context, account.OwnerID, book.ID, importing.ID) (persistence.ArtifactSession, error)
 
 type ArtifactUploader struct {
+	CandidateRecovery
 	check        CheckArtifactUpload
 	nextID       func(context.Context) (int64, error)
 	storage      storage.RawArtifactStorage
@@ -27,7 +28,10 @@ type ArtifactUploader struct {
 
 func NewArtifactUploader(check CheckArtifactUpload, nextID func(context.Context) (int64, error),
 	store storage.RawArtifactStorage, journal persistence.RawUploadJournal, register importartifact.Register, cleanupError func(error)) ArtifactUploader {
-	return ArtifactUploader{check: check, nextID: nextID, storage: store, journal: journal, register: register, cleanupError: cleanupError}
+	return ArtifactUploader{
+		CandidateRecovery: NewCandidateRecovery(journal, store),
+		check:             check, nextID: nextID, storage: store, journal: journal, register: register, cleanupError: cleanupError,
+	}
 }
 
 func (u ArtifactUploader) Upload(ctx context.Context, cmd importartifact.UploadCommand, source io.Reader) (importartifact.Result, error) {

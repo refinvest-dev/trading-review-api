@@ -18,10 +18,12 @@ type UploadCommand struct {
 	SHA256, DialectCandidate   string
 }
 
+type RecoverCandidates func(context.Context, int) (int, error)
+
 type UploadCapabilities struct {
 	Upload            Upload
 	SweepDiscarded    func(context.Context, int) (int, error)
-	RecoverCandidates func(context.Context, int) (int, error)
+	RecoverCandidates RecoverCandidates
 	Close             func() error
 }
 

@@ -26,6 +26,7 @@ type runtime struct {
 	runner         *database.Runner
 	handler        http.Handler
 	ownerClose     func()
+	rawRecovery    *rawRecoveryWorker
 	tlsConfig      *tls.Config
 	maxConnections int
 	draining       atomic.Bool
@@ -50,7 +51,7 @@ func (r *runtime) healthHandler() http.Handler {
 	}
 	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, request *http.Request) { write(w, request, true) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, request *http.Request) {
-		if r.draining.Load() || r.cfg.Role == config.Worker {
+		if r.draining.Load() || (r.cfg.Role == config.Worker && (r.rawRecovery == nil || !r.rawRecovery.ready.Load())) {
 			write(w, request, false)
 			return
 		}
@@ -64,7 +65,14 @@ func (r *runtime) healthHandler() http.Handler {
 }
 
 func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
-	if r.cfg.Role == config.Worker {
+	var workerDone <-chan struct{}
+	stopWorker := func() {}
+	if r.rawRecovery != nil {
+		var workerCtx context.Context
+		workerCtx, stopWorker = context.WithCancel(ctx)
+		defer stopWorker()
+		workerDone = r.rawRecovery.start(workerCtx, r.logger)
+	} else if r.cfg.Role == config.Worker {
 		r.logger.Warn("worker_standby", "code", "no_jobs_registered")
 	}
 
@@ -80,9 +88,16 @@ func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 		MaxConnections:    r.maxConnections,
 		OnDrain: func() {
 			r.draining.Store(true)
+			stopWorker()
 			r.logger.Info("draining")
 		},
 	})
+	stopWorker()
+	workerErr := joinRawRecovery(workerDone, r.cfg.ForceJoinTimeout)
+	if workerErr != nil {
+		r.logger.Error("shutdown_failed", "code", "raw_recovery_not_joined")
+		return errors.Join(err, workerErr)
+	}
 	if errors.Is(err, httpserver.ErrUndrained) {
 		// Do not close a pool still owned by unjoined handlers. Main exits nonzero.
 		r.logger.Error("shutdown_failed", "code", "handlers_not_joined")
@@ -95,6 +110,12 @@ func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 }
 
 func (r *runtime) closeResources() {
+	if r.rawRecovery != nil {
+		if err := r.rawRecovery.close(); err != nil {
+			r.logger.Error("shutdown_failed", "code", "raw_recovery_close_failed")
+		}
+		r.rawRecovery = nil
+	}
 	if r.ownerClose != nil {
 		r.ownerClose()
 		r.ownerClose = nil
