@@ -28,6 +28,7 @@ const (
 
 type Store struct {
 	root           *os.Root
+	storageID      string
 	observeCleanup func(error)
 	slots          chan struct{}
 	wrap           func(context.Context, int64, []byte) (string, []byte, error)
@@ -50,7 +51,49 @@ func Open(rootPath string, maxConcurrent int,
 			return nil, importartifact.ErrStorage
 		}
 	}
-	return &Store{root: root, slots: make(chan struct{}, maxConcurrent), wrap: wrap, unwrap: unwrap, observeCleanup: observeCleanup}, nil
+	storageID, err := openStorageID(root)
+	if err != nil {
+		_ = root.Close()
+		return nil, importartifact.ErrStorage
+	}
+	return &Store{root: root, storageID: storageID, slots: make(chan struct{}, maxConcurrent), wrap: wrap, unwrap: unwrap, observeCleanup: observeCleanup}, nil
+}
+
+func (s *Store) StorageID() string { return s.storageID }
+
+// Reserve creates an empty staging inode. Prepare cannot recreate it after recovery unlinks it.
+func (s *Store) Reserve(ctx context.Context, sessionID importing.ID, role string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	id, err := newObjectID()
+	if err != nil {
+		return "", importartifact.ErrStorage
+	}
+	directory := slotDirectory(sessionID, role)
+	key := path.Join(directory, id)
+	stage := path.Join(stagingDir, path.Base(directory)+"-"+id)
+	file, err := s.root.OpenFile(stage, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return "", importartifact.ErrStorage
+	}
+	if err := file.Close(); err != nil {
+		s.removeStage(stage)
+		return "", importartifact.ErrStorage
+	}
+	return key, nil
+}
+
+func (s *Store) ReleaseReservation(key string) error {
+	scope, id, ok := objectParts(key)
+	if !ok {
+		return importartifact.ErrUploadCleanup
+	}
+	err := s.root.Remove(path.Join(stagingDir, scope+"-"+id))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return importartifact.ErrUploadCleanup
+	}
+	return nil
 }
 
 func (s *Store) Close() error {
@@ -84,24 +127,22 @@ func (s *Store) Prepare(ctx context.Context, input storage.RawCandidate, source 
 }
 
 func (s *Store) encryptAndPublish(ctx context.Context, input storage.RawCandidate, data []byte) (importing.RawObject, error) {
-	id, err := newObjectID()
-	if err != nil {
-		return importing.RawObject{}, importartifact.ErrStorage
+	scope, id, ok := objectParts(input.ObjectKey)
+	directory := slotDirectory(input.SessionID, input.Content.Role)
+	if !ok || directory != path.Dir(input.ObjectKey) {
+		return importing.RawObject{}, importartifact.ErrInvalidArgument
 	}
-	scope := sha256.Sum256(fmt.Appendf(nil, "RAW:%d:%s", input.SessionID, input.Content.Role))
-	directory := path.Join(objectsDir, hex.EncodeToString(scope[:]))
-	key := path.Join(directory, id)
 
 	header, encrypted, keyVersion, wrapped, err := s.encrypt(ctx, input.ArtifactID, data)
 	if err != nil {
 		return importing.RawObject{}, err
 	}
-	object := importing.RawObject{Key: key, KeyVersion: keyVersion, WrappedDEK: wrapped}
+	object := importing.RawObject{Key: input.ObjectKey, KeyVersion: keyVersion, WrappedDEK: wrapped}
 	if !object.Valid() {
 		return importing.RawObject{}, importartifact.ErrStorage
 	}
 
-	stage := path.Join(stagingDir, id)
+	stage := path.Join(stagingDir, scope+"-"+id)
 	if err := s.writeStage(stage, header, encrypted); err != nil {
 		return importing.RawObject{}, importartifact.ErrStorage
 	}
@@ -120,7 +161,7 @@ func (s *Store) encryptAndPublish(ctx context.Context, input storage.RawCandidat
 	if err := ensureDirectory(s.root, directory); err != nil {
 		return importing.RawObject{}, importartifact.ErrStorage
 	}
-	if err := s.root.Link(stage, key); err != nil {
+	if err := s.root.Link(stage, object.Key); err != nil {
 		return importing.RawObject{}, importartifact.ErrStorage
 	}
 	return object, nil
@@ -133,14 +174,18 @@ func (s *Store) removeStage(stage string) {
 }
 
 // Discard moves an Object known to be unadopted into a private retry area before removing it.
-func (s *Store) Discard(object importing.RawObject) error {
-	components := strings.Split(object.Key, "/")
-	if len(components) != 3 || components[0] != objectsDir || !validComponent(components[1], 64, false) ||
-		!validComponent(components[2], 36, true) {
+func (s *Store) Discard(key string) error {
+	scope, id, ok := objectParts(key)
+	if !ok {
 		return importartifact.ErrUploadCleanup
 	}
-	quarantine := path.Join(discardDir, components[1]+"-"+components[2])
-	if err := s.root.Rename(object.Key, quarantine); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	// Unlink the only publish source first. A concurrent Link either wins before
+	// this point (and the destination is removed below), or fails after it.
+	if err := s.ReleaseReservation(key); err != nil {
+		return err
+	}
+	quarantine := path.Join(discardDir, scope+"-"+id)
+	if err := s.root.Rename(key, quarantine); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return importartifact.ErrUploadCleanup
 	}
 	if err := s.root.Remove(quarantine); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -187,6 +232,20 @@ func (s *Store) SweepDiscarded(ctx context.Context, limit int) (int, error) {
 		removed++
 	}
 	return removed, nil
+}
+
+func slotDirectory(sessionID importing.ID, role string) string {
+	digest := sha256.Sum256(fmt.Appendf(nil, "RAW:%d:%s", sessionID, role))
+	return path.Join(objectsDir, hex.EncodeToString(digest[:]))
+}
+
+func objectParts(key string) (scope string, id string, ok bool) {
+	components := strings.Split(key, "/")
+	if len(components) != 3 || components[0] != objectsDir ||
+		!validComponent(components[1], 64, false) || !validComponent(components[2], 36, true) {
+		return "", "", false
+	}
+	return components[1], components[2], true
 }
 
 func validComponent(value string, size int, uuid bool) bool {

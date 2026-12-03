@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"strconv"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/idempotency"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
@@ -21,13 +20,14 @@ type ArtifactUploader struct {
 	check        CheckArtifactUpload
 	nextID       func(context.Context) (int64, error)
 	storage      storage.RawArtifactStorage
+	journal      persistence.RawUploadJournal
 	register     importartifact.Register
 	cleanupError func(error)
 }
 
 func NewArtifactUploader(check CheckArtifactUpload, nextID func(context.Context) (int64, error),
-	store storage.RawArtifactStorage, register importartifact.Register, cleanupError func(error)) ArtifactUploader {
-	return ArtifactUploader{check: check, nextID: nextID, storage: store, register: register, cleanupError: cleanupError}
+	store storage.RawArtifactStorage, journal persistence.RawUploadJournal, register importartifact.Register, cleanupError func(error)) ArtifactUploader {
+	return ArtifactUploader{check: check, nextID: nextID, storage: store, journal: journal, register: register, cleanupError: cleanupError}
 }
 
 func (u ArtifactUploader) Upload(ctx context.Context, cmd importartifact.UploadCommand, source io.Reader) (importartifact.Result, error) {
@@ -65,8 +65,21 @@ func (u ArtifactUploader) Upload(ctx context.Context, cmd importartifact.UploadC
 		return importartifact.Result{}, importartifact.ErrUnavailable
 	}
 
-	object, err := u.storage.Prepare(ctx, storage.RawCandidate{SessionID: target.ID, ArtifactID: id, Content: content}, source)
+	key, err := u.storage.Reserve(ctx, target.ID, content.Role)
 	if err != nil {
+		return importartifact.Result{}, err
+	}
+	if err := u.journal.Reserve(ctx, persistence.RawUploadCandidate{ArtifactID: id, ObjectKey: key, Session: target}); err != nil {
+		// Nothing has been written or sent to registration. An uncertain reservation
+		// may leave a DB row for recovery, but this empty file can be unlinked.
+		u.observeCleanup(u.storage.ReleaseReservation(key))
+		return importartifact.Result{}, err
+	}
+
+	object, err := u.storage.Prepare(ctx, storage.RawCandidate{ObjectKey: key, SessionID: target.ID, ArtifactID: id, Content: content}, source)
+	if err != nil {
+		_, cleanupErr := u.discardCandidate(ctx, key, false)
+		u.observeCleanup(cleanupErr)
 		return importartifact.Result{}, err
 	}
 	result, err := u.register(ctx, importartifact.Command{Key: cmd.Key, Object: importartifact.VerifiedObject{
@@ -74,12 +87,15 @@ func (u ArtifactUploader) Upload(ctx context.Context, cmd importartifact.UploadC
 		Role: cmd.Role, ContentType: cmd.ContentType, ByteSize: cmd.ByteSize, SHA256: cmd.SHA256,
 		DialectCandidate: cmd.DialectCandidate, ObjectKey: object.Key, KeyVersion: object.KeyVersion, WrappedDEK: object.WrappedDEK,
 	}})
-	// An uncertain commit may have adopted this very Object. A successful replay may also
-	// return the supplied candidate ID. In both cases leave the Object available.
-	if !errors.Is(err, importartifact.ErrOutcomeUnknown) && result.Artifact.ID != strconv.FormatInt(id, 10) {
-		if cleanupErr := u.storage.Discard(object); cleanupErr != nil {
-			u.cleanupError(importartifact.ErrUploadCleanup)
-		}
+	if !errors.Is(err, importartifact.ErrOutcomeUnknown) && (err != nil || !result.Created) {
+		_, cleanupErr := u.discardCandidate(ctx, key, false)
+		u.observeCleanup(cleanupErr)
 	}
 	return result, err
+}
+
+func (u ArtifactUploader) observeCleanup(err error) {
+	if err != nil {
+		u.cleanupError(importartifact.ErrUploadCleanup)
+	}
 }

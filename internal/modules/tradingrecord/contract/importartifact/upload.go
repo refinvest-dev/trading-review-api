@@ -19,15 +19,17 @@ type UploadCommand struct {
 }
 
 type UploadCapabilities struct {
-	Upload         Upload
-	SweepDiscarded func(context.Context, int) (int, error)
-	Close          func() error
+	Upload            Upload
+	SweepDiscarded    func(context.Context, int) (int, error)
+	RecoverCandidates func(context.Context, int) (int, error)
+	Close             func() error
 }
 
 var (
-	ErrTooLarge      = errors.New("raw artifact exceeds the upload size limit")
-	ErrChecksum      = errors.New("raw artifact does not match its declared size or checksum")
-	ErrStorage       = errors.New("raw artifact storage unavailable")
-	ErrUploadRead    = errors.New("raw artifact stream could not be read")
-	ErrUploadCleanup = errors.New("unadopted raw artifact cleanup failed")
+	ErrTooLarge        = errors.New("raw artifact exceeds the upload size limit")
+	ErrChecksum        = errors.New("raw artifact does not match its declared size or checksum")
+	ErrStorage         = errors.New("raw artifact storage unavailable")
+	ErrUploadRead      = errors.New("raw artifact stream could not be read")
+	ErrCandidateClosed = errors.New("raw upload candidate is closed")
+	ErrUploadCleanup   = errors.New("unadopted raw artifact cleanup failed")
 )

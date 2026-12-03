@@ -84,8 +84,39 @@ func TestSweepDiscardedAfterReopenLeavesUndecidedObject(t *testing.T) {
 	if _, err := reopened.root.Stat(objectKey); err != nil {
 		t.Fatal("unresolved Object was deleted")
 	}
-	if err := reopened.Discard(importing.RawObject{Key: "../" + objectKey}); !errors.Is(err, importartifact.ErrUploadCleanup) {
+	if err := reopened.Discard("../" + objectKey); !errors.Is(err, importartifact.ErrUploadCleanup) {
 		t.Fatal("incorrect Object key accepted")
+	}
+}
+
+func TestDiscardPreventsLaterLinkAndRemovesAlreadyLinkedObject(t *testing.T) {
+	s := testStore(t, t.TempDir(), nil)
+	for _, published := range []bool{false, true} {
+		key, err := s.Reserve(t.Context(), 1, "TRADE_HISTORY")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ensureDirectory(s.root, path.Dir(key)); err != nil {
+			t.Fatal(err)
+		}
+		stage := path.Join(stagingDir, path.Base(path.Dir(key))+"-"+path.Base(key))
+		if err := s.writeStage(stage, [headerSize]byte{}, []byte("ciphertext")); err != nil {
+			t.Fatal(err)
+		}
+		if published {
+			if err := s.root.Link(stage, key); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.Discard(key); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.root.Link(stage, key); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("late link from a discarded stage was not fenced: %v", err)
+		}
+		if _, err := s.root.Stat(key); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("discarded Object exists: %v", err)
+		}
 	}
 }
 

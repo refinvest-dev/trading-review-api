@@ -8,12 +8,15 @@ import (
 )
 
 type RawCandidate struct {
+	ObjectKey  string
 	SessionID  importing.ID
 	ArtifactID int64
 	Content    importing.ArtifactContent
 }
 
 type RawArtifactStorage interface {
+	Reserve(context.Context, importing.ID, string) (string, error)
+	ReleaseReservation(string) error
 	Prepare(context.Context, RawCandidate, io.Reader) (importing.RawObject, error)
-	Discard(importing.RawObject) error
+	Discard(string) error
 }

@@ -3,6 +3,7 @@ package composition
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
@@ -23,6 +24,7 @@ import (
 type LocalArtifactUploadOptions struct {
 	Root           string
 	MaxConcurrent  int
+	CandidateTTL   time.Duration
 	NextID         func(context.Context) (int64, error)
 	WrapDEK        func(ctx context.Context, artifactID int64, dek []byte) (version string, wrapped []byte, err error)
 	UnwrapDEK      func(ctx context.Context, artifactID int64, version string, wrapped []byte) ([]byte, error)
@@ -30,15 +32,20 @@ type LocalArtifactUploadOptions struct {
 }
 
 func NewLocalImportArtifactUploader(pool *pgxpool.Pool, runner *database.Runner, options LocalArtifactUploadOptions) (importartifact.UploadCapabilities, error) {
-	if options.NextID == nil || options.ObserveCleanup == nil {
+	if options.NextID == nil || options.ObserveCleanup == nil || options.CandidateTTL < time.Microsecond {
 		return importartifact.UploadCapabilities{}, importartifact.ErrInvalidArgument
 	}
-	register, err := NewImportArtifactRegistrar(pool, runner)
-	if err != nil {
-		return importartifact.UploadCapabilities{}, err
+	if pool == nil || runner == nil {
+		return importartifact.UploadCapabilities{}, importartifact.ErrUnavailable
 	}
 	local, err := rawlocal.Open(options.Root, options.MaxConcurrent, options.WrapDEK, options.UnwrapDEK, options.ObserveCleanup)
 	if err != nil {
+		return importartifact.UploadCapabilities{}, err
+	}
+	journal := dbStore.NewRawUploadJournal(pool, runner, local.StorageID(), options.CandidateTTL)
+	register, err := newImportArtifactRegistrar(pool, runner, &journal)
+	if err != nil {
+		_ = local.Close()
 		return importartifact.UploadCapabilities{}, err
 	}
 	check := func(ctx context.Context, owner account.OwnerID, bookID book.ID, sessionID importing.ID) (persistence.ArtifactSession, error) {
@@ -62,6 +69,9 @@ func NewLocalImportArtifactUploader(pool *pgxpool.Pool, runner *database.Runner,
 		}
 	}
 
-	app := service.NewArtifactUploader(check, options.NextID, local, register, options.ObserveCleanup)
-	return importartifact.UploadCapabilities{Upload: app.Upload, SweepDiscarded: local.SweepDiscarded, Close: local.Close}, nil
+	app := service.NewArtifactUploader(check, options.NextID, local, journal, register, options.ObserveCleanup)
+	return importartifact.UploadCapabilities{
+		Upload: app.Upload, RecoverCandidates: app.RecoverCandidates,
+		SweepDiscarded: local.SweepDiscarded, Close: local.Close,
+	}, nil
 }

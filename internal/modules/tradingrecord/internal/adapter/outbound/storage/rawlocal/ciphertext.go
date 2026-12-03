@@ -50,7 +50,7 @@ func (s *Store) encrypt(ctx context.Context, id int64, data []byte) ([headerSize
 }
 
 func (s *Store) writeStage(key string, header [headerSize]byte, encrypted []byte) (err error) {
-	file, err := s.root.OpenFile(key, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	file, err := s.root.OpenFile(key, os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
