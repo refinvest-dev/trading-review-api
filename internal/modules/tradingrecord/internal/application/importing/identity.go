@@ -76,9 +76,13 @@ func fingerprint(cmd command.Command, policy string) string {
 		reference = *cmd.ClientRequestReference
 	}
 
+	return framedFingerprint(cmd.BookID, cmd.SourceTimezone, cmd.ReviewTimezone, cmd.DeclaredPositionMode, policy, reference)
+}
+
+func framedFingerprint(parts ...string) string {
 	h := sha256.New()
 
-	for _, part := range []string{cmd.BookID, cmd.SourceTimezone, cmd.ReviewTimezone, cmd.DeclaredPositionMode, policy, reference} {
+	for _, part := range parts {
 		_, _ = h.Write([]byte(strconv.Itoa(len(part))))
 		_, _ = h.Write([]byte{0})
 		_, _ = h.Write([]byte(part))
