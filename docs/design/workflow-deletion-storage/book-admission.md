@@ -22,6 +22,26 @@ Import 및 CreateBook의 ACTIVE-only 판정을 삭제 접수로 재사용할 수
 이 분기는 Book Root의 활성 상태·새 ID·Analysis 정리 intent를 요구하지 않는다. 새 키, 변경 대상,
 손상 매핑의 오류 우선순위는 ADR-094의 판정을 따른다.
 
+## 구현된 TradingRecord 참여 범위
+
+[Book 삭제 계약](../../../internal/modules/tradingrecord/contract/bookdelete/resolve.go)을 기존
+[모듈 조립](../../../internal/modules/tradingrecord/book_deletion.go)에서 실제 READ COMMITTED Tx에 결속했다.
+
+- `Replay`는 owner와 `deleteTradingBook` namespace의 기존 매핑을 잠근다. 동일 Book의 저장된 요청과
+  체크포인트를 한 문장에서 읽어 원 counts와 `LEGACY_PARTIAL`을 보존한다. 이미 제거된 Book/Account를 조인하지 않는다.
+  불완전하거나 다른 request에 연결된 매핑은 정합성 오류, 다른 Book에 사용된 정상 키는 충돌이다.
+- `LockTarget`은 owner로 제한해 Account→Book을 잠그고 현재 상태·세대·tombstone을 확인한다. ACTIVE와 ARCHIVED의
+  네 조합을 허용한다. 같은 Tx에서 이후 저장 단계가 사용할 Account/Book ID와 현재 Book 세대를 반환한다.
+
+호출하는 Workflow가 Book 삭제 전용 Member 권위를 검증하고 잠금을 먼저 잡아야 한다. `Replay`의 miss는 새 키의
+선점이나 rollback 확인과 별개다. 신규 분기의 고유 키 선점과 경합 후 승자 재조회는 Workflow 접수 Tx에 연결한다.
+이 참여 기능은 요청 생성, 카운트 집계, tombstone·매핑 쓰기, HTTP 응답을 실행하지 않는다.
+
+[PostgreSQL 검증](../../../internal/modules/tradingrecord/tests/integration/bookdeletion/admission_test.go)은 Core 저장 형식의
+격리 fixture에서 원 hash/ID의 replay, Root 제거 뒤 현재 상태·체크포인트, ARCHIVED, foreign·retained tombstone,
+손상 매핑과 Tx 누락을 검증한다. [실제 잠금 경합](../../../internal/modules/tradingrecord/tests/integration/bookdeletion/guard_test.go)은
+삭제 표식의 커밋과 롤백을 각각 재현한다.
+
 ## PostgreSQL 검증 순서
 
 1. Core가 실제로 생성한 기존 `deleteTradingBook` 매핑과 request를 보존한 fixture에서 시작한다.
@@ -34,7 +54,6 @@ Import 및 CreateBook의 ACTIVE-only 판정을 삭제 접수로 재사용할 수
 4. 실제 COMMIT 응답 유실 뒤 같은 키로 최대 한 요청과 한 세대가 남는지 확인한다.
    정상 replay와 최종 결과 확인 불가를 구분한다. DB 밖에서는 접수 이후 Worker 재개·상태 GET 호환·Core fallback 차단을 별도로 검증한다.
 
-현재는 Book 생성·Import가 공통 잠금을 사용한다. Book 삭제 접수와 교차 모듈 inventory는 구현 대상이다.
-공개·내부 OpenAPI 및 Member authority의 정확한 프로파일을 먼저 반영한다. 이후 실제 Record/Analysis
-소비 능력만 구현한다. 전환은 기존 Core의 read-only status GET 호환 또는 함께 전환할 status 경로와
-Go Worker의 실제 처리 증거가 준비된 뒤 진행한다.
+공개·내부 OpenAPI 및 Member authority의 정확한 프로파일은 [Context #100](https://github.com/refinvest-dev/context/pull/100)에
+반영됐다. 남은 구현은 실제 Book 삭제 권위 결속, 신규 키 선점, Record/Analysis inventory와 접수 원자 저장이다.
+전환은 기존 Core의 read-only status GET 호환 또는 함께 전환할 status 경로와 Go Worker의 실제 처리 증거가 준비된 뒤 진행한다.
