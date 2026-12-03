@@ -1,6 +1,6 @@
 package idempotency
 
-// ValidKey reports whether the opaque creation key has its wire form.
+// ValidKey reports whether the opaque command key has its wire form.
 func ValidKey(key string) bool {
 	if len(key) < 1 || len(key) > 128 {
 		return false
