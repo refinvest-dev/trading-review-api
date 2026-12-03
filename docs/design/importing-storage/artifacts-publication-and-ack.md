@@ -1,6 +1,6 @@
 # Artifact·Staging·Publication·ACK 저장 경계
 
-상태: [저장 설계 후보](README.md). 외부 SDK/DB 변경·실제 정합성/성능 검증은 수행하지 않는다.
+상태: [저장 설계](README.md). 실행한 Artifact 등록·로컬 저장 검증은 각 구현 절에 기록한다.
 [Tx·Guard](transactions-and-guards.md)의 현재성·시각·rollback/UNKNOWN 규칙을 함께 적용한다.
 
 ## 업로드와 Object 채택
@@ -49,8 +49,43 @@ RECEIVED 상태와 Session generation을 다시 확인한다. Object I/O는 이 
 
 [PostgreSQL 테스트](../../../internal/modules/tradingrecord/tests/integration/importcreate/artifact_registration_test.go)에서
 Core fingerprint, slot 재호출, stale generation, 매핑 실패 rollback, commit 응답 유실 및 실제 Book 삭제와의
-두 커밋 순서를 검증한다. 전용 Member 권위 재검증, multipart/filename 공개 계약, 암호화·Object 검증과
-미채택 후보 정리, raw-only/Session 삭제 및 Validate의 운영 writer 경합은 후속 범위다.
+두 커밋 순서를 검증한다. 암호화와 로컬 Object 준비는 아래 구현 절에 둔다. 전용 Member 권위 재검증,
+multipart/filename 공개 계약과 raw-only/Session 삭제 및 Validate의 운영 writer 경합은 후속 범위다.
+
+## 로컬 Artifact 업로드의 격리 구현
+
+[업로드 경계](../../../internal/modules/tradingrecord/internal/application/importing/upload_artifact.go)는 신뢰된 호출자가 확인한
+owner와 요청 입력을 받는다. 짧은 DB preflight에서 Account→Book→Session과 현재 세대를 확인한 뒤 Tx를 종료한다.
+Snowflake ID 할당, source 읽기, 암호화, 키 보호와 파일 검증을 Tx 밖에서 수행한다. 등록 Tx가 현재 Guard와
+세대를 다시 확인한다. 업로드 HTTP, 전용 Member 권위, 운영 key provider는 아직 연결하지 않았다.
+
+[로컬 저장소](../../../internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal/storage.go)는 Core의
+`RIA1` header, 12-byte nonce, AES-256-GCM tag와 Artifact ID AAD를 유지한다. 경로에는 Core와 같은 RAW 슬롯 digest와
+무작위 UUID를 사용한다. 키 제공자는 독립 경계에서 Core 형식의 DEK wrap/unwrap을 수행하며 Go가 일반 설정이나
+환경변수로 키를 읽지 않는다. JVM에서 생성한 고정 fixture로 복호화하고, Go가 쓴 파일을 동일한 형식으로 다시 읽어 검증했다.
+[Core 저장 구현](https://github.com/refinvest-dev/core-api/blob/7b246a7feadb89c0f0f9f280a484a50a6f060279/tradingreview/adapter/storage/src/main/kotlin/com/refinvest/core/tradingreview/adapter/storage/LocalEncryptedRawArtifactStorage.kt)
+
+읽기는 선언 크기와 그 뒤의 한 바이트로 제한한다. 실제 크기와 SHA-256이 일치해야 저장을 진행한다. 표준 GCM의
+단일 메시지 암호화를 사용하므로 한 요청에 최대 50 MiB와 tag 크기의 버퍼를 확보해 제자리로 재사용한다.
+저장소에 지정한 동시 처리 수로 메모리 사용을 제한한다. HTTP의 metadata-last와 읽기 취소·deadline은 후속 검증 범위다.
+[Go cipher AEAD](https://pkg.go.dev/crypto/cipher#AEAD)
+
+암호문만 private staging에 쓰고 파일을 sync한 뒤, 키를 다시 풀어 GCM tag와 평문 크기·SHA-256을 확인한다.
+검증된 파일을 같은 root에서 기존 경로를 덮어쓰지 않는 hard link로 Object 경로에 둔다. 접근은 보호된 테스트 root로 제한했다.
+운영 파일시스템의 전원 장애·공유 접근·Core 인계 검증은 별도다. [Go Root.Link](https://pkg.go.dev/os#Root.Link)
+
+- DB 채택이 성공하면 그 Object를 보존한다. 기존 Artifact로 수렴하거나 확정 실패한 새 후보만 private discard로
+  이동한 뒤 제거한다. 이동 뒤 프로세스가 끝나도 제한된 배치로 제거를 다시 시도할 수 있다.
+- DB 커밋이 UNKNOWN이면 새 Object를 보존한다. 같은 키로 재호출하면 실제 PostgreSQL의 기존 매핑으로
+  복구하며, 채택되지 않은 재호출 후보만 제거한다.
+- 프로세스가 준비 중 멈추거나 discard 이동 자체가 실패한 경우, 아직 판정되지 않은 후보는 보호된 위치에 남긴다.
+  이번 sweep의 대상은 이미 discard로 이동한 파일이다. 미결 Object를 재시작 뒤 자동 판정하려면 durable intent와
+  등록 Tx와 공유하는 fence가 필요하다. 시각이나 한 번의 DB 조회 miss로 삭제하지 않는다.
+
+[통합 테스트](../../../internal/modules/tradingrecord/tests/integration/importcreate/artifact_upload_test.go)에서
+정상 채택·replay, DB 실패, 실제 커밋 응답 유실, 준비 중 Book 삭제와 최종 재검증을 확인한다.
+[파일 테스트](../../../internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal/storage_test.go)는
+JVM fixture, 크기·해시·스트림 오류, 재시작 뒤 확정 폐기 재시도를 검증한다.
 
 ## durable 접수와 Worker 저장
 

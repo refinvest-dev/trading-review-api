@@ -1,0 +1,145 @@
+package rawlocal
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"os"
+	"path"
+	"strings"
+	"testing"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
+)
+
+func TestVerifyStageReadsJVMRIA1Envelope(t *testing.T) {
+	// Java AES/GCM/NoPadding with ID 801 as ASCII AAD and fixed synthetic keys and nonces.
+	const encoded = "5249413102020202020202020202020256848232c87663706dc4b2194b59f51ef45c6942c1f4bfb3f8de297282ad"
+	const wrapped = "0101010101010101010101017dea82bc9bb4e705dadfd72a7b3c7b3aa3f01fff139c3018533a48696dbf3db036601198c9ac7058c1f47f2070e9faca"
+	unwrap := func(_ context.Context, id int64, version string, encrypted []byte) ([]byte, error) {
+		if version != "fixture-key" {
+			return nil, errors.New("wrong fixture key")
+		}
+		gcm, err := artifactGCM(bytes.Repeat([]byte{7}, 32))
+		if err != nil {
+			return nil, err
+		}
+		return gcm.Open(nil, encrypted[:nonceSize], encrypted[nonceSize:], artifactAAD(id))
+	}
+	s := testStore(t, t.TempDir(), unwrap)
+	file, err := hex.DecodeString(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dek, err := hex.DecodeString(wrapped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := path.Join(stagingDir, "jvm-fixture")
+	if err := s.root.WriteFile(key, file, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	plaintext := []byte("time,quantity\n")
+	digest := sha256.Sum256(plaintext)
+	input := storage.RawCandidate{ArtifactID: 801, Content: importing.ArtifactContent{ByteSize: int64(len(plaintext)), SHA256: hex.EncodeToString(digest[:])}}
+	object := importing.RawObject{KeyVersion: "fixture-key", WrappedDEK: dek}
+	if err := s.verifyStage(t.Context(), key, input, make([]byte, len(plaintext)+tagSize), object); err != nil {
+		t.Fatal(err)
+	}
+	input.ArtifactID++
+	if err := s.verifyStage(t.Context(), key, input, make([]byte, len(plaintext)+tagSize), object); !errors.Is(err, importartifact.ErrStorage) {
+		t.Fatal("ciphertext accepted with an unrelated artifact identity")
+	}
+}
+
+func TestSweepDiscardedAfterReopenLeavesUndecidedObject(t *testing.T) {
+	root := t.TempDir()
+	s := testStore(t, root, nil)
+	scope := strings.Repeat("a", 64)
+	objectKey := path.Join(objectsDir, scope, "00000000-0000-4000-8000-000000000001")
+	discardKey := path.Join(discardDir, scope+"-00000000-0000-4000-8000-000000000002")
+	if err := ensureDirectory(s.root, path.Dir(objectKey)); err != nil {
+		t.Fatal(err)
+	}
+	// Model restart after a confirmed discard was moved, before the unlink completed.
+	for _, key := range []string{objectKey, discardKey} {
+		if err := s.root.WriteFile(key, []byte("ciphertext"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reopened := testStore(t, root, nil)
+	removed, err := reopened.SweepDiscarded(t.Context(), 1)
+	if err != nil || removed != 1 {
+		t.Fatalf("sweep removed %d: %v", removed, err)
+	}
+	if _, err := reopened.root.Stat(discardKey); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("confirmed discard still exists")
+	}
+	if _, err := reopened.root.Stat(objectKey); err != nil {
+		t.Fatal("unresolved Object was deleted")
+	}
+	if err := reopened.Discard(importing.RawObject{Key: "../" + objectKey}); !errors.Is(err, importartifact.ErrUploadCleanup) {
+		t.Fatal("incorrect Object key accepted")
+	}
+}
+
+func TestReadVerifiedPayloadChecksLimitHashAndTerminalError(t *testing.T) {
+	data := make([]byte, importing.MaxRawArtifactBytes)
+	reader := &countedSource{left: len(data) + 8}
+	err := readVerifiedPayload(t.Context(), reader, data, "")
+	if !errors.Is(err, importartifact.ErrTooLarge) || reader.read != len(data)+1 || reader.max > 64*1024 {
+		t.Fatalf("oversize source read beyond its budget: read=%d, max chunk=%d, err=%v", reader.read, reader.max, err)
+	}
+	if err := readVerifiedPayload(t.Context(), strings.NewReader("abcd"), data[:4], strings.Repeat("a", 64)); !errors.Is(err, importartifact.ErrChecksum) {
+		t.Fatalf("accepted incorrect checksum: %v", err)
+	}
+	if err := readVerifiedPayload(t.Context(), &countedSource{left: 4, fail: true}, data[:4], ""); !errors.Is(err, importartifact.ErrUploadRead) {
+		t.Fatalf("accepted transport failure with all declared bytes present: %v", err)
+	}
+}
+
+type countedSource struct {
+	left, read, max int
+	fail            bool
+}
+
+func (r *countedSource) Read(p []byte) (int, error) {
+	r.max = max(r.max, len(p))
+	if r.left == 0 {
+		return 0, io.EOF
+	}
+	n := min(r.left, len(p))
+	r.left -= n
+	r.read += n
+	if r.fail && r.left == 0 {
+		return n, io.ErrUnexpectedEOF
+	}
+	return n, nil
+}
+
+func testStore(t *testing.T, root string, unwrap func(context.Context, int64, string, []byte) ([]byte, error)) *Store {
+	t.Helper()
+	if unwrap == nil {
+		unwrap = func(context.Context, int64, string, []byte) ([]byte, error) {
+			return nil, errors.New("unused fixture key")
+		}
+	}
+	s, err := Open(root, 1, func(context.Context, int64, []byte) (string, []byte, error) {
+		return "", nil, errors.New("unused fixture key")
+	}, unwrap, func(err error) { t.Error(err) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return s
+}
