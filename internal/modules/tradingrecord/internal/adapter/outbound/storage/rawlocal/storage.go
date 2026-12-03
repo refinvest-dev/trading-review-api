@@ -27,9 +27,13 @@ const (
 	locksDir   = "go-upload-locks"
 )
 
+type Files struct {
+	root      *os.Root
+	storageID string
+}
+
 type Store struct {
-	root           *os.Root
-	storageID      string
+	*Files
 	observeCleanup func(error)
 	slots          chan struct{}
 	wrap           func(context.Context, int64, []byte) (string, []byte, error)
@@ -57,10 +61,10 @@ func Open(rootPath string, maxConcurrent int,
 		_ = root.Close()
 		return nil, importartifact.ErrStorage
 	}
-	return &Store{root: root, storageID: storageID, slots: make(chan struct{}, maxConcurrent), wrap: wrap, unwrap: unwrap, observeCleanup: observeCleanup}, nil
+	return &Store{Files: &Files{root: root, storageID: storageID}, slots: make(chan struct{}, maxConcurrent), wrap: wrap, unwrap: unwrap, observeCleanup: observeCleanup}, nil
 }
 
-func (s *Store) StorageID() string { return s.storageID }
+func (s *Files) StorageID() string { return s.storageID }
 
 // Reserve creates an empty staging inode. Prepare cannot recreate it after recovery unlinks it.
 func (s *Store) Reserve(ctx context.Context, sessionID importing.ID, role string) (string, error) {
@@ -85,7 +89,7 @@ func (s *Store) Reserve(ctx context.Context, sessionID importing.ID, role string
 	return key, nil
 }
 
-func (s *Store) ReleaseReservation(key string) error {
+func (s *Files) ReleaseReservation(key string) error {
 	scope, id, ok := objectParts(key)
 	if !ok {
 		return importartifact.ErrUploadCleanup
@@ -97,7 +101,7 @@ func (s *Store) ReleaseReservation(key string) error {
 	return nil
 }
 
-func (s *Store) Close() error {
+func (s *Files) Close() error {
 	if err := s.root.Close(); err != nil {
 		return importartifact.ErrStorage
 	}
@@ -184,7 +188,7 @@ func (s *Store) removeStage(stage string) {
 }
 
 // Discard moves an Object known to be unadopted into a private retry area before removing it.
-func (s *Store) Discard(ctx context.Context, key string) error {
+func (s *Files) Discard(ctx context.Context, key string) error {
 	scope, id, ok := objectParts(key)
 	if !ok {
 		return importartifact.ErrUploadCleanup
@@ -210,7 +214,7 @@ func (s *Store) Discard(ctx context.Context, key string) error {
 
 // SweepDiscarded retries known discard work, including after a restart. It never scans published
 // Objects or workspace files whose admission outcome has not been resolved.
-func (s *Store) SweepDiscarded(ctx context.Context, limit int) (int, error) {
+func (s *Files) SweepDiscarded(ctx context.Context, limit int) (int, error) {
 	if limit <= 0 {
 		return 0, importartifact.ErrInvalidArgument
 	}

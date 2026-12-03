@@ -2,6 +2,7 @@ package persistence
 
 import (
 	"context"
+	"time"
 )
 
 type RawUploadCandidate struct {
@@ -12,7 +13,16 @@ type RawUploadCandidate struct {
 
 type RawUploadJournal interface {
 	Reserve(context.Context, RawUploadCandidate) error
-	ListDue(context.Context, int) ([]string, error)
+	RawCandidateJournal
+}
+
+type DueRawCandidate struct {
+	Key       string
+	ExpiresAt time.Time
+}
+
+type RawCandidateJournal interface {
+	ListDue(context.Context, DueRawCandidate, int) ([]DueRawCandidate, error)
 	// MarkDiscard returns false for an absent or ineligible candidate.
 	MarkDiscard(ctx context.Context, key string, onlyDue bool) (bool, error)
 	CompleteDiscard(context.Context, string) (bool, error)

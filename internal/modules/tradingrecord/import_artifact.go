@@ -1,6 +1,8 @@
 package tradingrecord
 
 import (
+	"context"
+
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/composition"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -27,4 +29,13 @@ func (m *Module) NewLocalImportArtifactUploader(runner *database.Runner, options
 		return importartifact.UploadCapabilities{}, importartifact.ErrUnavailable
 	}
 	return composition.NewLocalImportArtifactUploader(m.pool, runner, options)
+}
+
+// PrepareRawUploadRecovery binds recovery for a specific prepared storage root.
+// The caller owns scheduling and must join work before closing the capability.
+func (m *Module) PrepareRawUploadRecovery(ctx context.Context, runner *database.Runner, root, storageID string) (importartifact.RecoverCandidates, func() error, error) {
+	if m == nil {
+		return nil, nil, importartifact.ErrUnavailable
+	}
+	return composition.PrepareRawUploadRecovery(ctx, m.pool, runner, root, storageID)
 }

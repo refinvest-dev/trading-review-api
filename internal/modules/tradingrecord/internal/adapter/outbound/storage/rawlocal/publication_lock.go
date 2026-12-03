@@ -10,7 +10,7 @@ import (
 )
 
 // Use a bounded set of stable inodes. Never unlink a lock file while another process may hold it.
-func (s *Store) lockPublication(ctx context.Context, key string) (*os.File, error) {
+func (s *Files) lockPublication(ctx context.Context, key string) (*os.File, error) {
 	digest := sha256.Sum256([]byte(key))
 	name := path.Join(locksDir, hex.EncodeToString(digest[:1]))
 	file, err := s.root.OpenFile(name, os.O_RDWR|os.O_CREATE, 0o600)

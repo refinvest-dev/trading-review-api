@@ -117,7 +117,8 @@ Main의 health-only 자원/listener 수명은 현재 구현했지만 실제 pin/
 | 역할 | `GET/HEAD /livez` | `GET/HEAD /readyz` |
 |---|---|---|
 | API | 200 | DB가 read-write READ COMMITTED Tx를 완료하면 200, 실패/종료 중 503 |
-| Worker | 200 | 503. 실제 업무 job이 연결되지 않은 standby |
+| Worker 기본 모드 | 200 | 503. 등록 job이 없는 standby |
+| Worker raw-upload-recovery | 200 | 최근 복구 배치 성공 및 DB 기술 probe 성공 시 200 |
 
 응답은 `{"status":"ok"}` 또는 `{"status":"not_ready"}`이며 `Cache-Control: no-store`다.
 HEAD에는 본문이 없다. DB 상세·URL·driver 오류를 응답하지 않는다. readiness는 business table,
@@ -129,11 +130,37 @@ migration version, 사용자 인증, Compute 연결을 검사하지 않는다. �
 사용자별 authority/소유권/Guard는 요청에서 검증하며 초기 readyz가 Core 사용자 authority/Compute liveness를 원격 조회하지 않는다.
 authority 장애면 해당 요청을 안전한 의존성 실패로 거절한다. ready 200은 개별 요청의 접근 허용/전체 외부 경로 성공을 보장하지 않는다.
 Compute를 제출하지 않는 Create의 ready에 순간 Compute 가용성을 추가하지 않으며 실제 Validate/실행 admission의 지원/차단 검증은 별도다.
-위는 실제 업무 capability 연결의 후속 정책이다. 현재 health handler는 startup에서 한 번 조립하지만 endpoint의 DB 기술 ready/Worker standby 의미는 유지한다.
+위는 실제 업무 capability 연결의 후속 정책이다. health handler는 startup에서 한 번 조립한다. Worker의 기본 standby와 명시 복구 모드는 위 표의 readiness 조건을 각각 따른다.
 
-Worker는 `worker_standby`/`no_jobs_registered`를 기록한다. 가짜 tick·claim·lease loop를 실행하지
-않는다. job 연결 시 신규 claim 중단 → 진행 작업 drain/join → pool Close 순서를 같은 수명 규칙에
-추가한다. 지금의 Worker를 실행 가능한 업무 처리기로 배포했다고 해석하지 않는다.
+기본 Worker는 `worker_standby`/`no_jobs_registered`를 기록한다. 운영 활성화 조건은 기능별로 적용한다.
+
+### Raw upload recovery Worker
+
+`TRADING_REVIEW_WORKER_MODE=raw-upload-recovery`를 명시한 Worker만
+[후보 원장 복구](../design/importing-storage/artifacts-publication-and-ack.md#프로세스-중단-뒤-후보-재조정)를 실행한다.
+`TRADING_REVIEW_RAW_RECOVERY_ROOT`에 준비된 로컬 저장소의 절대 경로,
+`TRADING_REVIEW_RAW_RECOVERY_STORAGE_ID`에 그 root에 영속화된 UUID를 설정한다.
+Worker는 기존 root와 파일 구조를 확인하며 새 root나 UUID를 생성하지 않는다.
+이 작업의 조립에는 업로드 키 제공자나 Snowflake ID 발급이 필요하지 않다.
+
+시작 시 기존 DDL, 쓰기 가능한 primary, Object 참조 조회와 후보 조회·변경·삭제 권한을 확인한다.
+RLS가 참조를 가리는 실행은 오류로 처리한다. 시작 확인은 후보를 처리하거나 migration을 적용하지 않는다.
+[PostgreSQL 권한 확인 함수](https://www.postgresql.org/docs/17/functions-info.html#FUNCTIONS-INFO-ACCESS-TABLE)
+
+[Worker loop](../../internal/bootstrap/raw_recovery_worker.go)는 listener 준비 후 첫 배치를 실행한다.
+배치 안에서 설정된 개수만 처리하고, 한 배치가 끝난 뒤 interval을 기다려 다음 배치를 시작한다.
+앞선 후보가 반복 실패해도 후속 후보를 처리하고 순회가 끝나면 누락된 후보를 다시 확인한다.
+`TRADING_REVIEW_RAW_RECOVERY_BATCH_SIZE`, `TRADING_REVIEW_RAW_RECOVERY_BATCH_TIMEOUT`,
+`TRADING_REVIEW_RAW_RECOVERY_INTERVAL` 기본값은 각각 20개, 10초, 1분이다.
+업로드 후보의 만료 기간과 이 값들은 별개다. 최근 배치 실패나 아직 배치 성공이 없으면 ready는 503이다.
+오류 로그에는 고정 코드와 완료 건수만 기록한다.
+
+종료 또는 listener 실패 시 신규 배치를 중단하고 실행 중인 DB·파일 작업의 Context를 취소한다.
+`TRADING_REVIEW_FORCE_JOIN_TIMEOUT` 내에 Worker가 합류한 뒤 저장소 핸들과 DB pool을 닫는다.
+합류 시간이 초과되면 리소스를 열린 채 프로세스 실패를 반환한다.
+[통합 검증](../../internal/bootstrap/raw_recovery_worker_test.go)에서 실제 PostgreSQL과 준비된 임시 root로
+Main 시작, 주기적 복구, 저장소 격리, 읽기 전용 DB 거절, 배치 timeout 재시도와 종료 순서를 확인했다.
+운영 DDL 적용·역할/마운트 인계와 기존 Core 정리 종료 증거는 별도다.
 
 ## Startup 실패 진단
 

@@ -117,6 +117,14 @@ func openWithSettings(startup context.Context, cfg config.Config, logger *slog.L
 	}
 
 	r := &runtime{cfg: cfg, logger: logger, pool: pool, runner: runner}
+	if cfg.RawRecovery != nil {
+		recovery, err := prepareRawRecoveryWorker(startup, pool, runner, *cfg.RawRecovery)
+		if err != nil {
+			r.closeResources()
+			return nil, err
+		}
+		r.rawRecovery = recovery
+	}
 	r.handler = r.healthHandler()
 	if cfg.APIMode == config.OwnerQuery {
 		handler, close, err := newOwnerRuntimeHTTP(startup, pool, runner, owner, pins)

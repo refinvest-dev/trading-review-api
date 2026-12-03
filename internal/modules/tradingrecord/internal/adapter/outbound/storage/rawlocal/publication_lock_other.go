@@ -7,4 +7,6 @@ import (
 	"os"
 )
 
+const nativePublicationLock = false
+
 func tryPublicationLock(*os.File) (bool, error) { return false, fs.ErrInvalid }
