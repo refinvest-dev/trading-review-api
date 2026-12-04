@@ -15,6 +15,25 @@ import (
 
 var _ persistence.ImportArtifactStore = (*Store)(nil)
 
+func (s *Store) ArtifactBook(ctx context.Context, owner account.OwnerID, session importing.ID) (book.ID, error) {
+	var parent book.ID
+	err := s.scope.Scan(ctx, s.pool, `SELECT trading_book_id FROM trading_import_sessions WHERE id=$1 AND owner_member_id=$2`,
+		[]any{int64(session), int64(owner)}, &parent)
+	switch {
+	case err == nil && parent > 0:
+		return parent, nil
+	case err == nil:
+		return 0, importartifact.ErrIntegrity
+	case !errors.Is(err, pgx.ErrNoRows):
+		return 0, safe(err)
+	}
+
+	if err := s.deleted(ctx, owner, int64(session), "TRADING_IMPORT_SESSION"); err != nil {
+		return 0, err
+	}
+	return 0, importartifact.ErrNotFound
+}
+
 func (s *Store) LockArtifactSession(ctx context.Context, owner account.OwnerID, parent book.ID, id importing.ID) (persistence.ArtifactSession, error) {
 	if _, err := s.LoadParentByBookID(ctx, owner, parent); err != nil {
 		return persistence.ArtifactSession{}, err

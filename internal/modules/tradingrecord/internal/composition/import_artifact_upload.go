@@ -3,10 +3,13 @@ package composition
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
+	importhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/importsession"
 	dbStore "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal"
 	service "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/importing"
@@ -16,6 +19,32 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
+
+func NewImportArtifactUploadHTTP(
+	pool *pgxpool.Pool, runner *database.Runner, admission OwnerAdmissionOptions, options LocalArtifactUploadOptions,
+) (http.Handler, func() error, error) {
+	local, err := NewLocalImportArtifactUploader(pool, runner, options)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	admission.UploadArtifact = local.UploadSession
+	for i, caller := range admission.Callers {
+		admission.Callers[i] = OwnerAdmissionCaller{
+			ID: caller.ID, Credentials: caller.Credentials, UploadArtifactAllowed: caller.UploadArtifactAllowed,
+		}
+	}
+	gate, close, err := prepareOwnerAdmission(admission)
+	if err != nil {
+		_ = local.Close()
+		return nil, nil, owneradmission.ErrConfig
+	}
+	handler := importhttp.NewUpload(gate.UploadImportArtifactInput, admission.RequestTimeout)
+	return handler, func() error {
+		close()
+		return local.Close()
+	}, nil
+}
 
 // LocalArtifactUploadOptions injects a protected key provider and a private local root.
 // WrapDEK and UnwrapDEK use the Core envelope with decimal artifact ID AAD. The
@@ -57,7 +86,14 @@ func NewLocalImportArtifactUploader(pool *pgxpool.Pool, runner *database.Runner,
 				return lookupErr
 			}
 
-			target, lookupErr = dbStore.New(pool, scope).LockArtifactSession(ctx, owner, bookID, sessionID)
+			store := dbStore.New(pool, scope)
+			if bookID == 0 {
+				bookID, lookupErr = store.ArtifactBook(ctx, owner, sessionID)
+				if lookupErr != nil {
+					return lookupErr
+				}
+			}
+			target, lookupErr = store.LockArtifactSession(ctx, owner, bookID, sessionID)
 			return lookupErr
 		})
 		switch {
@@ -76,7 +112,7 @@ func NewLocalImportArtifactUploader(pool *pgxpool.Pool, runner *database.Runner,
 
 	app := service.NewArtifactUploader(check, options.NextID, local, journal, register, options.ObserveCleanup)
 	return importartifact.UploadCapabilities{
-		Upload: app.Upload, RecoverCandidates: app.RecoverCandidates,
+		Upload: app.Upload, UploadSession: app.UploadSession, RecoverCandidates: app.RecoverCandidates,
 		SweepDiscarded: local.SweepDiscarded, Close: local.Close,
 	}, nil
 }

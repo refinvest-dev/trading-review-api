@@ -232,6 +232,14 @@ UPDATE trading_source_artifacts SET retention_status='DELETED', object_key=NULL,
 	if _, err := register(h.ctx, cmd); !errors.Is(err, importartifact.ErrArtifactDeleted) {
 		t.Fatalf("new key revived the removed slot: %v", err)
 	}
+
+	if _, err := h.pool.Exec(h.ctx, `DELETE FROM trading_source_artifacts WHERE id=801`); err != nil {
+		t.Fatal(err)
+	}
+	cmd.Key = "artifact-one"
+	if _, err := register(h.ctx, cmd); !errors.Is(err, importartifact.ErrDeleted) {
+		t.Fatalf("known key without its Artifact returned the wrong deletion status: %v", err)
+	}
 }
 
 func TestBookDeletionCapturesCommittedArtifactRegistration(t *testing.T) {

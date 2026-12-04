@@ -29,6 +29,7 @@ type OwnerQueryCaller struct {
 	CreateImportAllowed       bool
 	GetImportSessionAllowed   bool
 	ListImportSessionsAllowed bool
+	UploadArtifactAllowed     bool
 }
 
 func (OwnerQueryCaller) String() string     { return "OwnerQueryCaller(redacted)" }
@@ -91,6 +92,7 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 			CreateImportAllowed:       caller.CreateImportAllowed,
 			GetImportSessionAllowed:   caller.GetImportSessionAllowed,
 			ListImportSessionsAllowed: caller.ListImportSessionsAllowed,
+			UploadArtifactAllowed:     caller.UploadArtifactAllowed,
 		})
 	}
 	return options

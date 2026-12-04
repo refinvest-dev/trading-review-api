@@ -86,7 +86,7 @@ func replayArtifact(ctx context.Context, store persistence.ImportArtifactStore, 
 		return importartifact.Result{}, err
 	}
 	if artifact == nil {
-		return importartifact.Result{}, importartifact.ErrArtifactDeleted
+		return importartifact.Result{}, importartifact.ErrDeleted
 	}
 	if artifact.Role != content.Role || artifact.SHA256 != content.SHA256 {
 		return importartifact.Result{}, importartifact.ErrIntegrity
