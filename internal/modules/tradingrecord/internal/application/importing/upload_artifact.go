@@ -14,7 +14,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
 )
 
-type CheckArtifactUpload func(context.Context, account.OwnerID, book.ID, importing.ID) (persistence.ArtifactSession, error)
+type CheckArtifactUpload func(context.Context, account.OwnerID, book.ID, importing.ID, int64) (persistence.ArtifactSession, error)
 
 type ArtifactUploader struct {
 	CandidateRecovery
@@ -22,24 +22,30 @@ type ArtifactUploader struct {
 	nextID       func(context.Context) (int64, error)
 	storage      storage.RawArtifactStorage
 	journal      persistence.RawUploadJournal
-	register     importartifact.Register
+	register     func(context.Context, importartifact.Command, int64) (importartifact.Result, error)
 	cleanupError func(error)
 }
 
 func NewArtifactUploader(check CheckArtifactUpload, nextID func(context.Context) (int64, error),
-	store storage.RawArtifactStorage, journal persistence.RawUploadJournal, register importartifact.Register, cleanupError func(error)) ArtifactUploader {
+	store storage.RawArtifactStorage, journal persistence.RawUploadJournal,
+	register func(context.Context, importartifact.Command, int64) (importartifact.Result, error),
+	cleanupError func(error),
+) ArtifactUploader {
 	return ArtifactUploader{
 		CandidateRecovery: NewCandidateRecovery(journal, store),
 		check:             check, nextID: nextID, storage: store, journal: journal, register: register, cleanupError: cleanupError,
 	}
 }
 
-func (u ArtifactUploader) Upload(ctx context.Context, cmd importartifact.UploadCommand, source io.Reader) (importartifact.Result, error) {
+func (u ArtifactUploader) Upload(ctx context.Context, cmd importartifact.UploadCommand, memberRevision int64, source io.Reader) (importartifact.Result, error) {
 	owner, ownerErr := parseID(cmd.OwnerID)
 	parent, parentErr := parseID(cmd.BookID)
 	sessionID, sessionErr := parseID(cmd.SessionID)
 	if ownerErr != nil || parentErr != nil || sessionErr != nil || source == nil {
 		return importartifact.Result{}, importartifact.ErrInvalidArgument
+	}
+	if memberRevision <= 0 {
+		return importartifact.Result{}, importartifact.ErrAuthorityUnavailable
 	}
 	if !idempotency.ValidKey(cmd.Key) {
 		return importartifact.Result{}, importartifact.ErrInvalidKey
@@ -54,7 +60,7 @@ func (u ArtifactUploader) Upload(ctx context.Context, cmd importartifact.UploadC
 		return importartifact.Result{}, importartifact.ErrInvalidArgument
 	}
 
-	target, err := u.check(ctx, account.OwnerID(owner), book.ID(parent), importing.ID(sessionID))
+	target, err := u.check(ctx, account.OwnerID(owner), book.ID(parent), importing.ID(sessionID), memberRevision)
 	if err != nil {
 		return importartifact.Result{}, err
 	}
@@ -86,11 +92,15 @@ func (u ArtifactUploader) Upload(ctx context.Context, cmd importartifact.UploadC
 		u.observeCleanup(cleanupErr)
 		return importartifact.Result{}, err
 	}
-	result, err := u.register(ctx, importartifact.Command{Key: cmd.Key, Object: importartifact.VerifiedObject{
-		OwnerID: cmd.OwnerID, BookID: cmd.BookID, SessionID: cmd.SessionID, ArtifactID: id, SessionGeneration: target.Generation,
-		Role: cmd.Role, ContentType: cmd.ContentType, ByteSize: cmd.ByteSize, SHA256: cmd.SHA256,
-		DialectCandidate: cmd.DialectCandidate, ObjectKey: object.Key, KeyVersion: object.KeyVersion, WrappedDEK: object.WrappedDEK,
-	}})
+	registration := importartifact.Command{
+		Key: cmd.Key,
+		Object: importartifact.VerifiedObject{
+			OwnerID: cmd.OwnerID, BookID: cmd.BookID, SessionID: cmd.SessionID, ArtifactID: id, SessionGeneration: target.Generation,
+			Role: cmd.Role, ContentType: cmd.ContentType, ByteSize: cmd.ByteSize, SHA256: cmd.SHA256,
+			DialectCandidate: cmd.DialectCandidate, ObjectKey: object.Key, KeyVersion: object.KeyVersion, WrappedDEK: object.WrappedDEK,
+		},
+	}
+	result, err := u.register(ctx, registration, memberRevision)
 	if !errors.Is(err, importartifact.ErrOutcomeUnknown) && (err != nil || !result.Created) {
 		_, cleanupErr := u.discardCandidate(ctx, key, false)
 		u.observeCleanup(cleanupErr)
