@@ -11,6 +11,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
@@ -40,6 +41,7 @@ type OwnerAdmissionCaller struct {
 	CreateImportAllowed       bool
 	GetImportSessionAllowed   bool
 	ListImportSessionsAllowed bool
+	UploadArtifactAllowed     bool
 }
 
 type OwnerAdmissionOptions struct {
@@ -62,6 +64,7 @@ type OwnerAdmissionOptions struct {
 	CreateImport                   importcreate.Admit
 	GetImportSession               importsession.Get
 	ListImportSessions             importsession.List
+	UploadArtifact                 importartifact.UploadSession
 	ImportSessionListResponseBytes int
 }
 
@@ -159,6 +162,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 		Now: o.Now, Timeout: o.RequestTimeout, MaxInFlight: o.MaxInFlight,
 		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks, CreateAccount: o.CreateAccount, CreateBook: o.CreateBook, CreateImport: o.CreateImport, GetImportSession: o.GetImportSession,
 		ListImportSessions: o.ListImportSessions,
+		UploadArtifact:     o.UploadArtifact,
 	}
 	var forbidden []string
 	for _, key := range o.Keys {
@@ -175,6 +179,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 			CreateImportAllowed:       caller.CreateImportAllowed,
 			GetImportSessionAllowed:   caller.GetImportSessionAllowed,
 			ListImportSessionsAllowed: caller.ListImportSessionsAllowed,
+			UploadArtifactAllowed:     caller.UploadArtifactAllowed,
 		})
 		forbidden = append(forbidden, caller.Credentials...)
 	}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
@@ -19,8 +20,8 @@ type errorResponse struct {
 }
 
 func writeError(w http.ResponseWriter, r *http.Request, traceID string, err error) {
-	if errors.Is(r.Context().Err(), context.Canceled) ||
-		(errors.Is(err, context.Canceled) && !errors.Is(err, command.ErrOutcomeUnknown)) {
+	if (errors.Is(r.Context().Err(), context.Canceled) && !errors.Is(err, importartifact.ErrBodyDeadline)) ||
+		(errors.Is(err, context.Canceled) && !errors.Is(err, command.ErrOutcomeUnknown) && !errors.Is(err, importartifact.ErrOutcomeUnknown)) {
 		return
 	}
 	if r.ProtoMajor == 1 && r.Body != nil && r.Body != http.NoBody {
@@ -33,6 +34,9 @@ func writeError(w http.ResponseWriter, r *http.Request, traceID string, err erro
 }
 
 func classification(err error) (int, string, string, bool) {
+	if errors.Is(err, importartifact.ErrOutcomeUnknown) {
+		return 503, "UPLOAD_IMPORT_ARTIFACT_OUTCOME_UNKNOWN", "Artifact 업로드 결과를 확인할 수 없습니다. 같은 키와 입력으로 다시 시도해 주세요.", true
+	}
 	if errors.Is(err, command.ErrOutcomeUnknown) {
 		return 503, "CREATE_IMPORT_SESSION_OUTCOME_UNKNOWN", "ImportSession 생성 결과를 확인할 수 없습니다. 같은 키와 입력으로 다시 시도해 주세요.", true
 	}
@@ -63,6 +67,22 @@ func classification(err error) (int, string, string, bool) {
 		{command.ErrInvalidReviewTimezone, 422, "REVIEW_TIMEZONE_INVALID", false},
 		{errPositionMode, 422, "POSITION_MODE_UNSUPPORTED", false},
 		{command.ErrVersionUnavailable, 422, "VERSION_UNAVAILABLE", false},
+		{importartifact.ErrInvalidKey, 400, "IDEMPOTENCY_KEY_INVALID", false},
+		{importartifact.ErrInvalidArgument, 400, "REQUEST_INVALID", false},
+		{importartifact.ErrUploadRead, 400, "REQUEST_INVALID", false},
+		{importartifact.ErrAuthorityDenied, 403, "MEMBER_ACCESS_DENIED", false},
+		{importartifact.ErrPayloadConflict, 409, "IDEMPOTENCY_PAYLOAD_CONFLICT", false},
+		{importartifact.ErrRoleConflict, 409, "ARTIFACT_ROLE_CONFLICT", false},
+		{importartifact.ErrStateConflict, 409, "RESOURCE_STATE_CONFLICT", false},
+		{importartifact.ErrScopeChanged, 410, "RESOURCE_DELETED", false},
+		{importartifact.ErrArtifactDeleted, 410, "SOURCE_ARTIFACT_DELETED", false},
+		{importartifact.ErrTooLarge, 413, "FILE_TOO_LARGE", false},
+		{importartifact.ErrUnsupportedMedia, 415, "UNSUPPORTED_MEDIA_TYPE", false},
+		{importartifact.ErrChecksum, 422, "CHECKSUM_MISMATCH", false},
+		{importartifact.ErrAuthorityUnavailable, 503, "AUTHORITY_UNAVAILABLE", true},
+		{importartifact.ErrStorage, 503, "TRADING_REVIEW_UNAVAILABLE", true},
+		{importartifact.ErrCandidateClosed, 503, "TRADING_REVIEW_UNAVAILABLE", true},
+		{importartifact.ErrBodyDeadline, 504, "REQUEST_DEADLINE_EXCEEDED", true},
 	} {
 		if errors.Is(err, mapping.kind) {
 			return mapping.status, mapping.code, generic, mapping.retryable

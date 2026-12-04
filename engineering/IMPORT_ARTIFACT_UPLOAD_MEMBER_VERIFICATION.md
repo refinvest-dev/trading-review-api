@@ -30,5 +30,6 @@ issuer·Member Authority의 업로드 허용과 실제 구성 검증은 다음 �
 - 등록 SQL이 실행될 때 별도 세션의 Member 변경 잠금이 거절되고, 커밋 뒤 Member 변경이 가능함을 확인했다.
   기존 후보 복구·Book 삭제·커밋 응답 유실과 원 키 복구도 격리 테스트로 함께 검증했다.
 
-multipart 본문 순서, Session ID에서 상위 Book을 확인하는 HTTP 흐름, 실제 TLS 권위 왕복과 Core→Go 중계,
-전체 writer 잠금 순서 및 운영 전환은 후속 수용이다.
+[격리 내부 HTTP](IMPORT_ARTIFACT_UPLOAD_HTTP_VERIFICATION.md)가 Session ID의 Book 확인, multipart 두 순서와
+TLS 권위 fixture를 연결한다. 실제 Core 프로세스와의 권위 왕복·공개 중계, 전체 writer 잠금 순서 및 운영
+전환은 후속 수용이다.

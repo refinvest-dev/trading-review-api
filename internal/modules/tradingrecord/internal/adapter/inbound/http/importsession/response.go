@@ -129,22 +129,30 @@ func toResponse(view query.SessionView) (sessionResponse, error) {
 		UploadedRoles: append([]string{}, view.UploadedArtifactRoles...), MissingRoles: append([]string{}, view.MissingArtifactRoles...),
 	}
 	for _, artifact := range view.Artifacts {
-		if !canonicalID(artifact.ID) || artifact.ImportSessionID != view.ID {
-			return sessionResponse{}, command.ErrIntegrity
+		projected, err := projectArtifact(artifact, view.ID)
+		if err != nil {
+			return sessionResponse{}, err
 		}
-		dto.Artifacts = append(dto.Artifacts, artifactResponse{
-			ID: artifact.ID, SessionID: artifact.ImportSessionID, Role: artifact.Role, Filename: artifact.Filename,
-			ContentType: artifact.ContentType, ByteSize: artifact.ByteSize, SHA256: artifact.SHA256,
-			DialectCandidate: artifact.DialectCandidate, UploadStatus: "UPLOADED", RetentionStatus: artifact.RetentionStatus,
-			RawReparseAvailable: artifact.RawReparseAvailable, RawExpiresAt: artifact.RawExpiresAt.UTC(),
-			UploadedAt: artifact.UploadedAt.UTC(), DeletedAt: artifact.DeletedAt,
-		})
+		dto.Artifacts = append(dto.Artifacts, projected)
 	}
 	if view.Failure != nil {
 		dto.Failure = &failureResponse{Code: view.Failure.Code, Retryable: view.Failure.Retryable,
 			UserAction: view.Failure.UserAction, OccurredAt: view.Failure.OccurredAt.UTC()}
 	}
 	return dto, nil
+}
+
+func projectArtifact(artifact query.ArtifactView, sessionID string) (artifactResponse, error) {
+	if !canonicalID(artifact.ID) || artifact.ImportSessionID != sessionID {
+		return artifactResponse{}, query.ErrIntegrity
+	}
+	return artifactResponse{
+		ID: artifact.ID, SessionID: artifact.ImportSessionID, Role: artifact.Role, Filename: artifact.Filename,
+		ContentType: artifact.ContentType, ByteSize: artifact.ByteSize, SHA256: artifact.SHA256,
+		DialectCandidate: artifact.DialectCandidate, UploadStatus: "UPLOADED", RetentionStatus: artifact.RetentionStatus,
+		RawReparseAvailable: artifact.RawReparseAvailable, RawExpiresAt: artifact.RawExpiresAt.UTC(),
+		UploadedAt: artifact.UploadedAt.UTC(), DeletedAt: artifact.DeletedAt,
+	}, nil
 }
 
 func jsonObject(data []byte) bool {

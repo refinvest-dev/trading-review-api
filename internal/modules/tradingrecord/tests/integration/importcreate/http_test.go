@@ -26,13 +26,14 @@ import (
 )
 
 const (
-	importAudience  = "refinvest:trading-review:import:v1"
-	importScope     = "trading-review:import:create"
-	importGetScope  = "trading-review:import:session:read"
-	importListScope = "trading-review:import:sessions:list"
-	bookScope       = "trading-review:owner:books:create"
-	importTrace     = "00-12345678901234567890123456789012-1234567890123456-01"
-	importBody      = `{"sourceTimezone":"Asia/Seoul","reviewTimezone":"America/New_York","declaredPositionMode":"ONE_WAY","clientRequestReference":"😀�"}`
+	importAudience    = "refinvest:trading-review:import:v1"
+	importScope       = "trading-review:import:create"
+	importGetScope    = "trading-review:import:session:read"
+	importListScope   = "trading-review:import:sessions:list"
+	importUploadScope = "trading-review:import:upload"
+	bookScope         = "trading-review:owner:books:create"
+	importTrace       = "00-12345678901234567890123456789012-1234567890123456-01"
+	importBody        = `{"sourceTimezone":"Asia/Seoul","reviewTimezone":"America/New_York","declaredPositionMode":"ONE_WAY","clientRequestReference":"😀�"}`
 )
 
 type importHTTPIdentity struct {
@@ -99,7 +100,7 @@ func newImportHTTPIdentityAt(t *testing.T, clock func() time.Time, beforeReply f
 			return
 		}
 		switch string(claims["scope"]) {
-		case `"` + importScope + `"`, `"` + importGetScope + `"`, `"` + importListScope + `"`:
+		case `"` + importScope + `"`, `"` + importGetScope + `"`, `"` + importListScope + `"`, `"` + importUploadScope + `"`:
 		default:
 			t.Error("wrong scope reached authority fixture")
 			w.WriteHeader(400)

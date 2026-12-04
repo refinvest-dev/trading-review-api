@@ -2,11 +2,24 @@ package tradingrecord
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/composition"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
+
+// NewImportArtifactUploadHTTP prepares an isolated ADR-095 upload handler.
+// Admission MaxInFlight bounds concurrent multipart buffers. The owner must
+// stop admission and join all requests before closing the handler.
+func (m *Module) NewImportArtifactUploadHTTP(
+	runner *database.Runner, admission OwnerQueryAdmissionOptions, options LocalArtifactUploadOptions,
+) (http.Handler, func() error, error) {
+	if m == nil {
+		return nil, nil, importartifact.ErrUnavailable
+	}
+	return composition.NewImportArtifactUploadHTTP(m.pool, runner, ownerAdmissionOptions(admission, nil, nil), options)
+}
 
 // NewImportArtifactRegistrar belongs to trusted composition. The caller supplies
 // the current authorized owner and a verified encrypted Object bound to that Session.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strconv"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/idempotency"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
@@ -47,25 +48,88 @@ func (u ArtifactUploader) Upload(ctx context.Context, cmd importartifact.UploadC
 	if memberRevision <= 0 {
 		return importartifact.Result{}, importartifact.ErrAuthorityUnavailable
 	}
-	if !idempotency.ValidKey(cmd.Key) {
-		return importartifact.Result{}, importartifact.ErrInvalidKey
-	}
-	if cmd.ByteSize > importing.MaxRawArtifactBytes {
-		return importartifact.Result{}, importartifact.ErrTooLarge
-	}
-
-	content := importing.ArtifactContent{Role: cmd.Role, ContentType: cmd.ContentType, ByteSize: cmd.ByteSize,
-		SHA256: cmd.SHA256, DialectCandidate: cmd.DialectCandidate}
-	if !content.Valid() {
-		return importartifact.Result{}, importartifact.ErrInvalidArgument
-	}
-
-	target, err := u.check(ctx, account.OwnerID(owner), book.ID(parent), importing.ID(sessionID), memberRevision)
+	content, err := validateUpload(importartifact.UploadInput{
+		Key: cmd.Key, Role: cmd.Role, ContentType: cmd.ContentType, ByteSize: cmd.ByteSize,
+		SHA256: cmd.SHA256, DialectCandidate: cmd.DialectCandidate,
+	})
 	if err != nil {
 		return importartifact.Result{}, err
 	}
+
+	target, err := u.checkTarget(ctx, account.OwnerID(owner), book.ID(parent), importing.ID(sessionID), memberRevision)
+	if err != nil {
+		return importartifact.Result{}, err
+	}
+	return u.storeUpload(ctx, target, cmd.Key, memberRevision, content, source)
+}
+
+// UploadSession resolves and checks the owner-scoped Session before the caller
+// reads multipart. Its preflight generation is carried into final registration.
+func (u ArtifactUploader) UploadSession(
+	ctx context.Context, ownerID, sessionID string, memberRevision int64, read importartifact.ReadUpload,
+) (importartifact.Result, error) {
+	owner, ownerErr := parseID(ownerID)
+	session, sessionErr := parseID(sessionID)
+	if ownerErr != nil || sessionErr != nil || read == nil {
+		return importartifact.Result{}, importartifact.ErrInvalidArgument
+	}
+	if memberRevision <= 0 {
+		return importartifact.Result{}, importartifact.ErrAuthorityUnavailable
+	}
+
+	target, err := u.checkTarget(ctx, account.OwnerID(owner), 0, importing.ID(session), memberRevision)
+	if err != nil {
+		return importartifact.Result{}, err
+	}
+	input, source, err := read(ctx)
+	if err != nil {
+		return importartifact.Result{}, err
+	}
+	content, err := validateUpload(input)
+	if err != nil {
+		return importartifact.Result{}, err
+	}
+	if source == nil {
+		return importartifact.Result{}, importartifact.ErrInvalidArgument
+	}
+	return u.storeUpload(ctx, target, input.Key, memberRevision, content, source)
+}
+
+func validateUpload(input importartifact.UploadInput) (importing.ArtifactContent, error) {
+	if !idempotency.ValidKey(input.Key) {
+		return importing.ArtifactContent{}, importartifact.ErrInvalidKey
+	}
+	if input.ByteSize > importing.MaxRawArtifactBytes {
+		return importing.ArtifactContent{}, importartifact.ErrTooLarge
+	}
+
+	content := importing.ArtifactContent{
+		Role: input.Role, ContentType: input.ContentType, ByteSize: input.ByteSize,
+		SHA256: input.SHA256, DialectCandidate: input.DialectCandidate,
+	}
+	if !content.Valid() {
+		return importing.ArtifactContent{}, importartifact.ErrInvalidArgument
+	}
+	return content, nil
+}
+
+func (u ArtifactUploader) checkTarget(ctx context.Context, owner account.OwnerID, parent book.ID, session importing.ID, revision int64) (persistence.ArtifactSession, error) {
+	target, err := u.check(ctx, owner, parent, session, revision)
+	if err != nil {
+		return persistence.ArtifactSession{}, err
+	}
 	if target.Status != importing.Received {
-		return importartifact.Result{}, importartifact.ErrStateConflict
+		return persistence.ArtifactSession{}, importartifact.ErrStateConflict
+	}
+	return target, nil
+}
+
+func (u ArtifactUploader) storeUpload(
+	ctx context.Context, target persistence.ArtifactSession, requestKey string, memberRevision int64,
+	content importing.ArtifactContent, source io.Reader,
+) (importartifact.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return importartifact.Result{}, err
 	}
 	id, err := u.nextID(ctx)
 	if cause := ctx.Err(); cause != nil {
@@ -93,11 +157,12 @@ func (u ArtifactUploader) Upload(ctx context.Context, cmd importartifact.UploadC
 		return importartifact.Result{}, err
 	}
 	registration := importartifact.Command{
-		Key: cmd.Key,
+		Key: requestKey,
 		Object: importartifact.VerifiedObject{
-			OwnerID: cmd.OwnerID, BookID: cmd.BookID, SessionID: cmd.SessionID, ArtifactID: id, SessionGeneration: target.Generation,
-			Role: cmd.Role, ContentType: cmd.ContentType, ByteSize: cmd.ByteSize, SHA256: cmd.SHA256,
-			DialectCandidate: cmd.DialectCandidate, ObjectKey: object.Key, KeyVersion: object.KeyVersion, WrappedDEK: object.WrappedDEK,
+			OwnerID: strconv.FormatInt(int64(target.Owner), 10), BookID: strconv.FormatInt(int64(target.BookID), 10),
+			SessionID: strconv.FormatInt(int64(target.ID), 10), ArtifactID: id, SessionGeneration: target.Generation,
+			Role: content.Role, ContentType: content.ContentType, ByteSize: content.ByteSize, SHA256: content.SHA256,
+			DialectCandidate: content.DialectCandidate, ObjectKey: object.Key, KeyVersion: object.KeyVersion, WrappedDEK: object.WrappedDEK,
 		},
 	}
 	result, err := u.register(ctx, registration, memberRevision)
