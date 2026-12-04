@@ -48,10 +48,15 @@ func NewLocalImportArtifactUploader(pool *pgxpool.Pool, runner *database.Runner,
 		_ = local.Close()
 		return importartifact.UploadCapabilities{}, err
 	}
-	check := func(ctx context.Context, owner account.OwnerID, bookID book.ID, sessionID importing.ID) (persistence.ArtifactSession, error) {
+	check := func(ctx context.Context, owner account.OwnerID, bookID book.ID, sessionID importing.ID, memberRevision int64) (persistence.ArtifactSession, error) {
 		var target persistence.ArtifactSession
 		var lookupErr error
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
+			lookupErr = dbStore.LockUploadMember(ctx, pool, scope, int64(owner), memberRevision)
+			if lookupErr != nil {
+				return lookupErr
+			}
+
 			target, lookupErr = dbStore.New(pool, scope).LockArtifactSession(ctx, owner, bookID, sessionID)
 			return lookupErr
 		})

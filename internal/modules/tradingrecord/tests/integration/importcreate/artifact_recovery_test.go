@@ -38,7 +38,7 @@ func TestRawRecoveryUnlinksReservationBeforeLatePreparation(t *testing.T) {
 	uploader := makeUploader(t, h.pool, h.runner, options)
 	done := make(chan error, 1)
 	go func() {
-		_, err := uploader.Upload(ctx, cmd, bytes.NewReader(fixtureCSV))
+		_, err := uploader.Upload(ctx, cmd, 1, bytes.NewReader(fixtureCSV))
 		done <- err
 	}()
 	select {
@@ -115,7 +115,7 @@ func TestRawRecoveryResolvesCommitNotSentAndRetriesFileFailure(t *testing.T) {
 		return wrap(ctx, id, dek)
 	}
 	interrupted := makeUploader(t, wire.Pool, runner, faulty)
-	if _, err := interrupted.Upload(h.ctx, cmd, bytes.NewReader(fixtureCSV)); !errors.Is(err, importartifact.ErrOutcomeUnknown) ||
+	if _, err := interrupted.Upload(h.ctx, cmd, 1, bytes.NewReader(fixtureCSV)); !errors.Is(err, importartifact.ErrOutcomeUnknown) ||
 		fault.Load() == nil || !fault.Load().Triggered() {
 		t.Fatalf("fault did not produce an unresolved upload: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestRawRecoveryResolvesCommitNotSentAndRetriesFileFailure(t *testing.T) {
 	assertNoRawCandidate(t, h)
 	assertObjectCount(t, options.Root, 0)
 
-	if result, err := reopened.Upload(h.ctx, cmd, bytes.NewReader(fixtureCSV)); err != nil || !result.Created {
+	if result, err := reopened.Upload(h.ctx, cmd, 1, bytes.NewReader(fixtureCSV)); err != nil || !result.Created {
 		t.Fatalf("original key could not be retried after recovery: %+v, %v", result, err)
 	}
 	assertNoRawCandidate(t, h)
@@ -202,7 +202,7 @@ func TestRawRecoveryWaitsForRegistrationCandidateRow(t *testing.T) {
 	uploader := makeUploader(t, wire.Pool, runner, options)
 	uploaded := make(chan error, 1)
 	go func() {
-		_, err := uploader.Upload(ctx, cmd, bytes.NewReader(fixtureCSV))
+		_, err := uploader.Upload(ctx, cmd, 1, bytes.NewReader(fixtureCSV))
 		uploaded <- err
 	}()
 
@@ -243,7 +243,7 @@ func TestRawRecoveryPreservesUnexpectedReferencedObject(t *testing.T) {
 	h := admissionSetup(t)
 	options, cmd := uploadFixture(t, h)
 	uploader := makeUploader(t, h.pool, h.runner, options)
-	if result, err := uploader.Upload(h.ctx, cmd, bytes.NewReader(fixtureCSV)); err != nil || !result.Created {
+	if result, err := uploader.Upload(h.ctx, cmd, 1, bytes.NewReader(fixtureCSV)); err != nil || !result.Created {
 		t.Fatalf("could not create registered Object: %+v, %v", result, err)
 	}
 	rootID, err := os.ReadFile(filepath.Join(options.Root, "go-upload-storage-id"))

@@ -22,7 +22,7 @@ func (m *Module) NewImportArtifactRegistrar(runner *database.Runner) (importarti
 // prepared as private storage and key protection is provided by the caller.
 type LocalArtifactUploadOptions = composition.LocalArtifactUploadOptions
 
-// NewLocalImportArtifactUploader connects isolated local storage to registration.
+// NewLocalImportArtifactUploader connects local storage to Member-fenced registration.
 // It installs no public route, wrapping key, supervisor or storage directory.
 func (m *Module) NewLocalImportArtifactUploader(runner *database.Runner, options LocalArtifactUploadOptions) (importartifact.UploadCapabilities, error) {
 	if m == nil {

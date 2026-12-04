@@ -37,6 +37,14 @@ func uploadFixture(t *testing.T, h *harness) (tradingrecord.LocalArtifactUploadO
 	if _, err := h.pool.Exec(h.ctx, string(migration)); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := h.pool.Exec(h.ctx, `
+CREATE FUNCTION lock_trading_import_upload_member(target bigint, approved bigint) RETURNS boolean
+LANGUAGE SQL VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp
+RETURN (SELECT CASE WHEN NOT allowed THEN false WHEN revision=approved THEN true ELSE NULL END
+        FROM auth_member_access WHERE member_id=target AND target>0 AND approved>0 FOR SHARE);
+REVOKE ALL ON FUNCTION lock_trading_import_upload_member(bigint,bigint) FROM PUBLIC;`); err != nil {
+		t.Fatal("prepare isolated upload authority fixture:", err)
+	}
 	digest := sha256.Sum256(fixtureCSV)
 	cmd := importartifact.UploadCommand{
 		OwnerID: registration.Object.OwnerID, BookID: registration.Object.BookID, SessionID: registration.Object.SessionID,
@@ -94,7 +102,7 @@ func TestLocalArtifactUploadAdoptsRIA1AndDiscardsRedundantObjects(t *testing.T) 
 	h := admissionSetup(t)
 	options, cmd := uploadFixture(t, h)
 	capabilities := makeUploader(t, h.pool, h.runner, options)
-	created, err := capabilities.Upload(h.ctx, cmd, bytes.NewReader(fixtureCSV))
+	created, err := capabilities.Upload(h.ctx, cmd, 1, bytes.NewReader(fixtureCSV))
 	if err != nil || !created.Created {
 		t.Fatalf("upload did not register: %+v, %v", created, err)
 	}
@@ -137,7 +145,7 @@ func TestLocalArtifactUploadAdoptsRIA1AndDiscardsRedundantObjects(t *testing.T) 
 
 	for _, key := range []string{cmd.Key, "same-slot-different-key"} {
 		cmd.Key = key
-		replay, err := capabilities.Upload(h.ctx, cmd, bytes.NewReader(fixtureCSV))
+		replay, err := capabilities.Upload(h.ctx, cmd, 1, bytes.NewReader(fixtureCSV))
 		if err != nil || replay.Created || replay.Artifact.ID != created.Artifact.ID {
 			t.Fatalf("unexpected replay: %+v, %v", replay, err)
 		}
@@ -150,7 +158,7 @@ func TestLocalArtifactUploadDiscardsOnKnownFailureAndPreservesUnknown(t *testing
 	options, cmd := uploadFixture(t, h)
 	capabilities := makeUploader(t, h.pool, h.runner, options)
 
-	if _, err := capabilities.Upload(h.ctx, cmd, bytes.NewReader(fixtureCSV[:len(fixtureCSV)-1])); !errors.Is(err, importartifact.ErrChecksum) {
+	if _, err := capabilities.Upload(h.ctx, cmd, 1, bytes.NewReader(fixtureCSV[:len(fixtureCSV)-1])); !errors.Is(err, importartifact.ErrChecksum) {
 		t.Fatalf("truncated source did not fail verification: %v", err)
 	}
 	assertObjectCount(t, options.Root, 0)
@@ -159,7 +167,7 @@ ALTER TABLE trading_idempotency ADD CONSTRAINT reject_uploaded_artifact
     CHECK(operation_id<>'uploadTradingImportArtifact' OR resource_id IS NULL)`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := capabilities.Upload(h.ctx, cmd, bytes.NewReader(fixtureCSV)); !errors.Is(err, importartifact.ErrUnavailable) {
+	if _, err := capabilities.Upload(h.ctx, cmd, 1, bytes.NewReader(fixtureCSV)); !errors.Is(err, importartifact.ErrUnavailable) {
 		t.Fatalf("expected registration rollback: %v", err)
 	}
 	assertObjectCount(t, options.Root, 0)
@@ -191,7 +199,7 @@ ALTER TABLE trading_idempotency ADD CONSTRAINT reject_uploaded_artifact
 		return wrap(ctx, id, dek)
 	}
 	interrupted := makeUploader(t, wire.Pool, runner, options)
-	if _, err := interrupted.Upload(h.ctx, cmd, bytes.NewReader(fixtureCSV)); !errors.Is(err, importartifact.ErrOutcomeUnknown) ||
+	if _, err := interrupted.Upload(h.ctx, cmd, 1, bytes.NewReader(fixtureCSV)); !errors.Is(err, importartifact.ErrOutcomeUnknown) ||
 		fault.Load() == nil || fault.Load().Tag() != "COMMIT" {
 		t.Fatalf("commit response loss did not leave an unknown outcome: %v", err)
 	}
@@ -201,7 +209,7 @@ ALTER TABLE trading_idempotency ADD CONSTRAINT reject_uploaded_artifact
 		t.Fatalf("committed adoption was visible to recovery: %d, %v", n, err)
 	}
 
-	replay, err := capabilities.Upload(h.ctx, cmd, bytes.NewReader(fixtureCSV))
+	replay, err := capabilities.Upload(h.ctx, cmd, 1, bytes.NewReader(fixtureCSV))
 	if err != nil || replay.Created || replay.Artifact.ID == "" {
 		t.Fatalf("could not recover the committed upload: %+v, %v", replay, err)
 	}
@@ -230,7 +238,7 @@ func TestLocalArtifactUploadDiscardsIfBookDeletionWinsDuringPreparation(t *testi
 	runDelete := h.bookDeleteRunner(t, nil)
 	done := make(chan error, 1)
 	go func() {
-		_, err := capabilities.Upload(ctx, cmd, bytes.NewReader(fixtureCSV))
+		_, err := capabilities.Upload(ctx, cmd, 1, bytes.NewReader(fixtureCSV))
 		done <- err
 	}()
 

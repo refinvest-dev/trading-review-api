@@ -49,15 +49,17 @@ RECEIVED 상태와 Session generation을 다시 확인한다. Object I/O는 이 
 
 [PostgreSQL 테스트](../../../internal/modules/tradingrecord/tests/integration/importcreate/artifact_registration_test.go)에서
 Core fingerprint, slot 재호출, stale generation, 매핑 실패 rollback, commit 응답 유실 및 실제 Book 삭제와의
-두 커밋 순서를 검증한다. 암호화와 로컬 Object 준비는 아래 구현 절에 둔다. 전용 Member 권위 재검증,
-multipart/filename 공개 계약과 raw-only/Session 삭제 및 Validate의 운영 writer 경합은 후속 범위다.
+두 커밋 순서를 검증한다. 이 등록 경계는 신뢰된 호출자용이고, Member 권위 재검증은 아래 로컬 업로드 조립에 둔다.
+multipart/filename 처리와 raw-only/Session 삭제 및 Validate의 운영 writer 경합은 후속 범위다.
 
 ## 로컬 Artifact 업로드의 격리 구현
 
 [업로드 경계](../../../internal/modules/tradingrecord/internal/application/importing/upload_artifact.go)는 신뢰된 호출자가 확인한
-owner와 요청 입력을 받는다. 짧은 DB preflight에서 Account→Book→Session과 현재 세대를 확인한 뒤 Tx를 종료한다.
-Snowflake ID 할당, source 읽기, 암호화, 키 보호와 파일 검증을 Tx 밖에서 수행한다. 등록 Tx가 현재 Guard와
-세대를 다시 확인한다. 업로드 HTTP, 전용 Member 권위, 운영 key provider는 아직 연결하지 않았다.
+owner, 요청 입력과 업로드 권위 응답의 Member revision을 받는다. 짧은 DB preflight에서 Member와
+Account→Book→Session의 현재 세대를 확인한 뒤 Tx를 종료한다. Snowflake ID 할당, source 읽기, 암호화,
+키 보호와 파일 검증을 Tx 밖에서 수행한다. 등록·replay Tx에서 Member revision과 현재 Guard·세대를 다시
+확인한다. [Member 잠금과 경합 검증](../../../engineering/IMPORT_ARTIFACT_UPLOAD_MEMBER_VERIFICATION.md)에 Auth SQL,
+HTTP 조립과 운영 수용의 남은 범위를 기록했다.
 
 [로컬 저장소](../../../internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal/storage.go)는 Core의
 `RIA1` header, 12-byte nonce, AES-256-GCM tag와 Artifact ID AAD를 유지한다. 경로에는 Core와 같은 RAW 슬롯 digest와
@@ -94,7 +96,8 @@ Candidate의 parent FK를 두지 않는다.
 
 1. 빈 staging inode를 예약한다. 현재 Session·세대와 Object 경로를 묶은 원장을 커밋한 뒤에만 upload source를 읽고
    payload를 쓴다. 빈 예약은 다시 생성하지 않는다. 이 두 작업 사이에서 프로세스가 끝나면 데이터 없는 예약 파일이 남을 수 있다.
-2. 로컬 Upload의 등록 Tx는 후보 행을 먼저 `FOR UPDATE`로 잠근 뒤 기존 Account→Book→Session과 원 키 잠금 순서를 사용한다.
+2. 로컬 Upload의 등록 Tx는 Member를 확인하고 공유 잠금을 얻은 뒤 후보 행을 `FOR UPDATE`로 잠근다.
+   그 뒤 기존 Account→Book→Session과 원 키 잠금 순서를 사용한다.
    만료·폐기된 후보로는 등록할 수 없다. 새 Object 참조를 저장한 동일 Tx에서 후보 행을 없앤다.
    기존 다른 Artifact로 수렴한 경우에는 같은 Tx에서 새 후보를 폐기로 바꾼다. 원장 관리 후보를 준비하는 호출자는 로컬 Upload 조립의 등록 경로를 사용한다.
 3. 복구는 자기 root의 만료 후보나 이미 폐기가 기록된 후보만 제한 개수로 조회한다. 채택과 같은 행을 잠근 뒤

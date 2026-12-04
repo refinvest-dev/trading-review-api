@@ -13,7 +13,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 )
 
-type RunArtifactRegistration func(context.Context, func(context.Context, persistence.ImportArtifactStore) error) error
+type RunArtifactRegistration func(context.Context, account.OwnerID, func(context.Context, persistence.ImportArtifactStore) error) error
 
 func RegisterArtifact(ctx context.Context, run RunArtifactRegistration, cmd importartifact.Command) (importartifact.Result, error) {
 	object := cmd.Object
@@ -42,7 +42,7 @@ func RegisterArtifact(ctx context.Context, run RunArtifactRegistration, cmd impo
 	fp := framedFingerprint(object.SessionID, object.Role, object.SHA256, strconv.FormatInt(object.ByteSize, 10),
 		object.ContentType, object.DialectCandidate)
 	var result importartifact.Result
-	err := run(ctx, func(ctx context.Context, store persistence.ImportArtifactStore) error {
+	err := run(ctx, account.OwnerID(owner), func(ctx context.Context, store persistence.ImportArtifactStore) error {
 		session, err := store.LockArtifactSession(ctx, account.OwnerID(owner), book.ID(parent), importing.ID(sessionID))
 		if err != nil {
 			return err
