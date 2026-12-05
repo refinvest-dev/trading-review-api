@@ -64,6 +64,21 @@ func Open(rootPath string, maxConcurrent int,
 	return &Store{Files: &Files{root: root, storageID: storageID}, slots: make(chan struct{}, maxConcurrent), wrap: wrap, unwrap: unwrap, observeCleanup: observeCleanup}, nil
 }
 
+// OpenPrepared uses the same root and identity checks as the recovery worker.
+func OpenPrepared(rootPath, expectedID string, maxConcurrent int,
+	wrap func(context.Context, int64, []byte) (string, []byte, error),
+	unwrap func(context.Context, int64, string, []byte) ([]byte, error), observeCleanup func(error),
+) (*Store, error) {
+	if maxConcurrent <= 0 || wrap == nil || unwrap == nil || observeCleanup == nil {
+		return nil, importartifact.ErrInvalidArgument
+	}
+	files, err := OpenRecovery(rootPath, expectedID)
+	if err != nil {
+		return nil, err
+	}
+	return &Store{Files: files, slots: make(chan struct{}, maxConcurrent), wrap: wrap, unwrap: unwrap, observeCleanup: observeCleanup}, nil
+}
+
 func (s *Files) StorageID() string { return s.storageID }
 
 // Reserve creates an empty staging inode. Prepare cannot recreate it after recovery unlinks it.

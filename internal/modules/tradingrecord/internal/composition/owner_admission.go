@@ -81,7 +81,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	var createAccount, createBook, createImport, getImportSession, listImportSessions, fallback http.Handler
+	var createAccount, createBook, createImport, getImportSession, listImportSessions, uploadArtifact, fallback http.Handler
 	if o.CreateAccount != nil {
 		createAccount = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
 		fallback = createAccount
@@ -117,6 +117,12 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			fallback = listImportSessions
 		}
 	}
+	if o.UploadArtifact != nil {
+		uploadArtifact = importhttp.NewUpload(gate.UploadImportArtifactInput, o.RequestTimeout)
+		if fallback == nil {
+			fallback = uploadArtifact
+		}
+	}
 
 	inputs := ownerhttp.Options{Timeout: o.RequestTimeout}
 	if o.Account != nil {
@@ -148,6 +154,8 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			getImportSession.ServeHTTP(w, r)
 		case listImportSessions != nil && importhttp.MatchesList(r):
 			listImportSessions.ServeHTTP(w, r)
+		case uploadArtifact != nil && importhttp.MatchesUpload(r):
+			uploadArtifact.ServeHTTP(w, r)
 		default:
 			fallback.ServeHTTP(w, r)
 		}

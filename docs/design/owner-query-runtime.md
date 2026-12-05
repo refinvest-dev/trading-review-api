@@ -56,3 +56,27 @@ fixture 조립과 운영 Core 설정, production 키/회원 초기화·DB histor
 목록·쓰기·Import·Worker를 이 read scope로 공개하지 않는다.
 
 [Core 일반 Main16개](https://github.com/refinvest-dev/core-api/blob/4537dd3a83d7b3b8040b503f54bb70a1d6dbf7cc/engineering/OWNER_QUERY_MAIN_VERIFICATION.md)·[snapshot 교체/fleet13개](https://github.com/refinvest-dev/core-api/blob/4537dd3a83d7b3b8040b503f54bb70a1d6dbf7cc/engineering/OWNER_QUERY_ROTATION_VERIFICATION.md)를 후속 격리 수용했다. 같은 build의 trust 구성 세대 검증이며 실제 secret/회원/DB/단일 writer/운영 인계는 별도다. [Go 검증 기록](../../engineering/OWNER_QUERY_RUNTIME_VERIFICATION.md)의 시점별 범위를 따른다.
+
+## Import Artifact 업로드 선택
+
+ADR-095 내부 업로드는 같은 owner-query TLS listener와 admission gate를 사용한다. 보호된 owner 구성에서
+`importArtifactUploadEnabled`를 `true`로 지정하고 `importArtifactUploadSettings`를 공급한다.
+`callers[]`의 `uploadArtifactAllowed`는 `core-api`에만 명시적으로 부여할 수 있다. 활성화 시 기존
+`snowflakeNode`와 `snowflakeTimeout`도 필요하다. 업로드만 선택하면 Import 생성의 pin 설정은 필요 없다.
+
+| 설정 | 준비 기준 |
+|---|---|
+| `root`, `storageId` | 절대 경로와 Recovery Worker가 공유하는 저장소 UUID. 기존 `objects`, `go-upload-staging`, `go-upload-discard`, `go-upload-locks` 디렉터리와 줄바꿈 없는 UUID를 담은 `go-upload-storage-id`를 사전 준비한다 |
+| `keyFile`, `keyVersion` | 별도 보호 경로의 정확히 32바이트 AES 키 파일과 해당 키의 버전. 파일 형식은 raw binary다 |
+| `candidateTTL` | 후보의 복구 유예 기간. `requestTimeout`보다 길게 지정한다 |
+
+키 바이트는 파일에서 한 번 읽으며 owner JSON·`.env`에는 넣지 않는다. 키 파일은 심볼릭 링크가 아닌
+regular file이어야 하며 POSIX에서는 group/other 권한을 허용하지 않는다. 배포 주체가 보호된 부모 경로와
+Windows 서비스 계정 ACL을 제공한다. Core가 이 Object를 읽는 환경에서는 Core PKCS#12에 같은 버전과
+키가 필요하다. 키 교체는 새 snapshot을 배포해 drain/restart하고, 기존 Object의 소비자는 이전 버전을
+그 사용 기간 동안 유지한다.
+
+Main은 저장소의 UUID와 사전 준비 상태, 관련 DB 테이블의 가시성, Member 잠금 함수의 실행 권한을
+listener 공개 전에 확인한다. 기존 `maxInFlight`는 업로드와 다른 내부 요청이 공유한다. 종료는 HTTP
+drain/join 후 authority client와 업로드 root를 닫고 pool을 닫는다.
+[Go 검증 기록](../../engineering/IMPORT_ARTIFACT_UPLOAD_HTTP_VERIFICATION.md#main의-활성화와-종료)
