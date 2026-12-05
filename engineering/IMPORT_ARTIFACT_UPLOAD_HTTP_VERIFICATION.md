@@ -32,5 +32,19 @@ buffer와 기존 RIA1 작업 buffer는 겹칠 수 있다. 최대 파일·동시 
   두 part 순서와 실제 등록·원 키 재호출, 업로드 scope·grant 분리와 소유권·Member 권위 거절 시 body 읽기 차단,
   수신 중 Session 세대 변경, 중복·malformed·checksum 오류, 읽기 기한과 연결 취소를 확인한다.
 - 테스트는 서명된 fixture 토큰, 별도 TLS의 Core 권위 fixture 및 격리 PostgreSQL·로컬 저장소를 사용한다.
-  Go Main의 명시적인 활성화·키 공급·drain, 실제 Core 프로세스의 JWT·CSRF와 multipart 원문 중계,
-  처리량·메모리 부하 측정 및 서비스 전환은 후속 수용이다.
+
+## Main의 활성화와 종료
+
+[Main 구성](../docs/design/owner-query-runtime.md#import-artifact-업로드-선택)은 보호된 설정에서 선택한
+업로드를 기존 TLS listener에 연결한다. 사전 준비한 저장소의 영속 UUID를 검증하고, 실제 DB의 관련
+테이블 가시성과 Auth Member 잠금 함수의 실행 권한을 확인한다. 이 확인은 등록 트랜잭션의 전체
+권한이나 현재 Member 상태를 대신하지 않는다.
+
+[Main 통합 테스트](../internal/modules/tradingrecord/tests/integration/importcreate/artifact_upload_main_test.go)는
+격리 PostgreSQL, 로컬 파일과 TLS authority fixture를 조합한다. 비활성화·불일치한 grant·잘못된 key/root·
+너무 짧은 후보 TTL·Member 함수 부재를 검증한다. 살아 있는 업로드가 다른 내부 요청과 admission
+한도를 공유하고, Main drain 중에도 저장소와 DB를 사용해 Artifact 등록을 마친 뒤 종료하는지 확인한다.
+등록된 DEK envelope는 Core의 AES-GCM nonce/tag 형식 및 decimal Artifact ID AAD로 해독한다.
+
+실제 Core 프로세스의 JWT·CSRF·multipart 중계, 운영 키와 과거 Object 호환성, 최대 동시성에서의
+heap·throughput 측정 및 서비스 전환은 후속 수용이다.
