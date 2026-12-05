@@ -27,14 +27,24 @@ func NewUpload(upload func(context.Context, owneradmission.Request, string, impo
 	return &UploadHandler{upload: upload, timeout: timeout}
 }
 
+func uploadSessionSegment(r *http.Request) (string, bool) {
+	tail, prefix := strings.CutPrefix(r.URL.EscapedPath(), sessionPrefix)
+	session, suffix := strings.CutSuffix(tail, "/artifacts")
+	return session, r.Method == http.MethodPost && prefix && suffix && session != "" && !strings.Contains(session, "/")
+}
+
+func MatchesUpload(r *http.Request) bool {
+	_, matched := uploadSessionSegment(r)
+	return matched
+}
+
 func (h *UploadHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 
-	tail, prefix := strings.CutPrefix(r.URL.EscapedPath(), sessionPrefix)
-	session, suffix := strings.CutSuffix(tail, "/artifacts")
-	if r.Method != http.MethodPost || !prefix || !suffix || session == "" || strings.Contains(session, "/") {
+	session, matched := uploadSessionSegment(r)
+	if !matched {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}

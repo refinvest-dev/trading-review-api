@@ -2,10 +2,12 @@ package bootstrap
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
@@ -35,7 +37,7 @@ func NewOwnerQueryHTTP(pool *pgxpool.Pool, runner *database.Runner, options trad
 
 // newOwnerRuntimeHTTP uses one Gate, authority client and in-flight window for the selected operations.
 func newOwnerRuntimeHTTP(
-	startup context.Context, pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime, pins config.ImportPins,
+	startup context.Context, pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime, pins config.ImportPins, logger *slog.Logger,
 ) (http.Handler, func(), error) {
 	if !selection.hasRoute() {
 		return nil, nil, owneradmission.ErrConfig
@@ -57,7 +59,8 @@ func newOwnerRuntimeHTTP(
 	}
 	var nextAccountID, nextBookID func(context.Context) (int64, error)
 	var importAdmission *tradingrecord.ImportAdmissionOptions
-	if selection.accountCreateEnabled || selection.bookCreateEnabled || selection.importCreateEnabled {
+	var upload importartifact.UploadCapabilities
+	if selection.allocatesID() {
 		allocator, err := identity.NewSnowflake(pool, runner, selection.snowflakeNode, selection.snowflakeTimeout)
 		if err != nil {
 			return nil, nil, err
@@ -74,10 +77,34 @@ func newOwnerRuntimeHTTP(
 				return nil, nil, err
 			}
 		}
+		if selection.importUploadEnabled {
+			upload, err = prepareImportUploadRuntime(startup, records, runner, selection.importUpload, selection.admission.MaxInFlight, allocator.Next, func(error) {
+				logger.Error("import_upload_cleanup", "code", "upload_cleanup_failed")
+			})
+			if err != nil {
+				return nil, nil, err
+			}
+		}
 	}
-	return records.NewOwnerRuntimeHTTP(runner, selection.admission, account, book, tradingrecord.OwnerListSelection{
+	handler, closeAdmission, err := records.NewOwnerRuntimeHTTP(runner, selection.admission, account, book, tradingrecord.OwnerListSelection{
 		Accounts:                    selection.accountListEnabled,
 		Books:                       selection.bookListEnabled,
 		ImportSessionsResponseBytes: selection.importSessionListBytes,
-	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission)
+	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission, upload.UploadSession)
+	closeUpload := func() {
+		if upload.Close != nil {
+			if err := upload.Close(); err != nil {
+				logger.Error("import_upload_cleanup", "code", "upload_storage_close_failed")
+			}
+		}
+	}
+	if err != nil {
+		closeUpload()
+		return nil, nil, err
+	}
+
+	return handler, func() {
+		closeAdmission()
+		closeUpload()
+	}, nil
 }

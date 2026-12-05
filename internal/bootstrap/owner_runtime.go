@@ -27,9 +27,11 @@ type ownerRuntime struct {
 	accountCreateEnabled    bool
 	bookCreateEnabled       bool
 	importCreateEnabled     bool
+	importUploadEnabled     bool
 	importSessionGetEnabled bool
 	importSessionListBytes  int
 	importCreate            importCreateRuntime
+	importUpload            importUploadRuntime
 	snowflakeNode           int64
 	snowflakeTimeout        time.Duration
 	tls                     *tls.Config
@@ -40,7 +42,11 @@ type ownerRuntime struct {
 func (s ownerRuntime) hasRoute() bool {
 	return s.metadataEnabled || s.accountListEnabled || s.bookListEnabled ||
 		s.accountCreateEnabled || s.bookCreateEnabled || s.importCreateEnabled || s.importSessionGetEnabled ||
-		s.importSessionListBytes > 0
+		s.importUploadEnabled || s.importSessionListBytes > 0
+}
+
+func (s ownerRuntime) allocatesID() bool {
+	return s.accountCreateEnabled || s.bookCreateEnabled || s.importCreateEnabled || s.importUploadEnabled
 }
 
 func readOwnerRuntime(ctx context.Context, path string, writeTimeout time.Duration) (ownerRuntime, error) {
@@ -88,6 +94,7 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		"importSessionListEnabled", "importSessionListResponseBytes",
 		"accountCreateEnabled", "bookCreateEnabled", "importCreateEnabled",
 		"importCreateSettings", "snowflakeNode", "snowflakeTimeout",
+		"importArtifactUploadEnabled", "importArtifactUploadSettings",
 	}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
 		"authorityEndpoint", "authorityRootCAs", "authorityCredential", "requestTimeout", "authorityTimeout",
 		"maxInFlight", "authorityConnections", "maxConnections")
@@ -98,12 +105,13 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 	var importSessionListEnabled bool
 	for name, target := range map[string]*bool{
 		"metadataEnabled": &result.metadataEnabled, "accountListEnabled": &result.accountListEnabled,
-		"bookListEnabled":          &result.bookListEnabled,
-		"accountCreateEnabled":     &result.accountCreateEnabled,
-		"bookCreateEnabled":        &result.bookCreateEnabled,
-		"importCreateEnabled":      &result.importCreateEnabled,
-		"importSessionGetEnabled":  &result.importSessionGetEnabled,
-		"importSessionListEnabled": &importSessionListEnabled,
+		"bookListEnabled":             &result.bookListEnabled,
+		"accountCreateEnabled":        &result.accountCreateEnabled,
+		"bookCreateEnabled":           &result.bookCreateEnabled,
+		"importCreateEnabled":         &result.importCreateEnabled,
+		"importSessionGetEnabled":     &result.importSessionGetEnabled,
+		"importSessionListEnabled":    &importSessionListEnabled,
+		"importArtifactUploadEnabled": &result.importUploadEnabled,
 	} {
 		if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
 			return result, errOwnerRuntime
@@ -124,7 +132,7 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 
 	_, hasNode := fields["snowflakeNode"]
 	_, hasIDTimeout := fields["snowflakeTimeout"]
-	createsEnabled := result.accountCreateEnabled || result.bookCreateEnabled || result.importCreateEnabled
+	createsEnabled := result.allocatesID()
 	if hasNode != createsEnabled || hasIDTimeout != createsEnabled {
 		return result, errOwnerRuntime
 	}
@@ -183,6 +191,16 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 			return result, err
 		}
 	}
+	uploadSettings, hasUploadSettings := fields["importArtifactUploadSettings"]
+	if hasUploadSettings != result.importUploadEnabled {
+		return result, errOwnerRuntime
+	}
+	if hasUploadSettings {
+		result.importUpload, err = decodeImportUploadRuntime(uploadSettings, result.admission.RequestTimeout)
+		if err != nil {
+			return result, err
+		}
+	}
 	for name, target := range map[string]*int{"maxInFlight": &result.admission.MaxInFlight,
 		"authorityConnections": &result.admission.AuthorityConnections, "maxConnections": &result.maxConnections} {
 		if json.Unmarshal(fields[name], target) != nil || *target < 1 || *target > 1024 {
@@ -202,6 +220,9 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		return result, errOwnerRuntime
 	}
 	for _, caller := range result.admission.Callers {
+		if caller.UploadArtifactAllowed && (!result.importUploadEnabled || caller.ID != "core-api") {
+			return result, errOwnerRuntime
+		}
 		if caller.CreateImportAllowed && (!result.importCreateEnabled || caller.ID != "core-api") {
 			return result, errOwnerRuntime
 		}
@@ -303,7 +324,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 	for _, entry := range entries {
 		fields, err := optionalOwnerObject(entry, []string{
 			"listAccountsAllowed", "listBooksAllowed", "createAccountAllowed", "createBookAllowed",
-			"createImportAllowed", "getImportSessionAllowed", "listImportSessionsAllowed",
+			"createImportAllowed", "getImportSessionAllowed", "listImportSessionsAllowed", "uploadArtifactAllowed",
 		}, "id", "credentials", "readAllowed")
 		if err != nil {
 			return nil, err
@@ -321,6 +342,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			"createImportAllowed":       &caller.CreateImportAllowed,
 			"getImportSessionAllowed":   &caller.GetImportSessionAllowed,
 			"listImportSessionsAllowed": &caller.ListImportSessionsAllowed,
+			"uploadArtifactAllowed":     &caller.UploadArtifactAllowed,
 		} {
 			if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
 				return nil, errOwnerRuntime

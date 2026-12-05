@@ -61,13 +61,35 @@ type LocalArtifactUploadOptions struct {
 }
 
 func NewLocalImportArtifactUploader(pool *pgxpool.Pool, runner *database.Runner, options LocalArtifactUploadOptions) (importartifact.UploadCapabilities, error) {
+	return newLocalImportArtifactUploader(pool, runner, options, "")
+}
+
+func PrepareLocalImportArtifactUploader(ctx context.Context, pool *pgxpool.Pool, runner *database.Runner,
+	storageID string, options LocalArtifactUploadOptions,
+) (importartifact.UploadCapabilities, error) {
+	if storageID == "" || pool == nil || runner == nil {
+		return importartifact.UploadCapabilities{}, importartifact.ErrInvalidArgument
+	}
+	if err := dbStore.CheckUpload(ctx, pool); err != nil {
+		return importartifact.UploadCapabilities{}, err
+	}
+	return newLocalImportArtifactUploader(pool, runner, options, storageID)
+}
+
+func newLocalImportArtifactUploader(pool *pgxpool.Pool, runner *database.Runner, options LocalArtifactUploadOptions, storageID string) (importartifact.UploadCapabilities, error) {
 	if options.NextID == nil || options.ObserveCleanup == nil || options.CandidateTTL < time.Microsecond {
 		return importartifact.UploadCapabilities{}, importartifact.ErrInvalidArgument
 	}
 	if pool == nil || runner == nil {
 		return importartifact.UploadCapabilities{}, importartifact.ErrUnavailable
 	}
-	local, err := rawlocal.Open(options.Root, options.MaxConcurrent, options.WrapDEK, options.UnwrapDEK, options.ObserveCleanup)
+	var local *rawlocal.Store
+	var err error
+	if storageID == "" {
+		local, err = rawlocal.Open(options.Root, options.MaxConcurrent, options.WrapDEK, options.UnwrapDEK, options.ObserveCleanup)
+	} else {
+		local, err = rawlocal.OpenPrepared(options.Root, storageID, options.MaxConcurrent, options.WrapDEK, options.UnwrapDEK, options.ObserveCleanup)
+	}
 	if err != nil {
 		return importartifact.UploadCapabilities{}, err
 	}

@@ -127,7 +127,7 @@ func openWithSettings(startup context.Context, cfg config.Config, logger *slog.L
 	}
 	r.handler = r.healthHandler()
 	if cfg.APIMode == config.OwnerQuery {
-		handler, close, err := newOwnerRuntimeHTTP(startup, pool, runner, owner, pins)
+		handler, close, err := newOwnerRuntimeHTTP(startup, pool, runner, owner, pins, logger)
 		if err != nil {
 			pool.Close()
 			if cause := startup.Err(); cause != nil {
