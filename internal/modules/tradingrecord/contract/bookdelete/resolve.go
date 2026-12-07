@@ -16,6 +16,13 @@ type Command struct {
 	Key     string
 }
 
+type Input struct {
+	BookID string
+	Key    string
+}
+
+type Execute func(context.Context, Command, int64) (Receipt, error)
+
 func (c Command) Validate() error {
 	for _, value := range []string{c.OwnerID, c.BookID} {
 		id, err := strconv.ParseInt(value, 10, 64)
@@ -99,4 +106,5 @@ var (
 	ErrUnavailable          = errors.New("Book deletion storage unavailable")
 	ErrAuthorityDenied      = errors.New("Book deletion Member authority denied")
 	ErrAuthorityUnavailable = errors.New("Book deletion Member authority unavailable")
+	ErrOutcomeUnknown       = errors.New("Book deletion admission outcome unknown")
 )

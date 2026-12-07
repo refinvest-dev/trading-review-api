@@ -7,7 +7,7 @@
 
 | 경계 | 구현할 책임 |
 |---|---|
-| Core 중계와 Go HTTP | 기존 Book DELETE path와 단일 `Idempotency-Key`를 typed Book ID·command로 변환한다. Book 삭제 전용 위임으로 actor와 현재 권위 revision을 확인한다. |
+| Core 중계와 Go HTTP | 기존 Book DELETE path와 단일 `Idempotency-Key`를 typed Book ID·command로 변환한다. Go의 전용 권위 capability를 연결한다. |
 | Workflow | 접수 Tx를 시작한다. 같은 Scope의 Record·Analysis 능력을 조율하고 commit 성공 뒤 결과를 반환한다. 같은 키로 복구할 때도 각 호출의 현재 Member 잠금을 확인한다. |
 | TradingRecord | 검증된 Book/Account 관계, 상태와 삭제 차단, 기존 키·Request, 원 count/closure와 checklist를 판단·보존한다. |
 | Analysis | 해당 Book의 영향을 받는 논리 Run·결과와 정리 작업을 자기 저장소에서 찾고 차단·정리 의도를 같은 Tx에 저장한다. |
@@ -57,6 +57,21 @@ Go는 Auth 테이블을 수정하지 않는다.
 격리 fixture에서 원 hash/ID의 replay, Root 제거 뒤 현재 상태·체크포인트, ARCHIVED, foreign·retained tombstone,
 손상 매핑과 Tx 누락을 검증한다. [실제 잠금 경합](../../../internal/modules/tradingrecord/tests/integration/bookdeletion/guard_test.go)은
 삭제 표식의 커밋과 롤백을 각각 재현한다.
+
+## 인증된 Go 삭제 접수
+
+[`NewBookDeletionIngress`](../../../internal/bootstrap/book_deletion.go)는
+`trading-review:owner:books:delete` 위임과 `core-api`의 삭제 전용 권한을 검사한다.
+기존 TLS authority Client가 check ID, token hash, actor, scope와 승인된 policy revision을 검증한다.
+입력에는 Book ID와 키만 받으며 Command의 owner는 검증한 위임에서 가져온다.
+
+첫 Tx는 Member → 키 → 기존 요청 또는 현재 Book을 잠근다. 기존 요청이 있으면 새 ID 할당 없이 반환한다.
+신규 후보는 Tx를 닫고 Snowflake를 발급한 뒤, 같은 승인 revision으로 Member와 키, 현재 Book을 다시 검사해
+접수한다. 키 경합에서 기존 요청이 나타나면 원 요청으로 수렴한다. ID 발급 단계의 실패는 접수 불명과
+구분하며, 접수 Tx의 COMMIT 응답 유실은 원 키로 복구할 수 있는 `ErrOutcomeUnknown`으로 전달한다.
+
+[전용 위임 검증](../../../engineering/BOOK_DELETION_SCOPE_VERIFICATION.md#삭제-전용-인증과-접수)은
+격리 TLS authority와 PostgreSQL에서 실행했다. Go HTTP 경로·Core 중계·실제 운영 권위 구성이 남아 있다.
 
 ## 신규 요청 저장과 모듈 참여
 
@@ -124,5 +139,5 @@ Run 업무 접수는 원 권위와 source/버전·실행 조건을 확인하고,
    하나의 요청과 세대로 수렴하는 것을 확인했다. 접수 이후 Worker 재개·상태 GET 호환·Core fallback 차단을 별도로 검증한다.
 
 공개·내부 OpenAPI 및 Member authority의 프로파일은 [Context #100](https://github.com/refinvest-dev/context/pull/100)에
-반영됐다. 운영 활성화에는 신뢰할 수 있는 Run 접수 저장소와 실제 Core→Go 위임 및 권위 호출이 필요하다.
+반영됐다. 운영 활성화에는 신뢰할 수 있는 Run 접수 저장소와 실제 Core에서의 위임 발급·중계가 필요하다.
 전환은 기존 Core의 read-only status GET 호환 또는 함께 전환할 status 경로와 Go Worker의 실제 처리 증거가 준비된 뒤 진행한다.
