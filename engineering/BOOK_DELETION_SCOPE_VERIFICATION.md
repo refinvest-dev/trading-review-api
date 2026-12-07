@@ -101,6 +101,19 @@ Analysis·Reprocessing 저장소와 Worker의 실제 정리는 별도 수용 범
 owner가 다른 Book, 상태가 ACTIVE여도 남아 있는 tombstone, 기존 Run ID 변경, READ COMMITTED 밖의 INSERT도
 거절됐다. SQL은 격리 DB의 물리 후보다. 전체 Run 접수·Dispatch, 운영 마이그레이션, purge 및 실제 부재는 후속 범위다.
 
+## 삭제 전용 인증과 접수
+
+[격리 수용 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/ingress_test.go)를 실제
+Go 접수와 PostgreSQL, RS256 위임 및 TLS 권위 fixture에 연결했다. 합성 권위가 승인한 revision은 Record가
+실제 접수 Tx에서 다시 확인했다.
+
+- 생성 위임과 삭제 권한 없는 caller를 차단했다. 응답 scope가 원 요청과 다른 authority 응답도 거절했다.
+- 신규 접수는 ID를 한 번 할당했고, 같은 키는 새 ID 없이 원 요청을 반환했다. Member 차단이 커밋된 후 재호출은 거절됐다.
+- ID 발급 단계에서 Member를 차단하면 최종 Tx도 접수를 거절했다. ID 발급 단계의 COMMIT 결과 불명은 저장 불가로 분류했다.
+- PostgreSQL의 접수 COMMIT 응답을 끊자 `ErrOutcomeUnknown`을 반환했다. 같은 키로 원 ID와 세대를 복구했다.
+
+이 증적은 Go in-process 입구의 인증·접수 범위다. 실제 Core 중계, HTTP 계약과 Worker 실행은 후속이다.
+
 ## 운영 연결 조건과 다음 순서
 
 - 신규 Account 생성은 기존 Book subtree의 membership을 바꾸지 않는다. Book 생성은 Account 잠금을 사용하고 기존 Book의 생성 재호출은 Account→Book 잠금을 사용한다. 기존 Book subtree에 새 Session을 추가하는 현재 Go 쓰기 경로는 위 Import 경합에서 확인했다.
