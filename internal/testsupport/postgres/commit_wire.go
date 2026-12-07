@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -138,6 +137,7 @@ type CommitWire struct {
 	blockDials atomic.Bool
 }
 
+// OpenCommitWire keeps the caller's query mode. pgx sends the argument-free COMMIT via simple protocol.
 func OpenCommitWire(t *testing.T, ctx context.Context, cfg *pgxpool.Config) *CommitWire {
 	t.Helper()
 	f := &CommitWire{}
@@ -162,7 +162,6 @@ func OpenCommitWire(t *testing.T, ctx context.Context, cfg *pgxpool.Config) *Com
 	}
 	cfg.MaxConns, cfg.MinConns = 1, 0
 	cfg.HealthCheckPeriod = time.Hour
-	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 
 	var mu sync.Mutex
 	var sockets []*CommitFaultConn
