@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
@@ -27,6 +28,7 @@ type OwnerQueryCaller struct {
 	ListBooksAllowed          bool
 	CreateAccountAllowed      bool
 	CreateBookAllowed         bool
+	DeleteBookAllowed         bool
 	CreateImportAllowed       bool
 	GetImportSessionAllowed   bool
 	ListImportSessionsAllowed bool
@@ -61,6 +63,11 @@ func NewOwnerQueryAdmission(o OwnerQueryAdmissionOptions,
 	return composition.NewOwnerAdmission(ownerAdmissionOptions(o, account, book))
 }
 
+// NewBookDeletionAuthority prepares the ADR-094 authenticated in-process write.
+func NewBookDeletionAuthority(o OwnerQueryAdmissionOptions, execute bookdelete.Execute) (owneradmission.DeleteBook, func(), error) {
+	return composition.NewBookDeletionAuthority(ownerAdmissionOptions(o, nil, nil), execute)
+}
+
 // NewOwnerQueryHTTP prepares the two TLS metadata paths without changing Main or public Core routing.
 func NewOwnerQueryHTTP(o OwnerQueryAdmissionOptions,
 	account func(context.Context, ownerquery.Request) (ownerquery.Account, error),
@@ -90,6 +97,7 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 			ListBooksAllowed:          caller.ListBooksAllowed,
 			CreateAccountAllowed:      caller.CreateAccountAllowed,
 			CreateBookAllowed:         caller.CreateBookAllowed,
+			DeleteBookAllowed:         caller.DeleteBookAllowed,
 			CreateImportAllowed:       caller.CreateImportAllowed,
 			GetImportSessionAllowed:   caller.GetImportSessionAllowed,
 			ListImportSessionsAllowed: caller.ListImportSessionsAllowed,

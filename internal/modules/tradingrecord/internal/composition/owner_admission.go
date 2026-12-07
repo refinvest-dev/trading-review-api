@@ -11,6 +11,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
@@ -38,6 +39,7 @@ type OwnerAdmissionCaller struct {
 	ListBooksAllowed          bool
 	CreateAccountAllowed      bool
 	CreateBookAllowed         bool
+	DeleteBookAllowed         bool
 	CreateImportAllowed       bool
 	GetImportSessionAllowed   bool
 	ListImportSessionsAllowed bool
@@ -61,6 +63,7 @@ type OwnerAdmissionOptions struct {
 	ListBooks                      func(context.Context, ownerquery.ListBooksQuery) (ownerquery.BookPage, error)
 	CreateAccount                  func(context.Context, accountcreate.Command, int64) (accountcreate.Result, error)
 	CreateBook                     func(context.Context, bookcreate.Command, int64) (bookcreate.Result, error)
+	DeleteBook                     bookdelete.Execute
 	CreateImport                   importcreate.Admit
 	GetImportSession               importsession.Get
 	ListImportSessions             importsession.List
@@ -141,6 +144,10 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			return nil, nil, err
 		}
 	}
+	if fallback == nil {
+		close()
+		return nil, nil, owneradmission.ErrConfig
+	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -171,6 +178,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks, CreateAccount: o.CreateAccount, CreateBook: o.CreateBook, CreateImport: o.CreateImport, GetImportSession: o.GetImportSession,
 		ListImportSessions: o.ListImportSessions,
 		UploadArtifact:     o.UploadArtifact,
+		DeleteBook:         o.DeleteBook,
 	}
 	var forbidden []string
 	for _, key := range o.Keys {
@@ -184,6 +192,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 			ListBooksAllowed:          caller.ListBooksAllowed,
 			CreateAccountAllowed:      caller.CreateAccountAllowed,
 			CreateBookAllowed:         caller.CreateBookAllowed,
+			DeleteBookAllowed:         caller.DeleteBookAllowed,
 			CreateImportAllowed:       caller.CreateImportAllowed,
 			GetImportSessionAllowed:   caller.GetImportSessionAllowed,
 			ListImportSessionsAllowed: caller.ListImportSessionsAllowed,
