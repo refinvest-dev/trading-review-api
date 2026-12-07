@@ -112,7 +112,23 @@ Go 접수와 PostgreSQL, RS256 위임 및 TLS 권위 fixture에 연결했다. �
 - ID 발급 단계에서 Member를 차단하면 최종 Tx도 접수를 거절했다. ID 발급 단계의 COMMIT 결과 불명은 저장 불가로 분류했다.
 - PostgreSQL의 접수 COMMIT 응답을 끊자 `ErrOutcomeUnknown`을 반환했다. 같은 키로 원 ID와 세대를 복구했다.
 
-이 증적은 Go in-process 입구의 인증·접수 범위다. 실제 Core 중계, HTTP 계약과 Worker 실행은 후속이다.
+이 증적은 Go in-process 입구의 인증·접수 범위다.
+
+## 내부 HTTP 접수와 응답
+
+[Book DELETE HTTP 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/http_test.go)는
+실제 TLS listener에서 Go 핸들러, 위임 권위 fixture, PostgreSQL 접수를 연결했다.
+
+| 시나리오 | 관측 결과 |
+|---|---|
+| 신규 접수와 같은 키 재호출 | 둘 다 `202`. int64 상한 근처의 문자열 ID, 원 집계, UTC 시각, checkpoint 기반 진행 상태, `no-store`를 확인했다. |
+| 기존 요청이 진행 중 실패하거나 Book과 Account가 제거된 뒤 완료된 요청 | 같은 키로 현재 `FAILED` 또는 `COMPLETED`를 `202`로 복구했다. 보관된 `LEGACY_PARTIAL`과 원 집계를 보존했다. |
+| 다른 대상의 같은 키·차단된 Book의 새 키·타인의 Book | 각각 `409`, `410`, `404`를 반환했다. |
+| 경로 별칭·overflow·query·본문·중복 키·권한 오류 | 입력 오류는 `400`, 생성 scope로 삭제 호출은 `403`, 잘못된 위임은 `401`이었다. 새 삭제 요청이 남지 않았다. |
+| 커밋 완료 뒤 PostgreSQL 응답 유실 | `503 DELETE_BOOK_OUTCOME_UNKNOWN` 뒤 같은 키로 원 ID를 `202`로 복구했다. |
+
+오류 응답의 trace ID와 권위 호출에서 새로 생성한 하위 span을 확인했다. 이 테스트는 전환 전 HTTP capability의
+증적이다. Core 중계·status GET 호환성, API Main/Worker 활성화와 운영 권위 구성은 후속이다.
 
 ## 운영 연결 조건과 다음 순서
 

@@ -37,6 +37,7 @@ const (
 type deletionAuthority struct {
 	calls      atomic.Int32
 	wrongScope atomic.Bool
+	lastTrace  atomic.Value
 	options    tradingrecord.OwnerQueryAdmissionOptions
 	signer     *rsa.PrivateKey
 	now        time.Time
@@ -52,9 +53,10 @@ func newDeletionAuthority(t *testing.T) *deletionAuthority {
 	identity := &deletionAuthority{signer: key, now: time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)}
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		identity.calls.Add(1)
+		identity.lastTrace.Store(r.Header.Get("Traceparent"))
 		var req struct{ Delegation, ExpectedActor, CheckID string }
 		if r.Method != http.MethodPost || r.URL.Path != "/internal/trading-review/v1/delegations/check" ||
-			r.Header.Get("Authorization") != "Bearer "+deleteAuthorityKey ||
+			r.Header.Get("Authorization") != "Bearer "+deleteAuthorityKey || r.Header.Get("Baggage") != "" ||
 			json.NewDecoder(r.Body).Decode(&req) != nil || req.ExpectedActor != "core-api" || req.CheckID == "" {
 			t.Error("invalid Book deletion authority request")
 			w.WriteHeader(http.StatusBadRequest)
@@ -141,7 +143,7 @@ func TestBookDeletionIngressChecksProfileAndCurrentAuthorityOnReplay(t *testing.
 
 	wrongToken := authority.request(t, "trading-review:owner:books:create")
 	_, err = admit(f.context, wrongToken, deletionInput)
-	if !errors.Is(err, owneradmission.ErrDelegation) || authority.calls.Load() != 0 || allocations != 0 {
+	if !errors.Is(err, owneradmission.ErrForbidden) || authority.calls.Load() != 0 || allocations != 0 {
 		t.Fatalf("Book creation scope reached the deletion workflow: %v", err)
 	}
 

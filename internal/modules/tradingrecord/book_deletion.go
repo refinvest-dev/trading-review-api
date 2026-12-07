@@ -1,7 +1,11 @@
 package tradingrecord
 
 import (
+	"net/http"
+	"time"
+
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/composition"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -13,4 +17,8 @@ func (m *Module) BindBookDeletion(scope *database.Scope) bookdelete.Admission {
 
 func (m *Module) BindReprocessingBookInventory(scope *database.Scope) bookdelete.CaptureBookInventory {
 	return composition.BindReprocessingBookInventory(m.pool, scope)
+}
+
+func NewBookDeletionHTTP(admit owneradmission.DeleteBook, timeout time.Duration) (http.Handler, error) {
+	return composition.NewBookDeletionHTTP(admit, timeout)
 }

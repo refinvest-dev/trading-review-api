@@ -78,8 +78,15 @@ func (g *Gate) verify(compact, actor string, now int64, profile authority.Profil
 	nbf, nbfOK := integer(claims["nbf"])
 	exp, expOK := integer(claims["exp"])
 	if !audienceOK || !subjectOK || !scopeOK || !jtiOK || !actorOK || !iatOK || !nbfOK || !expOK ||
-		audience != profile.Audience() || scope != profile.Scope() ||
+		audience != profile.Audience() ||
 		!positiveID(subject) || boundActor != actor || !boundedText(jti, 128) || !validTime(iat, nbf, exp, now) {
+		return authority.Expected{}, owneradmission.ErrDelegation
+	}
+	if scope != profile.Scope() {
+		if profile == authority.BookDeleteProfile {
+			// ADR-094 treats the signed token's scope mismatch as a caller denial.
+			return authority.Expected{}, owneradmission.ErrForbidden
+		}
 		return authority.Expected{}, owneradmission.ErrDelegation
 	}
 	return authority.Expected{

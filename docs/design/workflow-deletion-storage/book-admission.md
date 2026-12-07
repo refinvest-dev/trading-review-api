@@ -7,7 +7,7 @@
 
 | 경계 | 구현할 책임 |
 |---|---|
-| Core 중계와 Go HTTP | 기존 Book DELETE path와 단일 `Idempotency-Key`를 typed Book ID·command로 변환한다. Go의 전용 권위 capability를 연결한다. |
+| Core 중계와 Go HTTP | Go 내부 DELETE는 기존 경로의 Book ID와 단일 `Idempotency-Key`를 검증하고 삭제 전용 권위 capability를 호출한다. Core 중계는 후속이다. |
 | Workflow | 접수 Tx를 시작한다. 같은 Scope의 Record·Analysis 능력을 조율하고 commit 성공 뒤 결과를 반환한다. 같은 키로 복구할 때도 각 호출의 현재 Member 잠금을 확인한다. |
 | TradingRecord | 검증된 Book/Account 관계, 상태와 삭제 차단, 기존 키·Request, 원 count/closure와 checklist를 판단·보존한다. |
 | Analysis | 해당 Book의 영향을 받는 논리 Run·결과와 정리 작업을 자기 저장소에서 찾고 차단·정리 의도를 같은 Tx에 저장한다. |
@@ -71,7 +71,22 @@ Go는 Auth 테이블을 수정하지 않는다.
 구분하며, 접수 Tx의 COMMIT 응답 유실은 원 키로 복구할 수 있는 `ErrOutcomeUnknown`으로 전달한다.
 
 [전용 위임 검증](../../../engineering/BOOK_DELETION_SCOPE_VERIFICATION.md#삭제-전용-인증과-접수)은
-격리 TLS authority와 PostgreSQL에서 실행했다. Go HTTP 경로·Core 중계·실제 운영 권위 구성이 남아 있다.
+격리 TLS authority와 PostgreSQL에서 실행했다.
+
+## 내부 HTTP와 응답
+
+[`NewBookDeletionHTTP`](../../../internal/bootstrap/book_deletion_http.go)는 인증된 접수 capability에
+`DELETE /internal/trading-review/v1/books/{bookId}`를 연결한다. TLS, 단일 멱등 키, canonical 양수 int64
+경로와 본문·query 금지를 적용한다. 동일 audience의 서명된 다른 scope는 ADR-094의 semantic plan에 따라
+`403 CALLER_NOT_ALLOWED`로 거절한다. 잘못된 서비스 자격과 위임은 각 `401` 오류를 반환한다.
+
+신규와 같은 키 재호출은 모두 `202`이며, 응답에는 요청 ID와 현재 삭제 상태, 원 count를 담는다. Primary,
+Object, Compute Runtime의 완료 상태는 기존 Core와 같은 필수 checkpoint 묶음을 확인해 투영한다.
+Book의 backup 상태는 `IN_PROGRESS`와 저장된 due time을 사용한다. 보관 스키마에 시작 시각이 없어
+`startedAt`은 `null`이다. 오류는 코드·메시지·trace ID·retryable만 반환한다.
+[HTTP 검증 기록](../../../engineering/BOOK_DELETION_SCOPE_VERIFICATION.md#내부-http-접수와-응답)을 따른다.
+
+격리 핸들러 준비 범위다. Main 활성화, Core 중계, status GET 호환성과 Worker 실제 삭제 검증이 남아 있다.
 
 ## 신규 요청 저장과 모듈 참여
 
