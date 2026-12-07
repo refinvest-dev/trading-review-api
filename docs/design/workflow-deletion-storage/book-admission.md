@@ -78,8 +78,7 @@ Workflow는 commit 성공 뒤 receipt를 반환하며 참여자가 하나라도 
 [`bookdeletion` PostgreSQL 테스트](../../../internal/modules/tradingrecord/tests/integration/bookdeletion/write_test.go)는
 Core 호환 Record fixture와 같은 Tx에서 실제 row를 쓰는 테스트 전용 Reprocessing·Analysis 참여자를 사용한다.
 동일 키 동시 요청, Analysis 저장 실패, 지연 제약에 의한 commit 실패를 검증했다. 운영 Go의
-Reprocessing·Analysis 참여, 범위 중첩 control fence와 전체 membership writer의 공통 Guard,
-COMMIT 응답 유실 수용은 남아 있다.
+Reprocessing·Analysis 참여, 범위 중첩 control fence와 전체 membership writer의 공통 Guard는 남아 있다.
 
 ## PostgreSQL 검증 순서
 
@@ -91,8 +90,9 @@ COMMIT 응답 유실 수용은 남아 있다.
    검증하고 Analysis 쓰기 실패 시 generation·tombstone·request·양 모듈의 영향 기록과 mapping이 모두 rollback되는지 확인한다.
    [Scope Guard 검증](../../../engineering/BOOK_DELETION_SCOPE_VERIFICATION.md)에서 Go Import와 실제 Record 접수의
    두 커밋 순서 및 삭제 rollback 순서를 확인했다. Artifact·발행과 운영 Run 참여자의 경합 검증은 남아 있다.
-4. 실제 COMMIT 응답 유실 뒤 같은 키로 최대 한 요청과 한 세대가 남는지 확인한다.
-   정상 replay와 최종 결과 확인 불가를 구분한다. DB 밖에서는 접수 이후 Worker 재개·상태 GET 호환·Core fallback 차단을 별도로 검증한다.
+4. [COMMIT 응답 유실과 같은 키 복구](../../../engineering/BOOK_DELETION_SCOPE_VERIFICATION.md#commit-응답-유실과-같은-키-복구)에서
+   커밋 성공 후 응답 차단과 커밋 전달 전 연결 종료를 각각 재현했다. Record와 테스트용 양 참여자의 접수 결과가
+   하나의 요청과 세대로 수렴하는 것을 확인했다. 접수 이후 Worker 재개·상태 GET 호환·Core fallback 차단을 별도로 검증한다.
 
 공개·내부 OpenAPI 및 Member authority의 프로파일은 [Context #100](https://github.com/refinvest-dev/context/pull/100)에
 반영됐다. 남은 연결은 운영 Reprocessing·Analysis inventory/intent와 실제 Core→Go 위임 및 권위 호출이다.

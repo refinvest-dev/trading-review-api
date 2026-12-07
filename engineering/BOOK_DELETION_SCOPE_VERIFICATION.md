@@ -49,6 +49,25 @@ Import INSERT 및 삭제의 후속 참여 단계에서 트랜잭션을 잠시 �
 Import 접수 커밋 후 응답을 만들기 위한 별도 조회가 뒤늦게 시작되면 먼저 커밋된 삭제 차단을 확인할 수 있다.
 Import 선행 시나리오에서는 Session과 원 매핑, 삭제 workset의 영속 상태로 접수 순서를 확인한다.
 
+## COMMIT 응답 유실과 같은 키 복구
+
+[복구 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/commit_recovery_test.go)는 격리 PostgreSQL에서
+`AdmitBook`과 실제 Record 저장 경로에 연결된다. Core Member 권위와 Analysis·Reprocessing 참여에는 기존 fixture를 쓴다.
+[연결 장애 도구](../internal/testsupport/postgres/commit_wire.go)는 접수 SQL이 끝난 뒤 COMMIT 전송 지점에서 동작한다.
+pgx가 인자 없는 COMMIT을 simple query로 전송하므로 업무 SQL의 query mode는 호출자 구성대로 유지한다.
+
+| 장애 지점 | 같은 키 재호출 전의 DB 상태 | 같은 키 재호출 |
+|---|---|---|
+| PostgreSQL이 `COMMIT` 완료와 idle 상태를 반환한 직후, pgx에 응답 전달 전 | 원 요청과 Tombstone·멱등 매핑·Record workset·fixture 정리 의도가 한 트랜잭션의 결과로 조회된다 | 신규 ID와 inventory 없이 원 요청을 반환한다 |
+| COMMIT을 PostgreSQL로 보내기 전에 연결 종료 | Book은 ACTIVE, 세대와 version은 0이다. 요청·Tombstone·멱등 매핑·workset·fixture 정리 의도는 모두 비어 있다 | 같은 키의 새 접수가 성공하고 다음 호출에서 그 요청을 반환한다 |
+
+첫 호출은 두 경우 모두 `database.ErrCommitUnknown`과 빈 receipt를 반환한다. 독립 연결에서 재호출 전후를 관찰했다.
+최종 Book 세대와 version은 각각 1이고 요청·Tombstone·매핑·workset은 한 건씩 저장된다. 요청 시점 count와
+Record 정리 대상, 양쪽 fixture 정리 의도가 같은 요청에 연결된다.
+
+2026-12-07 로컬 PostgreSQL에서 두 장애 시나리오를 각각 5회 반복해 통과했다. 공개 HTTP 응답, 운영
+Analysis·Reprocessing 저장소와 Worker의 실제 정리는 별도 수용 범위다.
+
 ## 운영 연결 조건과 다음 순서
 
 - 신규 Account 생성은 기존 Book subtree의 membership을 바꾸지 않는다. Book 생성은 Account 잠금을 사용하고 기존 Book의 생성 재호출은 Account→Book 잠금을 사용한다. 기존 Book subtree에 새 Session을 추가하는 현재 Go 쓰기 경로는 위 Import 경합에서 확인했다.
