@@ -76,9 +76,27 @@ copy 범위를 보존한다. workset 표식은 영향 범위 고정을 뜻한다
 
 Workflow는 commit 성공 뒤 receipt를 반환하며 참여자가 하나라도 실패하면 원 키 매핑을 포함해 전부 rollback한다.
 [`bookdeletion` PostgreSQL 테스트](../../../internal/modules/tradingrecord/tests/integration/bookdeletion/write_test.go)는
-Core 호환 Record fixture와 같은 Tx에서 실제 row를 쓰는 테스트 전용 Reprocessing·Analysis 참여자를 사용한다.
-동일 키 동시 요청, Analysis 저장 실패, 지연 제약에 의한 commit 실패를 검증했다. 운영 Go의
-Reprocessing·Analysis 참여, 범위 중첩 control fence와 전체 membership writer의 공통 Guard는 남아 있다.
+테스트 참여자로 동일 키 동시 요청, Analysis 저장 실패, 지연 제약에 의한 commit 실패를 검증한다.
+
+## 모듈이 소유하는 Run 식별자와 정리 작업
+
+[`NewBookDeletionAdmission`](../../../internal/bootstrap/book_deletion.go)은 같은 Runner의 Scope에 Record 접수,
+Record의 Reprocessing inventory, Analysis inventory를 연결한다. Workflow가 Book Guard를 얻은 뒤 두 모듈은
+자기 Run 식별자 테이블의 owner와 Book을 일치시켜 count를 얻는다.
+
+| 저장 자료 | 소유권과 제약 |
+|---|---|
+| [Analysis Run 식별자와 workset](../../../engineering/sql/book-deletion-inventory/analysis.sql) | Analysis가 소유한다. Run ID는 양수 int64이며 owner와 Book 관계는 Record Book의 복합 FK로 확인한다. |
+| [Reprocessing Run 식별자와 workset](../../../engineering/sql/book-deletion-inventory/reprocessing.sql) | TradingRecord가 소유한다. 한 논리 Run ID가 요청 시점 count에 한 번만 포함된다. |
+| 각 모듈의 정리 작업 | 새 요청 ID, owner, Book, 삭제 세대, count를 workset에 저장한다. 각 Run ID를 요청에 연결하고 원 Run row가 지워진 뒤에도 작업 대상 ID를 보존한다. |
+
+참여자는 새 receipt의 Book·세대·count를 검증한 뒤 같은 Tx에서 `INSERT … SELECT`로 workset과 Run별 작업을
+저장한다. 쓴 행 수와 원 count가 다르면 전체 접수를 rollback한다. 빈 집합에서도 workset 한 건을 저장한다.
+테이블 부재나 저장 실패는 접수 오류다. 같은 키 재호출은 보관된 요청에서 원 count를 읽는다.
+
+SQL은 격리 PostgreSQL에서 검증하는 물리 후보다. 향후 Run 접수·정리는 같은 Book Guard에서 identity와 해당
+업무 상태를 같은 Tx로 관리해야 한다. 실제 Run 접수 저장소, 기존 데이터의 catalog coverage, private 입력과
+attempt/result의 정리 근거, 전체 writer·중첩 control fence, 운영 migration 및 Worker 완료 검증이 남아 있다.
 
 ## PostgreSQL 검증 순서
 
@@ -95,5 +113,5 @@ Reprocessing·Analysis 참여, 범위 중첩 control fence와 전체 membership 
    하나의 요청과 세대로 수렴하는 것을 확인했다. 접수 이후 Worker 재개·상태 GET 호환·Core fallback 차단을 별도로 검증한다.
 
 공개·내부 OpenAPI 및 Member authority의 프로파일은 [Context #100](https://github.com/refinvest-dev/context/pull/100)에
-반영됐다. 남은 연결은 운영 Reprocessing·Analysis inventory/intent와 실제 Core→Go 위임 및 권위 호출이다.
+반영됐다. 운영 활성화에는 신뢰할 수 있는 Run 접수 저장소와 실제 Core→Go 위임 및 권위 호출이 필요하다.
 전환은 기존 Core의 read-only status GET 호환 또는 함께 전환할 status 경로와 Go Worker의 실제 처리 증거가 준비된 뒤 진행한다.
