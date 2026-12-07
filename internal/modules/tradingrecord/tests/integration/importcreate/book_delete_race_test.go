@@ -206,7 +206,7 @@ func (h *harness) bookDeleteRunner(t *testing.T, afterRecord func(context.Contex
 			return fn(ctx, deletion.BookParticipants{
 				Record:              record.BindBookDeletion(scope),
 				CaptureReprocessing: bookdeletion.CaptureRelated(h.pool, scope, "REPROCESSING"),
-				CaptureAnalysis: func(ctx context.Context, cmd bookdelete.Command, target bookdelete.Target) (deletion.BookInventory, error) {
+				CaptureAnalysis: func(ctx context.Context, cmd bookdelete.Command, target bookdelete.Target) (bookdelete.BookInventory, error) {
 					inventory, err := analysis(ctx, cmd, target)
 					if err != nil || afterRecord == nil {
 						return inventory, err

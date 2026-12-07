@@ -1,0 +1,163 @@
+package bookdeletion_test
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/refinvest-dev/trading-review-api/internal/bootstrap"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
+)
+
+func (f fixture) installRunInventory(t *testing.T, filename string) {
+	t.Helper()
+
+	path := filepath.Join("..", "..", "..", "..", "..", "..", "engineering", "sql", "book-deletion-inventory", filename)
+	ddl, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.exec(t, string(ddl))
+}
+
+func (f fixture) runtimeAdmission(t *testing.T) deletion.AdmitBookFunc {
+	t.Helper()
+
+	admit, err := bootstrap.NewBookDeletionAdmission(f.db.Pool, f.runner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return admit
+}
+
+func TestBookDeletionCapturesOwnedRunIdentities(t *testing.T) {
+	f := setupWrite(t)
+	f.installRunInventory(t, "reprocessing.sql")
+	f.installRunInventory(t, "analysis.sql")
+	f.exec(t, `
+INSERT INTO trading_books
+    (id,account_id,owner_member_id,venue,display_name,product_family,position_mode,settlement_asset,review_timezone,status,created_at,updated_at)
+SELECT 303,account_id,owner_member_id,venue,'other book',product_family,position_mode,settlement_asset,review_timezone,status,created_at,updated_at
+FROM trading_books WHERE id=$1::text::bigint`, bookID)
+	f.exec(t, `
+INSERT INTO trading_analysis_run_identities VALUES
+    (11,9007199254740993,9223372036854775807), (12,9007199254740993,9223372036854775807),
+    (13,9007199254740994,302), (14,9007199254740993,303);
+INSERT INTO trading_reprocessing_run_identities VALUES
+    (21,9007199254740993,9223372036854775807), (22,9007199254740994,302), (23,9007199254740993,303);`)
+
+	admit := f.runtimeAdmission(t)
+	receipt, err := admit(f.context, freshBookDelete, 7, requestID)
+	if err != nil || receipt.ID != requestID || receipt.Generation != 1 ||
+		receipt.Affected.AnalysisRuns != 2 || receipt.Affected.ReprocessingRuns != 1 {
+		t.Fatalf("Book deletion did not record the module-owned counts: %+v, %v", receipt, err)
+	}
+
+	var exact bool
+	err = f.db.Other.QueryRow(f.context, `
+SELECT
+    (SELECT count(*)=1 AND bool_and(request_id=$1 AND owner_member_id=$2::text::bigint
+        AND trading_book_id=$3::text::bigint AND deletion_generation=1 AND run_count=2)
+     FROM trading_analysis_book_deletion_worksets)
+    AND (SELECT array_agg(run_id ORDER BY run_id)='{11,12}' AND bool_and(request_id=$1)
+         FROM trading_analysis_book_deletion_tasks)
+    AND (SELECT count(*)=1 AND bool_and(request_id=$1 AND owner_member_id=$2::text::bigint
+        AND trading_book_id=$3::text::bigint AND deletion_generation=1 AND run_count=1)
+     FROM trading_reprocessing_book_deletion_worksets)
+    AND (SELECT array_agg(run_id)='{21}' AND bool_and(request_id=$1) FROM trading_reprocessing_book_deletion_tasks)
+    AND (SELECT count(*)=0 FROM fixture_cleanup_intents)
+    AND (SELECT bool_and(status='ACTIVE' AND deletion_generation=0) FROM trading_books WHERE id IN (302,303))
+    AND (SELECT count(*)=1 FROM trading_deletion_worksets WHERE request_id=$1)`, requestID, ownerID, bookID).Scan(&exact)
+	if err != nil || !exact {
+		t.Fatalf("wrong module workset or unrelated Book was changed: %t, %v", exact, err)
+	}
+
+	f.exec(t, `DELETE FROM trading_analysis_run_identities; DELETE FROM trading_reprocessing_run_identities`)
+	replay, err := admit(f.context, freshBookDelete, 7, 0)
+	if err != nil || !reflect.DeepEqual(receipt, replay) {
+		t.Fatalf("replay changed the original counts after Run identity removal: %+v, %v", replay, err)
+	}
+	err = f.db.Other.QueryRow(f.context, `
+SELECT (SELECT array_agg(run_id ORDER BY run_id)='{11,12}' FROM trading_analysis_book_deletion_tasks)
+   AND (SELECT array_agg(run_id)='{21}' FROM trading_reprocessing_book_deletion_tasks)
+   AND (SELECT deletion_generation=1 FROM trading_books WHERE id=$1::text::bigint)`, bookID).Scan(&exact)
+	if err != nil || !exact {
+		t.Fatalf("stored cleanup identities changed after replay: %t, %v", exact, err)
+	}
+}
+
+func TestBookDeletionRequiresBothRunCatalogsAndKeepsEmptyWorksets(t *testing.T) {
+	for _, tc := range []struct {
+		initial string
+		missing string
+	}{
+		{initial: "reprocessing.sql", missing: "analysis.sql"},
+		{initial: "analysis.sql", missing: "reprocessing.sql"},
+	} {
+		t.Run(tc.missing, func(t *testing.T) {
+			testMissingBookRunCatalog(t, tc.initial, tc.missing)
+		})
+	}
+}
+
+func testMissingBookRunCatalog(t *testing.T, initial, missing string) {
+	t.Helper()
+
+	f := setupWrite(t)
+	f.installRunInventory(t, initial)
+	admit := f.runtimeAdmission(t)
+
+	receipt, err := admit(f.context, freshBookDelete, 7, requestID)
+	if !errors.Is(err, bookdelete.ErrUnavailable) || receipt.ID != 0 {
+		t.Fatalf("missing run catalog did not fail closed: %+v, %v", receipt, err)
+	}
+	f.assertNoAdmission(t)
+
+	f.installRunInventory(t, missing)
+	receipt, err = admit(f.context, freshBookDelete, 7, requestID)
+	if err != nil || receipt.ID != requestID || receipt.Affected.AnalysisRuns != 0 || receipt.Affected.ReprocessingRuns != 0 {
+		t.Fatalf("available empty catalogs did not persist zero counts: %+v, %v", receipt, err)
+	}
+
+	var exact bool
+	err = f.db.Other.QueryRow(f.context, `
+SELECT (SELECT count(*)=1 AND min(run_count)=0 AND min(request_id)=$1 FROM trading_analysis_book_deletion_worksets)
+   AND (SELECT count(*)=1 AND min(run_count)=0 AND min(request_id)=$1 FROM trading_reprocessing_book_deletion_worksets)
+   AND NOT EXISTS (SELECT 1 FROM trading_analysis_book_deletion_tasks)
+   AND NOT EXISTS (SELECT 1 FROM trading_reprocessing_book_deletion_tasks)`, requestID).Scan(&exact)
+	if err != nil || !exact {
+		t.Fatalf("empty captures did not retain both workset markers: %t, %v", exact, err)
+	}
+}
+
+func TestBookDeletionRollsBackBothOwnedInventoriesOnAnalysisWriteFailure(t *testing.T) {
+	f := setupWrite(t)
+	f.installRunInventory(t, "reprocessing.sql")
+	f.installRunInventory(t, "analysis.sql")
+	f.exec(t, `
+INSERT INTO trading_reprocessing_run_identities VALUES (21,9007199254740993,9223372036854775807);
+INSERT INTO trading_analysis_run_identities VALUES (11,9007199254740993,9223372036854775807);
+ALTER TABLE trading_analysis_book_deletion_tasks ADD CHECK (run_id<>11);`)
+
+	admit := f.runtimeAdmission(t)
+	receipt, err := admit(f.context, freshBookDelete, 7, requestID)
+	if !errors.Is(err, bookdelete.ErrUnavailable) || receipt.ID != 0 {
+		t.Fatalf("Analysis write failure returned a receipt: %+v, %v", receipt, err)
+	}
+
+	f.assertNoAdmission(t)
+	var exact bool
+	err = f.db.Other.QueryRow(f.context, `
+SELECT NOT EXISTS (SELECT 1 FROM trading_analysis_book_deletion_worksets)
+   AND NOT EXISTS (SELECT 1 FROM trading_reprocessing_book_deletion_worksets)
+   AND NOT EXISTS (SELECT 1 FROM trading_analysis_book_deletion_tasks)
+   AND NOT EXISTS (SELECT 1 FROM trading_reprocessing_book_deletion_tasks)
+   AND (SELECT count(*)=1 FROM trading_analysis_run_identities)
+   AND (SELECT count(*)=1 FROM trading_reprocessing_run_identities)`).Scan(&exact)
+	if err != nil || !exact {
+		t.Fatalf("partial run worksets remained after rollback: %t, %v", exact, err)
+	}
+}

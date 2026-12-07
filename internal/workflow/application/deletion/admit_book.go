@@ -6,23 +6,16 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
 
-// BookInventory is a participant's fixed set under the Book Guard. Persist binds
-// the new request to that set and saves any owned cleanup intent in this same Tx.
-type BookInventory struct {
-	Count   int64
-	Persist func(context.Context, bookdelete.Receipt) error
-}
-
-type CaptureBookInventory func(context.Context, bookdelete.Command, bookdelete.Target) (BookInventory, error)
-
 type BookParticipants struct {
 	Record              bookdelete.Admission
-	CaptureAnalysis     CaptureBookInventory
-	CaptureReprocessing CaptureBookInventory
+	CaptureAnalysis     bookdelete.CaptureBookInventory
+	CaptureReprocessing bookdelete.CaptureBookInventory
 }
 
 // RunBookAdmission binds all participants to one transaction and returns after commit or rollback.
 type RunBookAdmission func(context.Context, func(context.Context, BookParticipants) error) error
+
+type AdmitBookFunc func(ctx context.Context, cmd bookdelete.Command, revision, newID int64) (bookdelete.Receipt, error)
 
 // AdmitBook takes a Snowflake candidate allocated outside the transaction.
 // Replay uses the original receipt and does not require a candidate ID.

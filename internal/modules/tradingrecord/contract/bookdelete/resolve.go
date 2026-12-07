@@ -47,6 +47,15 @@ type RelatedCounts struct {
 	ReprocessingRuns int64
 }
 
+// BookInventory is captured under the Record Book Guard. Persist uses the
+// capture transaction and attaches the cleanup intent to the new receipt.
+type BookInventory struct {
+	Count   int64
+	Persist func(context.Context, Receipt) error
+}
+
+type CaptureBookInventory func(context.Context, Command, Target) (BookInventory, error)
+
 // Target describes the Book locked for a potential new admission.
 type Target struct {
 	AccountID  int64

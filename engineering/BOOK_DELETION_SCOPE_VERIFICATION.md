@@ -68,6 +68,24 @@ Record 정리 대상, 양쪽 fixture 정리 의도가 같은 요청에 연결된
 2026-12-07 로컬 PostgreSQL에서 두 장애 시나리오를 각각 5회 반복해 통과했다. 공개 HTTP 응답, 운영
 Analysis·Reprocessing 저장소와 Worker의 실제 정리는 별도 수용 범위다.
 
+## 모듈 저장소를 통한 Run inventory
+
+[통합 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/run_inventory_test.go)는
+격리 PostgreSQL에 두 모듈의 [SQL 후보](sql/book-deletion-inventory)를 설치하고 실제
+[`NewBookDeletionAdmission`](../internal/bootstrap/book_deletion.go)을 호출한다. 기존 Core 호환 Record
+스키마와 Member 권위 fixture를 사용한다. 두 Run 식별자 테이블에는 합성 입력을 넣고, count와 정리 작업 저장은
+각 모듈의 Adapter가 수행한다.
+
+| 검증 | 관측한 결과 |
+|---|---|
+| 대상 Book과 같은 owner의 다른 Book, 다른 owner의 Book에 각각 Run을 저장 | 대상 Book의 Analysis ID 두 건과 Reprocessing ID 한 건만 원 count와 작업에 기록했다. 다른 Book은 ACTIVE를 유지했다. |
+| 각 Run 테이블을 하나씩 빠뜨린 상태와, 두 테이블이 실제로 빈 상태 | 테이블 부재는 접수 오류이며 상태와 키가 남지 않았다. 빈 집합을 확인한 요청은 count 0과 두 workset을 저장했다. |
+| Analysis 정리 작업 INSERT의 제약 실패 | 앞서 쓴 Record 요청·차단·세대·멱등 매핑과 Reprocessing 작업까지 모두 rollback됐다. 두 모듈의 기존 Run은 보존됐다. |
+| 원 Run 식별자 제거 뒤 같은 키 재호출 | 원 ID와 count를 반환했고 이미 저장된 정리 작업과 Book 세대가 유지됐다. |
+
+이 연결 범위는 논리 Run ID와 정리 의도다. Run 접수·발행 및 Worker에서 실제 Run, attempt, 결과와 외부
+리소스를 다루는 경로는 [Book 접수 설계](../docs/design/workflow-deletion-storage/book-admission.md#모듈이-소유하는-run-식별자와-정리-작업)의 남은 조건을 따른다.
+
 ## 운영 연결 조건과 다음 순서
 
 - 신규 Account 생성은 기존 Book subtree의 membership을 바꾸지 않는다. Book 생성은 Account 잠금을 사용하고 기존 Book의 생성 재호출은 Account→Book 잠금을 사용한다. 기존 Book subtree에 새 Session을 추가하는 현재 Go 쓰기 경로는 위 Import 경합에서 확인했다.
