@@ -98,6 +98,17 @@ SQL은 격리 PostgreSQL에서 검증하는 물리 후보다. 향후 Run 접수�
 업무 상태를 같은 Tx로 관리해야 한다. 실제 Run 접수 저장소, 기존 데이터의 catalog coverage, private 입력과
 attempt/result의 정리 근거, 전체 writer·중첩 control fence, 운영 migration 및 Worker 완료 검증이 남아 있다.
 
+## Run 식별자의 등록과 삭제 경합
+
+두 식별자 테이블은 [Record가 소유한 PostgreSQL 등록 Guard](../../../engineering/sql/book-deletion-inventory/record-run-guard.sql)를
+공유한다. 함수는 같은 스키마의 Core 호환 baseline에 먼저 설치한다. 신규 식별자의 INSERT는 READ COMMITTED Tx에서
+owner로 제한한 Account → Book 순서로 잠근다. 대기 중 삭제가 커밋될 수 있으므로 잠금 뒤 두 상태와 tombstone을 확인한다.
+기존 identity의 ID·owner·Book 변경은 거절한다.
+
+Run 업무 접수는 원 권위와 source/버전·실행 조건을 확인하고, 논리 키나 child row를 잠그기 전에 Record Guard를 잡는다.
+식별자·Run 본체·멱등 매핑·Dispatch는 같은 Tx에서 저장한다. SQL 등록 Guard는 이 중 Book membership을 보호하며,
+접수 정책과 권위 확인은 각 Use Case가 담당한다. [두 커밋 순서의 검증](../../../engineering/BOOK_DELETION_SCOPE_VERIFICATION.md#run-식별자-등록과-삭제의-커밋-순서)을 따른다.
+
 ## PostgreSQL 검증 순서
 
 1. Core가 실제로 생성한 기존 `deleteTradingBook` 매핑과 request를 보존한 fixture에서 시작한다.

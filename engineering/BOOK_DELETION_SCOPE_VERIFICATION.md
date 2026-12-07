@@ -86,6 +86,21 @@ Analysis·Reprocessing 저장소와 Worker의 실제 정리는 별도 수용 범
 이 연결 범위는 논리 Run ID와 정리 의도다. Run 접수·발행 및 Worker에서 실제 Run, attempt, 결과와 외부
 리소스를 다루는 경로는 [Book 접수 설계](../docs/design/workflow-deletion-storage/book-admission.md#모듈이-소유하는-run-식별자와-정리-작업)의 남은 조건을 따른다.
 
+## Run 식별자 등록과 삭제의 커밋 순서
+
+[Record 등록 SQL](sql/book-deletion-inventory/record-run-guard.sql)을 두 모듈의 식별자 테이블에 연결했다.
+[경합 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/run_membership_guard_test.go)는
+실제 PostgreSQL INSERT와 Go의 `NewBookDeletionAdmission`을 각자 다른 연결에서 실행한다.
+`pg_blocking_pids`로 같은 Account→Book 잠금에서 상대 Tx가 기다리는 것을 확인했다.
+
+| 먼저 커밋된 Tx | 검증 결과 |
+|---|---|
+| Run 식별자 등록 | 대기하던 삭제 요청의 Analysis·Reprocessing count가 각각 1이었다. 두 workset에 원 Run ID가 기록됐다. |
+| Book 삭제 접수 | 차단과 세대 1, 원 count 0이 커밋됐다. 대기하던 Analysis INSERT와 Reprocessing INSERT는 각각 거절됐고 Run 행과 작업 행은 생기지 않았다. |
+
+owner가 다른 Book, 상태가 ACTIVE여도 남아 있는 tombstone, 기존 Run ID 변경, READ COMMITTED 밖의 INSERT도
+거절됐다. SQL은 격리 DB의 물리 후보다. 전체 Run 접수·Dispatch, 운영 마이그레이션, purge 및 실제 부재는 후속 범위다.
+
 ## 운영 연결 조건과 다음 순서
 
 - 신규 Account 생성은 기존 Book subtree의 membership을 바꾸지 않는다. Book 생성은 Account 잠금을 사용하고 기존 Book의 생성 재호출은 Account→Book 잠금을 사용한다. 기존 Book subtree에 새 Session을 추가하는 현재 Go 쓰기 경로는 위 Import 경합에서 확인했다.
