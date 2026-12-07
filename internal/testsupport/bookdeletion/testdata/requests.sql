@@ -6,7 +6,13 @@ CREATE TABLE trading_deletion_requests (
     ledger_revision_count bigint NOT NULL, analysis_run_count bigint NOT NULL, reprocessing_run_count bigint NOT NULL,
     count_snapshot_status text NOT NULL DEFAULT 'LEGACY_PARTIAL',
     revoked_at timestamptz NOT NULL, requested_at timestamptz NOT NULL, updated_at timestamptz NOT NULL,
-    backup_purge_due_at timestamptz NOT NULL, completed_at timestamptz, failure_code text
+    backup_purge_due_at timestamptz NOT NULL, completed_at timestamptz, failure_code text,
+    execution_lease_token uuid, execution_lease_expires_at timestamptz,
+    next_attempt_at timestamptz NOT NULL DEFAULT '-infinity',
+    execution_policy_version text NOT NULL DEFAULT 'DELETION_EXECUTION_V1',
+    legacy_coverage_unknown boolean NOT NULL DEFAULT false,
+    remediation_of bigint REFERENCES trading_deletion_requests(id),
+    version bigint NOT NULL DEFAULT 0 CHECK (version >= 0)
 );
 CREATE TABLE trading_deletion_checkpoints (
     request_id bigint NOT NULL REFERENCES trading_deletion_requests(id),
