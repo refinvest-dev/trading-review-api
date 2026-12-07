@@ -9,7 +9,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
-	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
 //go:embed testdata/requests.sql
@@ -49,18 +48,18 @@ func install(t *testing.T, ctx context.Context, pool *pgxpool.Pool, sql string) 
 	}
 }
 
-func CaptureRelated(pool *pgxpool.Pool, scope *database.Scope, kind string) deletion.CaptureBookInventory {
-	return func(ctx context.Context, cmd bookdelete.Command, target bookdelete.Target) (deletion.BookInventory, error) {
+func CaptureRelated(pool *pgxpool.Pool, scope *database.Scope, kind string) bookdelete.CaptureBookInventory {
+	return func(ctx context.Context, cmd bookdelete.Command, target bookdelete.Target) (bookdelete.BookInventory, error) {
 		var ids []int64
 		err := scope.Scan(ctx, pool, `
 SELECT ARRAY(SELECT id FROM fixture_related_runs
              WHERE owner_id=$1::text::bigint AND book_id=$2 AND kind=$3 ORDER BY id)`,
 			[]any{cmd.OwnerID, target.BookID, kind}, &ids)
 		if err != nil {
-			return deletion.BookInventory{}, err
+			return bookdelete.BookInventory{}, err
 		}
 
-		return deletion.BookInventory{
+		return bookdelete.BookInventory{
 			Count: int64(len(ids)),
 			Persist: func(ctx context.Context, receipt bookdelete.Receipt) error {
 				_, err := scope.Exec(ctx, pool, `

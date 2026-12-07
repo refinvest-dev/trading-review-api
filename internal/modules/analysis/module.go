@@ -1,0 +1,23 @@
+// Package analysis exposes the Analysis module's composition boundary.
+package analysis
+
+import (
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/composition"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
+)
+
+type Module struct{ pool *pgxpool.Pool }
+
+func New(pool *pgxpool.Pool) (*Module, error) {
+	if pool == nil {
+		return nil, bookdelete.ErrUnavailable
+	}
+
+	return &Module{pool: pool}, nil
+}
+
+func (m *Module) BindBookInventory(scope *database.Scope) bookdelete.CaptureBookInventory {
+	return composition.BindBookInventory(m.pool, scope)
+}

@@ -11,3 +11,7 @@ import (
 func BindBookDeletion(pool *pgxpool.Pool, scope *database.Scope) bookdelete.Admission {
 	return bookdeletion.Bind(store.New(pool, scope))
 }
+
+func BindReprocessingBookInventory(pool *pgxpool.Pool, scope *database.Scope) bookdelete.CaptureBookInventory {
+	return store.New(pool, scope).CaptureReprocessing
+}
