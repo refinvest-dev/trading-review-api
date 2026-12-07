@@ -86,7 +86,8 @@ Book의 backup 상태는 `IN_PROGRESS`와 저장된 due time을 사용한다. �
 `startedAt`은 `null`이다. 오류는 코드·메시지·trace ID·retryable만 반환한다.
 [HTTP 검증 기록](../../../engineering/BOOK_DELETION_SCOPE_VERIFICATION.md#내부-http-접수와-응답)을 따른다.
 
-격리 핸들러 준비 범위다. Main 활성화, Core 중계, status GET 호환성과 Worker 실제 삭제 검증이 남아 있다.
+Go는 격리 핸들러를 준비했다. [Core #191](https://github.com/refinvest-dev/core-api/pull/191)에서 중계를 준비하고
+기존 상태 GET과 Go 접수의 호환성을 확인했다. Main의 명시 선택과 실제 Worker 삭제 검증은 남아 있다.
 
 ## 신규 요청 저장과 모듈 참여
 
@@ -151,7 +152,8 @@ Run 업무 접수는 원 권위와 source/버전·실행 조건을 확인하고,
    두 커밋 순서 및 삭제 rollback 순서를 확인했다. Artifact·발행과 운영 Run 참여자의 경합 검증은 남아 있다.
 4. [COMMIT 응답 유실과 같은 키 복구](../../../engineering/BOOK_DELETION_SCOPE_VERIFICATION.md#commit-응답-유실과-같은-키-복구)에서
    커밋 성공 후 응답 차단과 커밋 전달 전 연결 종료를 각각 재현했다. Record와 테스트용 양 참여자의 접수 결과가
-   하나의 요청과 세대로 수렴하는 것을 확인했다. 접수 이후 Worker 재개·상태 GET 호환·Core fallback 차단을 별도로 검증한다.
+   하나의 요청과 세대로 수렴하는 것을 확인했다. 접수 후 선점과 재개는
+   [Worker lease 검증](../../../engineering/BOOK_DELETION_WORKER_LEASE.md)을 따른다.
 
 공개·내부 OpenAPI 및 Member authority의 프로파일은 [Context #100](https://github.com/refinvest-dev/context/pull/100)에
 반영됐다. 운영 활성화에는 신뢰할 수 있는 Run 접수 저장소와 실제 Core에서의 위임 발급·중계가 필요하다.

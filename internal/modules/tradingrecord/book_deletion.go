@@ -19,6 +19,10 @@ func (m *Module) BindReprocessingBookInventory(scope *database.Scope) bookdelete
 	return composition.BindReprocessingBookInventory(m.pool, scope)
 }
 
+func (m *Module) BindBookDeletionExecution(scope *database.Scope) bookdelete.Execution {
+	return composition.BindBookDeletionExecution(m.pool, scope)
+}
+
 func NewBookDeletionHTTP(admit owneradmission.DeleteBook, timeout time.Duration) (http.Handler, error) {
 	return composition.NewBookDeletionHTTP(admit, timeout)
 }
