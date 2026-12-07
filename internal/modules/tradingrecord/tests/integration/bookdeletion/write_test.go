@@ -63,27 +63,7 @@ func TestAdmitBookSavesFixedWorksetAndReplaysOriginalReceipt(t *testing.T) {
 		t.Fatalf("unexpected admission receipt: %+v", receipt)
 	}
 
-	var exact bool
-	err = f.db.Pool.QueryRow(f.context, `
-SELECT (SELECT status='DELETION_PENDING' AND deletion_generation=1 AND version=1 FROM trading_books WHERE id=$1::text::bigint)
-   AND (SELECT status='ACTIVE' AND deletion_generation=0 AND version=0 FROM trading_accounts WHERE id=$2)
-   AND (SELECT status='ACTIVE' AND deletion_generation=0 FROM trading_books WHERE id=302)
-   AND (SELECT count(*)=1 AND min(deletion_request_id)=$3 FROM trading_deleted_resources)
-   AND (SELECT count(*)=1 AND min(resource_id)=$3 AND min(payload_fingerprint)=$4 FROM trading_idempotency)
-   AND (SELECT count(*)=1 AND min(request_id)=$3 FROM trading_deletion_worksets)
-   AND (SELECT array_agg(session_id)='{101}' FROM trading_deletion_session_tasks WHERE book_id=$1::text::bigint AND account_id=$2)
-   AND (SELECT array_agg(artifact_id)='{201}' AND min(object_key)='fixture-raw' AND count(verified_at)=0 FROM trading_deletion_object_tasks)
-   AND (SELECT array_agg(revision_id)='{00000000-0000-0000-0000-000000000501}' AND count(verified_at)=0 FROM trading_deletion_revision_tasks)
-   AND (SELECT array_agg(compute_job_id ORDER BY compute_job_id)='{current-job,older-job}'
-            AND bool_and(deletion_generation=2 AND current_deletion_generation=4) FROM trading_deletion_runtime_tasks)
-   AND (SELECT count(*)=1 AND min(compute_key)=repeat('a',64) FROM trading_deletion_dispatch_tasks)
-   AND (SELECT array_agg(scope_type ORDER BY scope_type)='{ARTIFACT,RAW_SLOT,RUN,SESSION}' FROM trading_deletion_copy_tasks)
-   AND (SELECT array_agg(run_id ORDER BY run_id)='{1,2,3}' AND bool_and(generation=1) FROM fixture_cleanup_intents)
-   AND (SELECT count(*)=0 FROM trading_deletion_checkpoints)`,
-		bookID, accountID, requestID, legacyFingerprint).Scan(&exact)
-	if err != nil || !exact {
-		t.Fatalf("committed admission did not preserve exact scope and cleanup data: %t, %v", exact, err)
-	}
+	f.assertAdmittedWorkset(t, requestID)
 
 	f.exec(t, `UPDATE trading_deletion_requests SET state='CANCELLING_JOBS' WHERE id=$1`, requestID)
 	replayed, err := deletion.AdmitBook(f.context, f.runAdmission(false), freshBookDelete, 7, 0)
@@ -97,6 +77,44 @@ SELECT (SELECT status='DELETION_PENDING' AND deletion_generation=1 AND version=1
 	_, err = deletion.AdmitBook(f.context, f.runAdmission(true), differentKey, 7, requestID+1)
 	if !errors.Is(err, bookdelete.ErrDeleted) {
 		t.Fatalf("different key accepted on blocked Book: %v", err)
+	}
+}
+
+func (f fixture) assertAdmittedWorkset(t *testing.T, id int64) {
+	t.Helper()
+
+	var exact bool
+	err := f.db.Other.QueryRow(f.context, `
+SELECT (SELECT status='DELETION_PENDING' AND deletion_generation=1 AND version=1 FROM trading_books WHERE id=$1::text::bigint)
+   AND (SELECT status='ACTIVE' AND deletion_generation=0 AND version=0 FROM trading_accounts WHERE id=$2)
+   AND (SELECT status='ACTIVE' AND deletion_generation=0 FROM trading_books WHERE id=302)
+   AND (SELECT count(*)=1 FROM trading_deletion_requests)
+   AND EXISTS (SELECT 1 FROM trading_deletion_requests
+               WHERE id=$3 AND owner_member_id=$5::text::bigint AND target_type='TRADING_BOOK' AND target_id=$1::text::bigint
+                 AND requested_scope='BOOK_SUBTREE' AND state='REQUESTED' AND deletion_generation=1
+                 AND count_snapshot_status='REQUEST_TIME_SNAPSHOT'
+                 AND (account_count,book_count,import_session_count,artifact_count,ledger_revision_count,analysis_run_count,reprocessing_run_count)
+                     =(0,1,1,1,1,2,1))
+   AND (SELECT count(*)=1 FROM trading_deleted_resources)
+   AND EXISTS (SELECT 1 FROM trading_deleted_resources
+               WHERE owner_member_id=$5::text::bigint AND target_type='TRADING_BOOK'
+                 AND target_id=$1::text::bigint AND deletion_request_id=$3)
+   AND (SELECT count(*)=1 AND min(resource_id)=$3 AND min(payload_fingerprint)=$4 FROM trading_idempotency
+        WHERE owner_member_id=$5::text::bigint AND operation_id='deleteTradingBook' AND request_key=$6)
+   AND (SELECT count(*)=1 FROM trading_idempotency)
+   AND (SELECT count(*)=1 AND min(request_id)=$3 FROM trading_deletion_worksets)
+   AND (SELECT array_agg(session_id)='{101}' FROM trading_deletion_session_tasks WHERE book_id=$1::text::bigint AND account_id=$2)
+   AND (SELECT array_agg(artifact_id)='{201}' AND min(object_key)='fixture-raw' AND count(verified_at)=0 FROM trading_deletion_object_tasks)
+   AND (SELECT array_agg(revision_id)='{00000000-0000-0000-0000-000000000501}' AND count(verified_at)=0 FROM trading_deletion_revision_tasks)
+   AND (SELECT array_agg(compute_job_id ORDER BY compute_job_id)='{current-job,older-job}'
+            AND bool_and(deletion_generation=2 AND current_deletion_generation=4) FROM trading_deletion_runtime_tasks)
+   AND (SELECT count(*)=1 AND min(compute_key)=repeat('a',64) FROM trading_deletion_dispatch_tasks)
+   AND (SELECT array_agg(scope_type ORDER BY scope_type)='{ARTIFACT,RAW_SLOT,RUN,SESSION}' FROM trading_deletion_copy_tasks)
+   AND (SELECT array_agg(run_id ORDER BY run_id)='{1,2,3}' AND bool_and(generation=1) FROM fixture_cleanup_intents)
+   AND (SELECT count(*)=0 FROM trading_deletion_checkpoints)`,
+		bookID, accountID, id, legacyFingerprint, ownerID, freshBookDelete.Key).Scan(&exact)
+	if err != nil || !exact {
+		t.Fatalf("committed admission did not preserve exact scope and cleanup data: %t, %v", exact, err)
 	}
 }
 
@@ -186,9 +204,10 @@ ALTER TABLE fixture_cleanup_intents ADD CONSTRAINT require_generation
 func (f fixture) assertNoAdmission(t *testing.T) {
 	t.Helper()
 	var clean bool
-	err := f.db.Pool.QueryRow(f.context, `
+	err := f.db.Other.QueryRow(f.context, `
 SELECT (SELECT status='ACTIVE' AND deletion_generation=0 AND version=0 FROM trading_books WHERE id=$1::text::bigint)
    AND NOT EXISTS(SELECT 1 FROM trading_deletion_requests)
+   AND NOT EXISTS(SELECT 1 FROM trading_deletion_checkpoints)
    AND NOT EXISTS(SELECT 1 FROM trading_deleted_resources)
    AND NOT EXISTS(SELECT 1 FROM trading_idempotency)
    AND NOT EXISTS(SELECT 1 FROM trading_deletion_worksets)

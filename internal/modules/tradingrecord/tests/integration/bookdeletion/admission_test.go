@@ -48,6 +48,13 @@ CREATE TABLE trading_idempotency (
 		t.Fatal("Book deletion fixture:", err)
 	}
 	bookdeletion.InstallRequests(t, ctx, db.Pool)
+
+	return bindFixture(t, ctx, db)
+}
+
+func bindFixture(t *testing.T, ctx context.Context, db postgres.Database) fixture {
+	t.Helper()
+
 	module, err := tradingrecord.New(db.Pool)
 	if err != nil {
 		t.Fatal(err)
