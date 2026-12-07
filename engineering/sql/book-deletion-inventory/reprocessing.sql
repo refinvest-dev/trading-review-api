@@ -9,6 +9,10 @@ CREATE TABLE trading_reprocessing_run_identities (
 CREATE INDEX trading_reprocessing_run_identities_book_idx
     ON trading_reprocessing_run_identities (owner_member_id, trading_book_id, id);
 
+CREATE TRIGGER trading_reprocessing_run_identity_guard
+    BEFORE INSERT OR UPDATE OF id, owner_member_id, trading_book_id ON trading_reprocessing_run_identities
+    FOR EACH ROW EXECUTE FUNCTION lock_trading_book_for_run_identity();
+
 CREATE TABLE trading_reprocessing_book_deletion_worksets (
     request_id bigint PRIMARY KEY REFERENCES trading_deletion_requests(id),
     owner_member_id bigint NOT NULL CHECK (owner_member_id > 0),

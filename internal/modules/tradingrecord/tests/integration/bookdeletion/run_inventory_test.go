@@ -12,6 +12,14 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
+func setupRunInventory(t *testing.T) fixture {
+	t.Helper()
+
+	f := setupWrite(t)
+	f.installRunInventory(t, "record-run-guard.sql")
+	return f
+}
+
 func (f fixture) installRunInventory(t *testing.T, filename string) {
 	t.Helper()
 
@@ -34,7 +42,7 @@ func (f fixture) runtimeAdmission(t *testing.T) deletion.AdmitBookFunc {
 }
 
 func TestBookDeletionCapturesOwnedRunIdentities(t *testing.T) {
-	f := setupWrite(t)
+	f := setupRunInventory(t)
 	f.installRunInventory(t, "reprocessing.sql")
 	f.installRunInventory(t, "analysis.sql")
 	f.exec(t, `
@@ -106,7 +114,7 @@ func TestBookDeletionRequiresBothRunCatalogsAndKeepsEmptyWorksets(t *testing.T) 
 func testMissingBookRunCatalog(t *testing.T, initial, missing string) {
 	t.Helper()
 
-	f := setupWrite(t)
+	f := setupRunInventory(t)
 	f.installRunInventory(t, initial)
 	admit := f.runtimeAdmission(t)
 
@@ -134,7 +142,7 @@ SELECT (SELECT count(*)=1 AND min(run_count)=0 AND min(request_id)=$1 FROM tradi
 }
 
 func TestBookDeletionRollsBackBothOwnedInventoriesOnAnalysisWriteFailure(t *testing.T) {
-	f := setupWrite(t)
+	f := setupRunInventory(t)
 	f.installRunInventory(t, "reprocessing.sql")
 	f.installRunInventory(t, "analysis.sql")
 	f.exec(t, `
