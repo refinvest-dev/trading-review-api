@@ -38,10 +38,8 @@ func (s *Store) LoadCheckpoints(ctx context.Context, lease bookdelete.Lease) ([]
 
 	var components []string
 	var invalidTime bool
-	token := pgtype.UUID{Bytes: lease.Token, Valid: true}
 	err := s.scope.Scan(ctx, s.pool, loadBookCheckpoints,
-		[]any{lease.RequestID, lease.OwnerID, lease.BookID, lease.Generation, lease.Version, lease.Phase, token},
-		&components, &invalidTime)
+		bookLeaseArguments(lease), &components, &invalidTime)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, bookdelete.ErrLeaseLost
 	}
@@ -54,6 +52,15 @@ func (s *Store) LoadCheckpoints(ctx context.Context, lease bookdelete.Lease) ([]
 
 	return components, nil
 }
+
+func bookLeaseArguments(lease bookdelete.Lease) []any {
+	token := pgtype.UUID{Bytes: lease.Token, Valid: true}
+	return []any{lease.RequestID, lease.OwnerID, lease.BookID, lease.Generation, lease.Version, lease.Phase, token}
+}
+
+const bookLeaseIdentity = `
+    r.id=$1 AND r.owner_member_id=$2 AND r.target_id=$3 AND r.deletion_generation=$4
+    AND r.version=$5 AND r.state=$6 AND r.execution_lease_token=$7`
 
 // The Record-owned Reprocessing marker is written only by Go admission, in
 // the same transaction as the Record workset and Analysis cleanup intent.
@@ -97,7 +104,6 @@ SELECT ARRAY(SELECT c.component FROM trading_deletion_checkpoints c WHERE c.requ
     EXISTS (SELECT 1 FROM trading_deletion_checkpoints c WHERE c.request_id=r.id
         AND (c.verified_at<r.requested_at OR c.verified_at>r.updated_at))
 FROM trading_deletion_requests r
-WHERE r.id=$1 AND r.owner_member_id=$2 AND r.target_id=$3 AND r.deletion_generation=$4
-  AND r.version=$5 AND r.state=$6 AND r.execution_lease_token=$7
+WHERE ` + bookLeaseIdentity + `
   AND r.execution_lease_expires_at>statement_timestamp()
   AND ` + bookExecutionCarrier

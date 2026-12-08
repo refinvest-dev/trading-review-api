@@ -7,8 +7,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
 
-// BookWorker claims original Book requests and reads the persisted position
-// from which a later worker step can resume. Each call has its own transaction.
+// BookWorker claims original Book requests, reads the persisted position,
+// and prepares bounded execution plans. Each call has its own transaction.
 type BookWorker struct {
 	withTx RunBookExecution
 }
@@ -49,4 +49,25 @@ func (w *BookWorker) LoadCheckpoints(ctx context.Context, lease bookdelete.Lease
 	}
 
 	return checkpoints, nil
+}
+
+func (w *BookWorker) PlanNormalization(ctx context.Context, lease bookdelete.Lease, limit int) (bookdelete.NormalizationPlan, error) {
+	if limit < 1 || limit > 100 {
+		return bookdelete.NormalizationPlan{}, bookdelete.ErrInvalidArgument
+	}
+	if lease.Phase != "CANCELLING_JOBS" {
+		return bookdelete.NormalizationPlan{}, bookdelete.ErrPlanPhase
+	}
+
+	var plan bookdelete.NormalizationPlan
+	err := w.withTx(ctx, func(ctx context.Context, record bookdelete.Execution) error {
+		var err error
+		plan, err = record.PlanNormalization(ctx, lease, limit)
+		return err
+	})
+	if err != nil {
+		return bookdelete.NormalizationPlan{}, err
+	}
+
+	return plan, nil
 }

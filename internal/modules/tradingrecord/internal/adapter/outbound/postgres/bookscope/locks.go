@@ -55,9 +55,7 @@ FROM trading_accounts WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`,
 }
 
 func (l Locks) LockBook(ctx context.Context, owner account.OwnerID, id book.ID) (book.Snapshot, error) {
-	var row book.Snapshot
-	rowErr := l.scope.Scan(ctx, l.pool, `SELECT `+Columns+` FROM trading_books
-WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`, []any{int64(id), int64(owner)}, Destinations(&row)...)
+	row, rowErr := l.LockBookRow(ctx, owner, id)
 	if rowErr != nil && !errors.Is(rowErr, pgx.ErrNoRows) {
 		return book.Snapshot{}, rowErr
 	}
@@ -67,6 +65,15 @@ WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`, []any{int64(id), int64(owner)}, 
 	}
 
 	return row, rowErr
+}
+
+// LockBookRow permits deletion planning to lock an already tombstoned Book.
+// Its caller must verify the current tombstone belongs to the original request.
+func (l Locks) LockBookRow(ctx context.Context, owner account.OwnerID, id book.ID) (book.Snapshot, error) {
+	var row book.Snapshot
+	err := l.scope.Scan(ctx, l.pool, `SELECT `+Columns+` FROM trading_books
+WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`, []any{int64(id), int64(owner)}, Destinations(&row)...)
+	return row, err
 }
 
 func (l Locks) CheckBookTombstone(ctx context.Context, owner account.OwnerID, id book.ID) error {
