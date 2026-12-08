@@ -30,5 +30,5 @@ terminal 상태, scope 또는 workset 불일치는 선점 대상에서 제외한
 일치하지 않는 workset 제외와 실제 PostgreSQL COMMIT 응답 유실 후 lease 만료 복구를 검증한다.
 진행·Book 제거는 테스트 fixture가 구성했다.
 
-다음 단계는 원 control·부모 Guard와 현재 lease를 확인하는 작업 계획, Tx 밖 정리 호출, 항목 증거와 다음 상태를 기록하는
-조건부 완료다. 실제 Compute·Storage 부재 검증과 Worker Main 활성화, DB 인계와 운영 lease 설정은 후속 범위다.
+부모 Guard와 현재 lease를 확인하는 [Normalization 작업 계획](BOOK_DELETION_RUNTIME_PLAN.md)을 후속으로 연결했다.
+Tx 밖 정리 호출, 항목 증거와 다음 상태의 조건부 저장, Worker Main 활성화, DB 인계와 운영 lease 설정은 후속 범위다.
