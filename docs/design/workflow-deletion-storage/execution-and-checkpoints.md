@@ -3,6 +3,7 @@
 상태: [저장 설계](README.md)의 WUC-03 기술 우선안. Worker 설정과 외부 I/O·완료 저장은 후속이다.
 정본 [Normalization runtime 삭제](https://github.com/refinvest-dev/context/blob/242777a5a4b5586105a909d0f0b9cd3722e9fdfa/docs/TRADING_RUNTIME_DELETION.md)와 Analytics의 계약 공백을 구분한다.
 [Book 선점과 재개 조회](../../../engineering/BOOK_DELETION_WORKER_LEASE.md)는 기존 lease·checkpoint 컬럼에 격리 연결했다.
+[취소 단계 시작](../../../engineering/BOOK_DELETION_CANCELLATION.md)은 원 Book 요청을 같은 lease 아래 조건부 전이한다.
 [Normalization 작업 계획](../../../engineering/BOOK_DELETION_RUNTIME_PLAN.md)은 live Account와 Book을 잠근 뒤 접수의 Run 작업 집합을 읽는다.
 
 ## 네 단계와 영속 자료

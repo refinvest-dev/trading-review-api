@@ -17,13 +17,12 @@ const secondRunID = "00000000-0000-0000-0000-000000000303"
 func claimRuntimePlan(t *testing.T, f fixture) (*deletion.BookWorker, bookdelete.Lease) {
 	t.Helper()
 
-	f.exec(t, `UPDATE trading_deletion_requests SET state='CANCELLING_JOBS',version=1 WHERE id=$1`, requestID)
-	worker := f.bookWorker(t)
-	lease, err := worker.Claim(f.context, testLease)
-	if err != nil || lease == nil {
-		t.Fatalf("claim runtime plan (lease present: %t): %v", lease != nil, err)
+	worker, lease := claimCancellation(t, f)
+	started, err := worker.BeginCancellation(f.context, lease)
+	if err != nil {
+		t.Fatal("begin cancellation for runtime plan:", err)
 	}
-	return worker, *lease
+	return worker, started
 }
 
 func TestBookNormalizationPlanPagesByRunAndPreservesGenerations(t *testing.T) {
@@ -77,7 +76,7 @@ func TestBookNormalizationPlanRejectsUnresolvedControlAndCorruptWork(t *testing.
 		want error
 	}{
 		{"parent deletion", `UPDATE trading_accounts SET status='DELETION_PENDING',deletion_generation=1
-WHERE id=9223372036854775806`, bookdelete.ErrPlanControl},
+WHERE id=9223372036854775806`, bookdelete.ErrExecutionControl},
 		{"unbound tombstone", `DELETE FROM trading_deleted_resources WHERE target_id=9223372036854775807`, bookdelete.ErrLeaseLost},
 		{"request version moved", `UPDATE trading_deletion_requests SET version=version+1`, bookdelete.ErrLeaseLost},
 		{"attempt source generations disagree", `UPDATE trading_deletion_runtime_tasks SET deletion_generation=999
@@ -100,6 +99,18 @@ WHERE attempt_token='00000000-0000-0000-0000-000000000403'`, bookdelete.ErrInteg
 func TestBookNormalizationPlanChecksExpiryAfterWaitingForParent(t *testing.T) {
 	f := setupBookWorker(t)
 	worker, lease := claimRuntimePlan(t, f)
+	err := expireLeaseWhileWaitingForAccount(t, f, func() error {
+		_, err := worker.PlanNormalization(f.context, lease, 1)
+		return err
+	})
+	if !errors.Is(err, bookdelete.ErrLeaseLost) {
+		t.Fatalf("planner admitted work after its lease expired: %v", err)
+	}
+}
+
+func expireLeaseWhileWaitingForAccount(t *testing.T, f fixture, execute func() error) error {
+	t.Helper()
+
 	tx, err := f.db.Other.Begin(f.context)
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +127,7 @@ func TestBookNormalizationPlanChecksExpiryAfterWaitingForParent(t *testing.T) {
 			select {
 			case <-done:
 			case <-cleanup.Done():
-				t.Error("Book Normalization plan did not join")
+				t.Error("Book deletion step did not join")
 			}
 		}
 	}()
@@ -127,14 +138,14 @@ func TestBookNormalizationPlanChecksExpiryAfterWaitingForParent(t *testing.T) {
 
 	done = make(chan error, 1)
 	go func(result chan<- error) {
-		_, err := worker.PlanNormalization(f.context, lease, 1)
-		result <- err
+		result <- execute()
 	}(done)
 	waitForBlocker(t, f, holder, "")
 
-	// The waiting planner has not locked the request yet.
+	// The waiting step has not locked the request. Expiry is later than the
+	// step's Tx start time, but has passed by the time it acquires the Account.
 	f.exec(t, `UPDATE trading_deletion_requests
-SET execution_lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1`, requestID)
+SET execution_lease_expires_at=clock_timestamp() WHERE id=$1`, requestID)
 	if err := tx.Rollback(f.context); err != nil {
 		t.Fatal(err)
 	}
@@ -142,10 +153,9 @@ SET execution_lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1
 	select {
 	case err := <-done:
 		done = nil
-		if !errors.Is(err, bookdelete.ErrLeaseLost) {
-			t.Fatalf("planner admitted work after its lease expired: %v", err)
-		}
+		return err
 	case <-f.context.Done():
-		t.Fatal("waiting planner did not finish")
+		t.Fatal("waiting deletion step did not finish")
+		return f.context.Err()
 	}
 }

@@ -8,6 +8,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 )
 
 func (s *Store) Claim(ctx context.Context, leaseFor time.Duration) (*bookdelete.Lease, error) {
@@ -53,14 +56,77 @@ func (s *Store) LoadCheckpoints(ctx context.Context, lease bookdelete.Lease) ([]
 	return components, nil
 }
 
+// Discover the parent from the still-present Book. Recheck the identity after
+// taking the same Account → Book locks used by admission.
+func (s *Store) lockExecutionScope(ctx context.Context, lease bookdelete.Lease) (account.ID, error) {
+	var parentID account.ID
+	err := s.scope.Scan(ctx, s.pool, `SELECT account_id FROM trading_books WHERE id=$1 AND owner_member_id=$2`,
+		[]any{lease.BookID, lease.OwnerID}, &parentID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, bookdelete.ErrExecutionControl
+	}
+	if err != nil {
+		return 0, unavailable(err)
+	}
+
+	owner, id := account.OwnerID(lease.OwnerID), book.ID(lease.BookID)
+	locks := bookscope.New(s.pool, s.scope)
+	parent, err := locks.LockAccount(ctx, owner, parentID)
+	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, bookscope.ErrTombstoned) {
+		return 0, bookdelete.ErrExecutionControl
+	}
+	if err != nil {
+		return 0, unavailable(err)
+	}
+	if _, err := account.Restore(parent); err != nil {
+		return 0, bookdelete.ErrIntegrity
+	}
+	if parent.Status != account.Active && parent.Status != account.Archived {
+		return 0, bookdelete.ErrExecutionControl
+	}
+
+	root, err := locks.LockBookRow(ctx, owner, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, bookdelete.ErrExecutionControl
+	}
+	if err != nil {
+		return 0, unavailable(err)
+	}
+	if root.AccountID != parentID || root.Venue != parent.Venue || root.ValidatePersistedMetadata() != nil {
+		return 0, bookdelete.ErrIntegrity
+	}
+	if root.Status != account.DeletionPending || root.DeletionGeneration != lease.Generation {
+		return 0, bookdelete.ErrExecutionControl
+	}
+
+	return parentID, nil
+}
+
+func (s *Store) lockExecutionRequest(ctx context.Context, lease bookdelete.Lease) error {
+	var id int64
+	err := s.scope.Scan(ctx, s.pool, `
+SELECT id FROM trading_deletion_requests
+WHERE id=$1 AND owner_member_id=$2 AND target_type='TRADING_BOOK' AND target_id=$3 FOR UPDATE`,
+		[]any{lease.RequestID, lease.OwnerID, lease.BookID}, &id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return bookdelete.ErrLeaseLost
+	}
+	if err != nil {
+		return unavailable(err)
+	}
+	return nil
+}
+
 func bookLeaseArguments(lease bookdelete.Lease) []any {
 	token := pgtype.UUID{Bytes: lease.Token, Valid: true}
 	return []any{lease.RequestID, lease.OwnerID, lease.BookID, lease.Generation, lease.Version, lease.Phase, token}
 }
 
-const bookLeaseIdentity = `
+const bookLeaseBinding = `
     r.id=$1 AND r.owner_member_id=$2 AND r.target_id=$3 AND r.deletion_generation=$4
-    AND r.version=$5 AND r.state=$6 AND r.execution_lease_token=$7`
+    AND r.execution_lease_token=$7`
+
+const bookLeaseIdentity = bookLeaseBinding + ` AND r.version=$5 AND r.state=$6`
 
 // The Record-owned Reprocessing marker is written only by Go admission, in
 // the same transaction as the Record workset and Analysis cleanup intent.

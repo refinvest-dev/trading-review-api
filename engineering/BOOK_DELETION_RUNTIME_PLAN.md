@@ -26,7 +26,7 @@ Analysis·Storage 정리 계획은 각각 후속 범위다.
 
 ## 검증
 
-격리 PostgreSQL에서 실제 Go 접수 후 fixture를 `CANCELLING_JOBS`로 전환했다. 여러 attempt의 Run 단위 묶음,
+격리 PostgreSQL에서 실제 Go 접수와 [Worker 취소 단계 전이](BOOK_DELETION_CANCELLATION.md) 뒤 계획을 검증한다. 여러 attempt의 Run 단위 묶음,
 일관된 페이지 크기와 순서, 검증된 Run 제외, Compute job ID가 없는 Run, source와 scope generation 보존을 확인했다.
 부모 삭제·tombstone 유실·version 변경·세대나 Session이 잘못된 작업을 거절했다.
 Account 잠금 대기 중 다른 트랜잭션이 lease를 만료시킨 경합에서도 계획 결과는 반환되지 않았다.

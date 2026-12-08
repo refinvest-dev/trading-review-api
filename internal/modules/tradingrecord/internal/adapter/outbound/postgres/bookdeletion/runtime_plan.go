@@ -6,9 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 )
 
 func (s *Store) PlanNormalization(ctx context.Context, lease bookdelete.Lease, limit int) (bookdelete.NormalizationPlan, error) {
@@ -16,11 +14,11 @@ func (s *Store) PlanNormalization(ctx context.Context, lease bookdelete.Lease, l
 		return bookdelete.NormalizationPlan{}, err
 	}
 
-	parentID, err := s.lockPlanScope(ctx, lease)
+	parentID, err := s.lockExecutionScope(ctx, lease)
 	if err != nil {
 		return bookdelete.NormalizationPlan{}, err
 	}
-	if err := s.lockPlanRequest(ctx, lease); err != nil {
+	if err := s.lockExecutionRequest(ctx, lease); err != nil {
 		return bookdelete.NormalizationPlan{}, err
 	}
 	if err := s.checkPlanLease(ctx, lease); err != nil {
@@ -42,67 +40,6 @@ func (s *Store) PlanNormalization(ctx context.Context, lease bookdelete.Lease, l
 	return bookdelete.NormalizationPlan{
 		RequestID: lease.RequestID, Generation: lease.Generation, Targets: targets, HasMore: hasMore,
 	}, nil
-}
-
-// Discover the parent from the still-present Book. Recheck the identity after
-// taking the same Account → Book locks used by admission.
-func (s *Store) lockPlanScope(ctx context.Context, lease bookdelete.Lease) (account.ID, error) {
-	var parentID account.ID
-	err := s.scope.Scan(ctx, s.pool, `SELECT account_id FROM trading_books WHERE id=$1 AND owner_member_id=$2`,
-		[]any{lease.BookID, lease.OwnerID}, &parentID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, bookdelete.ErrPlanControl
-	}
-	if err != nil {
-		return 0, unavailable(err)
-	}
-
-	owner, id := account.OwnerID(lease.OwnerID), book.ID(lease.BookID)
-	locks := bookscope.New(s.pool, s.scope)
-	parent, err := locks.LockAccount(ctx, owner, parentID)
-	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, bookscope.ErrTombstoned) {
-		return 0, bookdelete.ErrPlanControl
-	}
-	if err != nil {
-		return 0, unavailable(err)
-	}
-	if _, err := account.Restore(parent); err != nil {
-		return 0, bookdelete.ErrIntegrity
-	}
-	if parent.Status != account.Active && parent.Status != account.Archived {
-		return 0, bookdelete.ErrPlanControl
-	}
-
-	root, err := locks.LockBookRow(ctx, owner, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, bookdelete.ErrPlanControl
-	}
-	if err != nil {
-		return 0, unavailable(err)
-	}
-	if root.AccountID != parentID || root.Venue != parent.Venue || root.ValidatePersistedMetadata() != nil {
-		return 0, bookdelete.ErrIntegrity
-	}
-	if root.Status != account.DeletionPending || root.DeletionGeneration != lease.Generation {
-		return 0, bookdelete.ErrPlanControl
-	}
-
-	return parentID, nil
-}
-
-func (s *Store) lockPlanRequest(ctx context.Context, lease bookdelete.Lease) error {
-	var id int64
-	err := s.scope.Scan(ctx, s.pool, `
-SELECT id FROM trading_deletion_requests
-WHERE id=$1 AND owner_member_id=$2 AND target_type='TRADING_BOOK' AND target_id=$3 FOR UPDATE`,
-		[]any{lease.RequestID, lease.OwnerID, lease.BookID}, &id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return bookdelete.ErrLeaseLost
-	}
-	if err != nil {
-		return unavailable(err)
-	}
-	return nil
 }
 
 func (s *Store) checkPlanLease(ctx context.Context, lease bookdelete.Lease) error {

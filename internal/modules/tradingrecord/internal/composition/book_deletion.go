@@ -19,7 +19,9 @@ func BindReprocessingBookInventory(pool *pgxpool.Pool, scope *database.Scope) bo
 func BindBookDeletionExecution(pool *pgxpool.Pool, scope *database.Scope) bookdelete.Execution {
 	execution := store.New(pool, scope)
 	return bookdelete.Execution{
-		Claim: execution.Claim, LoadCheckpoints: execution.LoadCheckpoints,
+		Claim:             execution.Claim,
+		LoadCheckpoints:   execution.LoadCheckpoints,
+		BeginCancellation: execution.BeginCancellation,
 		PlanNormalization: execution.PlanNormalization,
 	}
 }
