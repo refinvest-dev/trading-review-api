@@ -67,7 +67,7 @@ func (l Locks) LockBook(ctx context.Context, owner account.OwnerID, id book.ID) 
 	return row, rowErr
 }
 
-// LockBookRow permits deletion planning to lock an already tombstoned Book.
+// LockBookRow permits deletion execution to lock an already tombstoned Book.
 // Its caller must verify the current tombstone belongs to the original request.
 func (l Locks) LockBookRow(ctx context.Context, owner account.OwnerID, id book.ID) (book.Snapshot, error) {
 	var row book.Snapshot

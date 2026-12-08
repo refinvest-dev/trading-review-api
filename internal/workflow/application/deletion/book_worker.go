@@ -7,8 +7,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
 
-// BookWorker claims original Book requests, reads the persisted position,
-// and prepares bounded execution plans. Each call has its own transaction.
+// BookWorker claims original Book requests and coordinates their execution.
+// Each call has its own transaction.
 type BookWorker struct {
 	withTx RunBookExecution
 }
@@ -51,11 +51,31 @@ func (w *BookWorker) LoadCheckpoints(ctx context.Context, lease bookdelete.Lease
 	return checkpoints, nil
 }
 
+// BeginCancellation returns the committed cancellation lease at the new version.
+// After a commit error the caller may present the same original lease again.
+func (w *BookWorker) BeginCancellation(ctx context.Context, lease bookdelete.Lease) (bookdelete.Lease, error) {
+	if lease.Phase != bookdelete.PhaseRequested {
+		return bookdelete.Lease{}, bookdelete.ErrInvalidArgument
+	}
+
+	var started bookdelete.Lease
+	err := w.withTx(ctx, func(ctx context.Context, record bookdelete.Execution) error {
+		var err error
+		started, err = record.BeginCancellation(ctx, lease)
+		return err
+	})
+	if err != nil {
+		return bookdelete.Lease{}, err
+	}
+
+	return started, nil
+}
+
 func (w *BookWorker) PlanNormalization(ctx context.Context, lease bookdelete.Lease, limit int) (bookdelete.NormalizationPlan, error) {
 	if limit < 1 || limit > 100 {
 		return bookdelete.NormalizationPlan{}, bookdelete.ErrInvalidArgument
 	}
-	if lease.Phase != "CANCELLING_JOBS" {
+	if lease.Phase != bookdelete.PhaseCancellingJobs {
 		return bookdelete.NormalizationPlan{}, bookdelete.ErrPlanPhase
 	}
 

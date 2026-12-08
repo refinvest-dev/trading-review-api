@@ -33,8 +33,10 @@ func NewBookDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*deleti
 			return bookdelete.ErrLeaseOutcomeUnknown
 		case errors.Is(err, bookdelete.ErrLeaseLost):
 			return bookdelete.ErrLeaseLost
-		case errors.Is(err, bookdelete.ErrPlanControl):
-			return bookdelete.ErrPlanControl
+		case errors.Is(err, bookdelete.ErrExecutionControl):
+			return bookdelete.ErrExecutionControl
+		case errors.Is(err, bookdelete.ErrExecutionDeadline):
+			return bookdelete.ErrExecutionDeadline
 		default:
 			return bookDeletionError(err)
 		}

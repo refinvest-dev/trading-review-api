@@ -6,6 +6,11 @@ import (
 	"time"
 )
 
+const (
+	PhaseRequested      = "REQUESTED"
+	PhaseCancellingJobs = "CANCELLING_JOBS"
+)
+
 // Lease identifies one claim and the request version observed by that claim.
 // Token is an opaque per-claim fence. It must not be logged.
 type Lease struct {
@@ -23,6 +28,7 @@ type Lease struct {
 type Execution struct {
 	Claim             func(context.Context, time.Duration) (*Lease, error)
 	LoadCheckpoints   func(context.Context, Lease) ([]string, error)
+	BeginCancellation func(context.Context, Lease) (Lease, error)
 	PlanNormalization func(context.Context, Lease, int) (NormalizationPlan, error)
 }
 
@@ -45,5 +51,6 @@ var (
 	ErrLeaseLost           = errors.New("Book deletion lease is no longer current")
 	ErrLeaseOutcomeUnknown = errors.New("Book deletion lease transaction outcome unknown")
 	ErrPlanPhase           = errors.New("Book deletion phase does not permit Normalization planning")
-	ErrPlanControl         = errors.New("Book deletion plan requires resolved Account and Book control")
+	ErrExecutionControl    = errors.New("Book deletion execution requires resolved Account and Book control")
+	ErrExecutionDeadline   = errors.New("Book deletion execution deadline passed")
 )
