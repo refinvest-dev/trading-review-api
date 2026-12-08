@@ -21,11 +21,29 @@ type Lease struct {
 
 // Execution supplies Record capabilities bound to one Workflow transaction.
 type Execution struct {
-	Claim           func(context.Context, time.Duration) (*Lease, error)
-	LoadCheckpoints func(context.Context, Lease) ([]string, error)
+	Claim             func(context.Context, time.Duration) (*Lease, error)
+	LoadCheckpoints   func(context.Context, Lease) ([]string, error)
+	PlanNormalization func(context.Context, Lease, int) (NormalizationPlan, error)
+}
+
+// NormalizationPlan contains the original deletion identity and one bounded page.
+// A page describes pending work. It does not attest to absence.
+type NormalizationPlan struct {
+	RequestID  int64
+	Generation int64
+	Targets    []NormalizationTarget
+	HasMore    bool
+}
+
+type NormalizationTarget struct {
+	RunID                    string
+	SessionID                int64
+	SourceDeletionGeneration int64
 }
 
 var (
 	ErrLeaseLost           = errors.New("Book deletion lease is no longer current")
 	ErrLeaseOutcomeUnknown = errors.New("Book deletion lease transaction outcome unknown")
+	ErrPlanPhase           = errors.New("Book deletion phase does not permit Normalization planning")
+	ErrPlanControl         = errors.New("Book deletion plan requires resolved Account and Book control")
 )
