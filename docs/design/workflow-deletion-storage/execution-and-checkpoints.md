@@ -8,6 +8,11 @@
 [Normalization Run 실행](../../../engineering/BOOK_DELETION_NORMALIZATION_RECEIPT.md)은 Tx 밖에서 Compute를 호출하고 Run별 결과를 조건부 저장한다.
 [재시도와 기한 초과](../../../engineering/BOOK_DELETION_EXECUTION_FAILURE.md)는 시작·정규화 취소 단계에서 의존성 backoff와 `FAILED` 저장을 적용한다.
 [Run 작업공간 정리](../../../engineering/BOOK_DELETION_RUN_COPY_VERIFICATION.md)는 해당 Run의 Normalization 부재 확인 뒤, 기존 Core workspace를 잠그고 실제 부재를 확인한다. 해당 `RUN` 행의 증거까지 저장하며 전체 `TEMPORARY_COPIES`에는 다른 copy·Revision·legacy spool의 증거도 필요하다.
+[Go 업로드 후보 정리](../importing-storage/artifacts-publication-and-ack.md#프로세스-중단-뒤-후보-재조정)는
+Book Guard 아래 새 후보를 차단하고 기존 후보의 staging·미채택 Object·discard 경로가 비었는지 확인한다.
+복구 Worker는 Book tombstone을 관찰하면 해당 저장소 후보를 TTL 전에 처리할 수 있다.
+`SESSION` 증거 확정에는 기존 Core의 `UPLOADS:<sessionId>` 작업공간, 소유자를 특정할 수 없는 레거시 spool과
+구버전 Go가 원장 커밋 전에 남긴 빈 예약의 처리도 필요하다.
 
 ## 네 단계와 영속 자료
 

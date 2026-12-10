@@ -94,23 +94,29 @@ JVM fixture, 크기·해시·스트림 오류, 재시작 뒤 확정 폐기 재�
 원장에 wrapped DEK, raw, filename, idempotency 원문을 보관하지 않는다. root/session 삭제 뒤에도 미결 파일을 찾을 수 있도록
 Candidate의 parent FK를 두지 않는다.
 
-1. 빈 staging inode를 예약한다. 현재 Session·세대와 Object 경로를 묶은 원장을 커밋한 뒤에만 upload source를 읽고
-   payload를 쓴다. 빈 예약은 다시 생성하지 않는다. 이 두 작업 사이에서 프로세스가 끝나면 데이터 없는 예약 파일이 남을 수 있다.
+1. Object별 파일 잠금을 얻고 Account→Book→Session 순으로 현재 Guard·세대를 다시 확인해 후보 원장을 커밋한다.
+   같은 파일 잠금 아래에서 빈 staging inode를 생성한 뒤 저장 Adapter가 입력을 읽어 암호화한다.
+   HTTP의 multipart 메모리 버퍼는 이 원장보다 먼저 준비될 수 있다.
+   삭제가 후보 접수에 앞서 커밋되면 후보 행과 staging 파일이 생기지 않는다.
+   원장 커밋 이후 파일 생성 전 종료된 후보는 재시작 시 같은 identity로 정리한다.
 2. 로컬 Upload의 등록 Tx는 Member를 확인하고 공유 잠금을 얻은 뒤 후보 행을 `FOR UPDATE`로 잠근다.
    그 뒤 기존 Account→Book→Session과 원 키 잠금 순서를 사용한다.
    만료·폐기된 후보로는 등록할 수 없다. 새 Object 참조를 저장한 동일 Tx에서 후보 행을 없앤다.
    기존 다른 Artifact로 수렴한 경우에는 같은 Tx에서 새 후보를 폐기로 바꾼다. 원장 관리 후보를 준비하는 호출자는 로컬 Upload 조립의 등록 경로를 사용한다.
-3. 복구는 자기 root의 만료 후보나 이미 폐기가 기록된 후보만 제한 개수로 조회한다. 채택과 같은 행을 잠근 뒤
+3. 복구는 자기 root의 만료 후보와 owner·Book이 일치하는 tombstone의 후보를 제한 개수로 조회한다.
+   Book 삭제가 커밋되면 해당 후보의 TTL을 기다리지 않는다. 채택과 같은 행을 잠근 뒤
    다음 READ COMMITTED 문장에서 Object 참조를 확인한다. 예상 밖 참조가 있으면 보존한다.
    정리 결정을 먼저 커밋하고 파일 I/O를 실행한 뒤 부재를 확인한 후보의 원장을 제거한다.
    [PostgreSQL READ COMMITTED](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED)
-4. 최종 Link와 파일 정리는 같은 로컬 OS 파일 잠금으로 직렬화한다. Object 경로 hash로 선택하는 잠금 파일은 최대 256개이며
-   다른 프로세스가 열어 둔 잠금 파일은 지우지 않는다. 정리는 staging 경로부터 unlink하고 Object와 discard를
-   차례로 제거한다. 뒤늦은 준비는 같은 staging 파일을 다시 만들지 못한다. 로컬 파일시스템 오류가 나면
+4. 빈 예약 생성, staging 쓰기·검증·Link와 파일 정리는 같은 로컬 OS 파일 잠금으로 직렬화한다.
+   Object 경로 hash로 선택하는 잠금 파일은 최대 256개이며 다른 프로세스가 열어 둔 잠금 파일은 지우지 않는다.
+   정리는 staging 경로부터 unlink하고 Object와 discard를 차례로 제거한 뒤 세 경로가 모두 비었는지 확인한다.
+   뒤늦은 준비는 같은 staging 파일을 다시 만들지 못한다. 로컬 파일시스템 오류가 나면
    폐기 원장을 보존한다. 만료는 업로드 예약 기간이며 Browser 취소나 Book purge의 완료 시각을 뜻하지 않는다.
 
 [복구 테스트](../../../internal/modules/tradingrecord/tests/integration/importcreate/artifact_recovery_test.go)는
 동일 root 재개, 다른 root 격리, DB 잠금 대기, 실제 COMMIT 미전송, 늦은 준비 및 실패한 파일 제거의 재시도를 확인한다.
+Book 삭제가 진행 중인 staging 쓰기를 추월해 부재를 선언하지 않고, 잠금이 해제된 뒤 후보를 제거하는 경우도 검증한다.
 [업로드 테스트](../../../internal/modules/tradingrecord/tests/integration/importcreate/artifact_upload_test.go)에서
 COMMIT 응답이 유실되어도 채택 상태와 Object가 함께 보존되는지 확인한다.
 [Worker의 명시 복구 모드](../../architecture/16-runtime-foundation.md#raw-upload-recovery-worker)가
