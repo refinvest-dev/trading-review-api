@@ -27,5 +27,6 @@ Compute 호출 중 Account 잠금 해제, 확인된 작업의 재호출 제외, 
 HTTP 404·409·redirect·응답 상한과 누락·중복·잘못된 identity의 거절도 확인한다.
 [DB 통합 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/runtime_finish_test.go)
 
-실제 Python Compute 프로세스와의 E2E, 운영 Worker 스케줄링, 의존성 backoff 및 기한 초과의
-`FAILED` 저장은 후속 범위다.
+실제 Python Compute 프로세스와의 E2E는 [Integration #83](https://github.com/refinvest-dev/integration/pull/83)에 기록했다.
+의존성 backoff와 만료 저장은 [Book 삭제의 재시도와 기한 초과](BOOK_DELETION_EXECUTION_FAILURE.md)를 따른다.
+운영 Worker 스케줄링은 후속 범위다.
