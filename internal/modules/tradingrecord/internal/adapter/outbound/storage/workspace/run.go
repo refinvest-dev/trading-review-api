@@ -23,7 +23,7 @@ type Workspaces struct {
 
 const purgeBatchSize = 128
 
-var canonicalRunID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+var canonicalUUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // Open uses the existing Core workspace layout. A missing root or layout does
 // not count as proof that its contents were removed.
@@ -50,7 +50,7 @@ func (w *Workspaces) Close() {
 }
 
 func (w *Workspaces) PurgeRun(ctx context.Context, runID string) (bookdelete.CopyResult, error) {
-	if !canonicalRunID.MatchString(runID) || runID == "00000000-0000-0000-0000-000000000000" {
+	if !canonicalUUID.MatchString(runID) || runID == "00000000-0000-0000-0000-000000000000" {
 		return bookdelete.CopyNoWork, bookdelete.ErrIntegrity
 	}
 	return w.purge(ctx, scopeKey("RUN:"+runID))
@@ -62,6 +62,12 @@ func scopeKey(identity string) string {
 }
 
 func (w *Workspaces) purge(ctx context.Context, key string) (bookdelete.CopyResult, error) {
+	return w.withDeletedScope(ctx, key, func() (bookdelete.CopyResult, error) {
+		return w.purgeDirectory(ctx, filepath.Join("data", key))
+	})
+}
+
+func (w *Workspaces) withDeletedScope(ctx context.Context, key string, clean func() (bookdelete.CopyResult, error)) (bookdelete.CopyResult, error) {
 	if err := ctx.Err(); err != nil {
 		return bookdelete.CopyNoWork, err
 	}
@@ -88,7 +94,7 @@ func (w *Workspaces) purge(ctx context.Context, key string) (bookdelete.CopyResu
 	}
 	defer unlock()
 
-	result, err := w.purgeDirectory(ctx, filepath.Join("data", key))
+	result, err := clean()
 	if result == bookdelete.CopyAbsent && !w.sameLayout() {
 		return bookdelete.CopyNoWork, bookdelete.ErrRunWorkspaceUnavailable
 	}

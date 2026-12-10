@@ -37,6 +37,10 @@ func PrepareSessionCopyPurge(coreRoot, goRoot, storageID string) (bookdelete.Pur
 	return composition.PrepareSessionCopyPurge(coreRoot, goRoot, storageID)
 }
 
+func PrepareArtifactCopyPurge(coreRoot, goRoot, storageID string) (bookdelete.PurgeArtifactCopy, func(), error) {
+	return composition.PrepareArtifactCopyPurge(coreRoot, goRoot, storageID)
+}
+
 func NewBookDeletionHTTP(admit owneradmission.DeleteBook, timeout time.Duration) (http.Handler, error) {
 	return composition.NewBookDeletionHTTP(admit, timeout)
 }

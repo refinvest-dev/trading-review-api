@@ -30,6 +30,8 @@ func BindBookDeletionExecution(pool *pgxpool.Pool, scope *database.Scope) bookde
 		FinishRunCopy:       execution.FinishRunCopy,
 		PlanSessionCopy:     execution.PlanSessionCopy,
 		FinishSessionCopy:   execution.FinishSessionCopy,
+		PlanArtifactCopy:    execution.PlanArtifactCopy,
+		FinishArtifactCopy:  execution.FinishArtifactCopy,
 		RecordFailure:       execution.RecordFailure,
 	}
 }
