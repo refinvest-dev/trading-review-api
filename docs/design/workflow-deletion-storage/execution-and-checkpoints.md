@@ -7,6 +7,7 @@
 [Normalization 작업 계획](../../../engineering/BOOK_DELETION_RUNTIME_PLAN.md)은 live Account와 Book을 잠근 뒤 접수의 Run 작업 집합을 읽는다.
 [Normalization Run 실행](../../../engineering/BOOK_DELETION_NORMALIZATION_RECEIPT.md)은 Tx 밖에서 Compute를 호출하고 Run별 결과를 조건부 저장한다.
 [재시도와 기한 초과](../../../engineering/BOOK_DELETION_EXECUTION_FAILURE.md)는 시작·정규화 취소 단계에서 의존성 backoff와 `FAILED` 저장을 적용한다.
+[Run 작업공간 정리](../../../engineering/BOOK_DELETION_RUN_COPY_VERIFICATION.md)는 해당 Run의 Normalization 부재 확인 뒤, 기존 Core workspace를 잠그고 실제 부재를 확인한다. 해당 `RUN` 행의 증거까지 저장하며 전체 `TEMPORARY_COPIES`에는 다른 copy·Revision·legacy spool의 증거도 필요하다.
 
 ## 네 단계와 영속 자료
 
