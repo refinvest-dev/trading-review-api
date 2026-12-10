@@ -25,6 +25,7 @@ func BindBookDeletionExecution(pool *pgxpool.Pool, scope *database.Scope) bookde
 		BeginCancellation:   execution.BeginCancellation,
 		PlanNormalization:   execution.PlanNormalization,
 		FinishNormalization: execution.FinishNormalization,
+		RecordFailure:       execution.RecordFailure,
 	}
 }
 

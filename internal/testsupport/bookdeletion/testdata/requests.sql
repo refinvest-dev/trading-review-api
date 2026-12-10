@@ -7,6 +7,7 @@ CREATE TABLE trading_deletion_requests (
     count_snapshot_status text NOT NULL DEFAULT 'LEGACY_PARTIAL',
     revoked_at timestamptz NOT NULL, requested_at timestamptz NOT NULL, updated_at timestamptz NOT NULL,
     backup_purge_due_at timestamptz NOT NULL, completed_at timestamptz, failure_code text,
+    attempt_count int NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
     execution_lease_token uuid, execution_lease_expires_at timestamptz,
     next_attempt_at timestamptz NOT NULL DEFAULT '-infinity',
     execution_policy_version text NOT NULL DEFAULT 'DELETION_EXECUTION_V1',

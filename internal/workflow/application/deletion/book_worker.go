@@ -2,6 +2,7 @@ package deletion
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
@@ -64,11 +65,27 @@ func (w *BookWorker) BeginCancellation(ctx context.Context, lease bookdelete.Lea
 		started, err = record.BeginCancellation(ctx, lease)
 		return err
 	})
+	if errors.Is(err, bookdelete.ErrExecutionDeadline) {
+		return bookdelete.Lease{}, w.recordFailure(ctx, lease, bookdelete.DeadlineFailure, err)
+	}
 	if err != nil {
 		return bookdelete.Lease{}, err
 	}
 
 	return started, nil
+}
+
+func (w *BookWorker) recordFailure(ctx context.Context, lease bookdelete.Lease, kind bookdelete.ExecutionFailureKind, cause error) error {
+	var decision bookdelete.FailureDecision
+	err := w.withTx(ctx, func(ctx context.Context, record bookdelete.Execution) error {
+		var err error
+		decision, err = record.RecordFailure(ctx, lease, kind)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	return &bookdelete.ExecutionFailure{Decision: decision, Cause: cause}
 }
 
 func (w *BookWorker) PlanNormalization(ctx context.Context, lease bookdelete.Lease, limit int) (bookdelete.NormalizationPlan, error) {

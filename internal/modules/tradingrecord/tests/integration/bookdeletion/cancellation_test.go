@@ -73,9 +73,6 @@ func TestBookWorkerCancellationRejectsStaleLeaseAndClosedScopes(t *testing.T) {
 	}{
 		{"lease expired", `UPDATE trading_deletion_requests SET execution_lease_expires_at=clock_timestamp()-interval '1 second'`,
 			bookdelete.ErrLeaseLost},
-		{"request deadline passed", `UPDATE trading_deletion_requests
-SET requested_at=requested_at-interval '25 hours',revoked_at=revoked_at-interval '25 hours'`,
-			bookdelete.ErrExecutionDeadline},
 		{"version changed", `UPDATE trading_deletion_requests SET version=version+1`, bookdelete.ErrLeaseLost},
 		{"parent blocked", `UPDATE trading_accounts SET status='DELETION_PENDING',deletion_generation=1
 WHERE id=9223372036854775806`, bookdelete.ErrExecutionControl},

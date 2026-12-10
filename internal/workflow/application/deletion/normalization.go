@@ -2,6 +2,7 @@ package deletion
 
 import (
 	"context"
+	"errors"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
@@ -16,6 +17,9 @@ func (w *BookWorker) ProcessNormalization(
 	}
 
 	plan, err := w.PlanNormalization(ctx, lease, 1)
+	if errors.Is(err, bookdelete.ErrExecutionDeadline) {
+		return bookdelete.NormalizationResult{}, w.recordFailure(ctx, lease, bookdelete.DeadlineFailure, err)
+	}
 	if err != nil || len(plan.Targets) == 0 {
 		return bookdelete.NormalizationResult{}, err
 	}
@@ -30,19 +34,35 @@ func (w *BookWorker) ProcessNormalization(
 		RequestID: plan.RequestID, Generation: plan.Generation, Target: target,
 	})
 	cancel()
-	if err != nil {
-		return bookdelete.NormalizationResult{}, err
+	if ctx.Err() != nil {
+		return bookdelete.NormalizationResult{}, ctx.Err()
 	}
-	if !result.Valid() {
-		return bookdelete.NormalizationResult{}, bookdelete.ErrNormalizationReceipt
+	if err == nil && !result.Valid() {
+		err = bookdelete.ErrNormalizationReceipt
+	}
+	if err != nil {
+		if isNormalizationDependencyFailure(err) {
+			err = w.recordFailure(ctx, lease, bookdelete.DependencyFailure, err)
+		}
+		return bookdelete.NormalizationResult{}, err
 	}
 
 	err = w.withTx(ctx, func(ctx context.Context, record bookdelete.Execution) error {
 		return record.FinishNormalization(ctx, lease, target, result)
 	})
+	if errors.Is(err, bookdelete.ErrExecutionDeadline) {
+		return bookdelete.NormalizationResult{}, w.recordFailure(ctx, lease, bookdelete.DeadlineFailure, err)
+	}
 	if err != nil {
 		return bookdelete.NormalizationResult{}, err
 	}
 
 	return result, nil
+}
+
+func isNormalizationDependencyFailure(err error) bool {
+	return errors.Is(err, bookdelete.ErrNormalizationUnavailable) ||
+		errors.Is(err, bookdelete.ErrNormalizationReceipt) ||
+		errors.Is(err, bookdelete.ErrNormalizationConflict) ||
+		errors.Is(err, context.DeadlineExceeded)
 }
