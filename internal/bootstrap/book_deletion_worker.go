@@ -60,3 +60,21 @@ func PrepareBookNormalizationWorker(
 		return worker.ProcessNormalization(ctx, lease, purge)
 	}, closeClient, nil
 }
+
+// PrepareBookRunCopyWorker prepares the local workspace capability. The caller
+// supplies the existing Core workspace root and owns scheduling and cleanup.
+func PrepareBookRunCopyWorker(
+	pool *pgxpool.Pool, runner *database.Runner, root string,
+) (func(context.Context, bookdelete.Lease) (bookdelete.RunCopyResult, error), func(), error) {
+	worker, err := NewBookDeletionWorker(pool, runner)
+	if err != nil {
+		return nil, nil, err
+	}
+	purge, closeWorkspace, err := tradingrecord.PrepareRunCopyPurge(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	return func(ctx context.Context, lease bookdelete.Lease) (bookdelete.RunCopyResult, error) {
+		return worker.ProcessRunCopy(ctx, lease, purge)
+	}, closeWorkspace, nil
+}

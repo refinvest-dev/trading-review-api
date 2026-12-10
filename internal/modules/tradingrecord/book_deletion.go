@@ -29,6 +29,10 @@ func PrepareNormalizationDeletion(options NormalizationDeletionOptions) (bookdel
 	return composition.PrepareNormalizationDeletion(options)
 }
 
+func PrepareRunCopyPurge(root string) (bookdelete.PurgeRunCopy, func(), error) {
+	return composition.PrepareRunCopyPurge(root)
+}
+
 func NewBookDeletionHTTP(admit owneradmission.DeleteBook, timeout time.Duration) (http.Handler, error) {
 	return composition.NewBookDeletionHTTP(admit, timeout)
 }
