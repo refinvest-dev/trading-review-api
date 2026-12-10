@@ -14,6 +14,9 @@ Book Guard 아래 새 후보를 차단하고 기존 후보의 staging·미채택
 [Session 업로드 사본 정리](../../../engineering/BOOK_DELETION_SESSION_COPY_VERIFICATION.md)는
 Core의 `UPLOADS:<sessionId>` 작업공간을 정리한다. 후보 원장, Core의 플랫 staging과 해당 업로드 경로,
 Go의 Session staging·discard를 모두 확인한 경우 해당 `SESSION` 행에 부재를 기록한다.
+[Raw 슬롯·Artifact 사본 정리](../../../engineering/BOOK_DELETION_ARTIFACT_COPY_VERIFICATION.md)는
+선행 Session 증거와 고정 locator를 검증해 해당 `RAW_SLOT`·`ARTIFACT` 행을 기록한다.
+채택된 원본과 key는 각각의 purge 작업을 따르며 전체 임시 사본 완료에는 Revision과 전체 legacy spool 검증이 필요하다.
 
 ## 네 단계와 영속 자료
 
