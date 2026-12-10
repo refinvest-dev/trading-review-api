@@ -3,6 +3,7 @@ package bookdeletion
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
@@ -21,7 +22,7 @@ func (s *Store) PlanNormalization(ctx context.Context, lease bookdelete.Lease, l
 	if err := s.lockExecutionRequest(ctx, lease); err != nil {
 		return bookdelete.NormalizationPlan{}, err
 	}
-	if err := s.checkPlanLease(ctx, lease); err != nil {
+	if _, err := s.normalizationExecutionWindow(ctx, lease); err != nil {
 		return bookdelete.NormalizationPlan{}, err
 	}
 
@@ -29,7 +30,8 @@ func (s *Store) PlanNormalization(ctx context.Context, lease bookdelete.Lease, l
 	if err != nil {
 		return bookdelete.NormalizationPlan{}, err
 	}
-	if err := s.checkPlanLease(ctx, lease); err != nil {
+	executeBefore, err := s.normalizationExecutionWindow(ctx, lease)
+	if err != nil {
 		return bookdelete.NormalizationPlan{}, err
 	}
 
@@ -38,23 +40,28 @@ func (s *Store) PlanNormalization(ctx context.Context, lease bookdelete.Lease, l
 		targets = targets[:limit:limit]
 	}
 	return bookdelete.NormalizationPlan{
-		RequestID: lease.RequestID, Generation: lease.Generation, Targets: targets, HasMore: hasMore,
+		RequestID: lease.RequestID, Generation: lease.Generation, ExecuteBefore: executeBefore, Targets: targets, HasMore: hasMore,
 	}, nil
 }
 
-func (s *Store) checkPlanLease(ctx context.Context, lease bookdelete.Lease) error {
-	var valid bool
-	err := s.scope.Scan(ctx, s.pool, `SELECT EXISTS (
-SELECT 1 FROM trading_deletion_requests r
-WHERE `+bookLeaseIdentity+` AND r.state='CANCELLING_JOBS' AND r.execution_lease_expires_at>clock_timestamp()
-AND `+bookExecutionCarrier+`)`, bookLeaseArguments(lease), &valid)
+func (s *Store) normalizationExecutionWindow(ctx context.Context, lease bookdelete.Lease) (time.Time, error) {
+	var executeBefore time.Time
+	var beforeDeadline bool
+	err := s.scope.Scan(ctx, s.pool, executionDecisionTime+`
+SELECT LEAST(r.execution_lease_expires_at,`+executionDeadline+`), `+beforeExecutionDeadline+`
+FROM trading_deletion_requests r CROSS JOIN decision
+WHERE `+bookLeaseIdentity+` AND r.state='CANCELLING_JOBS' AND r.execution_lease_expires_at>decision.at
+AND `+bookExecutionCarrier, bookLeaseArguments(lease), &executeBefore, &beforeDeadline)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, bookdelete.ErrLeaseLost
+	}
 	if err != nil {
-		return unavailable(err)
+		return time.Time{}, unavailable(err)
 	}
-	if !valid {
-		return bookdelete.ErrLeaseLost
+	if !beforeDeadline {
+		return time.Time{}, bookdelete.ErrExecutionDeadline
 	}
-	return nil
+	return executeBefore, nil
 }
 
 func (s *Store) loadNormalizationTargets(

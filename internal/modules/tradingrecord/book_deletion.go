@@ -23,6 +23,12 @@ func (m *Module) BindBookDeletionExecution(scope *database.Scope) bookdelete.Exe
 	return composition.BindBookDeletionExecution(m.pool, scope)
 }
 
+type NormalizationDeletionOptions = composition.NormalizationDeletionOptions
+
+func PrepareNormalizationDeletion(options NormalizationDeletionOptions) (bookdelete.PurgeNormalization, func(), error) {
+	return composition.PrepareNormalizationDeletion(options)
+}
+
 func NewBookDeletionHTTP(admit owneradmission.DeleteBook, timeout time.Duration) (http.Handler, error) {
 	return composition.NewBookDeletionHTTP(admit, timeout)
 }

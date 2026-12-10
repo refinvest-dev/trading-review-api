@@ -42,3 +42,21 @@ func NewBookDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*deleti
 		}
 	}), nil
 }
+
+// PrepareBookNormalizationWorker prepares one-item execution and a close
+// function for the Compute client. The caller owns process scheduling.
+func PrepareBookNormalizationWorker(
+	pool *pgxpool.Pool, runner *database.Runner, options tradingrecord.NormalizationDeletionOptions,
+) (func(context.Context, bookdelete.Lease) (bookdelete.NormalizationResult, error), func(), error) {
+	worker, err := NewBookDeletionWorker(pool, runner)
+	if err != nil {
+		return nil, nil, err
+	}
+	purge, closeClient, err := tradingrecord.PrepareNormalizationDeletion(options)
+	if err != nil {
+		return nil, nil, err
+	}
+	return func(ctx context.Context, lease bookdelete.Lease) (bookdelete.NormalizationResult, error) {
+		return worker.ProcessNormalization(ctx, lease, purge)
+	}, closeClient, nil
+}

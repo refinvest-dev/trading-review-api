@@ -38,7 +38,7 @@ VALUES ($1,101,9223372036854775807,9007199254740993,'00000000-0000-0000-0000-000
 	worker, lease := claimRuntimePlan(t, f)
 
 	first, err := worker.PlanNormalization(f.context, lease, 1)
-	want := bookdelete.NormalizationPlan{RequestID: requestID, Generation: 1, HasMore: true,
+	want := bookdelete.NormalizationPlan{RequestID: requestID, Generation: 1, ExecuteBefore: lease.ExpiresAt, HasMore: true,
 		Targets: []bookdelete.NormalizationTarget{{RunID: firstRunID, SessionID: 101, SourceDeletionGeneration: 2}}}
 	if err != nil || !reflect.DeepEqual(first, want) {
 		t.Fatalf("wrong first page: %+v, %v", first, err)

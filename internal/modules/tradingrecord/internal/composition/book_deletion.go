@@ -3,6 +3,7 @@ package composition
 import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	compute "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/compute/deletion"
 	store "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/bookdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -19,9 +20,20 @@ func BindReprocessingBookInventory(pool *pgxpool.Pool, scope *database.Scope) bo
 func BindBookDeletionExecution(pool *pgxpool.Pool, scope *database.Scope) bookdelete.Execution {
 	execution := store.New(pool, scope)
 	return bookdelete.Execution{
-		Claim:             execution.Claim,
-		LoadCheckpoints:   execution.LoadCheckpoints,
-		BeginCancellation: execution.BeginCancellation,
-		PlanNormalization: execution.PlanNormalization,
+		Claim:               execution.Claim,
+		LoadCheckpoints:     execution.LoadCheckpoints,
+		BeginCancellation:   execution.BeginCancellation,
+		PlanNormalization:   execution.PlanNormalization,
+		FinishNormalization: execution.FinishNormalization,
 	}
+}
+
+type NormalizationDeletionOptions = compute.Options
+
+func PrepareNormalizationDeletion(options NormalizationDeletionOptions) (bookdelete.PurgeNormalization, func(), error) {
+	client, err := compute.New(options)
+	if err != nil {
+		return nil, nil, err
+	}
+	return client.Purge, client.Close, nil
 }

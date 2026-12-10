@@ -61,20 +61,21 @@ func (s *Store) resolveCancellation(ctx context.Context, lease bookdelete.Lease)
 
 // Keep the 24-hour live purge deadline anchored to the original request time.
 // These statements run after the parent, Book and request locks are held.
-const cancellationTime = `WITH decision AS MATERIALIZED (SELECT clock_timestamp() AS at)`
-const cancellationDeadline = `r.requested_at + interval '24 hours' > decision.at`
+const executionDecisionTime = `WITH decision AS MATERIALIZED (SELECT clock_timestamp() AS at)`
+const executionDeadline = `r.requested_at + interval '24 hours'`
+const beforeExecutionDeadline = executionDeadline + ` > decision.at`
 
-const beginCancellation = cancellationTime + `
+const beginCancellation = executionDecisionTime + `
 UPDATE trading_deletion_requests r
 SET state='CANCELLING_JOBS',version=r.version+1,updated_at=GREATEST(r.updated_at,decision.at)
 FROM decision
 WHERE ` + bookLeaseIdentity + ` AND r.state='REQUESTED' AND r.completed_at IS NULL
   AND ` + bookExecutionCarrier + `
-  AND r.execution_lease_expires_at > decision.at AND ` + cancellationDeadline + `
+  AND r.execution_lease_expires_at > decision.at AND ` + beforeExecutionDeadline + `
 RETURNING r.version,r.state,r.execution_lease_expires_at`
 
-const readCancellation = cancellationTime + `
-SELECT r.version,r.state,r.execution_lease_expires_at,r.execution_lease_expires_at>decision.at,` + cancellationDeadline + `
+const readCancellation = executionDecisionTime + `
+SELECT r.version,r.state,r.execution_lease_expires_at,r.execution_lease_expires_at>decision.at,` + beforeExecutionDeadline + `
 FROM trading_deletion_requests r CROSS JOIN decision
 WHERE ` + bookLeaseBinding + ` AND $6='REQUESTED' AND r.completed_at IS NULL
   AND ((r.state='REQUESTED' AND r.version=$5) OR
