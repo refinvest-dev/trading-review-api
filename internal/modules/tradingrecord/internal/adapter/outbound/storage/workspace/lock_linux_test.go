@@ -22,8 +22,8 @@ func TestRunPurgeRespectsPOSIXSharedLock(t *testing.T) {
 	if err := unix.FcntlFlock(file.Fd(), unix.F_SETLK, &lock); err != nil {
 		t.Fatal(err)
 	}
-	result, err := w.Purge(t.Context(), testRun)
-	if result != bookdelete.RunCopyPending || err != nil {
+	result, err := w.PurgeRun(t.Context(), testRun)
+	if result != bookdelete.CopyPending || err != nil {
 		t.Fatalf("POSIX reader did not fence purge: %v, %v", result, err)
 	}
 }

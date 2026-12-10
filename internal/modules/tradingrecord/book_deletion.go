@@ -33,6 +33,10 @@ func PrepareRunCopyPurge(root string) (bookdelete.PurgeRunCopy, func(), error) {
 	return composition.PrepareRunCopyPurge(root)
 }
 
+func PrepareSessionCopyPurge(coreRoot, goRoot, storageID string) (bookdelete.PurgeSessionCopy, func(), error) {
+	return composition.PrepareSessionCopyPurge(coreRoot, goRoot, storageID)
+}
+
 func NewBookDeletionHTTP(admit owneradmission.DeleteBook, timeout time.Duration) (http.Handler, error) {
 	return composition.NewBookDeletionHTTP(admit, timeout)
 }
