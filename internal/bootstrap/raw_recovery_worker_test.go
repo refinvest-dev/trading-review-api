@@ -82,9 +82,9 @@ UPDATE trading_raw_upload_candidates SET expires_at=statement_timestamp()-interv
 	assertWorkerFiles(t, root, live, true)
 	assertWorkerFiles(t, root, foreign, true)
 
-	// Prove polling continues after the first healthy pass.
+	// The next poll observes the Book tombstone while its candidate is unexpired.
 	_, err := db.Pool.Exec(ctx, `
-UPDATE trading_raw_upload_candidates SET expires_at=statement_timestamp()-interval '1 second' WHERE artifact_id=2`)
+INSERT INTO trading_deleted_resources VALUES (1,'TRADING_BOOK',2)`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +313,9 @@ func prepareRawRecoverySchema(t *testing.T, db postgres.Database) {
 		t.Fatal(err)
 	}
 	_, err = db.Pool.Exec(t.Context(), string(ddl)+`
-CREATE TABLE trading_source_artifacts (id bigint PRIMARY KEY,object_key varchar(160) UNIQUE)`)
+CREATE TABLE trading_source_artifacts (id bigint PRIMARY KEY,object_key varchar(160) UNIQUE);
+CREATE TABLE trading_deleted_resources (owner_member_id bigint, target_type varchar(30), target_id bigint,
+    PRIMARY KEY(owner_member_id,target_type,target_id))`)
 	if err != nil {
 		t.Fatal("recovery fixture schema:", err)
 	}

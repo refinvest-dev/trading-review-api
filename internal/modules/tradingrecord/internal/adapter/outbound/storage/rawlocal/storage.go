@@ -81,8 +81,12 @@ func OpenPrepared(rootPath, expectedID string, maxConcurrent int,
 
 func (s *Files) StorageID() string { return s.storageID }
 
-// Reserve creates an empty staging inode. Prepare cannot recreate it after recovery unlinks it.
-func (s *Store) Reserve(ctx context.Context, sessionID importing.ID, role string) (string, error) {
+// Reserve creates an empty staging inode only after the journal commits. The
+// same lock prevents recovery removing the row before this inode is created.
+func (s *Store) Reserve(ctx context.Context, sessionID importing.ID, role string, record func(context.Context, string) error) (string, error) {
+	if record == nil {
+		return "", importartifact.ErrInvalidArgument
+	}
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -92,28 +96,28 @@ func (s *Store) Reserve(ctx context.Context, sessionID importing.ID, role string
 	}
 	directory := slotDirectory(sessionID, role)
 	key := path.Join(directory, id)
+	lock, err := s.lockPublication(ctx, key)
+	if err != nil {
+		return "", storageError(ctx)
+	}
+	defer lock.Close()
+	if err := record(ctx, key); err != nil {
+		return "", err
+	}
+	if err := ctx.Err(); err != nil {
+		return key, err
+	}
+
 	stage := path.Join(stagingDir, path.Base(directory)+"-"+id)
 	file, err := s.root.OpenFile(stage, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return "", importartifact.ErrStorage
+		return key, importartifact.ErrStorage
 	}
 	if err := file.Close(); err != nil {
 		s.removeStage(stage)
-		return "", importartifact.ErrStorage
+		return key, importartifact.ErrStorage
 	}
 	return key, nil
-}
-
-func (s *Files) ReleaseReservation(key string) error {
-	scope, id, ok := objectParts(key)
-	if !ok {
-		return importartifact.ErrUploadCleanup
-	}
-	err := s.root.Remove(path.Join(stagingDir, scope+"-"+id))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return importartifact.ErrUploadCleanup
-	}
-	return nil
 }
 
 func (s *Files) Close() error {
@@ -162,7 +166,17 @@ func (s *Store) encryptAndPublish(ctx context.Context, input storage.RawCandidat
 		return importing.RawObject{}, importartifact.ErrStorage
 	}
 
+	lock, err := s.lockPublication(ctx, object.Key)
+	if err != nil {
+		return importing.RawObject{}, storageError(ctx)
+	}
+	defer lock.Close()
+
 	stage := path.Join(stagingDir, scope+"-"+id)
+	info, err := s.root.Lstat(stage)
+	if err != nil || !info.Mode().IsRegular() {
+		return importing.RawObject{}, importartifact.ErrStorage
+	}
 	if err := s.writeStage(stage, header, encrypted); err != nil {
 		return importing.RawObject{}, importartifact.ErrStorage
 	}
@@ -176,17 +190,7 @@ func (s *Store) encryptAndPublish(ctx context.Context, input storage.RawCandidat
 		return importing.RawObject{}, err
 	}
 
-	// Both locations are owned by this root. Link publishes the verified inode atomically
-	// without replacing an existing Object at the same path.
-	lock, err := s.lockPublication(ctx, object.Key)
-	if err != nil {
-		return importing.RawObject{}, storageError(ctx)
-	}
-	defer lock.Close()
-	info, err := s.root.Lstat(stage)
-	if err != nil || !info.Mode().IsRegular() {
-		return importing.RawObject{}, importartifact.ErrStorage
-	}
+	// Link publishes the verified inode without replacing an existing Object.
 	if err := ensureDirectory(s.root, directory); err != nil {
 		return importing.RawObject{}, importartifact.ErrStorage
 	}
@@ -213,15 +217,38 @@ func (s *Files) Discard(ctx context.Context, key string) error {
 		return importartifact.ErrUploadCleanup
 	}
 	defer lock.Close()
-	// Unlink the only publish source first, while new Link operations are excluded.
-	if err := s.ReleaseReservation(key); err != nil {
-		return err
+	if !s.sameStorageLayout() {
+		return importartifact.ErrUploadCleanup
 	}
+
+	stage := path.Join(stagingDir, scope+"-"+id)
 	quarantine := path.Join(discardDir, scope+"-"+id)
+	if info, err := s.root.Lstat(path.Dir(key)); err == nil && !info.IsDir() || err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return importartifact.ErrUploadCleanup
+	}
+	for _, filename := range []string{stage, key, quarantine} {
+		info, err := s.root.Lstat(filename)
+		if err == nil && !info.Mode().IsRegular() || err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return importartifact.ErrUploadCleanup
+		}
+	}
+
+	// Unlink the only publish source first, with staging writes and Link excluded.
+	if err := s.root.Remove(stage); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return importartifact.ErrUploadCleanup
+	}
 	if err := s.root.Rename(key, quarantine); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return importartifact.ErrUploadCleanup
 	}
 	if err := s.root.Remove(quarantine); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return importartifact.ErrUploadCleanup
+	}
+	for _, filename := range []string{stage, key, quarantine} {
+		if _, err := s.root.Lstat(filename); !errors.Is(err, fs.ErrNotExist) {
+			return importartifact.ErrUploadCleanup
+		}
+	}
+	if !s.sameStorageLayout() {
 		return importartifact.ErrUploadCleanup
 	}
 	return nil

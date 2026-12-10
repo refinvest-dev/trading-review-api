@@ -143,8 +143,8 @@ Compute를 제출하지 않는 Create의 ready에 순간 Compute 가용성을 �
 Worker는 기존 root와 파일 구조를 확인하며 새 root나 UUID를 생성하지 않는다.
 이 작업의 조립에는 업로드 키 제공자나 Snowflake ID 발급이 필요하지 않다.
 
-시작 시 기존 DDL, 쓰기 가능한 primary, Object 참조 조회와 후보 조회·변경·삭제 권한을 확인한다.
-RLS가 참조를 가리는 실행은 오류로 처리한다. 시작 확인은 후보를 처리하거나 migration을 적용하지 않는다.
+시작 시 기존 DDL, 쓰기 가능한 primary, Object 참조와 Book tombstone 조회, 후보 조회·변경·삭제 권한을 확인한다.
+RLS가 참조나 tombstone을 가리는 실행은 오류로 처리한다. 시작 확인은 후보를 처리하거나 migration을 적용하지 않는다.
 [PostgreSQL 권한 확인 함수](https://www.postgresql.org/docs/17/functions-info.html#FUNCTIONS-INFO-ACCESS-TABLE)
 
 [Worker loop](../../internal/bootstrap/raw_recovery_worker.go)는 listener 준비 후 첫 배치를 실행한다.

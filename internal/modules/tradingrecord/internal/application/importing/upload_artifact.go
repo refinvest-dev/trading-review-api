@@ -139,14 +139,14 @@ func (u ArtifactUploader) storeUpload(
 		return importartifact.Result{}, importartifact.ErrUnavailable
 	}
 
-	key, err := u.storage.Reserve(ctx, target.ID, content.Role)
+	key, err := u.storage.Reserve(ctx, target.ID, content.Role, func(ctx context.Context, key string) error {
+		return u.journal.Reserve(ctx, persistence.RawUploadCandidate{ArtifactID: id, ObjectKey: key, Session: target})
+	})
 	if err != nil {
-		return importartifact.Result{}, err
-	}
-	if err := u.journal.Reserve(ctx, persistence.RawUploadCandidate{ArtifactID: id, ObjectKey: key, Session: target}); err != nil {
-		// Nothing has been written or sent to registration. An uncertain reservation
-		// may leave a DB row for recovery, but this empty file can be unlinked.
-		u.observeCleanup(u.storage.ReleaseReservation(key))
+		if key != "" {
+			_, cleanupErr := u.discardCandidate(ctx, key, false)
+			u.observeCleanup(cleanupErr)
+		}
 		return importartifact.Result{}, err
 	}
 

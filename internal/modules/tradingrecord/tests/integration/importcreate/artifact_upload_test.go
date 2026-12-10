@@ -264,6 +264,48 @@ func TestLocalArtifactUploadDiscardsIfBookDeletionWinsDuringPreparation(t *testi
 	assertObjectCount(t, options.Root, 0)
 }
 
+func TestBookDeletionRejectsReservationAfterUploadPreflight(t *testing.T) {
+	h := setupBookDeletionRace(t)
+	options, cmd := uploadFixture(t, h)
+	ctx, cancel := context.WithCancel(h.ctx)
+	defer cancel()
+
+	ready, release := make(chan struct{}), make(chan struct{})
+	nextID := options.NextID
+	options.NextID = func(ctx context.Context) (int64, error) {
+		close(ready)
+		select {
+		case <-release:
+			return nextID(ctx)
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		}
+	}
+	uploader := makeUploader(t, h.pool, h.runner, options)
+	done := make(chan error, 1)
+	go func() {
+		_, err := uploader.Upload(ctx, cmd, 1, bytes.NewReader(fixtureCSV))
+		done <- err
+	}()
+	select {
+	case <-ready:
+	case err := <-done:
+		t.Fatalf("preflight did not reach ID allocation: %v", err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+
+	if _, err := deletion.AdmitBook(ctx, h.bookDeleteRunner(t, nil), deleteCommand(), 1, deleteRequestID); err != nil {
+		t.Fatal("Book deletion did not commit:", err)
+	}
+	close(release)
+	if err := waitForDeletionRaceResult(t, ctx, done); !errors.Is(err, importartifact.ErrDeleted) {
+		t.Fatalf("stale preflight reserved a candidate: %v", err)
+	}
+	assertNoRawCandidate(t, h)
+	assertObjectCount(t, options.Root, 0)
+}
+
 func assertObjectCount(t *testing.T, root string, want int) {
 	t.Helper()
 	objects, err := filepath.Glob(filepath.Join(root, "objects", "*", "*"))

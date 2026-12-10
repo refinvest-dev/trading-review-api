@@ -15,10 +15,95 @@ import (
 	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
+	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
+func TestBookDeletionMakesLiveCandidateDueWithoutOvertakingStagingWrite(t *testing.T) {
+	h := setupBookDeletionRace(t)
+	options, cmd := uploadFixture(t, h)
+	ctx, cancel := context.WithCancel(h.ctx)
+	defer cancel()
+
+	ready, release := make(chan struct{}), make(chan struct{})
+	unwrap := options.UnwrapDEK
+	options.UnwrapDEK = func(ctx context.Context, id int64, version string, wrapped []byte) ([]byte, error) {
+		close(ready)
+		select {
+		case <-release:
+			return unwrap(ctx, id, version, wrapped)
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	uploader := makeUploader(t, h.pool, h.runner, options)
+	done := make(chan error, 1)
+	go func() {
+		_, err := uploader.Upload(ctx, cmd, 1, bytes.NewReader(fixtureCSV))
+		done <- err
+	}()
+	select {
+	case <-ready:
+	case err := <-done:
+		t.Fatalf("upload did not reach staged verification: %v", err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+
+	var key string
+	var live bool
+	if err := h.pool.QueryRow(ctx, `SELECT object_key, expires_at>clock_timestamp() FROM trading_raw_upload_candidates`).Scan(&key, &live); err != nil || !live {
+		t.Fatalf("candidate must start unexpired: %t, %v", live, err)
+	}
+	if n, err := uploader.RecoverCandidates(ctx, 1); err != nil || n != 0 {
+		t.Fatalf("candidate incorrectly due before deletion: %d, %v", n, err)
+	}
+	if _, err := deletion.AdmitBook(ctx, h.bookDeleteRunner(t, nil), deleteCommand(), 1, deleteRequestID); err != nil {
+		t.Fatal("Book deletion could not commit while a staged write was active:", err)
+	}
+
+	wait, stop := context.WithTimeout(ctx, 800*time.Millisecond)
+	defer stop()
+	if n, err := uploader.RecoverCandidates(wait, 1); !errors.Is(err, importartifact.ErrUploadCleanup) || n != 0 {
+		t.Fatalf("recovery overtook a live storage writer: %d, %v", n, err)
+	}
+	var discard bool
+	if err := h.pool.QueryRow(ctx, `SELECT discard FROM trading_raw_upload_candidates WHERE object_key=$1`, key).Scan(&discard); err != nil || !discard {
+		t.Fatalf("book tombstone did not make the live candidate due: %t, %v", discard, err)
+	}
+	stage := filepath.Join(options.Root, "go-upload-staging", filepath.Base(filepath.Dir(key))+"-"+filepath.Base(key))
+	if info, err := os.Stat(stage); err != nil || info.Size() == 0 {
+		t.Fatal("the active stage was removed before verification ended:", err)
+	}
+
+	close(release)
+	if err := waitForDeletionRaceResult(t, ctx, done); !errors.Is(err, importartifact.ErrCandidateClosed) {
+		t.Fatalf("late registration did not observe the committed discard decision: %v", err)
+	}
+	assertNoRawCandidate(t, h)
+	assertObjectCount(t, options.Root, 0)
+	var proofs int
+	if err := h.pool.QueryRow(ctx, `SELECT count(*) FROM trading_deletion_copy_tasks WHERE request_id=$1 AND verified_at IS NOT NULL`, deleteRequestID).Scan(&proofs); err != nil || proofs != 0 {
+		t.Fatalf("candidate cleanup became full copy proof: %d, %v", proofs, err)
+	}
+}
+
 func TestRawRecoveryUnlinksReservationBeforeLatePreparation(t *testing.T) {
-	h := admissionSetup(t)
+	t.Run("expired candidate", func(t *testing.T) {
+		h := admissionSetup(t)
+		assertRecoveryUnlinksReservation(t, h, func() { expireRawCandidate(t, h) })
+	})
+	t.Run("deleted Book before candidate expiry", func(t *testing.T) {
+		h := setupBookDeletionRace(t)
+		assertRecoveryUnlinksReservation(t, h, func() {
+			if _, err := deletion.AdmitBook(h.ctx, h.bookDeleteRunner(t, nil), deleteCommand(), 1, deleteRequestID); err != nil {
+				t.Fatal("Book deletion did not commit:", err)
+			}
+		})
+	})
+}
+
+func assertRecoveryUnlinksReservation(t *testing.T, h *harness, makeDue func()) {
+	t.Helper()
 	options, cmd := uploadFixture(t, h)
 	ctx, cancel := context.WithCancel(h.ctx)
 	defer cancel()
@@ -65,7 +150,7 @@ func TestRawRecoveryUnlinksReservationBeforeLatePreparation(t *testing.T) {
 		t.Fatalf("recovery claimed a live upload: %d, %v", n, err)
 	}
 
-	expireRawCandidate(t, h)
+	makeDue()
 	foreignRoot := options
 	foreignRoot.Root = t.TempDir()
 	bystander := makeUploader(t, h.pool, h.runner, foreignRoot)
@@ -84,7 +169,7 @@ func TestRawRecoveryUnlinksReservationBeforeLatePreparation(t *testing.T) {
 	assertObjectCount(t, options.Root, 0)
 	assertNoRawCandidate(t, h)
 	if _, err := os.Stat(filepath.Join(options.Root, key)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("expired Object was republished")
+		t.Fatal("discarded Object was republished")
 	}
 }
 
@@ -148,6 +233,9 @@ func TestRawRecoveryResolvesCommitNotSentAndRetriesFileFailure(t *testing.T) {
 		t.Fatal("Object was removed before the publish source was fenced:", err)
 	}
 	if err := os.Remove(child); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(blocker); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := reopened.RecoverCandidates(h.ctx, 1); n != 1 || err != nil {

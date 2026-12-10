@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -34,7 +35,18 @@ func NewRawUploadJournal(pool *pgxpool.Pool, runner *database.Runner, storageID 
 func (j RawUploadJournal) Reserve(ctx context.Context, candidate persistence.RawUploadCandidate) error {
 	return j.run(ctx, func(ctx context.Context, scope *database.Scope) error {
 		session := candidate.Session
-		_, err := scope.Exec(ctx, j.pool, `
+		current, err := New(j.pool, scope).LockArtifactSession(ctx, session.Owner, session.BookID, session.ID)
+		if err != nil {
+			return err
+		}
+		if current.Generation != session.Generation {
+			return importartifact.ErrDeleted
+		}
+		if current.Status != importing.Received {
+			return importartifact.ErrStateConflict
+		}
+
+		_, err = scope.Exec(ctx, j.pool, `
 INSERT INTO trading_raw_upload_candidates (storage_id,object_key,artifact_id,owner_member_id,trading_book_id,
     import_session_id,session_generation,expires_at)
 VALUES ($1,$2,$3,$4,$5,$6,$7,statement_timestamp() + $8::bigint * interval '1 microsecond')`,
@@ -54,8 +66,8 @@ func (j RawCandidateJournal) ListDue(ctx context.Context, after persistence.DueR
 	err := j.run(ctx, func(ctx context.Context, scope *database.Scope) error {
 		return journalError(scope.Scan(ctx, j.pool, `
 WITH due AS (
-    SELECT object_key, expires_at FROM trading_raw_upload_candidates
-    WHERE storage_id=$1 AND expires_at<=statement_timestamp()
+    SELECT object_key, expires_at FROM trading_raw_upload_candidates c
+    WHERE storage_id=$1 AND (expires_at<=statement_timestamp() OR `+candidateBookDeleted+`)
       AND ($2::timestamptz IS NULL OR (expires_at,object_key)>($2::timestamptz,$3))
     ORDER BY expires_at,object_key LIMIT $4
 )
@@ -78,8 +90,9 @@ func (j RawCandidateJournal) MarkDiscard(ctx context.Context, key string, onlyDu
 	err := j.run(ctx, func(ctx context.Context, scope *database.Scope) error {
 		var due bool
 		err := scope.Scan(ctx, j.pool, `
-SELECT expires_at<=clock_timestamp() FROM trading_raw_upload_candidates
-WHERE storage_id=$1 AND object_key=$2 FOR UPDATE`, []any{j.storageID, key}, &due)
+SELECT (expires_at<=clock_timestamp() OR `+candidateBookDeleted+`)
+FROM trading_raw_upload_candidates c
+WHERE storage_id=$1 AND object_key=$2 FOR UPDATE OF c`, []any{j.storageID, key}, &due)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -106,6 +119,11 @@ WHERE storage_id=$1 AND object_key=$2 FOR UPDATE`, []any{j.storageID, key}, &due
 	})
 	return err == nil && marked, err
 }
+
+const candidateBookDeleted = `EXISTS (
+    SELECT 1 FROM trading_deleted_resources t
+    WHERE t.owner_member_id=c.owner_member_id AND t.target_type='TRADING_BOOK' AND t.target_id=c.trading_book_id
+)`
 
 func (j RawCandidateJournal) CompleteDiscard(ctx context.Context, key string) (bool, error) {
 	var count int64

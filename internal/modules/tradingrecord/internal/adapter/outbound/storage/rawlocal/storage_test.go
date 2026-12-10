@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"strings"
@@ -93,7 +94,7 @@ func TestSweepDiscardedAfterReopenLeavesUndecidedObject(t *testing.T) {
 func TestDiscardPreventsLaterLinkAndRemovesAlreadyLinkedObject(t *testing.T) {
 	s := testStore(t, t.TempDir(), nil)
 	for _, published := range []bool{false, true} {
-		key, err := s.Reserve(t.Context(), 1, "TRADE_HISTORY")
+		key, err := s.Reserve(t.Context(), 1, "TRADE_HISTORY", acceptReservation)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,7 +126,7 @@ func TestPublicationLockExcludesDiscardAcrossHandles(t *testing.T) {
 	root := t.TempDir()
 	writer := testStore(t, root, nil)
 	recovery := testStore(t, root, nil)
-	key, err := writer.Reserve(t.Context(), 1, "TRADE_HISTORY")
+	key, err := writer.Reserve(t.Context(), 1, "TRADE_HISTORY", acceptReservation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,6 +152,35 @@ func TestPublicationLockExcludesDiscardAcrossHandles(t *testing.T) {
 		t.Fatal("recovery could not take released publication lock:", err)
 	}
 }
+
+func TestReservationCreatesNoFileUntilJournalAccepts(t *testing.T) {
+	s := testStore(t, t.TempDir(), nil)
+	key, err := s.Reserve(t.Context(), 1, "TRADE_HISTORY", func(ctx context.Context, key string) error {
+		scope, id, ok := objectParts(key)
+		if !ok {
+			t.Fatal("journal received an invalid key")
+		}
+		if _, err := s.root.Lstat(path.Join(stagingDir, scope+"-"+id)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatal("an unjournaled staging inode was created:", err)
+		}
+		// Even before the callback returns, another handle cannot discard this key.
+		wait, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+		defer cancel()
+		if err := s.Discard(wait, key); !errors.Is(err, importartifact.ErrUploadCleanup) || wait.Err() == nil {
+			t.Fatalf("discard overtook the journal decision: %v", err)
+		}
+		return importartifact.ErrDeleted
+	})
+	if key != "" || !errors.Is(err, importartifact.ErrDeleted) {
+		t.Fatalf("rejected reservation returned %q, %v", key, err)
+	}
+	entries, err := fs.ReadDir(s.root.FS(), stagingDir)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("rejected reservation left staged files: %d, %v", len(entries), err)
+	}
+}
+
+func acceptReservation(context.Context, string) error { return nil }
 
 func TestReadVerifiedPayloadChecksLimitHashAndTerminalError(t *testing.T) {
 	data := make([]byte, importing.MaxRawArtifactBytes)
