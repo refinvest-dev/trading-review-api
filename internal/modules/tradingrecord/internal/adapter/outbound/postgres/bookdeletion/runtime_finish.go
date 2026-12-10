@@ -79,7 +79,8 @@ const finishNormalizationLease = executionDecisionTime + `
 UPDATE trading_deletion_requests r
 SET version=r.version+1,updated_at=GREATEST(r.updated_at,decision.at),
     execution_lease_token=NULL,execution_lease_expires_at=NULL,
-    next_attempt_at=CASE WHEN $8::bigint>0 THEN decision.at + $8 * interval '1 second' ELSE r.next_attempt_at END
+    next_attempt_at=CASE WHEN $8::bigint>0 THEN LEAST(` + executionDeadline + `,decision.at + $8 * interval '1 second')
+        ELSE r.next_attempt_at END
 FROM decision
 WHERE ` + bookLeaseIdentity + ` AND r.state='CANCELLING_JOBS'
   AND r.execution_lease_expires_at>decision.at AND ` + beforeExecutionDeadline + `

@@ -31,6 +31,7 @@ type Execution struct {
 	BeginCancellation   func(context.Context, Lease) (Lease, error)
 	PlanNormalization   func(context.Context, Lease, int) (NormalizationPlan, error)
 	FinishNormalization func(context.Context, Lease, NormalizationTarget, NormalizationResult) error
+	RecordFailure       func(context.Context, Lease, ExecutionFailureKind) (FailureDecision, error)
 }
 
 // NormalizationPlan contains the original deletion identity and one bounded page.

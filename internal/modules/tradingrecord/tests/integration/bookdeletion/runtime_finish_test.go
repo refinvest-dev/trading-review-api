@@ -157,7 +157,7 @@ func assertNormalizationProgress(t *testing.T, f fixture, version, verified int6
 
 	var exact bool
 	err := f.db.Other.QueryRow(f.context, `
-SELECT (SELECT state='CANCELLING_JOBS' AND version=$2 AND failure_code IS NULL
+SELECT (SELECT state='CANCELLING_JOBS' AND version=$2 AND attempt_count=0 AND failure_code IS NULL
     AND (execution_lease_token IS NULL AND execution_lease_expires_at IS NULL)=$4
     FROM trading_deletion_requests WHERE id=$1)
     AND (SELECT count(*)=$3 FROM trading_deletion_runtime_tasks WHERE request_id=$1 AND verified_at IS NOT NULL)

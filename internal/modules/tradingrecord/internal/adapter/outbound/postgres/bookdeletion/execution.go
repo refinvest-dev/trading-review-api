@@ -149,7 +149,7 @@ const claimBookDeletion = `
 WITH candidate AS (
     SELECT r.id FROM trading_deletion_requests r
     WHERE ` + bookExecutionCarrier + `
-      AND r.next_attempt_at<=statement_timestamp()
+      AND (r.next_attempt_at<=statement_timestamp() OR ` + executionDeadline + `<=statement_timestamp())
       AND ((r.execution_lease_token IS NULL AND r.execution_lease_expires_at IS NULL)
         OR (r.execution_lease_token IS NOT NULL AND r.execution_lease_expires_at<=statement_timestamp()))
     ORDER BY r.next_attempt_at,r.requested_at,r.id
