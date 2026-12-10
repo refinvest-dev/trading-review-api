@@ -11,8 +11,9 @@
 [Go 업로드 후보 정리](../importing-storage/artifacts-publication-and-ack.md#프로세스-중단-뒤-후보-재조정)는
 Book Guard 아래 새 후보를 차단하고 기존 후보의 staging·미채택 Object·discard 경로가 비었는지 확인한다.
 복구 Worker는 Book tombstone을 관찰하면 해당 저장소 후보를 TTL 전에 처리할 수 있다.
-`SESSION` 증거 확정에는 기존 Core의 `UPLOADS:<sessionId>` 작업공간, 소유자를 특정할 수 없는 레거시 spool과
-구버전 Go가 원장 커밋 전에 남긴 빈 예약의 처리도 필요하다.
+[Session 업로드 사본 정리](../../../engineering/BOOK_DELETION_SESSION_COPY_VERIFICATION.md)는
+Core의 `UPLOADS:<sessionId>` 작업공간을 정리한다. 후보 원장, Core의 플랫 staging과 해당 업로드 경로,
+Go의 Session staging·discard를 모두 확인한 경우 해당 `SESSION` 행에 부재를 기록한다.
 
 ## 네 단계와 영속 자료
 
