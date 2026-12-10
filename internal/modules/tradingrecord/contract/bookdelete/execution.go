@@ -31,6 +31,8 @@ type Execution struct {
 	BeginCancellation   func(context.Context, Lease) (Lease, error)
 	PlanNormalization   func(context.Context, Lease, int) (NormalizationPlan, error)
 	FinishNormalization func(context.Context, Lease, NormalizationTarget, NormalizationResult) error
+	PlanRunCopy         func(context.Context, Lease) (RunCopyPlan, error)
+	FinishRunCopy       func(context.Context, Lease, string, RunCopyResult) error
 	RecordFailure       func(context.Context, Lease, ExecutionFailureKind) (FailureDecision, error)
 }
 

@@ -22,7 +22,7 @@ func (s *Store) PlanNormalization(ctx context.Context, lease bookdelete.Lease, l
 	if err := s.lockExecutionRequest(ctx, lease); err != nil {
 		return bookdelete.NormalizationPlan{}, err
 	}
-	if _, err := s.normalizationExecutionWindow(ctx, lease); err != nil {
+	if _, err := s.cancellationExecutionWindow(ctx, lease); err != nil {
 		return bookdelete.NormalizationPlan{}, err
 	}
 
@@ -30,7 +30,7 @@ func (s *Store) PlanNormalization(ctx context.Context, lease bookdelete.Lease, l
 	if err != nil {
 		return bookdelete.NormalizationPlan{}, err
 	}
-	executeBefore, err := s.normalizationExecutionWindow(ctx, lease)
+	executeBefore, err := s.cancellationExecutionWindow(ctx, lease)
 	if err != nil {
 		return bookdelete.NormalizationPlan{}, err
 	}
@@ -44,7 +44,7 @@ func (s *Store) PlanNormalization(ctx context.Context, lease bookdelete.Lease, l
 	}, nil
 }
 
-func (s *Store) normalizationExecutionWindow(ctx context.Context, lease bookdelete.Lease) (time.Time, error) {
+func (s *Store) cancellationExecutionWindow(ctx context.Context, lease bookdelete.Lease) (time.Time, error) {
 	var executeBefore time.Time
 	var beforeDeadline bool
 	err := s.scope.Scan(ctx, s.pool, executionDecisionTime+`

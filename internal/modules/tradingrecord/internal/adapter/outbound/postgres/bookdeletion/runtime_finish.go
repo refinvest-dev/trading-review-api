@@ -27,7 +27,7 @@ func (s *Store) FinishNormalization(
 	if err := s.lockExecutionRequest(ctx, lease); err != nil {
 		return err
 	}
-	if _, err := s.normalizationExecutionWindow(ctx, lease); err != nil {
+	if _, err := s.cancellationExecutionWindow(ctx, lease); err != nil {
 		return err
 	}
 
@@ -39,7 +39,7 @@ func (s *Store) FinishNormalization(
 		return bookdelete.ErrIntegrity
 	}
 
-	checkedAt, err := s.finishNormalizationLease(ctx, lease, result.RetryAfter)
+	checkedAt, err := s.finishCancellationLease(ctx, lease, result.RetryAfter)
 	if err != nil || result.VerifiedAbsentAt.IsZero() {
 		return err
 	}
@@ -59,12 +59,12 @@ WHERE request_id=$1 AND run_id=$2::text::uuid AND session_id=$3 AND deletion_gen
 	return nil
 }
 
-func (s *Store) finishNormalizationLease(ctx context.Context, lease bookdelete.Lease, delay time.Duration) (time.Time, error) {
+func (s *Store) finishCancellationLease(ctx context.Context, lease bookdelete.Lease, delay time.Duration) (time.Time, error) {
 	var checkedAt time.Time
 	args := append(bookLeaseArguments(lease), int64(delay/time.Second))
-	err := s.scope.Scan(ctx, s.pool, finishNormalizationLease, args, &checkedAt)
+	err := s.scope.Scan(ctx, s.pool, finishCancellationLease, args, &checkedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
-		if _, err := s.normalizationExecutionWindow(ctx, lease); err != nil {
+		if _, err := s.cancellationExecutionWindow(ctx, lease); err != nil {
 			return time.Time{}, err
 		}
 		return time.Time{}, bookdelete.ErrIntegrity
@@ -75,7 +75,7 @@ func (s *Store) finishNormalizationLease(ctx context.Context, lease bookdelete.L
 	return checkedAt, nil
 }
 
-const finishNormalizationLease = executionDecisionTime + `
+const finishCancellationLease = executionDecisionTime + `
 UPDATE trading_deletion_requests r
 SET version=r.version+1,updated_at=GREATEST(r.updated_at,decision.at),
     execution_lease_token=NULL,execution_lease_expires_at=NULL,

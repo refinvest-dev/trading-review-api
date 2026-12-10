@@ -5,6 +5,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	compute "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/compute/deletion"
 	store "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookdeletion"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/storage/workspace"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/bookdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -25,8 +26,18 @@ func BindBookDeletionExecution(pool *pgxpool.Pool, scope *database.Scope) bookde
 		BeginCancellation:   execution.BeginCancellation,
 		PlanNormalization:   execution.PlanNormalization,
 		FinishNormalization: execution.FinishNormalization,
+		PlanRunCopy:         execution.PlanRunCopy,
+		FinishRunCopy:       execution.FinishRunCopy,
 		RecordFailure:       execution.RecordFailure,
 	}
+}
+
+func PrepareRunCopyPurge(root string) (bookdelete.PurgeRunCopy, func(), error) {
+	workspaces, err := workspace.Open(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	return workspaces.Purge, workspaces.Close, nil
 }
 
 type NormalizationDeletionOptions = compute.Options
