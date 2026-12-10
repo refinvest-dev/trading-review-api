@@ -10,7 +10,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
 
-const runWorkspaceRetryDelay = 5 * time.Second
+const copyRetryDelay = 5 * time.Second
 
 func (s *Store) PlanRunCopy(ctx context.Context, lease bookdelete.Lease) (bookdelete.RunCopyPlan, error) {
 	runID, err := s.loadRunCopy(ctx, lease)
@@ -25,9 +25,9 @@ func (s *Store) PlanRunCopy(ctx context.Context, lease bookdelete.Lease) (bookde
 	return bookdelete.RunCopyPlan{RunID: runID, ExecuteBefore: executeBefore}, nil
 }
 
-func (s *Store) FinishRunCopy(ctx context.Context, lease bookdelete.Lease, runID string, result bookdelete.RunCopyResult) error {
+func (s *Store) FinishRunCopy(ctx context.Context, lease bookdelete.Lease, runID string, result bookdelete.CopyResult) error {
 	if runID == "" || lease.Version == math.MaxInt64 ||
-		(result != bookdelete.RunCopyAbsent && result != bookdelete.RunCopyPending) {
+		(result != bookdelete.CopyAbsent && result != bookdelete.CopyPending) {
 		return bookdelete.ErrIntegrity
 	}
 
@@ -39,19 +39,23 @@ func (s *Store) FinishRunCopy(ctx context.Context, lease bookdelete.Lease, runID
 		return bookdelete.ErrIntegrity
 	}
 
+	return s.finishCopy(ctx, lease, "RUN", runID, result)
+}
+
+func (s *Store) finishCopy(ctx context.Context, lease bookdelete.Lease, scopeType, scopeID string, result bookdelete.CopyResult) error {
 	var delay time.Duration
-	if result == bookdelete.RunCopyPending {
-		delay = runWorkspaceRetryDelay
+	if result == bookdelete.CopyPending {
+		delay = copyRetryDelay
 	}
 	checkedAt, err := s.finishCancellationLease(ctx, lease, delay)
-	if err != nil || result == bookdelete.RunCopyPending {
+	if err != nil || result == bookdelete.CopyPending {
 		return err
 	}
 
 	updated, err := s.scope.Exec(ctx, s.pool, `
 UPDATE trading_deletion_copy_tasks SET verified_at=$3
-WHERE request_id=$1 AND scope_type='RUN' AND scope_id=$2 AND artifact_role='' AND verified_at IS NULL`,
-		lease.RequestID, runID, checkedAt)
+WHERE request_id=$1 AND scope_type=$4 AND scope_id=$2 AND artifact_role='' AND verified_at IS NULL`,
+		lease.RequestID, scopeID, checkedAt, scopeType)
 	if err != nil {
 		return unavailable(err)
 	}

@@ -9,6 +9,11 @@ import (
 
 const MaxRawArtifactBytes int64 = 52_428_800
 
+const (
+	TradeHistoryRole    = "TRADE_HISTORY"
+	PositionHistoryRole = "POSITION_HISTORY"
+)
+
 type ArtifactContent struct {
 	Role, ContentType        string
 	ByteSize                 int64
@@ -24,9 +29,9 @@ func (c ArtifactContent) Valid() bool {
 
 func artifactDialect(role string) (string, bool) {
 	switch role {
-	case "TRADE_HISTORY":
+	case TradeHistoryRole:
 		return "BINANCE_USDS_TRADE_HISTORY_V1", true
-	case "POSITION_HISTORY":
+	case PositionHistoryRole:
 		return "BINANCE_USDS_POSITION_HISTORY_V1", true
 	default:
 		return "", false

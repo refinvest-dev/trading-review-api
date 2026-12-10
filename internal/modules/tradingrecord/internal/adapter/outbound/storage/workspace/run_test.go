@@ -37,9 +37,9 @@ func TestRunPurgeFencesActiveWorkspaceAndResumesInBatches(t *testing.T) {
 		t.Fatal("could not hold the workspace lock:", err)
 	}
 
-	result, err := w.Purge(t.Context(), testRun)
+	result, err := w.PurgeRun(t.Context(), testRun)
 	unlock()
-	if result != bookdelete.RunCopyPending || err != nil {
+	if result != bookdelete.CopyPending || err != nil {
 		t.Fatalf("active workspace did not remain pending: %v, %v", result, err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "control", testKey+".deleted")); err != nil {
@@ -47,14 +47,14 @@ func TestRunPurgeFencesActiveWorkspaceAndResumesInBatches(t *testing.T) {
 	}
 	assertEntryCount(t, path, purgeBatchSize+1)
 
-	result, err = w.Purge(t.Context(), testRun)
-	if result != bookdelete.RunCopyPending || err != nil {
+	result, err = w.PurgeRun(t.Context(), testRun)
+	if result != bookdelete.CopyPending || err != nil {
 		t.Fatalf("partially purged workspace did not remain pending: %v, %v", result, err)
 	}
 	assertEntryCount(t, path, 1)
 	for range 2 {
-		result, err = w.Purge(t.Context(), testRun)
-		if result != bookdelete.RunCopyAbsent || err != nil {
+		result, err = w.PurgeRun(t.Context(), testRun)
+		if result != bookdelete.CopyAbsent || err != nil {
 			t.Fatalf("absent workspace did not confirm: %v, %v", result, err)
 		}
 	}
@@ -91,14 +91,14 @@ func TestRunPurgeRejectsUnexpectedWorkspaceLayout(t *testing.T) {
 		w, root := fixtureWorkspace(t)
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		if result, err := w.Purge(ctx, testRun); result != bookdelete.RunCopyNoWork || !errors.Is(err, context.Canceled) {
+		if result, err := w.PurgeRun(ctx, testRun); result != bookdelete.CopyNoWork || !errors.Is(err, context.Canceled) {
 			t.Fatalf("cancelled purge: %v, %v", result, err)
 		}
 		assertEntryCount(t, filepath.Join(root, "control"), 0)
 	})
 }
 
-func fixtureWorkspace(t *testing.T) (*RunWorkspaces, string) {
+func fixtureWorkspace(t *testing.T) (*Workspaces, string) {
 	t.Helper()
 	root := t.TempDir()
 	makeDirectory(t, filepath.Join(root, "control"))
@@ -118,10 +118,10 @@ func makeDirectory(t *testing.T, path string) {
 	}
 }
 
-func assertWorkspaceUnavailable(t *testing.T, w *RunWorkspaces) {
+func assertWorkspaceUnavailable(t *testing.T, w *Workspaces) {
 	t.Helper()
-	result, err := w.Purge(t.Context(), testRun)
-	if result != bookdelete.RunCopyNoWork || !errors.Is(err, bookdelete.ErrRunWorkspaceUnavailable) {
+	result, err := w.PurgeRun(t.Context(), testRun)
+	if result != bookdelete.CopyNoWork || !errors.Is(err, bookdelete.ErrRunWorkspaceUnavailable) {
 		t.Fatalf("invalid workspace supplied an outcome: %v, %v", result, err)
 	}
 }

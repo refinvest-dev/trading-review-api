@@ -32,7 +32,9 @@ type Execution struct {
 	PlanNormalization   func(context.Context, Lease, int) (NormalizationPlan, error)
 	FinishNormalization func(context.Context, Lease, NormalizationTarget, NormalizationResult) error
 	PlanRunCopy         func(context.Context, Lease) (RunCopyPlan, error)
-	FinishRunCopy       func(context.Context, Lease, string, RunCopyResult) error
+	FinishRunCopy       func(context.Context, Lease, string, CopyResult) error
+	PlanSessionCopy     func(context.Context, Lease) (SessionCopyPlan, error)
+	FinishSessionCopy   func(context.Context, Lease, int64, CopyResult) error
 	RecordFailure       func(context.Context, Lease, ExecutionFailureKind) (FailureDecision, error)
 }
 
@@ -55,7 +57,7 @@ type NormalizationTarget struct {
 var (
 	ErrLeaseLost           = errors.New("Book deletion lease is no longer current")
 	ErrLeaseOutcomeUnknown = errors.New("Book deletion lease transaction outcome unknown")
-	ErrPlanPhase           = errors.New("Book deletion phase does not permit Normalization planning")
+	ErrPlanPhase           = errors.New("Book deletion phase does not permit this execution step")
 	ErrExecutionControl    = errors.New("Book deletion execution requires resolved Account and Book control")
 	ErrExecutionDeadline   = errors.New("Book deletion execution deadline passed")
 )

@@ -28,6 +28,8 @@ func BindBookDeletionExecution(pool *pgxpool.Pool, scope *database.Scope) bookde
 		FinishNormalization: execution.FinishNormalization,
 		PlanRunCopy:         execution.PlanRunCopy,
 		FinishRunCopy:       execution.FinishRunCopy,
+		PlanSessionCopy:     execution.PlanSessionCopy,
+		FinishSessionCopy:   execution.FinishSessionCopy,
 		RecordFailure:       execution.RecordFailure,
 	}
 }
@@ -37,7 +39,7 @@ func PrepareRunCopyPurge(root string) (bookdelete.PurgeRunCopy, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return workspaces.Purge, workspaces.Close, nil
+	return workspaces.PurgeRun, workspaces.Close, nil
 }
 
 type NormalizationDeletionOptions = compute.Options

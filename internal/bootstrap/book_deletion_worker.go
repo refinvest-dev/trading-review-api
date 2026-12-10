@@ -65,7 +65,7 @@ func PrepareBookNormalizationWorker(
 // supplies the existing Core workspace root and owns scheduling and cleanup.
 func PrepareBookRunCopyWorker(
 	pool *pgxpool.Pool, runner *database.Runner, root string,
-) (func(context.Context, bookdelete.Lease) (bookdelete.RunCopyResult, error), func(), error) {
+) (func(context.Context, bookdelete.Lease) (bookdelete.CopyResult, error), func(), error) {
 	worker, err := NewBookDeletionWorker(pool, runner)
 	if err != nil {
 		return nil, nil, err
@@ -74,7 +74,25 @@ func PrepareBookRunCopyWorker(
 	if err != nil {
 		return nil, nil, err
 	}
-	return func(ctx context.Context, lease bookdelete.Lease) (bookdelete.RunCopyResult, error) {
+	return func(ctx context.Context, lease bookdelete.Lease) (bookdelete.CopyResult, error) {
 		return worker.ProcessRunCopy(ctx, lease, purge)
 	}, closeWorkspace, nil
+}
+
+// PrepareBookSessionCopyWorker assumes the Core upload writers are drained and
+// that the prepared roots cover the carried-over files. The caller owns scheduling.
+func PrepareBookSessionCopyWorker(
+	pool *pgxpool.Pool, runner *database.Runner, coreRoot, goRoot, storageID string,
+) (func(context.Context, bookdelete.Lease) (bookdelete.CopyResult, error), func(), error) {
+	worker, err := NewBookDeletionWorker(pool, runner)
+	if err != nil {
+		return nil, nil, err
+	}
+	purge, closeFiles, err := tradingrecord.PrepareSessionCopyPurge(coreRoot, goRoot, storageID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return func(ctx context.Context, lease bookdelete.Lease) (bookdelete.CopyResult, error) {
+		return worker.ProcessSessionCopy(ctx, lease, purge)
+	}, closeFiles, nil
 }
