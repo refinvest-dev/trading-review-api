@@ -17,8 +17,8 @@
 4. 요청이나 lease 기한을 넘겼거나 같은 토큰의 권위를 잃으면 전이를 보류한다.
    만료 요청을 terminal `FAILED`로 기록하는 처리는 후속 단계다. 기존 요청이 가리키는 대상과 접수 시각은 원 receipt에서 읽는다.
 
-취소 단계는 후속 정리를 허용하는 진행 상태다. 실제 Compute·Storage 부재는 후속 조건부 저장에서 확인한다.
-Worker Main 전에는 실제 정리·기한 초과 저장·프로세스 검증을 연결한다.
+취소 단계는 후속 정리를 허용하는 진행 상태다. [Compute 정규화 Run 확인](BOOK_DELETION_NORMALIZATION_RECEIPT.md)을
+Run 단위 조건부 저장에 연결했다. Worker Main 전에는 나머지 정리·기한 초과 저장·프로세스 검증을 연결한다.
 
 ## 검증
 
