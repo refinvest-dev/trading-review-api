@@ -35,7 +35,7 @@ func (s *Store) FinishSessionCopy(ctx context.Context, lease bookdelete.Lease, s
 		return bookdelete.ErrIntegrity
 	}
 
-	return s.finishCopy(ctx, lease, "SESSION", strconv.FormatInt(sessionID, 10), result)
+	return s.finishCopy(ctx, lease, "SESSION", strconv.FormatInt(sessionID, 10), "", result)
 }
 
 func (s *Store) loadSessionCopy(ctx context.Context, lease bookdelete.Lease) (bookdelete.SessionCopyPlan, error) {

@@ -10,7 +10,7 @@ import (
 )
 
 func PrepareSessionCopyPurge(coreRoot, goRoot, storageID string) (bookdelete.PurgeSessionCopy, func(), error) {
-	legacy, err := workspace.OpenSessionUploads(coreRoot)
+	legacy, err := workspace.OpenCoreRawStorage(coreRoot)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -24,7 +24,7 @@ func PrepareSessionCopyPurge(coreRoot, goRoot, storageID string) (bookdelete.Pur
 		legacy.Close()
 	}
 	purge := func(ctx context.Context, sessionID int64) (bookdelete.CopyResult, error) {
-		result, err := legacy.Purge(ctx, sessionID)
+		result, err := legacy.PurgeSession(ctx, sessionID)
 		if err != nil || result != bookdelete.CopyAbsent {
 			return result, err
 		}

@@ -20,4 +20,5 @@ PostgreSQL의 원 요청, Account→Book 잠금, 원 Session 작업 집합과 �
 준비 capability는 Core Raw root와 Go Raw root 및 그 storage ID를 받는다. 운영에서 호출하기 전에
 Core와 이전 Go 업로드 프로세스의 drain, 모든 이관 파일이 포함된 mount, 권한, 후보 조회와 평면
 디렉터리 스캔의 비용을 확인해야 한다. Raw 복구 Worker와 Book Worker의 운영 스케줄링은 후속이다.
-`TEMPORARY_COPIES`에는 나머지 RAW_SLOT·ARTIFACT·RUN·Revision과 별도 legacy spool의 증거도 필요하다.
+`TEMPORARY_COPIES`에는 [Raw 슬롯·Artifact](BOOK_DELETION_ARTIFACT_COPY_VERIFICATION.md)와 RUN·Revision,
+별도 legacy spool의 증거도 필요하다.

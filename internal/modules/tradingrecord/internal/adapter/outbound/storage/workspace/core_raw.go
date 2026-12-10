@@ -12,7 +12,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
 
-type SessionUploads struct {
+type CoreRawStorage struct {
 	root       *os.Root
 	base       fs.FileInfo
 	staging    fs.FileInfo
@@ -20,8 +20,8 @@ type SessionUploads struct {
 	workspaces *Workspaces
 }
 
-// OpenSessionUploads opens the existing Core raw root after its writers are drained.
-func OpenSessionUploads(rootPath string) (*SessionUploads, error) {
+// OpenCoreRawStorage opens the existing Core raw root after its writers are drained.
+func OpenCoreRawStorage(rootPath string) (*CoreRawStorage, error) {
 	if !filepath.IsAbs(rootPath) {
 		return nil, bookdelete.ErrSessionWorkspaceUnavailable
 	}
@@ -40,7 +40,7 @@ func OpenSessionUploads(rootPath string) (*SessionUploads, error) {
 		}
 		return nil, bookdelete.ErrSessionWorkspaceUnavailable
 	}
-	return &SessionUploads{root: root, base: base, staging: staging, objects: objects, workspaces: workspaces}, nil
+	return &CoreRawStorage{root: root, base: base, staging: staging, objects: objects, workspaces: workspaces}, nil
 }
 
 func openUploadWorkspaces(rootPath string, root *os.Root) (*Workspaces, error) {
@@ -59,12 +59,14 @@ func openUploadWorkspaces(rootPath string, root *os.Root) (*Workspaces, error) {
 	return workspaces, nil
 }
 
-func (s *SessionUploads) Close() {
+func (s *CoreRawStorage) Close() {
 	s.workspaces.Close()
 	_ = s.root.Close()
 }
 
-func (s *SessionUploads) Purge(ctx context.Context, sessionID int64) (bookdelete.CopyResult, error) {
+func (s *CoreRawStorage) RootIdentity() fs.FileInfo { return s.base }
+
+func (s *CoreRawStorage) PurgeSession(ctx context.Context, sessionID int64) (bookdelete.CopyResult, error) {
 	if sessionID <= 0 {
 		return bookdelete.CopyNoWork, bookdelete.ErrIntegrity
 	}
@@ -93,7 +95,7 @@ func (s *SessionUploads) Purge(ctx context.Context, sessionID int64) (bookdelete
 	return storageCopyResult(empty, nil)
 }
 
-func (s *SessionUploads) sameLayout() bool {
+func (s *CoreRawStorage) sameLayout() bool {
 	base, baseErr := os.Stat(s.root.Name())
 	staging, stagingErr := s.root.Lstat("staging")
 	objects, objectsErr := s.root.Lstat("objects")
@@ -104,7 +106,7 @@ func (s *SessionUploads) sameLayout() bool {
 		os.SameFile(s.objects, objects) && os.SameFile(s.workspaces.base, workspaces) && s.workspaces.sameLayout()
 }
 
-func (s *SessionUploads) emptyDirectory(name string, allowMissing bool) (bool, error) {
+func (s *CoreRawStorage) emptyDirectory(name string, allowMissing bool) (bool, error) {
 	info, err := s.root.Lstat(name)
 	if allowMissing && errors.Is(err, fs.ErrNotExist) {
 		return true, nil

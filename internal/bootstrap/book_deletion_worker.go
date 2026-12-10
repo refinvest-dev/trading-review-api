@@ -96,3 +96,21 @@ func PrepareBookSessionCopyWorker(
 		return worker.ProcessSessionCopy(ctx, lease, purge)
 	}, closeFiles, nil
 }
+
+// PrepareBookArtifactCopyWorker prepares the copy checks after upload workers
+// and storage mounts have been handed over. The caller owns scheduling.
+func PrepareBookArtifactCopyWorker(
+	pool *pgxpool.Pool, runner *database.Runner, coreRoot, goRoot, storageID string,
+) (func(context.Context, bookdelete.Lease) (bookdelete.CopyResult, error), func(), error) {
+	worker, err := NewBookDeletionWorker(pool, runner)
+	if err != nil {
+		return nil, nil, err
+	}
+	purge, closeFiles, err := tradingrecord.PrepareArtifactCopyPurge(coreRoot, goRoot, storageID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return func(ctx context.Context, lease bookdelete.Lease) (bookdelete.CopyResult, error) {
+		return worker.ProcessArtifactCopy(ctx, lease, purge)
+	}, closeFiles, nil
+}

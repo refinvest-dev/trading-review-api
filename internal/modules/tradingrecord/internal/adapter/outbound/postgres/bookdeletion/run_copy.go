@@ -39,10 +39,10 @@ func (s *Store) FinishRunCopy(ctx context.Context, lease bookdelete.Lease, runID
 		return bookdelete.ErrIntegrity
 	}
 
-	return s.finishCopy(ctx, lease, "RUN", runID, result)
+	return s.finishCopy(ctx, lease, "RUN", runID, "", result)
 }
 
-func (s *Store) finishCopy(ctx context.Context, lease bookdelete.Lease, scopeType, scopeID string, result bookdelete.CopyResult) error {
+func (s *Store) finishCopy(ctx context.Context, lease bookdelete.Lease, scopeType, scopeID, artifactRole string, result bookdelete.CopyResult) error {
 	var delay time.Duration
 	if result == bookdelete.CopyPending {
 		delay = copyRetryDelay
@@ -54,8 +54,8 @@ func (s *Store) finishCopy(ctx context.Context, lease bookdelete.Lease, scopeTyp
 
 	updated, err := s.scope.Exec(ctx, s.pool, `
 UPDATE trading_deletion_copy_tasks SET verified_at=$3
-WHERE request_id=$1 AND scope_type=$4 AND scope_id=$2 AND artifact_role='' AND verified_at IS NULL`,
-		lease.RequestID, scopeID, checkedAt, scopeType)
+WHERE request_id=$1 AND scope_type=$4 AND scope_id=$2 AND artifact_role=$5 AND verified_at IS NULL`,
+		lease.RequestID, scopeID, checkedAt, scopeType, artifactRole)
 	if err != nil {
 		return unavailable(err)
 	}
