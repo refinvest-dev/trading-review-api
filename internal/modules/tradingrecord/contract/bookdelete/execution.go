@@ -26,19 +26,21 @@ type Lease struct {
 
 // Execution supplies Record capabilities bound to one Workflow transaction.
 type Execution struct {
-	Claim             func(context.Context, time.Duration) (*Lease, error)
-	LoadCheckpoints   func(context.Context, Lease) ([]string, error)
-	BeginCancellation func(context.Context, Lease) (Lease, error)
-	PlanNormalization func(context.Context, Lease, int) (NormalizationPlan, error)
+	Claim               func(context.Context, time.Duration) (*Lease, error)
+	LoadCheckpoints     func(context.Context, Lease) ([]string, error)
+	BeginCancellation   func(context.Context, Lease) (Lease, error)
+	PlanNormalization   func(context.Context, Lease, int) (NormalizationPlan, error)
+	FinishNormalization func(context.Context, Lease, NormalizationTarget, NormalizationResult) error
 }
 
 // NormalizationPlan contains the original deletion identity and one bounded page.
 // A page describes pending work. It does not attest to absence.
 type NormalizationPlan struct {
-	RequestID  int64
-	Generation int64
-	Targets    []NormalizationTarget
-	HasMore    bool
+	RequestID     int64
+	Generation    int64
+	ExecuteBefore time.Time
+	Targets       []NormalizationTarget
+	HasMore       bool
 }
 
 type NormalizationTarget struct {
