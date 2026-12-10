@@ -15,8 +15,9 @@ type RawCandidate struct {
 }
 
 type RawArtifactStorage interface {
-	Reserve(context.Context, importing.ID, string) (string, error)
-	ReleaseReservation(string) error
+	// Reserve records the candidate under its publication lock before creating
+	// the staging file. A key returned with an error identifies committed work.
+	Reserve(ctx context.Context, session importing.ID, role string, record func(context.Context, string) error) (string, error)
 	Prepare(context.Context, RawCandidate, io.Reader) (importing.RawObject, error)
 	RawCandidateFiles
 }

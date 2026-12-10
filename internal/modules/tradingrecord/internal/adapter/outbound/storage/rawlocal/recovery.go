@@ -19,17 +19,33 @@ func OpenRecovery(rootPath, expectedID string) (*Files, error) {
 	if err != nil {
 		return nil, importartifact.ErrStorage
 	}
-	id, err := readStorageID(root)
-	if err != nil || id != expectedID {
+	files := &Files{root: root, storageID: expectedID}
+	if !files.sameStorageLayout() {
 		_ = root.Close()
 		return nil, importartifact.ErrStorage
 	}
+	return files, nil
+}
+
+func (s *Files) sameStorageLayout() bool {
+	opened, err := s.root.Stat(".")
+	if err != nil {
+		return false
+	}
+	current, err := os.Stat(s.root.Name())
+	if err != nil || !os.SameFile(opened, current) {
+		return false
+	}
+
+	id, err := readStorageID(s.root)
+	if err != nil || id != s.storageID {
+		return false
+	}
 	for _, directory := range []string{objectsDir, stagingDir, discardDir, locksDir} {
-		info, err := root.Lstat(directory)
+		info, err := s.root.Lstat(directory)
 		if err != nil || !info.IsDir() {
-			_ = root.Close()
-			return nil, importartifact.ErrStorage
+			return false
 		}
 	}
-	return &Files{root: root, storageID: id}, nil
+	return true
 }
