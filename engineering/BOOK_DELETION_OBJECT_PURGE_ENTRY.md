@@ -14,8 +14,8 @@
    확인해 재개한다. 기한을 넘긴 유효한 lease는 Book 행이 없어도 `PRIMARY_DATA`와 원 tombstone을
    검증해 기존 `FAILED` 처리로 이어진다.
 
-Object locator와 `PENDING` ACK, 이전 체크포인트를 보존한다. 실제 Object·키 정리와
-`RAW_OBJECTS`, `RAW_KEYS`, 최종 `COMPLETED`는 후속 작업이다.
+Object locator와 `PENDING` ACK, 이전 체크포인트를 보존한다. [RAW_OBJECTS·RAW_KEYS](BOOK_DELETION_RAW_STORAGE.md)는
+그 locator와 로컬 DEK 접근 증거를 검증한다. `COMPLETED` 판정은 후속 작업이다.
 
 [격리 PostgreSQL 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/object_purge_test.go)는
 원 상태 조회·재호출, 누락·손상 증거와 토큰 만료, phase와 체크포인트 쓰기의 rollback,

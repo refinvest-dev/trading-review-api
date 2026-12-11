@@ -132,3 +132,21 @@ func PrepareBookLegacyCopyWorker(
 		return worker.ProcessLegacyCopy(ctx, lease, purge)
 	}, closeFiles, nil
 }
+
+// PrepareBookRawObjectWorker uses handed-over Core and Go storage roots. The
+// caller owns writer drain, the root inventory and scheduling.
+func PrepareBookRawObjectWorker(
+	pool *pgxpool.Pool, runner *database.Runner, coreRoot, goRoot, storageID string,
+) (func(context.Context, bookdelete.Lease) (bookdelete.CopyResult, error), func(), error) {
+	worker, err := NewBookDeletionWorker(pool, runner)
+	if err != nil {
+		return nil, nil, err
+	}
+	purge, closeFiles, err := tradingrecord.PrepareRawObjectPurge(coreRoot, goRoot, storageID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return func(ctx context.Context, lease bookdelete.Lease) (bookdelete.CopyResult, error) {
+		return worker.ProcessRawObject(ctx, lease, purge)
+	}, closeFiles, nil
+}

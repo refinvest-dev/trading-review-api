@@ -41,6 +41,10 @@ func PrepareArtifactCopyPurge(coreRoot, goRoot, storageID string) (bookdelete.Pu
 	return composition.PrepareArtifactCopyPurge(coreRoot, goRoot, storageID)
 }
 
+func PrepareRawObjectPurge(coreRoot, goRoot, storageID string) (bookdelete.PurgeRawObject, func(), error) {
+	return composition.PrepareRawObjectPurge(coreRoot, goRoot, storageID)
+}
+
 type LegacyCopyOptions = composition.LegacyCopyOptions
 
 func PrepareLegacyCopyPurge(options LegacyCopyOptions) (bookdelete.PurgeLegacyCopy, func(), error) {

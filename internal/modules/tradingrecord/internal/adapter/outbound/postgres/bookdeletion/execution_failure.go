@@ -39,8 +39,8 @@ func (s *Store) RecordFailure(ctx context.Context, lease bookdelete.Lease, kind 
 }
 
 func (s *Store) lockFailureScope(ctx context.Context, lease bookdelete.Lease, kind bookdelete.ExecutionFailureKind) error {
-	if kind == bookdelete.DeadlineFailure &&
-		(lease.Phase == bookdelete.PhasePurgingPrimary || lease.Phase == bookdelete.PhasePurgingObjects) {
+	if lease.Phase == bookdelete.PhasePurgingObjects ||
+		(kind == bookdelete.DeadlineFailure && lease.Phase == bookdelete.PhasePurgingPrimary) {
 		if _, err := s.scope.Exec(ctx, s.pool, "SET LOCAL row_security=off"); err != nil {
 			return unavailable(err)
 		}
@@ -52,7 +52,7 @@ func (s *Store) lockFailureScope(ctx context.Context, lease bookdelete.Lease, ki
 			return unavailable(err)
 		}
 		if !bookPresent {
-			return s.lockRetainedDeadlineControl(ctx, lease)
+			return s.lockRetainedFailureControl(ctx, lease)
 		}
 	}
 
@@ -63,13 +63,13 @@ func (s *Store) lockFailureScope(ctx context.Context, lease bookdelete.Lease, ki
 	return s.lockExecutionRequest(ctx, lease)
 }
 
-func (s *Store) lockRetainedDeadlineControl(ctx context.Context, lease bookdelete.Lease) error {
+func (s *Store) lockRetainedFailureControl(ctx context.Context, lease bookdelete.Lease) error {
 	if err := s.lockExecutionRequest(ctx, lease); err != nil {
 		return err
 	}
 
 	var valid bool
-	err := s.scope.Scan(ctx, s.pool, retainedDeadlineControl, bookLeaseArguments(lease), &valid)
+	err := s.scope.Scan(ctx, s.pool, retainedFailureControl, bookLeaseArguments(lease), &valid)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return bookdelete.ErrLeaseLost
 	}
@@ -83,7 +83,7 @@ func (s *Store) lockRetainedDeadlineControl(ctx context.Context, lease bookdelet
 	return nil
 }
 
-const retainedDeadlineControl = executionDecisionTime + `
+const retainedFailureControl = executionDecisionTime + `
 SELECT ` + validRetainedPrimaryCheckpoint + `
 FROM trading_deletion_requests r CROSS JOIN decision
 ` + primaryPurgePrerequisites + joinPrimaryCheckpoint + `
@@ -102,7 +102,7 @@ eligible AS (
     FROM trading_deletion_requests r CROSS JOIN decision
     WHERE ` + bookLeaseIdentity + ` AND r.execution_lease_expires_at>decision.at AND r.completed_at IS NULL
       AND ` + bookExecutionCarrier + `
-      AND (NOT (` + beforeExecutionDeadline + `) OR ($8::boolean AND r.state='CANCELLING_JOBS' AND r.attempt_count<5))
+      AND (NOT (` + beforeExecutionDeadline + `) OR ($8::boolean AND r.state IN ('CANCELLING_JOBS','PURGING_OBJECTS') AND r.attempt_count<5))
 )
 UPDATE trading_deletion_requests r
 SET state=CASE WHEN eligible.expired OR eligible.last_attempt THEN 'FAILED' ELSE r.state END,

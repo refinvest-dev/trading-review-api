@@ -46,6 +46,9 @@ type Execution struct {
 	BeginPrimaryPurge     func(context.Context, Lease) (*Lease, error)
 	PurgePrimary          func(context.Context, Lease) (PrimaryPurgeResult, error)
 	BeginObjectPurge      func(context.Context, Lease) (*Lease, error)
+	PlanRawObject         func(context.Context, Lease) (RawObjectPlan, error)
+	FinishRawObject       func(context.Context, Lease, RawObjectTarget, CopyResult) error
+	VerifyRawStorage      func(context.Context, Lease) (RawStorageResult, error)
 	RecordFailure         func(context.Context, Lease, ExecutionFailureKind) (FailureDecision, error)
 }
 

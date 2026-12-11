@@ -82,7 +82,9 @@ Session provenance로 영향받은 Revision은 immutable 전체 단위로 정리
 private Revision/Analysis·lineage·ACK/control 참조가 있으면 제거/보존 근거를 명시하고 물리 FK/cascade 비용을 후속 검증한다.
 대량 purge를 batch로 나누더라도 접근 차단은 유지하고 원 closure·locators·미완료 proof를 지우지 않는다. 필요한 참조를 잃는 root-first DELETE는 금지한다.
 
-Complete는 current claim·고정 checklist·각 모듈의 full coverage·미해결 external intent/dependency 부재를 함께 확인한다.
+[Book의 RAW_OBJECTS·RAW_KEYS](../../../engineering/BOOK_DELETION_RAW_STORAGE.md)는 인계된 로컬
+Core·Go 저장소의 고정 locator를 실제로 확인하고, 대상 wrapped DEK와 grant의 live DB 부재를
+검증한다. Complete는 current claim·고정 checklist·각 모듈의 full coverage·미해결 external intent/dependency 부재를 함께 확인한다.
 외부 I/O가 끝나기 전에 상태를 COMPLETED로 저장하거나 상태 전진만으로 proof를 생성하지 않는다.
 체크포인트가 확정된 item은 재생성하지 않으며 필요 재확인은 같은 identity로 수행한다. 이미 완료된 요청의 새 capture로 대상 범위를 바꾸지 않는다.
 
