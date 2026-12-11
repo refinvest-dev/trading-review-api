@@ -114,3 +114,21 @@ func PrepareBookArtifactCopyWorker(
 		return worker.ProcessArtifactCopy(ctx, lease, purge)
 	}, closeFiles, nil
 }
+
+// PrepareBookLegacyCopyWorker uses the handed-over Core artifact and spool
+// roots. The caller owns writer drain, root inventory and scheduling.
+func PrepareBookLegacyCopyWorker(
+	pool *pgxpool.Pool, runner *database.Runner, options tradingrecord.LegacyCopyOptions,
+) (func(context.Context, bookdelete.Lease) (bookdelete.CopyResult, error), func(), error) {
+	worker, err := NewBookDeletionWorker(pool, runner)
+	if err != nil {
+		return nil, nil, err
+	}
+	purge, closeFiles, err := tradingrecord.PrepareLegacyCopyPurge(options)
+	if err != nil {
+		return nil, nil, err
+	}
+	return func(ctx context.Context, lease bookdelete.Lease) (bookdelete.CopyResult, error) {
+		return worker.ProcessLegacyCopy(ctx, lease, purge)
+	}, closeFiles, nil
+}

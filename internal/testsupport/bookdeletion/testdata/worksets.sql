@@ -15,7 +15,8 @@ CREATE TABLE trading_normalization_dispatches (
 );
 
 CREATE TABLE trading_deletion_worksets (
-    request_id bigint PRIMARY KEY REFERENCES trading_deletion_requests(id), captured_at timestamptz NOT NULL
+    request_id bigint PRIMARY KEY REFERENCES trading_deletion_requests(id), captured_at timestamptz NOT NULL,
+    legacy_copies_verified_at timestamptz
 );
 CREATE TABLE trading_deletion_session_tasks (
     request_id bigint NOT NULL REFERENCES trading_deletion_requests(id), session_id bigint NOT NULL,

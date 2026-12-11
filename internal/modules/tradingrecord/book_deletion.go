@@ -41,6 +41,12 @@ func PrepareArtifactCopyPurge(coreRoot, goRoot, storageID string) (bookdelete.Pu
 	return composition.PrepareArtifactCopyPurge(coreRoot, goRoot, storageID)
 }
 
+type LegacyCopyOptions = composition.LegacyCopyOptions
+
+func PrepareLegacyCopyPurge(options LegacyCopyOptions) (bookdelete.PurgeLegacyCopy, func(), error) {
+	return composition.PrepareLegacyCopyPurge(options)
+}
+
 func NewBookDeletionHTTP(admit owneradmission.DeleteBook, timeout time.Duration) (http.Handler, error) {
 	return composition.NewBookDeletionHTTP(admit, timeout)
 }
