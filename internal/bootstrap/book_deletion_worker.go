@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -22,25 +23,43 @@ func NewBookDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*deleti
 		return nil, err
 	}
 
-	return deletion.NewBookWorker(func(ctx context.Context, execute func(context.Context, bookdelete.Execution) error) error {
+	analyses, err := analysis.New(pool)
+	if err != nil {
+		return nil, err
+	}
+
+	withTx := func(ctx context.Context, execute func(context.Context, bookdelete.Execution) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return execute(ctx, records.BindBookDeletionExecution(scope))
 		})
-		switch {
-		case err == nil:
-			return nil
-		case errors.Is(err, database.ErrCommitUnknown):
-			return bookdelete.ErrLeaseOutcomeUnknown
-		case errors.Is(err, bookdelete.ErrLeaseLost):
-			return bookdelete.ErrLeaseLost
-		case errors.Is(err, bookdelete.ErrExecutionControl):
-			return bookdelete.ErrExecutionControl
-		case errors.Is(err, bookdelete.ErrExecutionDeadline):
-			return bookdelete.ErrExecutionDeadline
-		default:
-			return bookDeletionError(err)
-		}
-	}), nil
+		return bookExecutionError(err)
+	}
+	withCompletionTx := func(ctx context.Context, complete func(context.Context, deletion.BookCompletionParticipants) error) error {
+		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
+			return complete(ctx, deletion.BookCompletionParticipants{
+				CompleteRecord:      records.BindBookDeletionExecution(scope).Complete,
+				VerifyAnalysisEmpty: analyses.BindEmptyBookDeletion(scope),
+			})
+		})
+		return bookExecutionError(err)
+	}
+
+	return deletion.NewBookWorker(withTx, withCompletionTx), nil
+}
+
+func bookExecutionError(err error) error {
+	switch {
+	case errors.Is(err, database.ErrCommitUnknown):
+		return bookdelete.ErrLeaseOutcomeUnknown
+	case errors.Is(err, bookdelete.ErrLeaseLost):
+		return bookdelete.ErrLeaseLost
+	case errors.Is(err, bookdelete.ErrExecutionControl):
+		return bookdelete.ErrExecutionControl
+	case errors.Is(err, bookdelete.ErrExecutionDeadline):
+		return bookdelete.ErrExecutionDeadline
+	default:
+		return bookDeletionError(err)
+	}
 }
 
 // PrepareBookNormalizationWorker prepares one-item execution and a close
