@@ -39,6 +39,9 @@ func BindBookDeletionExecution(pool *pgxpool.Pool, scope *database.Scope) bookde
 		BeginPrimaryPurge:     execution.BeginPrimaryPurge,
 		PurgePrimary:          execution.PurgePrimary,
 		BeginObjectPurge:      execution.BeginObjectPurge,
+		PlanRawObject:         execution.PlanRawObject,
+		FinishRawObject:       execution.FinishRawObject,
+		VerifyRawStorage:      execution.VerifyRawStorage,
 		RecordFailure:         execution.RecordFailure,
 	}
 }
