@@ -21,7 +21,9 @@ Go의 Session staging·discard를 모두 확인한 경우 해당 `SESSION` 행�
 캡처된 Revision 파일과 인계받은 JVM temp root의 부재를 검증해 기존 항목 증거에 저장한다.
 [TEMPORARY_COPIES 집계](../../../engineering/BOOK_DELETION_TEMPORARY_COPIES_CHECKPOINT.md)는
 현재 lease 아래 항목과 접수 당시 작업 집합을 검증하고, 자체 부재 증거와 하위 삭제 조건이 충족되면
-체크포인트를 기록한다. 운영 스케줄링과 후속 단계 진입은 후속이다.
+체크포인트를 기록한다. [COMPUTE_RUNTIME 집계](../../../engineering/BOOK_DELETION_COMPUTE_RUNTIME_CHECKPOINT.md)는
+접수 때 고정한 Session·Run·attempt·dispatch와 정규화 부재 증거를 확인한다. Analysis·재처리
+또는 하위 삭제의 부재 증거가 해결되지 않으면 보류한다. 후속 단계 진입과 운영 스케줄링은 별도다.
 
 ## 네 단계와 영속 자료
 

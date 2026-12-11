@@ -3,9 +3,7 @@ package bookdeletion
 // The live Book is still locked and its primary rows are still present. A
 // missing row in a captured workset must not look like confirmed absence.
 const temporaryCopiesEvidence = `
-WITH live_sessions AS (
-    SELECT id, trading_book_id FROM trading_import_sessions WHERE owner_member_id=$4 AND trading_book_id=$3
-), live_inventory AS (
+WITH ` + bookLiveSessions + `, live_inventory AS (
     SELECT 'SESSION', s.id::text, s.trading_book_id, $2::bigint::text, NULL::text FROM live_sessions s
     UNION ALL
     SELECT 'ARTIFACT', a.id::text, a.import_session_id, a.artifact_role, a.object_key
@@ -22,19 +20,7 @@ WITH live_sessions AS (
     UNION ALL
     SELECT 'REVISION', revision_id::text, r.import_session_id, '', NULL::text
     FROM trading_deletion_revision_tasks t LEFT JOIN trading_ledger_revisions r ON r.id=t.revision_id WHERE t.request_id=$1
-), live_runs AS (
-    SELECT r.id, r.import_session_id, r.attempt_token, r.deletion_generation
-    FROM trading_normalization_runs r JOIN live_sessions s ON s.id=r.import_session_id
-    WHERE r.trading_book_id=$3 AND r.owner_member_id=$4
-), live_attempts AS (
-    SELECT id, import_session_id, attempt_token, deletion_generation FROM live_runs
-    UNION
-    SELECT r.id, r.import_session_id, a.attempt_token, r.deletion_generation
-    FROM live_runs r JOIN trading_normalization_attempts a ON a.run_id=r.id
-), captured_attempts AS (
-    SELECT run_id, session_id, attempt_token, deletion_generation
-    FROM trading_deletion_runtime_tasks WHERE request_id=$1
-), expected_copies(request_id, scope_type, scope_id, artifact_role) AS (
+), ` + bookNormalizationAttempts + `, expected_copies(request_id, scope_type, scope_id, artifact_role) AS (
 ` + worksetCopyScopes + `
 ), captured_copies AS (
     SELECT request_id, scope_type, scope_id, artifact_role FROM trading_deletion_copy_tasks WHERE request_id=$1
@@ -47,24 +33,7 @@ WITH live_sessions AS (
     SELECT count(*) FILTER (WHERE verified_at IS NULL)=0 AS all_verified,
            max(verified_at) FILTER (WHERE isfinite(verified_at)) AS latest
     FROM item_proofs
-), unresolved_children AS (
-    SELECT d.id
-    FROM trading_deletion_requests d
-    LEFT JOIN trading_source_artifacts a ON d.target_type='TRADING_SOURCE_ARTIFACT' AND a.id=d.target_id
-    LEFT JOIN trading_import_sessions s ON s.owner_member_id=d.owner_member_id
-        AND s.id=CASE WHEN d.target_type='TRADING_IMPORT_SESSION' THEN d.target_id ELSE a.import_session_id END
-    WHERE d.owner_member_id=$4 AND d.target_type IN ('TRADING_IMPORT_SESSION','TRADING_SOURCE_ARTIFACT')
-      AND (s.trading_book_id=$3
-           OR EXISTS (SELECT 1 FROM trading_deletion_session_tasks t WHERE t.request_id=d.id AND t.book_id=$3)
-           OR (s.id IS NULL AND NOT EXISTS (SELECT 1 FROM trading_deletion_session_tasks t WHERE t.request_id=d.id)))
-      AND (d.state<>'COMPLETED' OR d.completed_at IS NULL OR NOT isfinite(d.completed_at)
-           OR d.completed_at<d.requested_at OR d.completed_at>d.updated_at OR d.legacy_coverage_unknown
-           OR (SELECT count(*) FROM trading_deletion_checkpoints c
-               WHERE c.request_id=d.id AND c.verified_at BETWEEN d.requested_at AND d.completed_at
-                 AND (c.component IN ('RAW_OBJECTS','RAW_KEYS','TEMPORARY_COPIES','COMPUTE_RUNTIME')
-                      OR (d.target_type='TRADING_IMPORT_SESSION' AND c.component IN ('PRIMARY_DATA','DERIVED_RESULTS'))))
-              <> CASE WHEN d.target_type='TRADING_SOURCE_ARTIFACT' THEN 4 ELSE 6 END)
-)
+), ` + unresolvedBookChildren + `
 SELECT isfinite(w.captured_at) AND w.captured_at=r.requested_at
        AND r.import_session_count=(SELECT count(*) FROM captured_inventory WHERE kind='SESSION')
        AND r.artifact_count=(SELECT count(*) FROM captured_inventory WHERE kind='ARTIFACT')
