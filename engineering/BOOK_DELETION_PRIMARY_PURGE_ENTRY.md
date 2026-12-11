@@ -15,7 +15,7 @@
    정확한 다음 version을 복구할 수 있다. lease를 잃은 경우 새로 선점한 뒤 영속 phase를 확인한다.
 
 전이 후에도 Book 접근 차단, tombstone, 원 작업 집합과 기존 체크포인트를 유지한다.
-primary row의 실제 제거와 `PRIMARY_DATA` 체크포인트, Worker Main 스케줄링은 후속 작업이다.
+[PRIMARY_DATA 확정](BOOK_DELETION_PRIMARY_DATA.md)에서 대상 DB 행을 정리한다. Worker Main 스케줄링은 후속 작업이다.
 
 [격리 PostgreSQL 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/primary_purge_test.go)는
 두 실제 집계의 연계, 증거 0건·1건과 무관한 체크포인트, 잘못된 시각, 동일 토큰 재호출,

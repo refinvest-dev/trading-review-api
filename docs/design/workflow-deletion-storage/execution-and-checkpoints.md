@@ -74,8 +74,8 @@ local FAILED·삭제 의도만으로 새 stale ACK 사유를 만들지 않는다
 
 [Book의 PURGING_PRIMARY 진입](../../../engineering/BOOK_DELETION_PRIMARY_PURGE_ENTRY.md)은
 현재 lease에서 `COMPUTE_RUNTIME`과 `TEMPORARY_COPIES`를 검증하고 phase를 전이한다.
-이후 각 모듈의 실제 primary purge를 수행한다.
-각 모듈이 자기 rows를 지우고 checkpoint한다. 교차 pointer/closure 정리는 같은 Workflow Tx이며 Analysis SQL로 Record table을 수정하지 않는다.
+[Book의 PRIMARY_DATA](../../../engineering/BOOK_DELETION_PRIMARY_DATA.md)는 선행 증거와 같은 작업 집합을
+다시 대조하고 Record 행의 부재를 확인한다. 각 모듈이 자기 rows를 지우고 checkpoint한다. 교차 pointer/closure 정리는 같은 Workflow Tx이며 Analysis SQL로 Record table을 수정하지 않는다.
 Session provenance로 영향받은 Revision은 immutable 전체 단위로 정리하고 unaffected latest/null 선택은 primary 변경과 함께 반영한다.
 private Revision/Analysis·lineage·ACK/control 참조가 있으면 제거/보존 근거를 명시하고 물리 FK/cascade 비용을 후속 검증한다.
 대량 purge를 batch로 나누더라도 접근 차단은 유지하고 원 closure·locators·미완료 proof를 지우지 않는다. 필요한 참조를 잃는 root-first DELETE는 금지한다.

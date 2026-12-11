@@ -61,13 +61,7 @@ candidate AS MATERIALIZED (
            decision.at AS checked_at, evidence.ready,
            isfinite(r.requested_at) AND isfinite(r.updated_at) AND evidence.valid AS valid
     FROM trading_deletion_requests r CROSS JOIN decision
-    CROSS JOIN LATERAL (
-        SELECT count(*)=2 AS ready,
-               COALESCE(bool_and(isfinite(c.verified_at)
-                   AND c.verified_at BETWEEN r.requested_at AND LEAST(r.updated_at,decision.at)),TRUE) AS valid
-        FROM trading_deletion_checkpoints c
-        WHERE c.request_id=r.id AND c.component IN ('COMPUTE_RUNTIME','TEMPORARY_COPIES')
-    ) evidence
+    ` + primaryPurgePrerequisites + `
     WHERE ` + bookLeaseBinding + ` AND $6='CANCELLING_JOBS' AND r.completed_at IS NULL
       AND ((r.state='CANCELLING_JOBS' AND r.version=$5) OR
            (r.state='PURGING_PRIMARY' AND r.version=$5+1))
@@ -83,3 +77,11 @@ candidate AS MATERIALIZED (
 SELECT COALESCE(entered.version,c.version),COALESCE(entered.state,c.state),
        c.execution_lease_expires_at,c.active,c.within_deadline,c.valid,c.ready
 FROM candidate c LEFT JOIN entered ON TRUE`
+
+const primaryPurgePrerequisites = `CROSS JOIN LATERAL (
+        SELECT count(*)=2 AS ready,max(c.verified_at) AS latest,
+               COALESCE(bool_and(isfinite(c.verified_at)
+                   AND c.verified_at BETWEEN r.requested_at AND LEAST(r.updated_at,decision.at)),TRUE) AS valid
+        FROM trading_deletion_checkpoints c
+        WHERE c.request_id=r.id AND c.component IN ('COMPUTE_RUNTIME','TEMPORARY_COPIES')
+    ) evidence`
