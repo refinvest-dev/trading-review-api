@@ -111,7 +111,7 @@ parent는 nullable 상태와 명시 found flag로 구분하며 zero value Accoun
 Application은 입력/권위 → 짧은 Tx의 Reader → 부모 Guard → 항목/페이지 검사 → commit 뒤 Result 순으로 실행한다.
 부모 오류가 있는 snapshot의 count/items는 정상 결과로 노출하지 않는다. count 0은 부모 유효성의 증거가 아니다.
 
-- contract/ownerquery와 application/ownerquery에 list_books.go, persistence Port에 실제 목록 능력만 추가한다.
+- `contract/ownerquery`에 목록 계약을 두고 `application/book/list.go`에 유스케이스를 둔다. persistence Port는 목록 조회에 필요한 능력을 제공한다.
 - adapter/outbound/postgres/ownerquery에 목록 SQL/scan을 둔다. 기능별 작은 interface를 같은 Reader가 만족할 수 있다.
 - root book.go가 internal/composition/book.go에 위임해 필수 권위·Runner/Scope와 실행 함수를 조립한다. 기존 단건 Queries/OwnerReader를 giant interface로 키우지 않는다.
 - unit은 대상 옆, 실제 DB/모듈·동시성 검증은 tests/integration/booklist에 둔다. 별도 BasePage/CRUD·새 directory depth를 선제 도입하지 않는다.

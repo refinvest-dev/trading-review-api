@@ -1,4 +1,4 @@
-package ownerquery
+package book
 
 import (
 	"context"
@@ -7,28 +7,29 @@ import (
 	"strconv"
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/internal/ownerread"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 )
 
-type BookListService struct {
+type Lister struct {
 	withTx    persistence.BookListTx
 	authorize func(context.Context, account.OwnerID) error
 }
 
-func NewBookList(
+func NewLister(
 	withTx persistence.BookListTx,
 	authorize func(context.Context, account.OwnerID) error,
-) (*BookListService, error) {
+) (*Lister, error) {
 	if withTx == nil || authorize == nil {
 		return nil, query.ErrUnavailable
 	}
 
-	return &BookListService{withTx: withTx, authorize: authorize}, nil
+	return &Lister{withTx: withTx, authorize: authorize}, nil
 }
 
-func (s *BookListService) Execute(ctx context.Context, request query.ListBooksQuery) (query.BookPage, error) {
+func (s *Lister) Execute(ctx context.Context, request query.ListBooksQuery) (query.BookPage, error) {
 	if s == nil || s.withTx == nil || s.authorize == nil {
 		return query.BookPage{}, query.ErrUnavailable
 	}
@@ -37,7 +38,7 @@ func (s *BookListService) Execute(ctx context.Context, request query.ListBooksQu
 		return query.BookPage{}, err
 	}
 
-	owner, parentID, err := parse(query.Request{
+	owner, parentID, err := ownerread.ParseIDs(query.Request{
 		OwnerID:    request.OwnerID,
 		ResourceID: request.AccountID,
 	})
@@ -85,7 +86,7 @@ func (s *BookListService) Execute(ctx context.Context, request query.ListBooksQu
 			return query.ErrUnavailable
 		}
 
-		if err := accessError(snapshot.Parent.RequireRead(owner)); err != nil {
+		if err := ownerread.AccessError(snapshot.Parent.RequireRead(owner)); err != nil {
 			return err
 		}
 

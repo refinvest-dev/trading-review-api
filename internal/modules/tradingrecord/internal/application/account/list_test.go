@@ -1,4 +1,4 @@
-package ownerquery_test
+package account_test
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	"time"
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/ownerquery"
+	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 )
@@ -89,7 +89,7 @@ func TestListAccountsRejectsInputsBeforeAuthorityAndTx(t *testing.T) {
 				request.Size = 100
 			}
 
-			s, _ := app.NewAccountList(func(context.Context, func(context.Context, persistence.AccountListReader) error) error {
+			s, _ := app.NewLister(func(context.Context, func(context.Context, persistence.AccountListReader) error) error {
 				t.Fatal("invalid input reached Tx")
 				return nil
 			}, func(context.Context, account.OwnerID) error {
@@ -130,7 +130,7 @@ func TestListAccountsPaginationAndAuthority(t *testing.T) {
 					return persistence.AccountListSnapshot{Items: tc.items, Total: tc.total}, nil
 				},
 			}
-			s, _ := app.NewAccountList(func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
+			s, _ := app.NewLister(func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
 				return fn(ctx, reader)
 			}, func(context.Context, account.OwnerID) error {
 				calls++
@@ -230,7 +230,7 @@ func TestListAccountsRejectsCorruptProjection(t *testing.T) {
 				snapshot.Total = 2
 			}
 
-			s, _ := app.NewAccountList(func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
+			s, _ := app.NewLister(func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
 				return fn(ctx, listReader{
 					func(context.Context, account.OwnerID, int64, int32) (persistence.AccountListSnapshot, error) {
 						return snapshot, nil
@@ -308,7 +308,7 @@ func TestListAccountsFailureNeverReturnsPartialSuccess(t *testing.T) {
 				authorize = nil
 			}
 
-			s, constructErr := app.NewAccountList(run, authorize)
+			s, constructErr := app.NewLister(run, authorize)
 			if mode == "nil run" || mode == "nil authority" {
 				if !errors.Is(constructErr, query.ErrUnavailable) {
 					t.Fatal(constructErr)

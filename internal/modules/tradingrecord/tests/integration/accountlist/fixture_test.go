@@ -10,7 +10,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery"
-	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/ownerquery"
+	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -106,9 +106,9 @@ func request(page int64, size int32) query.ListAccountsQuery {
 	}
 }
 
-func (h *harness) service(t *testing.T, before func(context.Context, *database.Scope) error) *app.AccountListService {
+func (h *harness) service(t *testing.T, before func(context.Context, *database.Scope) error) *app.Lister {
 	t.Helper()
-	s, err := app.NewAccountList(func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
+	s, err := app.NewLister(func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
 		return h.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			if before != nil {
 				if err := before(ctx, scope); err != nil {

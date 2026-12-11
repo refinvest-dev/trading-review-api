@@ -12,7 +12,7 @@
 | [Book 생성](../internal/modules/tradingrecord/internal/application/book/create.go) | 같은 Tx의 parent 검증·신규/replay·Insert/Complete와 저장 검증을 private 함수로 분리 |
 | [Import 생성](../internal/modules/tradingrecord/internal/application/importing/application.go) | 최종 fence/parent/Domain.New/Insert/Complete를 private createOrReplay로 분리. 기존 validateInserted 사용 |
 | [Import recovery](../internal/modules/tradingrecord/internal/application/importing/recovery.go) | Tx 함수 이름만 변경. 한 번의 bounded probe/exact clean miss/cleanup/UNKNOWN 계약 유지 |
-| [Account 목록](../internal/modules/tradingrecord/internal/application/ownerquery/list_accounts.go)·[Book 목록](../internal/modules/tradingrecord/internal/application/ownerquery/list_books.go) | Tx 의존성 이름만 withTx로 변경 |
+| [Account 목록](../internal/modules/tradingrecord/internal/application/account/list.go)·[Book 목록](../internal/modules/tradingrecord/internal/application/book/list.go) | Tx 의존성 이름만 withTx로 변경 |
 | [Account 조립](../internal/modules/tradingrecord/internal/composition/account.go)·[Book 조립](../internal/modules/tradingrecord/internal/composition/book.go)·[Import 조립](../internal/modules/tradingrecord/internal/composition/importing.go) | 기존 Tx bridge 지역 이름만 withTx로 변경 |
 
 Account/Book 시험에서 private 필드를 교체하는 이름도 함께 변경했다. 새 시험/Go package·파일·interface·DTO·generic helper는 만들지 않았다.

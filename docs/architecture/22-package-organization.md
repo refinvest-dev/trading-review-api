@@ -7,7 +7,9 @@
 
 업무 모듈 → 계층 → 응집된 기능을 기본으로 한다. 계층 아래에는 기능 package 하나를 우선 두며
 `application/account/create/service`처럼 operation/타입마다 디렉토리를 덧붙이지 않는다.
-Account의 관련 Use Case는 먼저 `application/account`의 create.go 같은 파일로 나눈다.
+같은 업무 대상의 유스케이스는 하나의 Application package에 모으고, 생성·단건 조회·목록 조회는 `create.go`, `get.go`, `list.go`로 구분한다. 현재 Account와 Book에 이 기준을 적용한다.
+삭제 접수처럼 별도의 요청 상태와 receipt를 다루는 흐름은 `application/bookdeletion`처럼 자체 package에 둔다. 여러 모듈이 참여하는 삭제 조율은 `workflow/application/deletion`이 맡는다.
+여러 조회에서 재사용하는 owner ID 해석과 접근 오류 매핑은 Application 전용 `internal/ownerread`에 둔다.
 추가 하위 package는 독립된 책임·의존성·필요한 공개 API가 확인됐을 때 아래 분리 기준으로 결정한다.
 
 필요한 중첩 internal·adapter의 방향/기술 경계는 유지한다. 깊이 자체를 줄이려고 다른 계층을 합치거나
@@ -49,6 +51,7 @@ tradingrecord/internal/
   application/book/
     create.go
     get.go
+    list.go
     create_test.go
   port/inbound/book/
     create.go                  # Command/Result/필요한 함수 계약
@@ -135,8 +138,7 @@ leaf package는 실제 cycle 원인을 검토한 뒤 도입한다. common/util/s
 ## 현재 코드와 적용 범위
 
 현재 PostgreSQL 구현은 `adapter/outbound/postgres/account`와 `postgres/ownerquery`다.
-Port의 `persistence`는 역할 계약으로 유지한다. `application/account/create.go`에 생성 Use Case,
-현재 root의 `account.go`는 생성/목록 Options와 공개 함수를 제공하고 `internal/composition/account.go`가 실제 Store/Reader·Application을 연결한다.
+Port의 `persistence`는 저장 능력을 정의한다. 모듈 root가 생성·목록의 공개 함수를 제공하고, `internal/composition`이 Store/Reader와 각 업무 대상의 Application을 연결한다. 단건 `Queries`의 두 메서드는 `internal/composition/ownerquery.go`에서 각 Getter와 연결한다.
 `tests/integration/accountcreate`의 기존 교차 계층 검증 위치는 유지한다. [정책 적용/회귀](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)에서 이동 범위를 확인한다.
 기존 ownerquery도 PostgreSQL 구현이며 별도 저장 방식이어서 persistence 경로를 사용했던 것은 아니다.
 현재 코드 상대 링크는 새 경로로 연결한다. 과거 고정 commit permalink와 실행 결과는 당시 증거로 보존한다.

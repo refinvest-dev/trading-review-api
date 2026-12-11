@@ -83,7 +83,10 @@ func violations(path string, imports []string) []string {
 				!strings.HasPrefix(name, module+self+"contract/") {
 				found = append(found, "contract imports implementation or external SDK")
 			}
-			if business &&
+			application := self + "internal/application/"
+			usesPrivateApplicationHelper := strings.HasPrefix(path, application) &&
+				strings.HasPrefix(local, application+"internal/")
+			if business && !usesPrivateApplicationHelper &&
 				strings.HasPrefix(local, "internal/modules/") &&
 				!strings.Contains(local, "/domain/") &&
 				!strings.Contains(local, "/port/") &&
@@ -160,6 +163,15 @@ func TestProductionDirectImportsStayWithinBoundaries(t *testing.T) {
 	}
 }
 
+func TestApplicationCanUseItsPrivateHelper(t *testing.T) {
+	source := "internal/modules/tradingrecord/internal/application/book/get.go"
+	helper := module + "internal/modules/tradingrecord/internal/application/internal/ownerread"
+
+	if got := violations(source, []string{helper}); len(got) != 0 {
+		t.Fatalf("private application helper rejected: %v", got)
+	}
+}
+
 func TestForbiddenImportsAreDetected(t *testing.T) {
 	for _, tc := range []struct{ path, dependency string }{
 		{"cmd/api/main.go", module + "internal/platform/database"},
@@ -174,6 +186,18 @@ func TestForbiddenImportsAreDetected(t *testing.T) {
 		{
 			"internal/modules/tradingrecord/internal/application/query.go",
 			module + "internal/modules/tradingrecord",
+		},
+		{
+			"internal/modules/tradingrecord/internal/application/book/get.go",
+			module + "internal/modules/tradingrecord/internal/application/account",
+		},
+		{
+			"internal/modules/tradingrecord/internal/port/inbound/ownerread.go",
+			module + "internal/modules/tradingrecord/internal/application/internal/ownerread",
+		},
+		{
+			"internal/modules/analysis/internal/application/query.go",
+			module + "internal/modules/tradingrecord/internal/application/internal/ownerread",
 		},
 		{"internal/platform/database/pool.go", module + "internal/bootstrap"},
 		{"internal/bootstrap/api.go", module + "internal/modules/tradingrecord/internal/adapter/postgres"},

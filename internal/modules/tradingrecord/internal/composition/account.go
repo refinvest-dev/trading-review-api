@@ -12,7 +12,6 @@ import (
 	accountstore "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/account"
 	queryreader "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery"
 	accountapp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/account"
-	queryapp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -107,7 +106,7 @@ func NewAccountLister(
 		return nil
 	}
 
-	s, err := queryapp.NewAccountList(withTx, func(ctx context.Context, owner account.OwnerID) error {
+	s, err := accountapp.NewLister(withTx, func(ctx context.Context, owner account.OwnerID) error {
 		return authorizeOwner(ctx, strconv.FormatInt(int64(owner), 10))
 	})
 	if err != nil {

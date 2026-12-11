@@ -172,6 +172,6 @@ Account 생성 테스트의 정본 ID로 재명명하지 않는다. 공통 인�
   [Core Book Use Cases](https://github.com/refinvest-dev/core-api/tree/38a804392af4f83f748da204f0265c4f8fc60215/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/book),
   [fingerprint/key/page](https://github.com/refinvest-dev/core-api/blob/38a804392af4f83f748da204f0265c4f8fc60215/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/support/TradingRequestChecks.kt)
 - [Core pagination/claim SQL](https://github.com/refinvest-dev/core-api/tree/38a804392af4f83f748da204f0265c4f8fc60215/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence),
-  [기존 Go 조회](../../../internal/modules/tradingrecord/internal/application/ownerquery/service.go),
+  [Go Account 단건](../../../internal/modules/tradingrecord/internal/application/account/get.go)·[Book 단건](../../../internal/modules/tradingrecord/internal/application/book/get.go),
   [현재 구현 상태](../../../engineering/IMPLEMENTATION_STATUS.md),
   [Tx ADR](../../adr/0001-transaction-bound-capabilities.md)
