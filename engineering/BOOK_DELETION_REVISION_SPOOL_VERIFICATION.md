@@ -24,6 +24,6 @@ spool 증거 저장 실패 시의 rollback을 검증했다. 파일 테스트는 
 잘못된 spool 경로를 검증한다.
 [PostgreSQL 통합 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/legacy_copy_test.go)
 
-증거 범위는 준비한 Core 로컬 사본까지다. DB Revision과 전체 `TEMPORARY_COPIES`,
-`DERIVED_RESULTS`의 완료는 별도 검증이 필요하다. 실운영 mount와 writer 인계, Worker Main
-스케줄링은 후속이다.
+증거 범위는 준비한 Core 로컬 사본까지다. [TEMPORARY_COPIES 집계](BOOK_DELETION_TEMPORARY_COPIES_CHECKPOINT.md)는
+Book 작업 집합의 다른 부재 증거를 함께 확인한다. DB Revision과 `DERIVED_RESULTS` 완료,
+실운영 mount와 writer 인계, Worker Main 스케줄링은 후속이다.

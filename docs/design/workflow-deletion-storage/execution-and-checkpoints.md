@@ -19,7 +19,9 @@ Go의 Session staging·discard를 모두 확인한 경우 해당 `SESSION` 행�
 채택된 원본과 key는 각각의 purge 작업을 따른다.
 [Revision과 Core 레거시 spool](../../../engineering/BOOK_DELETION_REVISION_SPOOL_VERIFICATION.md)은
 캡처된 Revision 파일과 인계받은 JVM temp root의 부재를 검증해 기존 항목 증거에 저장한다.
-모든 항목을 집계해 전체 `TEMPORARY_COPIES`를 확정하는 Worker 단계는 후속이다.
+[TEMPORARY_COPIES 집계](../../../engineering/BOOK_DELETION_TEMPORARY_COPIES_CHECKPOINT.md)는
+현재 lease 아래 항목과 접수 당시 작업 집합을 검증하고, 자체 부재 증거와 하위 삭제 조건이 충족되면
+체크포인트를 기록한다. 운영 스케줄링과 후속 단계 진입은 후속이다.
 
 ## 네 단계와 영속 자료
 
