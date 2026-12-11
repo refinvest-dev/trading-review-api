@@ -21,5 +21,6 @@ Go는 파일이 채택된 원본인지 확인하고 원본 작업에 그대로 �
 [Core 잠금 호환 테스트](../internal/modules/tradingrecord/internal/adapter/outbound/storage/workspace/artifact_copies_test.go)
 
 운영 적용에는 기존 업로드 프로세스 drain, 실제 mount와 권한, 큰 작업 집합의 SQL 비용 검증이 필요하다.
-`TEMPORARY_COPIES` 확정에는 Revision과 전체 legacy spool의 증거도 필요하다.
+`TEMPORARY_COPIES` 확정에는 [Revision과 Core 레거시 spool](BOOK_DELETION_REVISION_SPOOL_VERIFICATION.md)의
+증거도 필요하다.
 원본 Object·key purge 및 운영 Worker 연결은 후속이다.
