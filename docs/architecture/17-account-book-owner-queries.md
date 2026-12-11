@@ -4,7 +4,7 @@
 module.go·순수 소유권/lifecycle 정책·조회 Use Case·PostgreSQL adapter·Tx bridge를 구현했다.
 공개 HTTP, 사용자 인증, 생성/수정/삭제 command, migration은 연결하지 않았다.
 
-후속 [ListAccounts 격리 구현](../../engineering/ACCOUNT_LIST_VERIFICATION.md)은 같은 ownerquery package의 작은 목록 Reader/실행 함수와 Scope.ReadRows를 사용한다. 아래 단건의 과거 범위와 현재 전체 구현을 구분하며 [현재 상태](../../engineering/IMPLEMENTATION_STATUS.md)를 따른다.
+후속 [ListAccounts 격리 구현](../../engineering/ACCOUNT_LIST_VERIFICATION.md)은 목록 전용 Reader와 Scope.ReadRows를 사용한다. 단건과 목록 유스케이스는 각각 업무 대상의 `application/account`와 `application/book`에 있다. 아래 단건의 과거 범위와 현재 전체 구현을 구분하며 [현재 상태](../../engineering/IMPLEMENTATION_STATUS.md)를 따른다.
 
 ## 범위와 정본
 
@@ -25,15 +25,14 @@ Go가 Member table을 읽어 인증 authority를 대신하지 않는다. 향후 
 bootstrap.NewOwnerQueries(pool, runner)
   → Runner.Run
     → tradingrecord.Module.Bind(scope)
-      → application/ownerquery.Service
-        → port/outbound/persistence.OwnerReader
-          → adapter/outbound/postgres/ownerquery.Reader
+      → composition.BindOwnerQueries
+        → application/account.Getter 또는 application/book.Getter
+          → adapter/outbound/postgres/ownerquery.Reader의 Account 또는 Book 메서드
             → platform/database.Scope.Scan
 ```
 
 `contract/ownerquery.Queries`는 Account/Book 두 단건 조회와 value projection만 제공한다. Application은
-module root·pgx·기술 Scope를 받지 않는다. module.go가 private adapter/service를 조립하고 bootstrap은
-공개 contract만 사용한다. 별도의 동일한 inbound interface/DTO/wrapper는 추가하지 않았다.
+module root·pgx·기술 Scope를 받지 않는다. 조립 코드가 트랜잭션에 묶인 Reader의 메서드를 각 Getter에 주입하고 두 Getter를 공개 `Queries`로 묶는다. bootstrap은 공개 contract를 사용한다.
 
 domain/account와 domain/book에는 현재 조회가 실제 소비하는 typed ID와 순수 access policy만 둔다.
 조회용 projection을 완전한 쓰기 Aggregate라고 부르지 않는다. 생성/변경을 구현할 때 name/timezone,

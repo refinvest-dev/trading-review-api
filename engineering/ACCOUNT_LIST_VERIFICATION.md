@@ -9,7 +9,7 @@
 | 위치 | 실제 책임 |
 |---|---|
 | [Query/Result](../internal/modules/tradingrecord/contract/ownerquery/list_accounts.go) | 내부 ListAccountsQuery와 AccountPage. 기존 Account value projection을 재사용하고 새 public wire를 만들지 않음 |
-| [Application](../internal/modules/tradingrecord/internal/application/ownerquery/list_accounts.go) | canonical owner·page/size·checked offset, 매번 authority 확인, 작은 Tx-bound Reader 사용, 결과 무결성 확인, commit 성공 뒤에만 Result 반환 |
+| [Application](../internal/modules/tradingrecord/internal/application/account/list.go) | canonical owner·page/size·checked offset, 매번 authority 확인, 작은 Tx-bound Reader 사용, 결과 무결성 확인, commit 성공 뒤에만 Result 반환 |
 | [목록 Port](../internal/modules/tradingrecord/internal/port/outbound/persistence/account_list.go) | AccountListReader·AccountListTx·Scope와 View를 가진 작은 조회 snapshot. Aggregate/pgx 노출 없음 |
 | [PostgreSQL Reader](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/list_accounts.go) | owner/ACTIVE·ARCHIVED/tombstone의 동일 visible CTE에서 items와 count, 최종 명시 정렬·NULL sentinel·bounded scan |
 | [module 조립](https://github.com/refinvest-dev/trading-review-api/blob/e0edf30a0342d70f231faae1e1660023312b2292/internal/modules/tradingrecord/account_list_wiring.go) | 같은 pool/Runner Scope와 필수 AuthorizeOwner. default allow·자동 HTTP mount·새 giant Facade 없음 |
@@ -41,7 +41,7 @@ source는 착수 검토의 고정 Core `f7fe434a8d65d0d826d9750da0272cb04f8189a5
 
 ## 수행한 테스트
 
-[Application 단위](../internal/modules/tradingrecord/internal/application/ownerquery/list_accounts_test.go),
+[Application 단위](../internal/modules/tradingrecord/internal/application/account/list_test.go),
 [실제 DB/조립](../internal/modules/tradingrecord/tests/integration/accountlist/reader_test.go),
 [snapshot/취소](../internal/modules/tradingrecord/tests/integration/accountlist/snapshot_test.go),
 [기술 row 수명](../internal/platform/database/rows_test.go)을 실행했다.

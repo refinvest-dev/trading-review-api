@@ -1,4 +1,4 @@
-package ownerquery_test
+package book_test
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	"time"
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/ownerquery"
+	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
@@ -79,10 +79,10 @@ func bookListRequest() query.ListBooksQuery {
 	}
 }
 
-func bookListService(t *testing.T, snapshot persistence.BookListSnapshot) *app.BookListService {
+func bookListService(t *testing.T, snapshot persistence.BookListSnapshot) *app.Lister {
 	t.Helper()
 
-	s, err := app.NewBookList(
+	s, err := app.NewLister(
 		func(ctx context.Context, fn func(context.Context, persistence.BookListReader) error) error {
 			reader := bookListReader{
 				read: func(context.Context, account.OwnerID, account.ID, int64, int32) (persistence.BookListSnapshot, error) {
@@ -133,7 +133,7 @@ func TestListBooksRejectsInvalidInputBeforeAuthority(t *testing.T) {
 				request.Page, request.Size = math.MaxInt64, 100
 			}
 
-			s, _ := app.NewBookList(
+			s, _ := app.NewLister(
 				func(context.Context, func(context.Context, persistence.BookListReader) error) error {
 					t.Fatal("invalid input reached Tx")
 					return nil
@@ -376,7 +376,7 @@ func TestListBooksFailureSuppressesResult(t *testing.T) {
 				authorize = nil
 			}
 
-			service, err := app.NewBookList(run, authorize)
+			service, err := app.NewLister(run, authorize)
 			if mode == "nil run" || mode == "nil authority" {
 				if !errors.Is(err, query.ErrUnavailable) {
 					t.Fatal(err)

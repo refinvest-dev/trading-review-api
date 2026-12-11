@@ -10,7 +10,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery"
-	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/ownerquery"
+	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -128,9 +128,9 @@ func (h *harness) get(t *testing.T, id string) (query.Book, error) {
 	return result, nil
 }
 
-func (h *harness) service(t *testing.T, before func(context.Context, *database.Scope) error) *app.BookListService {
+func (h *harness) service(t *testing.T, before func(context.Context, *database.Scope) error) *app.Lister {
 	t.Helper()
-	s, err := app.NewBookList(
+	s, err := app.NewLister(
 		func(ctx context.Context, fn func(context.Context, persistence.BookListReader) error) error {
 			return h.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 				if before != nil {

@@ -11,7 +11,7 @@
 | 영역 | 확인한 현재 코드 | 후속 변경 경계 |
 |---|---|---|
 | Query/Result | [ListAccountsQuery/AccountPage](../../internal/modules/tradingrecord/contract/ownerquery/list_accounts.go)의 int64 page·int32 size·int64 total | 내부 page를 축소하지 않고 확정 HTTP 범위만 검증 |
-| Application | [AccountListService](../../internal/modules/tradingrecord/internal/application/ownerquery/list_accounts.go)의 owner/page/offset·필수 권위·동일 Tx | 검증된 Member만 전달. JWT/HTTP type을 Domain/Application에 넣지 않음 |
+| Application | [Account 목록 유스케이스](../../internal/modules/tradingrecord/internal/application/account/list.go)의 owner/page/offset·필수 권위·동일 Tx | 검증된 Member만 전달. JWT/HTTP type을 Domain/Application에 넣지 않음 |
 | DB | [Reader](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/list_accounts.go)의 동일 statement items/total·Account tombstone 제외 | 기존 read SQL/Tx 경계 유지. 전체 삭제 writer/부하 수용은 별도 |
 | ingress | [Gate](../../internal/modules/tradingrecord/internal/adapter/inbound/delegation/gate.go)의 ReadAllowed·단건 두 함수 | 목록용 명시 operation 허용은 미지정 false. read flag 상속 금지 |
 | token | [profile](../../internal/modules/tradingrecord/internal/adapter/inbound/delegation/profile.go)의 고정 audience/scope | route가 선택한 pair와 일치하는 검증. arbitrary profile을 caller 인자로 신뢰하지 않음 |

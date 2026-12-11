@@ -100,7 +100,7 @@ Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-lis
 - [runtime](../internal/bootstrap/runtime.go), [config](../internal/platform/config/config.go)
 - [Runner](../internal/platform/database/runner.go), [module](../internal/modules/tradingrecord/module.go),
   [ownerquery bridge](../internal/bootstrap/ownerqueries.go)
-- [ownerquery application](../internal/modules/tradingrecord/internal/application/ownerquery/service.go),
+- [Account 단건](../internal/modules/tradingrecord/internal/application/account/get.go)·[Book 단건](../internal/modules/tradingrecord/internal/application/book/get.go),
   [PostgreSQL reader](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/reader.go)
 - [runtime 검증](RUNTIME_FOUNDATION_VERIFICATION.md), [조회 검증](ACCOUNT_BOOK_OWNER_QUERY_VERIFICATION.md),
   [DB 인계 조사](OWNER_QUERY_HANDOVER_REVIEW.md)

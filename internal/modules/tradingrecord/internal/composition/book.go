@@ -12,7 +12,6 @@ import (
 	bookstore "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/book"
 	queryreader "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery"
 	bookapp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/book"
-	queryapp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
@@ -110,7 +109,7 @@ func NewBookLister(
 		return nil
 	}
 
-	s, err := queryapp.NewBookList(withTx, func(ctx context.Context, owner account.OwnerID) error {
+	s, err := bookapp.NewLister(withTx, func(ctx context.Context, owner account.OwnerID) error {
 		return authorizeOwner(ctx, strconv.FormatInt(int64(owner), 10))
 	})
 	if err != nil {

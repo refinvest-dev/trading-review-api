@@ -1,4 +1,4 @@
-package ownerquery
+package account
 
 import (
 	"context"
@@ -11,23 +11,23 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 )
 
-type AccountListService struct {
+type Lister struct {
 	withTx    persistence.AccountListTx
 	authorize func(context.Context, account.OwnerID) error
 }
 
-func NewAccountList(
+func NewLister(
 	withTx persistence.AccountListTx,
 	authorize func(context.Context, account.OwnerID) error,
-) (*AccountListService, error) {
+) (*Lister, error) {
 	if withTx == nil || authorize == nil {
 		return nil, query.ErrUnavailable
 	}
 
-	return &AccountListService{withTx: withTx, authorize: authorize}, nil
+	return &Lister{withTx: withTx, authorize: authorize}, nil
 }
 
-func (s *AccountListService) Execute(ctx context.Context, request query.ListAccountsQuery) (query.AccountPage, error) {
+func (s *Lister) Execute(ctx context.Context, request query.ListAccountsQuery) (query.AccountPage, error) {
 	if s == nil || s.withTx == nil || s.authorize == nil {
 		return query.AccountPage{}, query.ErrUnavailable
 	}

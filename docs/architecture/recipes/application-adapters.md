@@ -183,7 +183,7 @@ logger/clock/client를 모두 하나의 Deps에 넣어 각 Use Case에 넘기는
 
 ## 실제 동작하는 참조
 
-- [owner query application](../../../internal/modules/tradingrecord/internal/application/ownerquery/service.go): 입력 ID·owner/parent/Guard projection과 작은 Reader.
+- [Account 단건](../../../internal/modules/tradingrecord/internal/application/account/get.go)·[Book 단건](../../../internal/modules/tradingrecord/internal/application/book/get.go): 입력 ID·owner/parent/Guard projection과 작은 Reader.
 - [PostgreSQL reader](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/reader.go): typed row와 READ COMMITTED 단일 statement.
 - [module.go](../../../internal/modules/tradingrecord/module.go): 현재 New/Bind. 위 BindForCreate는 아직 없다.
 - [bootstrap bridge](../../../internal/bootstrap/ownerqueries.go): callback 결과를 Runner 성공 후 반환하는 실제 예.

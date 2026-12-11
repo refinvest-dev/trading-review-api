@@ -11,7 +11,7 @@ metadata 한정 범위를 구현했다. [착수 범위](../docs/design/book-list
 |---|---|
 | [Book read Guard](../internal/modules/tradingrecord/internal/domain/book/access.go) | ACTIVE/ARCHIVED metadata 허용. owner·parent 관계/venue·MVP·lifecycle/generation·삭제 검증 유지 |
 | [Query/Result](../internal/modules/tradingrecord/contract/ownerquery/list_books.go) | 작은 ListBooksQuery/BookPage와 기존 Book value projection. HTTP DTO·새 public 필드 없음 |
-| [Application](../internal/modules/tradingrecord/internal/application/ownerquery/list_books.go) | canonical owner/parent·pagination/overflow, Tx 밖 필수 authority, parent Guard 우선, item/total 무결성, commit 뒤 Result |
+| [Application](../internal/modules/tradingrecord/internal/application/book/list.go) | canonical owner/parent·pagination/overflow, Tx 밖 필수 authority, parent Guard 우선, item/total 무결성, commit 뒤 Result |
 | [목록 Port](../internal/modules/tradingrecord/internal/port/outbound/persistence/book_list.go) | parent Found/Deleted/Scope + bounded item/total snapshot, 작은 BookListReader/Tx. 모듈 공개 계약에 Domain/pgx 노출 없음 |
 | [PostgreSQL Reader](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/list_books.go) | parent/삭제 proof·visible items/count를 단일 statement로 획득. nullable JSON row를 private int64/time 타입으로 decode, Scope.ReadRows 사용 |
 | [module 조립](https://github.com/refinvest-dev/trading-review-api/blob/e0edf30a0342d70f231faae1e1660023312b2292/internal/modules/tradingrecord/book_list_wiring.go) | 같은 pool/Runner Scope와 필수 AuthorizeOwner, 작은 실행 함수. default allow/HTTP mount/새 giant Facade 없음 |
@@ -39,7 +39,7 @@ Application 흐름은 입력 → authority callback(Tx 밖) → 짧은 Tx의 Rea
 
 ## 수행한 수용과 회귀
 
-[단위 테스트](../internal/modules/tradingrecord/internal/application/ownerquery/list_books_test.go),
+[단위 테스트](../internal/modules/tradingrecord/internal/application/book/list_test.go),
 [metadata 정책/생성 경계](../internal/modules/tradingrecord/tests/integration/booklist/metadata_test.go),
 [Reader/SQL](../internal/modules/tradingrecord/tests/integration/booklist/reader_test.go),
 [snapshot/취소](../internal/modules/tradingrecord/tests/integration/booklist/snapshot_test.go)를 실행했다.
