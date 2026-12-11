@@ -19,5 +19,5 @@ Core가 copy·Revision·레거시 spool을 집계하는 조건과 대응한다.
 하위 삭제 및 Go 업로드 후보 보류, lease 만료 경합, 체크포인트 쓰기 실패 시의 lease rollback을 검증한다.
 [PostgreSQL 통합 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/temporary_copies_test.go)
 
-집계 후에도 요청은 `CANCELLING_JOBS`다. `COMPUTE_RUNTIME` 확정과 `PURGING_PRIMARY` 진입,
-운영 Worker 스케줄링 및 기존 저장소 인계는 후속이다.
+집계 후에도 요청은 `CANCELLING_JOBS`다. [별도의 COMPUTE_RUNTIME 집계](BOOK_DELETION_COMPUTE_RUNTIME_CHECKPOINT.md)는
+정규화 부재 증거를 확인한다. `PURGING_PRIMARY` 진입, 운영 Worker 스케줄링 및 기존 저장소 인계는 후속이다.

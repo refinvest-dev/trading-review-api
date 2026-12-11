@@ -17,8 +17,8 @@
    두 결과 모두 version 증가와 lease 반환을 같은 Tx에 저장한다. 결과 저장이 실패하면 lease 변경도 rollback된다.
 
 한 번의 실행은 한 Run만 처리한다. `PENDING`의 delay는 해당 Book 요청의 다음 선점에 적용된다.
-작업 행의 확인 시각은 정규화 Run의 증거다. 전체 `COMPUTE_RUNTIME` checkpoint와 완료 상태는
-Analysis 등 나머지 실행 범위의 근거를 확인하는 별도 단계에서 판정한다.
+작업 행의 확인 시각은 정규화 Run의 증거다. [COMPUTE_RUNTIME 집계](BOOK_DELETION_COMPUTE_RUNTIME_CHECKPOINT.md)에서
+고정 작업 집합과 대조해 전체 체크포인트를 확정한다. Analysis·재처리 범위가 있으면 별도 증거가 필요하다.
 
 ## 검증 범위
 
