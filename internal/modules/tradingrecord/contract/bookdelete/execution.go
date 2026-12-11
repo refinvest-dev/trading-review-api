@@ -26,21 +26,32 @@ type Lease struct {
 
 // Execution supplies Record capabilities bound to one Workflow transaction.
 type Execution struct {
-	Claim               func(context.Context, time.Duration) (*Lease, error)
-	LoadCheckpoints     func(context.Context, Lease) ([]string, error)
-	BeginCancellation   func(context.Context, Lease) (Lease, error)
-	PlanNormalization   func(context.Context, Lease, int) (NormalizationPlan, error)
-	FinishNormalization func(context.Context, Lease, NormalizationTarget, NormalizationResult) error
-	PlanRunCopy         func(context.Context, Lease) (RunCopyPlan, error)
-	FinishRunCopy       func(context.Context, Lease, string, CopyResult) error
-	PlanSessionCopy     func(context.Context, Lease) (SessionCopyPlan, error)
-	FinishSessionCopy   func(context.Context, Lease, int64, CopyResult) error
-	PlanArtifactCopy    func(context.Context, Lease) (ArtifactCopyPlan, error)
-	FinishArtifactCopy  func(context.Context, Lease, ArtifactCopyTarget, CopyResult) error
-	PlanLegacyCopy      func(context.Context, Lease) (LegacyCopyPlan, error)
-	FinishLegacyCopy    func(context.Context, Lease, LegacyCopyTarget, CopyResult) error
-	RecordFailure       func(context.Context, Lease, ExecutionFailureKind) (FailureDecision, error)
+	Claim                 func(context.Context, time.Duration) (*Lease, error)
+	LoadCheckpoints       func(context.Context, Lease) ([]string, error)
+	BeginCancellation     func(context.Context, Lease) (Lease, error)
+	PlanNormalization     func(context.Context, Lease, int) (NormalizationPlan, error)
+	FinishNormalization   func(context.Context, Lease, NormalizationTarget, NormalizationResult) error
+	PlanRunCopy           func(context.Context, Lease) (RunCopyPlan, error)
+	FinishRunCopy         func(context.Context, Lease, string, CopyResult) error
+	PlanSessionCopy       func(context.Context, Lease) (SessionCopyPlan, error)
+	FinishSessionCopy     func(context.Context, Lease, int64, CopyResult) error
+	PlanArtifactCopy      func(context.Context, Lease) (ArtifactCopyPlan, error)
+	FinishArtifactCopy    func(context.Context, Lease, ArtifactCopyTarget, CopyResult) error
+	PlanLegacyCopy        func(context.Context, Lease) (LegacyCopyPlan, error)
+	FinishLegacyCopy      func(context.Context, Lease, LegacyCopyTarget, CopyResult) error
+	VerifyTemporaryCopies func(context.Context, Lease) (TemporaryCopiesResult, error)
+	RecordFailure         func(context.Context, Lease, ExecutionFailureKind) (FailureDecision, error)
 }
+
+type TemporaryCopiesResult uint8
+
+const (
+	// Pending and AlreadyRecorded leave the current lease available to the caller.
+	TemporaryCopiesPending TemporaryCopiesResult = iota
+	TemporaryCopiesAlreadyRecorded
+	// Recorded confirms that the new checkpoint and lease release committed.
+	TemporaryCopiesRecorded
+)
 
 // NormalizationPlan contains the original deletion identity and one bounded page.
 // A page describes pending work. It does not attest to absence.

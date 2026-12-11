@@ -21,20 +21,21 @@ func BindReprocessingBookInventory(pool *pgxpool.Pool, scope *database.Scope) bo
 func BindBookDeletionExecution(pool *pgxpool.Pool, scope *database.Scope) bookdelete.Execution {
 	execution := store.New(pool, scope)
 	return bookdelete.Execution{
-		Claim:               execution.Claim,
-		LoadCheckpoints:     execution.LoadCheckpoints,
-		BeginCancellation:   execution.BeginCancellation,
-		PlanNormalization:   execution.PlanNormalization,
-		FinishNormalization: execution.FinishNormalization,
-		PlanRunCopy:         execution.PlanRunCopy,
-		FinishRunCopy:       execution.FinishRunCopy,
-		PlanSessionCopy:     execution.PlanSessionCopy,
-		FinishSessionCopy:   execution.FinishSessionCopy,
-		PlanArtifactCopy:    execution.PlanArtifactCopy,
-		FinishArtifactCopy:  execution.FinishArtifactCopy,
-		PlanLegacyCopy:      execution.PlanLegacyCopy,
-		FinishLegacyCopy:    execution.FinishLegacyCopy,
-		RecordFailure:       execution.RecordFailure,
+		Claim:                 execution.Claim,
+		LoadCheckpoints:       execution.LoadCheckpoints,
+		BeginCancellation:     execution.BeginCancellation,
+		PlanNormalization:     execution.PlanNormalization,
+		FinishNormalization:   execution.FinishNormalization,
+		PlanRunCopy:           execution.PlanRunCopy,
+		FinishRunCopy:         execution.FinishRunCopy,
+		PlanSessionCopy:       execution.PlanSessionCopy,
+		FinishSessionCopy:     execution.FinishSessionCopy,
+		PlanArtifactCopy:      execution.PlanArtifactCopy,
+		FinishArtifactCopy:    execution.FinishArtifactCopy,
+		PlanLegacyCopy:        execution.PlanLegacyCopy,
+		FinishLegacyCopy:      execution.FinishLegacyCopy,
+		VerifyTemporaryCopies: execution.VerifyTemporaryCopies,
+		RecordFailure:         execution.RecordFailure,
 	}
 }
 
