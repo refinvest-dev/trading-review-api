@@ -40,6 +40,7 @@ type Execution struct {
 	PlanLegacyCopy        func(context.Context, Lease) (LegacyCopyPlan, error)
 	FinishLegacyCopy      func(context.Context, Lease, LegacyCopyTarget, CopyResult) error
 	VerifyTemporaryCopies func(context.Context, Lease) (TemporaryCopiesResult, error)
+	VerifyComputeRuntime  func(context.Context, Lease) (ComputeRuntimeResult, error)
 	RecordFailure         func(context.Context, Lease, ExecutionFailureKind) (FailureDecision, error)
 }
 
@@ -51,6 +52,16 @@ const (
 	TemporaryCopiesAlreadyRecorded
 	// Recorded confirms that the new checkpoint and lease release committed.
 	TemporaryCopiesRecorded
+)
+
+type ComputeRuntimeResult uint8
+
+const (
+	// Pending and AlreadyRecorded leave the current lease available to the caller.
+	ComputeRuntimePending ComputeRuntimeResult = iota
+	ComputeRuntimeAlreadyRecorded
+	// Recorded confirms that the new checkpoint and lease release committed.
+	ComputeRuntimeRecorded
 )
 
 // NormalizationPlan contains the original deletion identity and one bounded page.
