@@ -43,6 +43,7 @@ type Execution struct {
 	VerifyTemporaryCopies func(context.Context, Lease) (TemporaryCopiesResult, error)
 	VerifyComputeRuntime  func(context.Context, Lease) (ComputeRuntimeResult, error)
 	BeginPrimaryPurge     func(context.Context, Lease) (*Lease, error)
+	PurgePrimary          func(context.Context, Lease) (PrimaryPurgeResult, error)
 	RecordFailure         func(context.Context, Lease, ExecutionFailureKind) (FailureDecision, error)
 }
 
@@ -64,6 +65,15 @@ const (
 	ComputeRuntimeAlreadyRecorded
 	// Recorded confirms that the new checkpoint and lease release committed.
 	ComputeRuntimeRecorded
+)
+
+type PrimaryPurgeResult uint8
+
+const (
+	PrimaryPurgeUnconfirmed PrimaryPurgeResult = iota
+	// Recorded releases the lease. AlreadyRecorded leaves the current lease available.
+	PrimaryPurgeRecorded
+	PrimaryPurgeAlreadyRecorded
 )
 
 // NormalizationPlan contains the original deletion identity and one bounded page.
