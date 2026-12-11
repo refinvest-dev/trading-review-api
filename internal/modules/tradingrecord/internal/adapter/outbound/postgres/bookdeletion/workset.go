@@ -92,6 +92,9 @@ WHERE EXISTS (SELECT 1 FROM trading_deletion_runtime_tasks r WHERE r.request_id=
 
 const captureCopies = `
 INSERT INTO trading_deletion_copy_tasks (request_id, scope_type, scope_id, artifact_role)
+` + worksetCopyScopes
+
+const worksetCopyScopes = `
 SELECT $1, 'SESSION', session_id::text, '' FROM trading_deletion_session_tasks WHERE request_id=$1
 UNION
 SELECT $1, 'RAW_SLOT', session_id::text, artifact_role FROM trading_deletion_object_tasks WHERE request_id=$1
