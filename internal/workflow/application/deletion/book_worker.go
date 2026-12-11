@@ -11,13 +11,14 @@ import (
 // BookWorker claims original Book requests and coordinates their execution.
 // Each call has its own transaction.
 type BookWorker struct {
-	withTx RunBookExecution
+	withTx           RunBookExecution
+	withCompletionTx RunBookCompletion
 }
 
 type RunBookExecution func(context.Context, func(context.Context, bookdelete.Execution) error) error
 
-func NewBookWorker(withTx RunBookExecution) *BookWorker {
-	return &BookWorker{withTx: withTx}
+func NewBookWorker(withTx RunBookExecution, withCompletionTx RunBookCompletion) *BookWorker {
+	return &BookWorker{withTx: withTx, withCompletionTx: withCompletionTx}
 }
 
 func (w *BookWorker) Claim(ctx context.Context, leaseFor time.Duration) (*bookdelete.Lease, error) {

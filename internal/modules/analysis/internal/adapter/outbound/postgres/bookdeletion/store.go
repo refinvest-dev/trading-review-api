@@ -53,6 +53,30 @@ WHERE owner_member_id=$1::text::bigint AND trading_book_id=$2`,
 	}, nil
 }
 
+// VerifyEmptyBookDeletion confirms that the original coordinated admission
+// captured no Analysis Runs and that there is no late identity for the Book.
+func (s *Store) VerifyEmptyBookDeletion(ctx context.Context, lease bookdelete.Lease) error {
+	var absent bool
+	err := s.scope.Scan(ctx, s.pool, emptyAnalysisCoverage,
+		[]any{lease.RequestID, lease.OwnerID, lease.BookID, lease.Generation}, &absent)
+	if err != nil {
+		return inventoryError(err)
+	}
+	if !absent {
+		return bookdelete.ErrIntegrity
+	}
+
+	return nil
+}
+
+const emptyAnalysisCoverage = `
+SELECT EXISTS (
+    SELECT 1 FROM trading_analysis_book_deletion_worksets
+    WHERE request_id=$1 AND owner_member_id=$2 AND trading_book_id=$3
+      AND deletion_generation=$4 AND run_count=0)
+   AND NOT EXISTS (SELECT 1 FROM trading_analysis_book_deletion_tasks WHERE request_id=$1)
+   AND NOT EXISTS (SELECT 1 FROM trading_analysis_run_identities WHERE trading_book_id=$3)`
+
 const insertAnalysisWorkset = `
 WITH workset AS (
     INSERT INTO trading_analysis_book_deletion_worksets

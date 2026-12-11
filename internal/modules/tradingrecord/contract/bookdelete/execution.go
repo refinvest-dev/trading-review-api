@@ -49,6 +49,7 @@ type Execution struct {
 	PlanRawObject         func(context.Context, Lease) (RawObjectPlan, error)
 	FinishRawObject       func(context.Context, Lease, RawObjectTarget, CopyResult) error
 	VerifyRawStorage      func(context.Context, Lease) (RawStorageResult, error)
+	Complete              func(context.Context, Lease) (bool, error)
 	RecordFailure         func(context.Context, Lease, ExecutionFailureKind) (FailureDecision, error)
 }
 

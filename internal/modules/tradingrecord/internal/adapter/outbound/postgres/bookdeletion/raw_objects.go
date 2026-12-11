@@ -71,29 +71,18 @@ func (s *Store) VerifyRawStorage(ctx context.Context, lease bookdelete.Lease) (b
 		return pending, err
 	}
 
-	var valid, objectsAbsent, keysAbsent bool
-	var lastProof time.Time
-	var objectsAt, keysAt *time.Time
-	err := s.scope.Scan(ctx, s.pool, rawStorageEvidence, []any{lease.RequestID},
-		&valid, &objectsAbsent, &keysAbsent, &lastProof, &objectsAt, &keysAt)
+	evidence, err := s.readRawStorageEvidence(ctx, lease.RequestID)
 	if err != nil {
-		return pending, unavailable(err)
-	}
-	if !valid {
-		return pending, bookdelete.ErrIntegrity
+		return pending, err
 	}
 	if _, err := s.rawStorageWindow(ctx, lease); err != nil {
 		return pending, err
 	}
 
-	if objectsAt != nil || keysAt != nil {
-		if !objectsAbsent || !keysAbsent || objectsAt == nil || keysAt == nil ||
-			objectsAt.Before(lastProof) || keysAt.Before(lastProof) {
-			return pending, bookdelete.ErrIntegrity
-		}
+	if evidence.recorded() {
 		return bookdelete.RawStorageAlreadyRecorded, nil
 	}
-	if !objectsAbsent || !keysAbsent {
+	if !evidence.objectsAbsent || !evidence.keysAbsent {
 		return pending, nil
 	}
 	if lease.Version == math.MaxInt64 {
@@ -104,7 +93,7 @@ func (s *Store) VerifyRawStorage(ctx context.Context, lease bookdelete.Lease) (b
 	if err != nil {
 		return pending, err
 	}
-	if at.Before(lastProof) {
+	if at.Before(evidence.lastProof) {
 		return pending, bookdelete.ErrIntegrity
 	}
 	inserted, err := s.scope.Exec(ctx, s.pool, `
@@ -118,6 +107,37 @@ VALUES ($1,'RAW_OBJECTS',$2),($1,'RAW_KEYS',$2)`, lease.RequestID, at)
 	}
 
 	return bookdelete.RawStorageRecorded, nil
+}
+
+type rawStorageProof struct {
+	objectsAbsent bool
+	keysAbsent    bool
+	lastProof     time.Time
+	objectsAt     *time.Time
+	keysAt        *time.Time
+}
+
+func (p rawStorageProof) recorded() bool {
+	return p.objectsAt != nil && p.keysAt != nil
+}
+
+func (s *Store) readRawStorageEvidence(ctx context.Context, requestID int64) (rawStorageProof, error) {
+	var proof rawStorageProof
+	var valid bool
+	err := s.scope.Scan(ctx, s.pool, rawStorageEvidence, []any{requestID},
+		&valid, &proof.objectsAbsent, &proof.keysAbsent, &proof.lastProof, &proof.objectsAt, &proof.keysAt)
+	if err != nil {
+		return rawStorageProof{}, unavailable(err)
+	}
+
+	hasCheckpoint := proof.objectsAt != nil || proof.keysAt != nil
+	if !valid || (hasCheckpoint && (!proof.recorded() ||
+		!proof.objectsAbsent || !proof.keysAbsent ||
+		!proof.objectsAt.Equal(*proof.keysAt) || proof.objectsAt.Before(proof.lastProof))) {
+		return rawStorageProof{}, bookdelete.ErrIntegrity
+	}
+
+	return proof, nil
 }
 
 func (s *Store) lockRawStorage(ctx context.Context, lease bookdelete.Lease) error {
