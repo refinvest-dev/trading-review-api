@@ -10,6 +10,7 @@ const (
 	PhaseRequested      = "REQUESTED"
 	PhaseCancellingJobs = "CANCELLING_JOBS"
 	PhasePurgingPrimary = "PURGING_PRIMARY"
+	PhasePurgingObjects = "PURGING_OBJECTS"
 )
 
 // Lease identifies one claim and the request version observed by that claim.
@@ -44,6 +45,7 @@ type Execution struct {
 	VerifyComputeRuntime  func(context.Context, Lease) (ComputeRuntimeResult, error)
 	BeginPrimaryPurge     func(context.Context, Lease) (*Lease, error)
 	PurgePrimary          func(context.Context, Lease) (PrimaryPurgeResult, error)
+	BeginObjectPurge      func(context.Context, Lease) (*Lease, error)
 	RecordFailure         func(context.Context, Lease, ExecutionFailureKind) (FailureDecision, error)
 }
 

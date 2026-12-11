@@ -23,11 +23,11 @@ type primaryPurgeRows struct {
 	where string
 }
 
-func (s *Store) purgePrimaryRows(ctx context.Context, requestID int64, recorded bool) error {
+func (s *Store) primaryPurgeRelations(ctx context.Context) ([]primaryPurgeRows, error) {
 	var hasNativeOrigins bool
 	err := s.scope.Scan(ctx, s.pool, `SELECT to_regclass('trading_import_pin_origins') IS NOT NULL`, nil, &hasNativeOrigins)
 	if err != nil {
-		return unavailable(err)
+		return nil, unavailable(err)
 	}
 
 	rows := []primaryPurgeRows{
@@ -57,19 +57,39 @@ func (s *Store) purgePrimaryRows(ctx context.Context, requestID int64, recorded 
 		primaryPurgeRows{"trading_books", "id=" + purgeBookID},
 	)
 
+	return rows, nil
+}
+
+func (s *Store) purgePrimaryRows(ctx context.Context, requestID int64, recorded bool) error {
+	rows, err := s.primaryPurgeRelations(ctx)
+	if err != nil {
+		return err
+	}
 	if !recorded {
-		for _, query := range []string{insertSessionTombstones, clearPrimaryBookPointer, clearPrimarySessionPointers} {
-			if _, err := s.scope.Exec(ctx, s.pool, query, requestID); err != nil {
-				return unavailable(err)
-			}
-		}
-		for _, row := range rows {
-			if _, err := s.scope.Exec(ctx, s.pool, "DELETE FROM "+row.table+" WHERE "+row.where, requestID); err != nil {
-				return unavailable(err)
-			}
+		if err := s.deletePrimaryRows(ctx, requestID, rows); err != nil {
+			return err
 		}
 	}
 
+	return s.verifyPrimaryRowsAbsent(ctx, requestID, rows)
+}
+
+func (s *Store) deletePrimaryRows(ctx context.Context, requestID int64, rows []primaryPurgeRows) error {
+	for _, query := range []string{insertSessionTombstones, clearPrimaryBookPointer, clearPrimarySessionPointers} {
+		if _, err := s.scope.Exec(ctx, s.pool, query, requestID); err != nil {
+			return unavailable(err)
+		}
+	}
+	for _, row := range rows {
+		if _, err := s.scope.Exec(ctx, s.pool, "DELETE FROM "+row.table+" WHERE "+row.where, requestID); err != nil {
+			return unavailable(err)
+		}
+	}
+
+	return nil
+}
+
+func (s *Store) verifyPrimaryRowsAbsent(ctx context.Context, requestID int64, rows []primaryPurgeRows) error {
 	var query strings.Builder
 	query.WriteString(verifyPrimaryControl)
 	for _, row := range rows {
