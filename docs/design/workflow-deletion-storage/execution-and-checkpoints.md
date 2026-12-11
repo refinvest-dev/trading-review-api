@@ -23,7 +23,7 @@ Go의 Session staging·discard를 모두 확인한 경우 해당 `SESSION` 행�
 현재 lease 아래 항목과 접수 당시 작업 집합을 검증하고, 자체 부재 증거와 하위 삭제 조건이 충족되면
 체크포인트를 기록한다. [COMPUTE_RUNTIME 집계](../../../engineering/BOOK_DELETION_COMPUTE_RUNTIME_CHECKPOINT.md)는
 접수 때 고정한 Session·Run·attempt·dispatch와 정규화 부재 증거를 확인한다. Analysis·재처리
-또는 하위 삭제의 부재 증거가 해결되지 않으면 보류한다. 후속 단계 진입과 운영 스케줄링은 별도다.
+또는 하위 삭제의 부재 증거가 해결되지 않으면 보류한다.
 
 ## 네 단계와 영속 자료
 
@@ -72,7 +72,9 @@ local FAILED·삭제 의도만으로 새 stale ACK 사유를 만들지 않는다
 
 ## DB purge와 단계 전이
 
-runtime/copy의 필요한 실행 정지/coverage를 확인한 뒤 해당 단계의 primary purge를 수행한다.
+[Book의 PURGING_PRIMARY 진입](../../../engineering/BOOK_DELETION_PRIMARY_PURGE_ENTRY.md)은
+현재 lease에서 `COMPUTE_RUNTIME`과 `TEMPORARY_COPIES`를 검증하고 phase를 전이한다.
+이후 각 모듈의 실제 primary purge를 수행한다.
 각 모듈이 자기 rows를 지우고 checkpoint한다. 교차 pointer/closure 정리는 같은 Workflow Tx이며 Analysis SQL로 Record table을 수정하지 않는다.
 Session provenance로 영향받은 Revision은 immutable 전체 단위로 정리하고 unaffected latest/null 선택은 primary 변경과 함께 반영한다.
 private Revision/Analysis·lineage·ACK/control 참조가 있으면 제거/보존 근거를 명시하고 물리 FK/cascade 비용을 후속 검증한다.
