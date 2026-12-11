@@ -18,5 +18,6 @@
 HTTPS fixture의 `ABSENT`를 기존 Run 경로로 저장한 뒤 집계를 검증한다. 0건, 누락·불일치·추가
 대상, 잘못된 시각, Analysis·재처리 보류, 재선점과 재호출, lease 만료 및 저장 실패도 확인한다.
 
-요청은 `CANCELLING_JOBS`를 유지한다. `PURGING_PRIMARY` 전이, Analytics·재처리의 전체 부재 증거,
-운영 Worker 스케줄링과 단일 writer 인계는 후속이다.
+이 집계의 결과는 `CANCELLING_JOBS`에 기록한다. [PURGING_PRIMARY 진입](BOOK_DELETION_PRIMARY_PURGE_ENTRY.md)은
+`TEMPORARY_COPIES`도 함께 확인한다. Analytics·재처리의 전체 부재 증거, 운영 Worker 스케줄링과
+단일 writer 인계는 후속이다.

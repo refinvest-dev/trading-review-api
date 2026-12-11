@@ -20,4 +20,5 @@ Core가 copy·Revision·레거시 spool을 집계하는 조건과 대응한다.
 [PostgreSQL 통합 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/temporary_copies_test.go)
 
 집계 후에도 요청은 `CANCELLING_JOBS`다. [별도의 COMPUTE_RUNTIME 집계](BOOK_DELETION_COMPUTE_RUNTIME_CHECKPOINT.md)는
-정규화 부재 증거를 확인한다. `PURGING_PRIMARY` 진입, 운영 Worker 스케줄링 및 기존 저장소 인계는 후속이다.
+정규화 부재 증거를 확인한다. [PURGING_PRIMARY 진입](BOOK_DELETION_PRIMARY_PURGE_ENTRY.md)은
+두 체크포인트를 사용한다. 운영 Worker 스케줄링 및 기존 저장소 인계는 후속이다.
