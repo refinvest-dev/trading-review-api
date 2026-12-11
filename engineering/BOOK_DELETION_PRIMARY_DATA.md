@@ -23,5 +23,5 @@ Object 정리용 locator도 보존한다. 다음 claim은 Book 본체 없이도 
 Core FK를 투영한 fixture에서 다른 Book과 공유 archive 보존, 증거 손상, root 삭제 누락과 쓰기 실패 뒤
 롤백, 쓰기 중 lease 만료, COMMIT 응답 유실 후 재선점을 확인한다.
 
-요청은 `PURGING_PRIMARY`에 머문다. `DERIVED_RESULTS`, `PURGING_OBJECTS` 진입, 외부 Object·키 정리와
-Worker Main 스케줄링은 후속 범위다.
+이 단계의 요청은 `PURGING_PRIMARY`에 머문다. [DERIVED_RESULTS와 PURGING_OBJECTS 진입](BOOK_DELETION_OBJECT_PURGE_ENTRY.md)은
+원 작업 집합과 DB 부재를 재검증한다. 외부 Object·키 정리와 Worker Main 스케줄링은 후속 범위다.
