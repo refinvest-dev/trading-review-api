@@ -23,5 +23,6 @@ Core의 과거 UUID 경로와 현재 Session 역할·Artifact에 묶인 경로�
 Core·Go·공유 root, locator 충돌과 다른 Session 범위, 미확인 NULL, lease·locator 변경,
 Object 제거 후 DB rollback 및 재확인, 키 근거 누락과 두 체크포인트의 원자성을 검증한다.
 
-요청은 `PURGING_OBJECTS` 상태에서 원 체크리스트를 보존한다. 외부 키 저장소와 Object 버전이 있는
-저장소, 과거 NULL locator의 근거 인계, 운영 root 인계·처리량, `COMPLETED` 판정과 Worker Main 연결은 후속 범위다.
+요청은 `PURGING_OBJECTS` 상태에서 원 체크리스트를 보존한다. 이후
+[Book 삭제 완료 판정](BOOK_DELETION_COMPLETION.md)이 이 근거를 사용한다. 외부 키 저장소와 Object 버전이
+있는 저장소, 과거 NULL locator의 근거 인계, 운영 root 인계·처리량과 Worker Main 연결은 후속 범위다.
