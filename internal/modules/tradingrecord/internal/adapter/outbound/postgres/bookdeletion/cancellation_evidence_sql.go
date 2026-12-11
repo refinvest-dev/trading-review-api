@@ -23,12 +23,13 @@ const bookNormalizationAttempts = `live_runs AS (
 const unresolvedBookChildren = `unresolved_children AS (
     SELECT d.id
     FROM trading_deletion_requests d
+    JOIN trading_deletion_requests root ON root.id=$1 AND d.owner_member_id=root.owner_member_id
     LEFT JOIN trading_source_artifacts a ON d.target_type='TRADING_SOURCE_ARTIFACT' AND a.id=d.target_id
     LEFT JOIN trading_import_sessions s ON s.owner_member_id=d.owner_member_id
         AND s.id=CASE WHEN d.target_type='TRADING_IMPORT_SESSION' THEN d.target_id ELSE a.import_session_id END
-    WHERE d.owner_member_id=$4 AND d.target_type IN ('TRADING_IMPORT_SESSION','TRADING_SOURCE_ARTIFACT')
-      AND (s.trading_book_id=$3
-           OR EXISTS (SELECT 1 FROM trading_deletion_session_tasks t WHERE t.request_id=d.id AND t.book_id=$3)
+    WHERE d.target_type IN ('TRADING_IMPORT_SESSION','TRADING_SOURCE_ARTIFACT')
+      AND (s.trading_book_id=root.target_id
+           OR EXISTS (SELECT 1 FROM trading_deletion_session_tasks t WHERE t.request_id=d.id AND t.book_id=root.target_id)
            OR (s.id IS NULL AND NOT EXISTS (SELECT 1 FROM trading_deletion_session_tasks t WHERE t.request_id=d.id)))
       AND (d.state<>'COMPLETED' OR d.completed_at IS NULL OR NOT isfinite(d.completed_at)
            OR d.completed_at<d.requested_at OR d.completed_at>d.updated_at OR d.legacy_coverage_unknown

@@ -21,10 +21,7 @@ func (s *Store) RecordFailure(ctx context.Context, lease bookdelete.Lease, kind 
 	if err := s.requireReadCommitted(ctx); err != nil {
 		return decision, err
 	}
-	if _, err := s.lockExecutionScope(ctx, lease); err != nil {
-		return decision, err
-	}
-	if err := s.lockExecutionRequest(ctx, lease); err != nil {
+	if err := s.lockFailureScope(ctx, lease, kind); err != nil {
 		return decision, err
 	}
 
@@ -40,6 +37,59 @@ func (s *Store) RecordFailure(ctx context.Context, lease bookdelete.Lease, kind 
 	decision.RetryAfter = time.Duration(retryMicros) * time.Microsecond
 	return decision, nil
 }
+
+func (s *Store) lockFailureScope(ctx context.Context, lease bookdelete.Lease, kind bookdelete.ExecutionFailureKind) error {
+	if kind == bookdelete.DeadlineFailure &&
+		(lease.Phase == bookdelete.PhasePurgingPrimary || lease.Phase == bookdelete.PhasePurgingObjects) {
+		if _, err := s.scope.Exec(ctx, s.pool, "SET LOCAL row_security=off"); err != nil {
+			return unavailable(err)
+		}
+
+		var bookPresent bool
+		err := s.scope.Scan(ctx, s.pool, `SELECT EXISTS (SELECT 1 FROM trading_books WHERE id=$1)`,
+			[]any{lease.BookID}, &bookPresent)
+		if err != nil {
+			return unavailable(err)
+		}
+		if !bookPresent {
+			return s.lockRetainedDeadlineControl(ctx, lease)
+		}
+	}
+
+	if _, err := s.lockExecutionScope(ctx, lease); err != nil {
+		return err
+	}
+
+	return s.lockExecutionRequest(ctx, lease)
+}
+
+func (s *Store) lockRetainedDeadlineControl(ctx context.Context, lease bookdelete.Lease) error {
+	if err := s.lockExecutionRequest(ctx, lease); err != nil {
+		return err
+	}
+
+	var valid bool
+	err := s.scope.Scan(ctx, s.pool, retainedDeadlineControl, bookLeaseArguments(lease), &valid)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return bookdelete.ErrLeaseLost
+	}
+	if err != nil {
+		return unavailable(err)
+	}
+	if !valid {
+		return bookdelete.ErrExecutionControl
+	}
+
+	return nil
+}
+
+const retainedDeadlineControl = executionDecisionTime + `
+SELECT ` + validRetainedPrimaryCheckpoint + `
+FROM trading_deletion_requests r CROSS JOIN decision
+` + primaryPurgePrerequisites + joinPrimaryCheckpoint + `
+WHERE ` + bookLeaseIdentity + ` AND r.state IN ('PURGING_PRIMARY','PURGING_OBJECTS')
+  AND r.completed_at IS NULL AND r.execution_lease_expires_at>decision.at
+  AND ` + bookExecutionCarrier
 
 // DELETION_EXECUTION_V1 uses four bounded delays and fails on the fifth
 // dependency error. Deadline failure keeps the count that was already stored.
