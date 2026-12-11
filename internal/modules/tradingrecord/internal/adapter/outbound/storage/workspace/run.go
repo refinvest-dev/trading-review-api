@@ -144,10 +144,14 @@ func (w *Workspaces) openLock(path string) (*os.File, error) {
 }
 
 func (w *Workspaces) purgeDirectory(ctx context.Context, path string) (bookdelete.CopyResult, error) {
+	return purgeFlatDirectory(ctx, w.root, path, nil)
+}
+
+func purgeFlatDirectory(ctx context.Context, root *os.Root, directoryPath string, recognize func(string) bool) (bookdelete.CopyResult, error) {
 	if err := ctx.Err(); err != nil {
 		return bookdelete.CopyNoWork, err
 	}
-	info, err := w.root.Lstat(path)
+	info, err := root.Lstat(directoryPath)
 	if errors.Is(err, fs.ErrNotExist) {
 		return bookdelete.CopyAbsent, nil
 	}
@@ -155,7 +159,7 @@ func (w *Workspaces) purgeDirectory(ctx context.Context, path string) (bookdelet
 		return bookdelete.CopyNoWork, bookdelete.ErrRunWorkspaceUnavailable
 	}
 
-	directory, err := w.root.Open(path)
+	directory, err := root.Open(directoryPath)
 	if err != nil {
 		return bookdelete.CopyNoWork, bookdelete.ErrRunWorkspaceUnavailable
 	}
@@ -165,32 +169,37 @@ func (w *Workspaces) purgeDirectory(ctx context.Context, path string) (bookdelet
 		return bookdelete.CopyNoWork, bookdelete.ErrRunWorkspaceUnavailable
 	}
 
+	pending := len(entries) > purgeBatchSize
 	for _, entry := range entries[:min(len(entries), purgeBatchSize)] {
 		if err := ctx.Err(); err != nil {
 			return bookdelete.CopyNoWork, err
 		}
-		name := filepath.Join(path, entry.Name())
-		info, err := w.root.Lstat(name)
+		name := filepath.Join(directoryPath, entry.Name())
+		info, err := root.Lstat(name)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil || !info.Mode().IsRegular() {
 			return bookdelete.CopyNoWork, bookdelete.ErrRunWorkspaceUnavailable
 		}
-		if err := w.root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if recognize != nil && !recognize(entry.Name()) {
+			pending = true
+			continue
+		}
+		if err := root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return bookdelete.CopyNoWork, bookdelete.ErrRunWorkspaceUnavailable
 		}
 	}
-	if len(entries) > purgeBatchSize {
+	if pending {
 		return bookdelete.CopyPending, nil
 	}
 	if err := ctx.Err(); err != nil {
 		return bookdelete.CopyNoWork, err
 	}
-	if err := w.root.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := root.Remove(directoryPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return bookdelete.CopyNoWork, bookdelete.ErrRunWorkspaceUnavailable
 	}
-	if _, err := w.root.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := root.Lstat(directoryPath); !errors.Is(err, fs.ErrNotExist) {
 		return bookdelete.CopyNoWork, bookdelete.ErrRunWorkspaceUnavailable
 	}
 	return bookdelete.CopyAbsent, nil

@@ -37,6 +37,8 @@ type Execution struct {
 	FinishSessionCopy   func(context.Context, Lease, int64, CopyResult) error
 	PlanArtifactCopy    func(context.Context, Lease) (ArtifactCopyPlan, error)
 	FinishArtifactCopy  func(context.Context, Lease, ArtifactCopyTarget, CopyResult) error
+	PlanLegacyCopy      func(context.Context, Lease) (LegacyCopyPlan, error)
+	FinishLegacyCopy    func(context.Context, Lease, LegacyCopyTarget, CopyResult) error
 	RecordFailure       func(context.Context, Lease, ExecutionFailureKind) (FailureDecision, error)
 }
 
