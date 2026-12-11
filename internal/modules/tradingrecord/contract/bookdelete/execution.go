@@ -9,6 +9,7 @@ import (
 const (
 	PhaseRequested      = "REQUESTED"
 	PhaseCancellingJobs = "CANCELLING_JOBS"
+	PhasePurgingPrimary = "PURGING_PRIMARY"
 )
 
 // Lease identifies one claim and the request version observed by that claim.
@@ -41,6 +42,7 @@ type Execution struct {
 	FinishLegacyCopy      func(context.Context, Lease, LegacyCopyTarget, CopyResult) error
 	VerifyTemporaryCopies func(context.Context, Lease) (TemporaryCopiesResult, error)
 	VerifyComputeRuntime  func(context.Context, Lease) (ComputeRuntimeResult, error)
+	BeginPrimaryPurge     func(context.Context, Lease) (*Lease, error)
 	RecordFailure         func(context.Context, Lease, ExecutionFailureKind) (FailureDecision, error)
 }
 
