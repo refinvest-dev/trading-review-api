@@ -9,13 +9,14 @@ import (
 
 // AccountWorker coordinates one transaction per execution step.
 type AccountWorker struct {
-	withTx RunAccountExecution
+	withTx           RunAccountExecution
+	withDependencyTx RunAccountBookVerification
 }
 
 type RunAccountExecution func(context.Context, func(context.Context, accountdelete.Execution) error) error
 
-func NewAccountWorker(withTx RunAccountExecution) *AccountWorker {
-	return &AccountWorker{withTx: withTx}
+func NewAccountWorker(withTx RunAccountExecution, withDependencyTx RunAccountBookVerification) *AccountWorker {
+	return &AccountWorker{withTx: withTx, withDependencyTx: withDependencyTx}
 }
 
 func (w *AccountWorker) Claim(ctx context.Context, leaseFor time.Duration) (*accountdelete.Lease, error) {

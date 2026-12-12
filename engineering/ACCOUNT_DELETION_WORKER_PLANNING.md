@@ -22,8 +22,9 @@ Book ID 순으로 한 페이지에 최대 100개를 읽으며 미확인 원 요�
 | `PROOF_REQUIRED` | 정확히 연결된 독립 Book이 `COMPLETED`이고 Book 행이 제거됐다. 해당 작업의 전체 부재 증거를 별도로 검증해야 한다. |
 | `RECOVERY_REQUIRED` | Book 관계·generation·tombstone이 불일치하거나, 독립 Book 요청이 실패했거나, 접수에서 복구 대상으로 남긴 Book이다. |
 
-계획은 I/O 권한이나 완료 체크포인트를 발급하지 않는다. 내부 Book 정리, 독립 Book의 실제 부재 증거 재검증,
-복구, Account primary purge와 완료, `cmd/worker` 활성화는 후속이다.
+계획은 I/O 권한이나 완료 체크포인트를 발급하지 않는다.
+[`PROOF_REQUIRED` 검증과 `ProofRecorded`](ACCOUNT_DELETION_BOOK_DEPENDENCY_VERIFICATION.md)를 내부 Worker에 연결했다.
+내부 Book 정리, 복구, Account primary purge와 완료, `cmd/worker` 활성화는 후속이다.
 
 [격리 PostgreSQL 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_worker_test.go)에서
 요청 잠금 건너뛰기, 재선점과 stale lease, 첫 계획 COMMIT 응답 유실, 제어 행 경합, bounded 페이지,

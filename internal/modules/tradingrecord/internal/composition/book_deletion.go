@@ -14,6 +14,10 @@ func BindBookDeletion(pool *pgxpool.Pool, scope *database.Scope) bookdelete.Admi
 	return bookdeletion.Bind(store.New(pool, scope))
 }
 
+func BindCompletedBookVerification(pool *pgxpool.Pool, scope *database.Scope) bookdelete.VerifyCompletedBook {
+	return store.New(pool, scope).VerifyCompletedEvidence
+}
+
 func BindReprocessingBookInventory(pool *pgxpool.Pool, scope *database.Scope) bookdelete.CaptureBookInventory {
 	return store.New(pool, scope).CaptureReprocessing
 }

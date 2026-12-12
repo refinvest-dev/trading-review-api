@@ -15,6 +15,10 @@ func (m *Module) BindBookDeletion(scope *database.Scope) bookdelete.Admission {
 	return composition.BindBookDeletion(m.pool, scope)
 }
 
+func (m *Module) BindCompletedBookVerification(scope *database.Scope) bookdelete.VerifyCompletedBook {
+	return composition.BindCompletedBookVerification(m.pool, scope)
+}
+
 func (m *Module) BindReprocessingBookInventory(scope *database.Scope) bookdelete.CaptureBookInventory {
 	return composition.BindReprocessingBookInventory(m.pool, scope)
 }

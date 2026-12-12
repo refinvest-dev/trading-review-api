@@ -56,9 +56,17 @@ WHERE owner_member_id=$1::text::bigint AND trading_book_id=$2`,
 // VerifyEmptyBookDeletion confirms that the original coordinated admission
 // captured no Analysis Runs and that there is no late identity for the Book.
 func (s *Store) VerifyEmptyBookDeletion(ctx context.Context, lease bookdelete.Lease) error {
+	return s.verifyEmpty(ctx, lease.RequestID, lease.OwnerID, lease.BookID, lease.Generation)
+}
+
+func (s *Store) VerifyCompletedBook(ctx context.Context, ref bookdelete.CompletedBook) error {
+	return s.verifyEmpty(ctx, ref.RequestID, ref.OwnerID, ref.BookID, ref.Generation)
+}
+
+func (s *Store) verifyEmpty(ctx context.Context, requestID, ownerID, bookID, generation int64) error {
 	var absent bool
 	err := s.scope.Scan(ctx, s.pool, emptyAnalysisCoverage,
-		[]any{lease.RequestID, lease.OwnerID, lease.BookID, lease.Generation}, &absent)
+		[]any{requestID, ownerID, bookID, generation}, &absent)
 	if err != nil {
 		return inventoryError(err)
 	}

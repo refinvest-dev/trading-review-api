@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -22,16 +23,34 @@ func NewAccountDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*del
 	if err != nil {
 		return nil, accountdelete.ErrUnavailable
 	}
+	analyses, err := analysis.New(pool)
+	if err != nil {
+		return nil, accountdelete.ErrUnavailable
+	}
 
 	withTx := func(ctx context.Context, fn func(context.Context, accountdelete.Execution) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return fn(ctx, record.BindAccountDeletionExecution(scope))
 		})
-		if errors.Is(err, database.ErrCommitUnknown) {
-			return errors.Join(accountdelete.ErrLeaseOutcomeUnknown, err)
-		}
-		return err
+		return accountWorkerCommitError(err)
+	}
+	withDependencyTx := func(ctx context.Context, fn func(context.Context, deletion.AccountBookVerificationParticipants) error) error {
+		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
+			return fn(ctx, deletion.AccountBookVerificationParticipants{
+				Dependency:     record.BindAccountBookDependencyVerification(scope),
+				VerifyRecord:   record.BindCompletedBookVerification(scope),
+				VerifyAnalysis: analyses.BindCompletedBookVerification(scope),
+			})
+		})
+		return accountWorkerCommitError(err)
 	}
 
-	return deletion.NewAccountWorker(withTx), nil
+	return deletion.NewAccountWorker(withTx, withDependencyTx), nil
+}
+
+func accountWorkerCommitError(err error) error {
+	if errors.Is(err, database.ErrCommitUnknown) {
+		return errors.Join(accountdelete.ErrLeaseOutcomeUnknown, err)
+	}
+	return err
 }

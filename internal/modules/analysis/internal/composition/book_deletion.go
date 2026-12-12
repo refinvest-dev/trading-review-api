@@ -16,3 +16,7 @@ func BindBookInventory(pool *pgxpool.Pool, scope *database.Scope) bookdelete.Cap
 func BindEmptyBookDeletion(pool *pgxpool.Pool, scope *database.Scope) func(context.Context, bookdelete.Lease) error {
 	return bookdeletion.New(pool, scope).VerifyEmptyBookDeletion
 }
+
+func BindCompletedBookVerification(pool *pgxpool.Pool, scope *database.Scope) bookdelete.VerifyCompletedBook {
+	return bookdeletion.New(pool, scope).VerifyCompletedBook
+}

@@ -24,8 +24,8 @@ WITH page AS MATERIALIZED (
     SELECT book_id,book_generation,independent_request_id,requires_recovery
     FROM trading_account_deletion_books
     WHERE request_id=$1 AND book_id>$4 ORDER BY book_id LIMIT $5
-)
-SELECT w.book_id,w.book_generation,w.independent_request_id,
+), classified AS (
+SELECT w.book_id,w.book_generation,w.independent_request_id,r.version,r.completed_at,
     CASE
         WHEN w.requires_recovery THEN 'RECOVERY_REQUIRED'
         WHEN w.independent_request_id IS NULL THEN
@@ -43,7 +43,7 @@ SELECT w.book_id,w.book_generation,w.independent_request_id,
         WHEN r.state IN ('PURGING_PRIMARY','PURGING_OBJECTS')
           OR (r.state IN ('REQUESTED','CANCELLING_JOBS') AND b.id IS NOT NULL) THEN 'WAITING'
         ELSE 'RECOVERY_REQUIRED'
-    END
+    END AS disposition
 FROM page w
 LEFT JOIN trading_books b ON b.id=w.book_id
 LEFT JOIN trading_deletion_requests r ON r.id=w.independent_request_id AND r.owner_member_id=$2 AND r.target_id=w.book_id
@@ -52,4 +52,13 @@ LEFT JOIN trading_deletion_requests r ON r.id=w.independent_request_id AND r.own
 LEFT JOIN trading_book_deletion_parents p ON p.request_id=r.id AND p.owner_member_id=$2 AND p.account_id=$3
     AND p.book_id=w.book_id AND p.deletion_generation=w.book_generation
 LEFT JOIN trading_deleted_resources t ON t.target_type='TRADING_BOOK' AND t.owner_member_id=$2 AND t.target_id=w.book_id
-ORDER BY w.book_id`
+)
+SELECT w.book_id,w.book_generation,w.independent_request_id,w.disposition,
+    w.disposition='PROOF_REQUIRED' AND EXISTS (
+        SELECT 1 FROM trading_account_deletion_book_proofs p
+        WHERE p.request_id=$1 AND p.book_id=w.book_id AND p.account_generation=$6
+            AND p.book_request_id=w.independent_request_id AND p.book_generation=w.book_generation
+            AND p.book_version=w.version AND p.book_completed_at=w.completed_at
+            AND p.verified_at<=statement_timestamp()
+    )
+FROM classified w ORDER BY w.book_id`
