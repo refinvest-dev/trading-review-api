@@ -73,6 +73,8 @@ func TestAccountCreationRollbackAtEachWriteBoundary(t *testing.T) {
 				}
 
 				if h.count(t, "SELECT count(*) FROM trading_accounts") != 3 ||
+					h.count(t, `SELECT count(*) FROM trading_account_controls c JOIN trading_accounts a
+ON a.id=c.account_id AND a.owner_member_id=c.owner_member_id`) != 3 ||
 					h.count(t, "SELECT count(*) FROM trading_idempotency WHERE resource_id IS NOT NULL") != 1 {
 					t.Fatal("retry not atomic")
 				}
@@ -194,6 +196,17 @@ func TestAccountCreationDeletedReplayAndPurge(t *testing.T) {
 }
 
 func TestAccountCreationCASAndSQLFailuresRollBack(t *testing.T) {
+	t.Run("control insert failure", func(t *testing.T) {
+		h := setup(t)
+		h.exec(t, "ALTER TABLE trading_account_controls ADD CONSTRAINT fixture_control_check CHECK (account_id<>1001)")
+
+		result, err := h.service(t, nil).Execute(h.ctx, request())
+		var pg *pgconn.PgError
+		if result != (command.Result{}) || !errors.As(err, &pg) || pg.ConstraintName != "fixture_control_check" {
+			t.Fatalf("unexpected control insert result: %v, %v", result, err)
+		}
+		h.assertEmpty(t)
+	})
 	t.Run("complete zero", func(t *testing.T) {
 		h := setup(t)
 		s := h.service(t, func(ctx context.Context, scope *database.Scope, event string) error {

@@ -29,4 +29,5 @@ Worker는 원 요청과 owner·Book·generation이 일치하는 관계에서 Acc
 [접수·재개 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/parent_test.go)와
 [Object purge 회귀](../internal/modules/tradingrecord/tests/integration/bookdeletion/object_purge_test.go)에서 검증한다.
 
-공유 Account control row, Account 차단 후 독립 Book Worker의 제어 권한, Account 접수·Worker와 운영 DB 적용은 후속 범위다.
+[공유 Account 제어 행과 경합](ACCOUNT_DELETION_CONTROL_VERIFICATION.md)은 후속 구현 기록을 참고한다.
+Account 차단 후 live 단계의 독립 Book Worker 권한, Account 접수·Worker와 운영 DB 적용은 별도 범위다.

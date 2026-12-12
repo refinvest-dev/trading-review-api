@@ -56,25 +56,34 @@ func (s *Store) LoadCheckpoints(ctx context.Context, lease bookdelete.Lease) ([]
 	return components, nil
 }
 
-// Check the live Book against the claimed parent before and after taking the
-// Account → Book locks used by admission.
-func (s *Store) lockExecutionScope(ctx context.Context, lease bookdelete.Lease) (account.ID, error) {
-	var parentID account.ID
-	err := s.scope.Scan(ctx, s.pool, `SELECT account_id FROM trading_books WHERE id=$1 AND owner_member_id=$2`,
-		[]any{lease.BookID, lease.OwnerID}, &parentID)
+func (s *Store) lockExecutionControl(ctx context.Context, lease bookdelete.Lease) error {
+	locks := bookscope.New(s.pool, s.scope)
+	err := locks.LockAccountControl(ctx, account.OwnerID(lease.OwnerID), account.ID(lease.AccountID))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, bookdelete.ErrExecutionControl
+		return bookdelete.ErrLeaseLost
 	}
 	if err != nil {
-		return 0, unavailable(err)
-	}
-	if int64(parentID) != lease.AccountID {
-		return 0, bookdelete.ErrExecutionControl
+		return unavailable(err)
 	}
 
+	return nil
+}
+
+func (s *Store) lockExecutionScope(ctx context.Context, lease bookdelete.Lease) (account.ID, error) {
+	if err := s.lockExecutionControl(ctx, lease); err != nil {
+		return 0, err
+	}
+
+	return s.lockLiveExecutionScope(ctx, lease)
+}
+
+// The Account control is already locked. Verify the live rows against the lease
+// parent before taking the request lock and checking the rest of the lease.
+func (s *Store) lockLiveExecutionScope(ctx context.Context, lease bookdelete.Lease) (account.ID, error) {
 	owner, id := account.OwnerID(lease.OwnerID), book.ID(lease.BookID)
+	parentID := account.ID(lease.AccountID)
 	locks := bookscope.New(s.pool, s.scope)
-	parent, err := locks.LockAccount(ctx, owner, parentID)
+	parent, err := locks.LockAccountRow(ctx, owner, parentID)
 	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, bookscope.ErrTombstoned) {
 		return 0, bookdelete.ErrExecutionControl
 	}
@@ -105,6 +114,15 @@ func (s *Store) lockExecutionScope(ctx context.Context, lease bookdelete.Lease) 
 	return parentID, nil
 }
 
+func (s *Store) lockRetainedExecutionRequest(ctx context.Context, lease bookdelete.Lease) error {
+	if err := s.lockExecutionControl(ctx, lease); err != nil {
+		return err
+	}
+
+	return s.lockExecutionRequest(ctx, lease)
+}
+
+// The Account control is already locked, along with any required live rows.
 func (s *Store) lockExecutionRequest(ctx context.Context, lease bookdelete.Lease) error {
 	var id int64
 	err := s.scope.Scan(ctx, s.pool, `
@@ -135,7 +153,9 @@ const bookParentIdentity = `
 const bookLeaseBinding = `
     r.id=$1 AND r.owner_member_id=$2 AND r.target_id=$3 AND r.deletion_generation=$4
     AND r.execution_lease_token=$7
-    AND EXISTS (SELECT 1 FROM trading_book_deletion_parents p WHERE ` + bookParentIdentity + ` AND p.account_id=$8)`
+    AND EXISTS (SELECT 1 FROM trading_book_deletion_parents p
+        JOIN trading_account_controls a ON a.account_id=p.account_id AND a.owner_member_id=p.owner_member_id
+        WHERE ` + bookParentIdentity + ` AND p.account_id=$8)`
 
 const bookLeaseIdentity = bookLeaseBinding + ` AND r.version=$5 AND r.state=$6`
 
@@ -160,6 +180,7 @@ const claimBookDeletion = `
 WITH candidate AS (
     SELECT r.id,p.account_id FROM trading_deletion_requests r
     JOIN trading_book_deletion_parents p ON ` + bookParentIdentity + `
+    JOIN trading_account_controls a ON a.account_id=p.account_id AND a.owner_member_id=p.owner_member_id
     WHERE ` + bookExecutionCarrier + `
       AND (r.next_attempt_at<=statement_timestamp() OR ` + executionDeadline + `<=statement_timestamp())
       AND ((r.execution_lease_token IS NULL AND r.execution_lease_expires_at IS NULL)

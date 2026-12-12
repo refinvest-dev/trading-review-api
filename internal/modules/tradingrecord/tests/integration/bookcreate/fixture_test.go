@@ -60,6 +60,7 @@ VALUES(9007199254740993,9007199254740993,'BINANCE','fixture parent','ACTIVE','20
 		t.Fatal("Book fixture setup failed")
 	}
 
+	accountbook.InstallAccountControls(t, ctx, db.Pool, "../../../../../../migrations/tradingrecord/0003_account_controls.sql")
 	accountbook.InstallBookCreationAuthority(t, ctx, db.Pool)
 
 	runner, err := database.NewRunner(db.Pool, database.Options{

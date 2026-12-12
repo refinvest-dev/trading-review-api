@@ -1,6 +1,7 @@
 # T02/T03: Root 이후 control·중첩 삭제와 count
 
-상태: **물리 권장안·새 SQL/DDL/경합 미실행**. Account 삭제의 제품 의미는
+상태: [공유 Account 제어 행과 한정 PostgreSQL 검증](../../../engineering/ACCOUNT_DELETION_CONTROL_VERIFICATION.md)을 구현했다.
+Account 삭제의 제품 의미는
 [ADR-096 적용 설계](../workflow-deletion-storage/account-admission-and-coverage.md)를 우선한다.
 [T01](transactions.md#t01-후속-source-대조와-writer-graph),
 [제품 control 후보](https://github.com/refinvest-dev/context/blob/f16b48c4a0ff2521212465f1a382d464fad64d7c/docs/TRADING_REVIEW_DELETION_CONTROL_REVIEW_DRAFT.md), [기존 인계 계획](handover.md)을 연결한다.
@@ -27,7 +28,7 @@ Account/Book row만을 영구 fence로 가정하지 않는다.
 기존 control carrier가 그 공유 identity·수명을 만족하면 재사용하고, 그렇지 않으면 최소 carrier를 별도 설계한다.
 새 업무 Aggregate/engine이나 복제된 전체 Account 모델이 아니라 공통 잠금 identity/관계용 기술 저장이다.
 업무 차단/세대·tombstone의 권위는 Record에 남고, anchor row가 새로 모든 업무 상태의 정본을 복제하지 않는다.
-물리 table/column·API를 지금 생성/채택하지 않으며 모든 참여 경로·운영 비용/수명을 확인한 뒤 결정한다.
+Go의 현재 테이블 적용 범위와 검증은 위 구현 기록을 따른다. Account 삭제와 나머지 writer·운영 비용은 후속 범위다.
 
 | 대안 | 장점 | 아직 필요한 조건/비용 |
 |---|---|---|

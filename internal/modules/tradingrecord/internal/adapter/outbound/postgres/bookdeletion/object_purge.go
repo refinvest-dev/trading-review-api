@@ -23,7 +23,7 @@ func (s *Store) BeginObjectPurge(ctx context.Context, lease bookdelete.Lease) (*
 
 	// After PRIMARY_DATA the Book row is gone. Mutation is confined to its
 	// original request and checkpoint, with the retained tombstone as authority.
-	if err := s.lockExecutionRequest(ctx, lease); err != nil {
+	if err := s.lockRetainedExecutionRequest(ctx, lease); err != nil {
 		return nil, err
 	}
 	if _, err := s.readObjectPurgeEntry(ctx, lease); err != nil {

@@ -3,8 +3,10 @@ package accountbook
 
 import (
 	"context"
+	"os"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 )
 
@@ -38,4 +40,16 @@ INSERT INTO trading_books(id,account_id,owner_member_id,venue,display_name,produ
 	}
 
 	return db
+}
+
+func InstallAccountControls(t *testing.T, ctx context.Context, pool *pgxpool.Pool, migration string) {
+	t.Helper()
+
+	ddl, err := os.ReadFile(migration)
+	if err != nil {
+		t.Fatal("Account control migration:", err)
+	}
+	if _, err := pool.Exec(ctx, string(ddl)); err != nil {
+		t.Fatal("Account control fixture:", err)
+	}
 }
