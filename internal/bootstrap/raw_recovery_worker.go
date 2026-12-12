@@ -14,8 +14,6 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-var errRawRecoveryUndrained = errors.New("raw upload recovery did not join")
-
 type rawRecoveryWorker struct {
 	settings config.RawRecovery
 	recover  importartifact.RecoverCandidates
@@ -77,19 +75,4 @@ func (w *rawRecoveryWorker) start(ctx context.Context, logger *slog.Logger) <-ch
 		}
 	}()
 	return done
-}
-
-func joinRawRecovery(done <-chan struct{}, timeout time.Duration) error {
-	if done == nil {
-		return nil
-	}
-	timer := time.NewTimer(timeout)
-	defer timer.Stop()
-
-	select {
-	case <-done:
-		return nil
-	case <-timer.C:
-		return errRawRecoveryUndrained
-	}
 }

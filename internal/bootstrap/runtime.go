@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"sync/atomic"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
@@ -18,6 +19,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/httpserver"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/logging"
 )
+
+var errWorkerUndrained = errors.New("worker loop did not join")
 
 type runtime struct {
 	cfg            config.Config
@@ -27,6 +30,7 @@ type runtime struct {
 	handler        http.Handler
 	ownerClose     func()
 	rawRecovery    *rawRecoveryWorker
+	bookDeletion   *bookDeletionLoop
 	tlsConfig      *tls.Config
 	maxConnections int
 	draining       atomic.Bool
@@ -51,7 +55,7 @@ func (r *runtime) healthHandler() http.Handler {
 	}
 	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, request *http.Request) { write(w, request, true) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, request *http.Request) {
-		if r.draining.Load() || (r.cfg.Role == config.Worker && (r.rawRecovery == nil || !r.rawRecovery.ready.Load())) {
+		if r.draining.Load() || (r.cfg.Role == config.Worker && !r.workerReady()) {
 			write(w, request, false)
 			return
 		}
@@ -64,14 +68,25 @@ func (r *runtime) healthHandler() http.Handler {
 	return mux
 }
 
+func (r *runtime) workerReady() bool {
+	return (r.rawRecovery != nil && r.rawRecovery.ready.Load()) ||
+		(r.bookDeletion != nil && r.bookDeletion.ready.Load())
+}
+
 func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 	var workerDone <-chan struct{}
 	stopWorker := func() {}
-	if r.rawRecovery != nil {
+	unjoined := "raw_recovery_not_joined"
+	if r.rawRecovery != nil || r.bookDeletion != nil {
 		var workerCtx context.Context
 		workerCtx, stopWorker = context.WithCancel(ctx)
 		defer stopWorker()
-		workerDone = r.rawRecovery.start(workerCtx, r.logger)
+		if r.bookDeletion != nil {
+			unjoined = "book_deletion_not_joined"
+			workerDone = r.bookDeletion.start(workerCtx, r.logger)
+		} else {
+			workerDone = r.rawRecovery.start(workerCtx, r.logger)
+		}
 	} else if r.cfg.Role == config.Worker {
 		r.logger.Warn("worker_standby", "code", "no_jobs_registered")
 	}
@@ -93,9 +108,9 @@ func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 		},
 	})
 	stopWorker()
-	workerErr := joinRawRecovery(workerDone, r.cfg.ForceJoinTimeout)
+	workerErr := joinWorker(workerDone, r.cfg.ForceJoinTimeout)
 	if workerErr != nil {
-		r.logger.Error("shutdown_failed", "code", "raw_recovery_not_joined")
+		r.logger.Error("shutdown_failed", "code", unjoined)
 		return errors.Join(err, workerErr)
 	}
 	if errors.Is(err, httpserver.ErrUndrained) {
@@ -110,6 +125,10 @@ func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 }
 
 func (r *runtime) closeResources() {
+	if r.bookDeletion != nil {
+		r.bookDeletion.close()
+		r.bookDeletion = nil
+	}
 	if r.rawRecovery != nil {
 		if err := r.rawRecovery.close(); err != nil {
 			r.logger.Error("shutdown_failed", "code", "raw_recovery_close_failed")
@@ -121,6 +140,21 @@ func (r *runtime) closeResources() {
 		r.ownerClose = nil
 	}
 	r.pool.Close()
+}
+
+func joinWorker(done <-chan struct{}, timeout time.Duration) error {
+	if done == nil {
+		return nil
+	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+
+	select {
+	case <-done:
+		return nil
+	case <-timer.C:
+		return errWorkerUndrained
+	}
 }
 
 func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {

@@ -125,6 +125,14 @@ func openWithSettings(startup context.Context, cfg config.Config, logger *slog.L
 		}
 		r.rawRecovery = recovery
 	}
+	if cfg.BookDeletion != nil {
+		loop, err := prepareBookDeletionLoop(startup, pool, runner, *cfg.BookDeletion)
+		if err != nil {
+			r.closeResources()
+			return nil, err
+		}
+		r.bookDeletion = loop
+	}
 	r.handler = r.healthHandler()
 	if cfg.APIMode == config.OwnerQuery {
 		handler, close, err := newOwnerRuntimeHTTP(startup, pool, runner, owner, pins, logger)

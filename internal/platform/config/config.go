@@ -19,6 +19,7 @@ type Config struct {
 	APIMode           string
 	OwnerQueryFile    string
 	RawRecovery       *RawRecovery
+	BookDeletion      *BookDeletion
 	Address           string
 	DatabaseURL       string
 	LogLevel          slog.Level
@@ -81,7 +82,15 @@ func Load(role string, lookup func(string) (string, bool)) (Config, error) {
 		c.OwnerQueryFile = get("TRADING_REVIEW_OWNER_QUERY_FILE", "")
 	} else {
 		var err error
-		c.RawRecovery, err = loadRawRecovery(get)
+		switch get("TRADING_REVIEW_WORKER_MODE", "standby") {
+		case "standby":
+		case "raw-upload-recovery":
+			c.RawRecovery, err = loadRawRecovery(get)
+		case "book-deletion":
+			c.BookDeletion, err = loadBookDeletion(get)
+		default:
+			return c, fmt.Errorf("invalid TRADING_REVIEW_WORKER_MODE")
+		}
 		if err != nil {
 			return c, err
 		}
@@ -136,6 +145,14 @@ func (c Config) Validate() error {
 			return fmt.Errorf("raw upload recovery requires the Worker role")
 		}
 		if err := c.RawRecovery.validate(); err != nil {
+			return err
+		}
+	}
+	if c.BookDeletion != nil {
+		if c.Role != Worker || c.RawRecovery != nil {
+			return fmt.Errorf("book deletion requires a dedicated Worker mode")
+		}
+		if err := c.BookDeletion.validate(); err != nil {
 			return err
 		}
 	}

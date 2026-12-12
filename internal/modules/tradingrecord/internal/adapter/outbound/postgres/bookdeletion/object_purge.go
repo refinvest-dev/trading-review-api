@@ -34,7 +34,7 @@ func (s *Store) BeginObjectPurge(ctx context.Context, lease bookdelete.Lease) (*
 	if err != nil {
 		return nil, err
 	}
-	if err := s.verifyPrimaryRowsAbsent(ctx, lease.RequestID, rows); err != nil {
+	if err := s.verifyPrimaryMaterialAbsent(ctx, lease.RequestID, rows); err != nil {
 		return nil, err
 	}
 	var covered bool
