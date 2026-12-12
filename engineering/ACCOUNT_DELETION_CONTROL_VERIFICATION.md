@@ -38,4 +38,5 @@ Compute·Storage 호출은 기존대로 DB 트랜잭션 밖에서 수행한다.
 [Book/Account 경합](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_control_test.go)과
 [Run 등록 경합](../internal/modules/tradingrecord/tests/integration/bookdeletion/run_membership_guard_test.go),
 [Account 저장 검증](../internal/modules/tradingrecord/tests/integration/accountcreate/storage_test.go)으로 확인한다.
-실제 Account 삭제 접수·count/workset, live Account 차단 뒤 기존 Book 실행 권위, 미이관 writer·부하와 운영 적용은 후속이다.
+[Account 내부 접수와 독립 Book 권위](ACCOUNT_DELETION_ADMISSION_VERIFICATION.md)는 후속 구현 기록을 참고한다.
+미이관 writer·부하와 운영 적용은 후속이다.

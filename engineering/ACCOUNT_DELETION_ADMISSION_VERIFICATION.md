@@ -15,7 +15,8 @@ Analysis의 inventory 저장소를 바인딩한다. 호출자는 새 Snowflake �
    Normalization 시도·Dispatch·임시 사본 식별자는 기존 Record task 형식에 고정한다. 새 Book DELETE나 별도 공개 키는 생성하지 않는다.
    Account와 Book의 삭제 generation은 각 원 요청에 그대로 보존한다.
 4. 기존 독립 Book 삭제는 정확한 원 요청·Book generation·tombstone을 확인해 의존성으로 연결한다. Book 행이 이미 제거된 경우는
-   count에서 빠져도 의존성으로 남는다. 확인이 불가능한 과거 요청은 복구 대상을 기록하며 추정한 Book 소유권을 사용하지 않는다.
+   count에서 빠져도 의존성으로 남는다. 같은 owner의 과거 요청에 확인된 parent가 없으면 복구 후보를 기록한다.
+   복구 후보에는 Book 제거 권한이 없다.
 5. Analysis와 재처리는 각자 현재 논리 Run ID 집합과 count를 보존한다. Analysis는 Record가 공개한 Account–Book ID projection을
    공유 잠금 아래 읽는다. Run membership은 요청 시점의 기록이며, 실제 정리 주체는 Record에 저장한 독립 Book 의존성으로 판정한다.
 
