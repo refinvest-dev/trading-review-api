@@ -119,6 +119,7 @@ Main의 health-only 자원/listener 수명은 현재 구현했지만 실제 pin/
 | API | 200 | DB가 read-write READ COMMITTED Tx를 완료하면 200, 실패/종료 중 503 |
 | Worker 기본 모드 | 200 | 503. 등록 job이 없는 standby |
 | Worker raw-upload-recovery | 200 | 최근 복구 배치 성공 및 DB 기술 probe 성공 시 200 |
+| Worker book-deletion | 200 | 최신 작업 조회·처리가 정상이고 DB 기술 probe 성공 시 200. 세부 기준은 [Book 삭제 실행](../../engineering/BOOK_DELETION_WORKER_RUNTIME.md) |
 
 응답은 `{"status":"ok"}` 또는 `{"status":"not_ready"}`이며 `Cache-Control: no-store`다.
 HEAD에는 본문이 없다. DB 상세·URL·driver 오류를 응답하지 않는다. readiness는 business table,

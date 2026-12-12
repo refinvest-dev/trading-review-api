@@ -192,7 +192,7 @@ func TestRawRecoveryLoopRechecksAfterBatchDeadline(t *testing.T) {
 	defer stop()
 	waitForWorker(t, wait, worker.ready.Load)
 	cancel()
-	if err := joinRawRecovery(done, time.Second); err != nil || worker.ready.Load() {
+	if err := joinWorker(done, time.Second); err != nil || worker.ready.Load() {
 		t.Fatalf("recovery did not drain: %v", err)
 	}
 }
@@ -287,11 +287,11 @@ func TestRawRecoveryRuntimeClosesAfterActiveBatchJoins(t *testing.T) {
 
 func TestRawRecoveryJoinReportsWorkStillUsingResources(t *testing.T) {
 	done := make(chan struct{})
-	if err := joinRawRecovery(done, 10*time.Millisecond); !errors.Is(err, errRawRecoveryUndrained) {
+	if err := joinWorker(done, 10*time.Millisecond); !errors.Is(err, errWorkerUndrained) {
 		t.Fatalf("inactive join boundary: %v", err)
 	}
 	close(done)
-	if err := joinRawRecovery(done, time.Second); err != nil {
+	if err := joinWorker(done, time.Second); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -14,14 +14,6 @@ type RawRecovery struct {
 }
 
 func loadRawRecovery(get func(key, fallback string) string) (*RawRecovery, error) {
-	switch get("TRADING_REVIEW_WORKER_MODE", "standby") {
-	case "standby":
-		return nil, nil
-	case "raw-upload-recovery":
-	default:
-		return nil, fmt.Errorf("invalid TRADING_REVIEW_WORKER_MODE")
-	}
-
 	c := &RawRecovery{
 		Root:      get("TRADING_REVIEW_RAW_RECOVERY_ROOT", ""),
 		StorageID: get("TRADING_REVIEW_RAW_RECOVERY_STORAGE_ID", ""),

@@ -22,4 +22,5 @@
 [격리 PostgreSQL 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/completion_test.go)는
 완료 receipt와 보존 항목·30일 backup 예정일, 미완료·불일치·뒤늦은 locator 참조, Analysis 검증 실패에 따른 Record rollback,
 lease 만료·업무 deadline, 실제 COMMIT 응답 유실의 복구를 확인한다.
-운영 Worker Main 연결, 외부 저장소·키 저장소와 Run이 있는 Analysis·재처리 삭제의 완료 증거는 후속 범위다.
+[명시 Worker 실행](BOOK_DELETION_WORKER_RUNTIME.md)이 완료 판정을 호출한다. 외부 저장소·키 저장소와
+Run이 있는 Analysis·재처리 삭제의 완료 증거는 후속 범위다.

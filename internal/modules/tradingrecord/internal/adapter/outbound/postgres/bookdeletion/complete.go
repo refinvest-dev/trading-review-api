@@ -3,7 +3,6 @@ package bookdeletion
 import (
 	"context"
 	"math"
-	"slices"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
@@ -26,12 +25,7 @@ func (s *Store) Complete(ctx context.Context, lease bookdelete.Lease) (bool, err
 	if err != nil {
 		return false, err
 	}
-	// A retained ACK envelope is control data. Its dispatcher can mark it
-	// acknowledged while deletion is still running.
-	rows = slices.DeleteFunc(rows, func(row primaryPurgeRows) bool {
-		return row.table == "trading_normalization_ack_dispatches"
-	})
-	if err := s.verifyPrimaryRowsAbsent(ctx, lease.RequestID, rows); err != nil {
+	if err := s.verifyPrimaryMaterialAbsent(ctx, lease.RequestID, rows); err != nil {
 		return false, err
 	}
 

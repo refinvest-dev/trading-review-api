@@ -21,7 +21,8 @@ Go 1.27.3에서 `go build ./cmd/...`로 API/Worker를 빌드한다. 프로세스
 우선한다. [.env.example](.env.example)을 참고해 private 값을 설정한다. 상세 구문·오류 정책은 위 실행 문서를 따른다.
 
 API는 기본 `127.0.0.1:8091`의 `/livez`, `/readyz`만 제공한다. Worker는 기본
-`127.0.0.1:8092`에서 live 200/ready 503인 standby다. 준비된 저장소의 [raw upload 복구 모드](docs/architecture/16-runtime-foundation.md#raw-upload-recovery-worker)를 명시할 수 있다.
+`127.0.0.1:8092`에서 live 200/ready 503인 standby다. 준비된 저장소의 [raw upload 복구 모드](docs/architecture/16-runtime-foundation.md#raw-upload-recovery-worker)나
+[Book 삭제 모드](engineering/BOOK_DELETION_WORKER_RUNTIME.md)를 명시할 수 있다.
 DB readiness가 제품 인증·schema·migration 준비를 보장하지 않는다.
 
 [검증 기록](engineering/RUNTIME_FOUNDATION_VERIFICATION.md)에 로컬 Windows 실패와 Linux CI의
