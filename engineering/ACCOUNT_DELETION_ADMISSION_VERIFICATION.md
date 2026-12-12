@@ -30,4 +30,5 @@ Analysis의 inventory 저장소를 바인딩한다. 호출자는 새 Snowflake �
 - [실제 PostgreSQL 검증](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_admission_test.go)은 두 커밋 순서,
   빈 Book과 삭제 중인 Book의 count, 제거된 Book과 미확인 요청의 차이, 독립 Book의 lease 권위, legacy receipt replay 및 Analysis 저장 실패
   시 전체 rollback을 확인한다.
-- Account Worker의 정리·완료, 복구 대상의 운영 처리, 실제 Member 권위·외부 HTTP 및 운영 인계는 후속이다.
+- [Account Worker의 선점과 실행 계획](ACCOUNT_DELETION_WORKER_PLANNING.md)은 후속 구현 기록을 참고한다.
+  실제 정리·완료, 복구 대상의 운영 처리, 실제 Member 권위·외부 HTTP 및 운영 인계는 별도 범위다.

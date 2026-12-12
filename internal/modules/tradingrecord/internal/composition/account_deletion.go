@@ -11,6 +11,10 @@ func BindAccountDeletion(pool *pgxpool.Pool, scope *database.Scope) accountdelet
 	return accountdeletion.Bind(pool, scope)
 }
 
+func BindAccountDeletionExecution(pool *pgxpool.Pool, scope *database.Scope) accountdelete.Execution {
+	return accountdeletion.BindExecution(pool, scope)
+}
+
 func BindReprocessingAccountInventory(pool *pgxpool.Pool, scope *database.Scope) accountdelete.CaptureInventory {
 	return accountdeletion.BindReprocessing(pool, scope)
 }

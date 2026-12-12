@@ -23,16 +23,11 @@ func fingerprint(id int64) string {
 }
 
 func (s Store) replay(ctx context.Context, cmd accountdelete.Command) (*accountdelete.Receipt, error) {
-	var readCommitted bool
-	err := s.scope.Scan(ctx, s.pool, "SELECT current_setting('transaction_isolation')='read committed'", nil, &readCommitted)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	if !readCommitted {
-		return nil, accountdelete.ErrUnavailable
+	if err := s.requireReadCommitted(ctx); err != nil {
+		return nil, err
 	}
 
-	_, err = s.scope.Exec(ctx, s.pool, `
+	_, err := s.scope.Exec(ctx, s.pool, `
 SELECT pg_advisory_xact_lock(hashtextextended(
     concat_ws('|','trading_idempotency'::regclass::oid::text,$1::text,$2::bigint::text,$3::text),0
 ))`, operation, cmd.OwnerID, cmd.Key)
