@@ -12,7 +12,8 @@ Book 경로를 검증했다. 아래는 새 Account 경로의 저장·실행 설�
 | [Go Book 완료와 보존 증거](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookdeletion/complete.go) | 물리 Book 제거 이후 공유 Account 제어 행과 원 요청·tombstone·lease를 확인하고 정리를 계속한다. |
 | [Go Book의 원 Account 관계](../../../engineering/BOOK_DELETION_PARENT_VERIFICATION.md) | 접수에서 관계를 고정하고 Book 행 제거 뒤에도 원 요청과 비교한다. |
 | [공유 Account 제어 행](../../../engineering/ACCOUNT_DELETION_CONTROL_VERIFICATION.md) | 현재 Go 쓰기와 Book 삭제 실행이 같은 PostgreSQL 행을 잠근다. |
-| [Go Account 내부 접수](../../../engineering/ACCOUNT_DELETION_ADMISSION_VERIFICATION.md) | 접근 차단·요청 시점 count·정리 범위·독립 Book 의존성을 같은 Tx에서 저장한다. Account HTTP·Worker는 후속이다. |
+| [Go Account 내부 접수](../../../engineering/ACCOUNT_DELETION_ADMISSION_VERIFICATION.md) | 접근 차단·요청 시점 count·정리 범위·독립 Book 의존성을 같은 Tx에서 저장한다. Account HTTP는 후속이다. |
+| [Go Account Worker](../../../engineering/ACCOUNT_DELETION_WORKER_PLANNING.md) | 원 요청 선점·취소 단계 진입·bounded Book 계획·정상 대기와 기한 초과를 처리한다. 하위 증거 검증과 실제 정리는 후속이다. |
 | [Core Account 접수](https://github.com/refinvest-dev/core-api/blob/17f18d23c6d698e6fb773274deecdb8000e13107/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/account/delete/DeleteTradingAccountService.kt) | 기존 operation·hash·상태 허용을 유지한다. 정리 작업의 누락을 피하려면 Go 접수 시 count와 복원 가능한 하위 범위를 함께 고정한다. |
 | [Core 자식 검색](https://github.com/refinvest-dev/core-api/blob/17f18d23c6d698e6fb773274deecdb8000e13107/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/DeletionScopeRows.kt#L22) | Session 작업 행 경유의 검색만으로는 Session 0개 또는 Account 관계를 잃은 Book의 정리 의무를 보장할 수 없다. |
 

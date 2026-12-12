@@ -23,6 +23,18 @@ func Bind(pool *pgxpool.Pool, scope *database.Scope) accountdelete.Admission {
 	return accountdelete.Admission{Replay: s.replay, LockTarget: s.lockTarget, StoreNew: s.storeNew}
 }
 
+func (s Store) requireReadCommitted(ctx context.Context) error {
+	var readCommitted bool
+	err := s.scope.Scan(ctx, s.pool, "SELECT current_setting('transaction_isolation')='read committed'", nil, &readCommitted)
+	if err != nil {
+		return unavailable(err)
+	}
+	if !readCommitted {
+		return accountdelete.ErrUnavailable
+	}
+	return nil
+}
+
 func (s Store) lockTarget(ctx context.Context, cmd accountdelete.Command) (accountdelete.Target, error) {
 	locks := bookscope.New(s.pool, s.scope)
 	row, err := locks.LockAccount(ctx, account.OwnerID(cmd.OwnerID), account.ID(cmd.AccountID))
