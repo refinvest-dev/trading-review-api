@@ -1,6 +1,6 @@
 # Account 삭제 접수와 하위 Book 정리 설계
 
-제품 의미는 [Context ADR-096](https://github.com/refinvest-dev/context/blob/b26c81db2f3780bef567939d691ade43cd27ed13/docs/TRADING_REVIEW_DELETE_ACCOUNT_POLICY.md)을 따른다.
+제품 의미는 [Context ADR-096](https://github.com/refinvest-dev/context/blob/2da8035029dd9cc6b79398e87f63c0755e9dc25e/docs/TRADING_REVIEW_DELETE_ACCOUNT_POLICY.md)을 따른다.
 [Book 삭제의 서비스 E2E](https://github.com/refinvest-dev/integration/pull/84)는 제어 규약을 마련하기 전의 독립
 Book 경로를 검증했다. 아래는 새 Account 경로의 저장·실행 설계와 PostgreSQL 수용 기준이다.
 
@@ -45,7 +45,8 @@ READ COMMITTED 아래 두 커밋 순서를 별도로 검증한다. 새 수용 �
 | Analysis 접수·정리 | 같은 Tx에서 해당 Account·Book의 inventory와 cleanup intent를 확정한다. 후속 부재 증거는 Analysis가 제공한다. |
 | 독립 Book Worker | 원 Book 요청과 현재 Book lease를 확인하고 기존 단계에 맞춰 작업한다. Account receipt의 ID나 lease를 사용하지 않는다. |
 | Account Worker | 독립 Book 요청이 없는 Book은 원 Account 계획의 내부 정리 항목으로 소비한다. Account 작업과 Book 범위의 참조를 검증해 기존 증거 확인 절차를 재사용한다. 외부에 Book DELETE 요청을 생성하지 않는다. |
-| 최종 판정 | 모듈별 exact scope 부재 증거와 미해결 항목을 대조한다. 같은 Tx에서 Account 행을 제거하고 부재를 확인한 뒤 원 요청 완료와 lease 반환을 저장한다. |
+| Account primary purge | 하위 Book의 전체 부재 증거와 Account 아래 DB 자료를 대조한다. Account 행의 제거·부재 확인과 `PRIMARY_DATA`를 한 Tx에서 저장한다. |
+| 최종 판정 | 새 Tx에서 같은 제어 권한으로 Account 행 부재, 모듈별 범위 증거와 전체 체크리스트를 다시 확인해 `COMPLETED`와 lease 반환을 저장한다. |
 
 공개 요청의 reader와 변경이 필요한 Store를 구분한다. 서로 다른 키의 요청을 병합하거나 일반 `Update`를
 통해 접수·완료를 우회하는 쓰기 능력을 만들지 않는다. 기존 Book worker의 lease 계약은 `TRADING_BOOK`
@@ -59,7 +60,8 @@ READ COMMITTED 아래 두 커밋 순서를 별도로 검증한다. 새 수용 �
 2. **Account 접수·차단** — 기존 응답 복구, 두 요청이 각자 먼저 commit되는 경우, 저장 실패 rollback,
    Count/정리 범위의 차이, Analysis·재처리 목록의 실제 범위 검증을 수행한다.
 3. **실행 및 완료** — Book 내부 항목과 독립 Book 요청, 뒤늦은 Object/Compute 효과, terminal 실패와
-   remediation을 검증한다. 미확인 component와 실제 Account 행 제거가 있는 두 경우를 구분해 시험한다.
+   remediation을 검증한다. Account 행과 `PRIMARY_DATA` 저장의 원자성, 행 제거 후 재시작,
+   미확인 component의 완료 보류를 시험한다.
 
 증거 공유를 간단한 `COMPLETED` 상태 확인으로 구현하지 않는다. Analysis·재처리 데이터가 있는 Book과
 외부 Object/키 저장소는 해당 부재 증거가 준비된 뒤 완료 범위에 포함한다. 이 설계 검토에서는 새 SQL·동시성·
