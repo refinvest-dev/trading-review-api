@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
 )
 
 func (s *Store) PlanArtifactCopy(ctx context.Context, lease bookdelete.Lease) (bookdelete.ArtifactCopyPlan, error) {
@@ -108,12 +109,7 @@ SELECT p.scope_type,COALESCE(p.artifact_id,0),COALESCE(p.session_id,0),
         AND w.account_id=$2 AND w.book_id=$3 AND s.owner_member_id=$4 AND s.trading_book_id=$3
         AND a.import_session_id=p.session_id AND a.artifact_role=p.slot_role
         AND a.object_key IS NOT DISTINCT FROM p.object_key
-        AND NOT EXISTS (
-            SELECT 1 FROM trading_source_artifacts owned
-            WHERE lower(owned.object_key) LIKE 'workspaces/data/' || p.storage_key || '/%'
-               OR (lower(owned.object_key) LIKE 'objects/' || p.storage_key || '/%'
-                   AND lower(owned.object_key) LIKE '%.publishing')
-        )) IS TRUE,
+        AND ` + deletionworkset.ArtifactWorkspaceUnreferenced + `) IS TRUE,
        EXISTS (SELECT 1 FROM trading_deletion_copy_tasks c WHERE c.request_id=$1
             AND c.scope_type='SESSION' AND c.scope_id=p.session_id::text
             AND c.artifact_role='' AND c.verified_at IS NOT NULL)

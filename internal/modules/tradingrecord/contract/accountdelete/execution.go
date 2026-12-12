@@ -74,6 +74,9 @@ type Execution struct {
 
 	PlanInternalNormalization   func(context.Context, Lease, InternalBook) (InternalNormalizationPlan, error)
 	FinishInternalNormalization func(context.Context, Lease, InternalBook, bookdelete.NormalizationTarget, bookdelete.NormalizationResult) error
+	PlanTemporaryCopy           func(context.Context, Lease, InternalBook) (TemporaryCopyPlan, error)
+	FinishTemporaryCopy         func(context.Context, Lease, InternalBook, TemporaryCopyTarget, bookdelete.CopyResult) error
+	VerifyTemporaryCopies       func(context.Context, Lease) (bookdelete.TemporaryCopiesResult, error)
 }
 
 var (
