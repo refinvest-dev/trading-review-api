@@ -136,6 +136,40 @@ func TestOwnerRuntimeFileSnapshotAndFailureRedaction(t *testing.T) {
 	}
 }
 
+func TestOwnerRuntimeSelectsBookDeleteWithItsOwnCallerPermission(t *testing.T) {
+	material := ownerMaterial(t)
+	material["metadataEnabled"] = false
+	material["bookDeleteEnabled"] = true
+	material["snowflakeNode"], material["snowflakeTimeout"] = 25, "1s"
+	caller := material["callers"].([]any)[0].(map[string]any)
+	caller["readAllowed"], caller["deleteBookAllowed"] = false, true
+
+	decode := func() (ownerRuntime, error) {
+		raw, err := json.Marshal(material)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return decodeOwnerRuntime(raw, 10*time.Second)
+	}
+	selected, err := decode()
+	if err != nil || !selected.bookDeleteEnabled || selected.metadataEnabled || !selected.allocatesID() ||
+		!selected.admission.Callers[0].DeleteBookAllowed {
+		t.Fatalf("standalone Book deletion selector: %v", err)
+	}
+
+	caller["id"] = "gateway"
+	if _, err := decode(); err == nil {
+		t.Fatal("Book deletion permission accepted an unsupported caller")
+	}
+	caller["id"] = "core-api"
+	material["metadataEnabled"], material["bookDeleteEnabled"] = true, false
+	delete(material, "snowflakeNode")
+	delete(material, "snowflakeTimeout")
+	if _, err := decode(); err == nil {
+		t.Fatal("Book deletion caller permission bypassed the selector")
+	}
+}
+
 func TestOwnerRuntimeMountsTLSAndDrainsBeforeResourceClose(t *testing.T) {
 	cfg := runtimeConfig(t, config.API)
 	cfg.Address = "127.0.0.1:0"
