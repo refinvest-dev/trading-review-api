@@ -142,7 +142,7 @@ func (m *Module) NewOwnerReadHTTP(runner *database.Runner, options OwnerQueryAdm
 	if m == nil {
 		return nil, nil, owneradmission.ErrConfig
 	}
-	return m.NewOwnerRuntimeHTTP(runner, options, account, book, lists, nil, nil, false, nil, nil)
+	return m.NewOwnerRuntimeHTTP(runner, options, account, book, lists, nil, nil, false, nil, nil, nil)
 }
 
 // NewOwnerRuntimeHTTP combines the selected operations in one admission gate.
@@ -153,12 +153,14 @@ func (m *Module) NewOwnerRuntimeHTTP(
 	book func(context.Context, ownerquery.Request) (ownerquery.Book, error),
 	lists OwnerListSelection, nextAccountID, nextBookID func(context.Context) (int64, error),
 	importSessionGet bool, importCreation *ImportAdmissionOptions, upload importartifact.UploadSession,
+	deleteBook bookdelete.Execute,
 ) (http.Handler, func(), error) {
 	if m == nil {
 		return nil, nil, owneradmission.ErrConfig
 	}
 	admission := ownerAdmissionOptions(options, account, book)
 	admission.UploadArtifact = upload
+	admission.DeleteBook = deleteBook
 	if lists.ImportSessionsResponseBytes != 0 {
 		if err := m.bindImportSessionList(runner, &admission, lists.ImportSessionsResponseBytes); err != nil {
 			return nil, nil, err

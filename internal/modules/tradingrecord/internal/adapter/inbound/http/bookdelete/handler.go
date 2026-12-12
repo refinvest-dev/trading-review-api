@@ -29,15 +29,20 @@ func New(admit owneradmission.DeleteBook, timeout time.Duration) (*Handler, erro
 	return &Handler{admit: admit, timeout: timeout}, nil
 }
 
+func Matches(r *http.Request) bool {
+	id, matched := strings.CutPrefix(r.URL.Path, bookPrefix)
+	return r.Method == http.MethodDelete && matched && id != "" && !strings.Contains(id, "/")
+}
+
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	id, matched := strings.CutPrefix(r.URL.Path, bookPrefix)
-	if r.Method != http.MethodDelete || !matched || id == "" || strings.Contains(id, "/") {
+	if !Matches(r) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
+	id := strings.TrimPrefix(r.URL.Path, bookPrefix)
 
 	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 	defer cancel()

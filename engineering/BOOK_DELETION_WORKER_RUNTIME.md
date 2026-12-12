@@ -4,6 +4,10 @@
 선점해 [완료 판정](BOOK_DELETION_COMPLETION.md)까지 진행한다. 정상 기동의 기본값은 standby다.
 현재 지원 범위는 Analysis·재처리 Run이 없는 Book과 인계받은 Core·Go 로컬 저장소다.
 
+Go API Main은 `owner-query` TLS 설정에서 `bookDeleteEnabled`를 명시한 경우 내부 Book DELETE를 제공한다.
+`core-api` caller에 `deleteBookAllowed`, 새 삭제 요청을 위해 기존 Snowflake node와 timeout 설정이 필요하다.
+같은 Gate가 서비스 자격·위임·현재 Member authority를 확인하며, 삭제 ingress 자체에는 Compute 연결이 필요하지 않다.
+
 ## 기동과 실행
 
 - 기존 DB와 삭제 Workset/catalog schema, 쓰기 가능한 DB role, 단일 writer 인계가 필요하다.

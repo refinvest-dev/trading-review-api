@@ -33,16 +33,24 @@ func NewBookDeletionIngress(
 	options tradingrecord.OwnerQueryAdmissionOptions,
 	nextID func(context.Context) (int64, error),
 ) (owneradmission.DeleteBook, func(), error) {
+	execute, err := newBookDeletionExecute(pool, runner, nextID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return tradingrecord.NewBookDeletionAuthority(options, execute)
+}
+
+func newBookDeletionExecute(pool *pgxpool.Pool, runner *database.Runner, nextID func(context.Context) (int64, error)) (bookdelete.Execute, error) {
 	run, err := bookDeletionTransaction(pool, runner)
 	if err != nil || nextID == nil {
-		return nil, nil, owneradmission.ErrConfig
+		return nil, owneradmission.ErrConfig
 	}
 	withTx := func(ctx context.Context, fn func(context.Context, deletion.BookParticipants) error) error {
 		return bookDeletionError(run(ctx, fn))
 	}
-	return tradingrecord.NewBookDeletionAuthority(options, func(ctx context.Context, cmd bookdelete.Command, revision int64) (bookdelete.Receipt, error) {
+	return func(ctx context.Context, cmd bookdelete.Command, revision int64) (bookdelete.Receipt, error) {
 		return deletion.AdmitAuthorizedBook(ctx, withTx, nextID, cmd, revision)
-	})
+	}, nil
 }
 
 func bookDeletionTransaction(pool *pgxpool.Pool, runner *database.Runner) (deletion.RunBookAdmission, error) {
