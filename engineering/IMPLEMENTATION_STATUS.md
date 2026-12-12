@@ -98,7 +98,8 @@ Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-lis
   로컬 삭제를 실제 Core·Go API·Worker·Compute에서 연결했다. [Account 삭제](../docs/design/workflow-deletion-storage/account-admission-and-coverage.md)는
   ADR-096 적용 설계와 [Book의 원 Account 관계 저장 및 Worker 재개 검증](BOOK_DELETION_PARENT_VERIFICATION.md)을 완료했다.
   [공유 Account 제어 행과 잠금 경합](ACCOUNT_DELETION_CONTROL_VERIFICATION.md)을 현재 Go 쓰기·Book 삭제에 연결했다.
-  실제 Account 접수·하위 계획·전체 writer와 운영 인계는 후속이다.
+  [Account 삭제 내부 접수](ACCOUNT_DELETION_ADMISSION_VERIFICATION.md)에서 차단·count·모듈 inventory·독립 Book 의존성을 저장한다.
+  Account 전용 인증·HTTP, 실제 정리·완료와 운영 인계는 후속이다.
 
 - [CreateBook 검증](BOOK_CREATION_VERIFICATION.md), [Book 조립](../internal/modules/tradingrecord/book.go)
 

@@ -84,7 +84,7 @@ func (s *Store) lockLiveExecutionScope(ctx context.Context, lease bookdelete.Lea
 	parentID := account.ID(lease.AccountID)
 	locks := bookscope.New(s.pool, s.scope)
 	parent, err := locks.LockAccountRow(ctx, owner, parentID)
-	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, bookscope.ErrTombstoned) {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, bookdelete.ErrExecutionControl
 	}
 	if err != nil {
@@ -93,8 +93,8 @@ func (s *Store) lockLiveExecutionScope(ctx context.Context, lease bookdelete.Lea
 	if _, err := account.Restore(parent); err != nil {
 		return 0, bookdelete.ErrIntegrity
 	}
-	if parent.Status != account.Active && parent.Status != account.Archived {
-		return 0, bookdelete.ErrExecutionControl
+	if err := s.checkExecutionParent(ctx, locks, parent, lease); err != nil {
+		return 0, err
 	}
 
 	root, err := locks.LockBookRow(ctx, owner, id)

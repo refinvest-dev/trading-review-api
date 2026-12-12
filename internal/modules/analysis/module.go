@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/composition"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -22,6 +23,10 @@ func New(pool *pgxpool.Pool) (*Module, error) {
 
 func (m *Module) BindBookInventory(scope *database.Scope) bookdelete.CaptureBookInventory {
 	return composition.BindBookInventory(m.pool, scope)
+}
+
+func (m *Module) BindAccountInventory(scope *database.Scope) accountdelete.CaptureInventory {
+	return composition.BindAccountInventory(m.pool, scope)
 }
 
 func (m *Module) BindEmptyBookDeletion(scope *database.Scope) func(context.Context, bookdelete.Lease) error {
