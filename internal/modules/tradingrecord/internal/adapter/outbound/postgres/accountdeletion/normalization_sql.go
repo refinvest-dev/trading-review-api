@@ -1,20 +1,5 @@
 package accountdeletion
 
-// The caller holds the Account control and live Account row before locking
-// this Book. An independent request remains authoritative for its own work.
-const lockInternalBook = `
-SELECT b.id FROM trading_books b
-JOIN trading_account_deletion_books w ON w.book_id=b.id AND w.request_id=$1
-WHERE b.account_id=$2 AND b.id=$3 AND b.owner_member_id=$4
-    AND b.deletion_generation=$5 AND w.book_generation=$5
-    AND b.status IN ('ACTIVE','ARCHIVED')
-    AND w.live_at_admission AND NOT w.requires_recovery AND w.independent_request_id IS NULL
-    AND NOT EXISTS (SELECT 1 FROM trading_deleted_resources t
-        WHERE t.target_type='TRADING_BOOK' AND t.owner_member_id=$4 AND t.target_id=b.id)
-    AND NOT EXISTS (SELECT 1 FROM trading_deletion_requests r
-        WHERE r.owner_member_id=$4 AND r.target_id=b.id AND ` + originalBookRequest + `)
-FOR UPDATE OF b`
-
 // Detect a missing or changed capture in either direction before selecting a
 // Run. A misplaced task is also found by live Run identity where possible.
 const internalNormalization = `
@@ -70,14 +55,3 @@ SELECT NOT EXISTS (SELECT 1 FROM live_sessions WHERE owner_member_id<>$4 OR id<=
            OR (count(verified_at)>0 AND count(verified_at)<count(*))),
    COALESCE(p.id::text,''),COALESCE(p.import_session_id,0),COALESCE(p.deletion_generation,0)
 FROM trading_deletion_requests r LEFT JOIN pending p ON TRUE WHERE r.id=$1`
-
-// Yield the current lease in the same transaction that records absence. A
-// pending response merely reschedules and leaves every proof untouched.
-const yieldNormalizationLease = decisionTime + `
-UPDATE trading_deletion_requests r
-SET version=r.version+1,updated_at=GREATEST(r.updated_at,decision.at),
-    execution_lease_token=NULL,execution_lease_expires_at=NULL,
-    next_attempt_at=LEAST(` + accountDeadline + `,decision.at+$8::bigint*interval '1 millisecond')
-FROM decision WHERE ` + leaseIdentity + ` AND r.state='CANCELLING_JOBS'
-    AND r.execution_lease_expires_at>decision.at AND ` + accountDeadline + `>decision.at
-RETURNING decision.at`

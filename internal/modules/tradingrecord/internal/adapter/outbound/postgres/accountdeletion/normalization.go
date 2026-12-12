@@ -2,11 +2,7 @@ package accountdeletion
 
 import (
 	"context"
-	"errors"
-	"math"
-	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
@@ -50,21 +46,9 @@ func (s Store) finishInternalNormalization(
 		return accountdelete.ErrIntegrity
 	}
 
-	var checkedAt time.Time
-	args := append(accountLeaseIdentity(lease), result.RetryAfter.Milliseconds())
-	err = s.scope.Scan(ctx, s.pool, yieldNormalizationLease, args, &checkedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		_, err = s.executionWindow(ctx, lease)
-		if err == nil {
-			err = accountdelete.ErrLeaseLost
-		}
+	checkedAt, err := s.yieldCancellation(ctx, lease, result.RetryAfter)
+	if err != nil || result.VerifiedAbsentAt.IsZero() {
 		return err
-	}
-	if err != nil {
-		return unavailable(err)
-	}
-	if result.VerifiedAbsentAt.IsZero() {
-		return nil
 	}
 
 	updated, err := s.scope.Exec(ctx, s.pool, `
@@ -79,35 +63,6 @@ WHERE request_id=$1 AND run_id=$2::text::uuid AND session_id=$3 AND deletion_gen
 		return accountdelete.ErrIntegrity
 	}
 	return nil
-}
-
-func (s Store) lockInternalBookExecution(ctx context.Context, lease accountdelete.Lease, book accountdelete.InternalBook) error {
-	if lease.Phase != accountdelete.PhaseCancellingJobs || lease.Version == math.MaxInt64 {
-		return accountdelete.ErrInvalidArgument
-	}
-	if err := s.lockAccountRoot(ctx, lease); err != nil {
-		return err
-	}
-
-	var id int64
-	err := s.scope.Scan(ctx, s.pool, lockInternalBook,
-		[]any{lease.RequestID, lease.AccountID, book.ID, lease.OwnerID, book.Generation}, &id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return accountdelete.ErrExecutionControl
-	}
-	if err != nil {
-		return unavailable(err)
-	}
-	current, err := s.lockAccountRequest(ctx, lease)
-	if err != nil {
-		return err
-	}
-	if current.Version != lease.Version || current.Phase != lease.Phase {
-		return accountdelete.ErrLeaseLost
-	}
-
-	_, err = s.executionWindow(ctx, lease)
-	return err
 }
 
 func (s Store) loadInternalNormalization(

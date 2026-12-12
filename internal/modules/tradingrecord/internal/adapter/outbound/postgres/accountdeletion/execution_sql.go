@@ -9,6 +9,32 @@ const leaseBinding = `
 
 const leaseIdentity = leaseBinding + ` AND r.version=$6 AND r.state=$7`
 
+// Referenced by the fenced Book loader and the Account-wide inventory check.
+const internalBookAuthority = `
+    w.request_id=$1 AND b.owner_member_id=$2 AND b.account_id=$3
+    AND b.deletion_generation=w.book_generation AND b.status IN ('ACTIVE','ARCHIVED')
+    AND w.live_at_admission AND NOT w.requires_recovery AND w.independent_request_id IS NULL
+    AND NOT EXISTS (SELECT 1 FROM trading_deleted_resources t
+        WHERE t.target_type='TRADING_BOOK' AND t.owner_member_id=$2 AND t.target_id=b.id)
+    AND NOT EXISTS (SELECT 1 FROM trading_deletion_requests r
+        WHERE r.owner_member_id=$2 AND r.target_id=b.id AND ` + originalBookRequest + `)`
+
+// The Account control and live Account row are already locked.
+const lockInternalBook = `
+SELECT b.id FROM trading_books b JOIN trading_account_deletion_books w ON w.book_id=b.id
+WHERE b.id=$4 AND w.book_generation=$5 AND ` + internalBookAuthority + `
+FOR UPDATE OF b`
+
+// The caller records any item/component proof in this same transaction.
+const yieldCancellationLease = decisionTime + `
+UPDATE trading_deletion_requests r
+SET version=r.version+1,updated_at=GREATEST(r.updated_at,decision.at),
+    execution_lease_token=NULL,execution_lease_expires_at=NULL,
+    next_attempt_at=LEAST(` + accountDeadline + `,decision.at+$8::bigint*interval '1 millisecond')
+FROM decision WHERE ` + leaseIdentity + ` AND r.state='CANCELLING_JOBS'
+    AND r.execution_lease_expires_at>decision.at AND ` + accountDeadline + `>decision.at
+RETURNING decision.at`
+
 // The reprocessing inventory is the Record-owned marker of Go Account
 // admission. Legacy Account receipts and remediation have their own rules.
 const accountExecutionCarrier = `
