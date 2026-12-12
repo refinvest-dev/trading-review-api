@@ -101,7 +101,9 @@ Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-lis
   [Account 삭제 내부 접수](ACCOUNT_DELETION_ADMISSION_VERIFICATION.md)에서 차단·count·모듈 inventory·독립 Book 의존성을 저장한다.
   [Account Worker 선점과 실행 계획](ACCOUNT_DELETION_WORKER_PLANNING.md)을 내부 경로에 연결했다.
   [독립 Book 완료 증거 검증](ACCOUNT_DELETION_BOOK_DEPENDENCY_VERIFICATION.md)에서 원 receipt에 검증 기록을 결속한다.
-  Account 전용 인증·HTTP, 내부 Book 실제 정리·Account 완료와 운영 인계는 후속이다.
+  [내부 Book의 Normalization 정리](ACCOUNT_DELETION_INTERNAL_NORMALIZATION_VERIFICATION.md)는
+  원 Account lease로 Compute에 요청하고 Run 단위 부재를 저장한다.
+  내부 Book의 나머지 정리, Account 완료·전용 인증·HTTP·Worker 실행 연결과 운영 인계는 후속이다.
 
 - [CreateBook 검증](BOOK_CREATION_VERIFICATION.md), [Book 조립](../internal/modules/tradingrecord/book.go)
 

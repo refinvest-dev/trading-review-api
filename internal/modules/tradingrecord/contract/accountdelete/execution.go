@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
 
 const (
@@ -54,10 +56,24 @@ type DeferResult struct {
 	Failed        bool
 }
 
+type InternalBook struct {
+	ID         int64
+	Generation int64
+}
+
+// InternalNormalizationPlan describes a pending Run under the Account's own lease.
+type InternalNormalizationPlan struct {
+	Target        *bookdelete.NormalizationTarget
+	ExecuteBefore time.Time
+}
+
 type Execution struct {
 	Claim func(context.Context, time.Duration) (*Lease, error)
 	Plan  func(ctx context.Context, lease Lease, afterBookID int64, limit int) (Plan, error)
 	Defer func(context.Context, Lease, time.Duration) (DeferResult, error)
+
+	PlanInternalNormalization   func(context.Context, Lease, InternalBook) (InternalNormalizationPlan, error)
+	FinishInternalNormalization func(context.Context, Lease, InternalBook, bookdelete.NormalizationTarget, bookdelete.NormalizationResult) error
 }
 
 var (
