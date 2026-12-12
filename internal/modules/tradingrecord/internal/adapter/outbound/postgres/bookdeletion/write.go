@@ -26,6 +26,9 @@ func (s *Store) StoreNew(ctx context.Context, request persistence.NewBookDeletio
 	if err := s.blockBook(ctx, request, requestedAt); err != nil {
 		return err
 	}
+	if err := s.storeDeletionParent(ctx, request); err != nil {
+		return err
+	}
 	if err := s.captureWorkset(ctx, request, counts, requestedAt); err != nil {
 		return err
 	}
@@ -33,6 +36,18 @@ func (s *Store) StoreNew(ctx context.Context, request persistence.NewBookDeletio
 	_, err = s.scope.Exec(ctx, s.pool, `
 INSERT INTO trading_idempotency (owner_member_id, operation_id, request_key, payload_fingerprint, resource_id)
 VALUES ($1, 'deleteTradingBook', $2, $3, $4)`, int64(request.Owner), request.Key, request.Fingerprint, request.ID)
+	if err != nil {
+		return unavailable(err)
+	}
+
+	return nil
+}
+
+func (s *Store) storeDeletionParent(ctx context.Context, request persistence.NewBookDeletion) error {
+	target := request.Target
+	_, err := s.scope.Exec(ctx, s.pool, `
+INSERT INTO trading_book_deletion_parents (request_id,owner_member_id,account_id,book_id,deletion_generation)
+VALUES ($1,$2,$3,$4,$5)`, request.ID, int64(request.Owner), target.AccountID, target.BookID, target.Generation+1)
 	if err != nil {
 		return unavailable(err)
 	}

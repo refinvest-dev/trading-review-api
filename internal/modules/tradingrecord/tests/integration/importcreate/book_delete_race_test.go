@@ -179,7 +179,7 @@ func setupBookDeletionRace(t *testing.T) *harness {
 	h := admissionSetup(t)
 	bookdeletion.InstallRequests(t, h.ctx, h.pool)
 	bookdeletion.InstallAuthority(t, h.ctx, h.pool)
-	bookdeletion.InstallWorksets(t, h.ctx, h.pool)
+	bookdeletion.InstallWorksets(t, h.ctx, h.pool, "../../../../../../migrations/tradingrecord/0002_book_deletion_parents.sql")
 	_, err := h.pool.Exec(h.ctx, `UPDATE auth_authority_callers SET book_delete_allowed=TRUE WHERE caller_id='core-api'`)
 	if err != nil {
 		t.Fatal(err)

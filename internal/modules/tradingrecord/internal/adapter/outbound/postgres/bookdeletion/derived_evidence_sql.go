@@ -19,7 +19,7 @@ SELECT r.analysis_run_count=0 AND r.reprocessing_run_count=0
        AND r.artifact_count=(SELECT count(*) FROM trading_deletion_object_tasks WHERE request_id=$1)
        AND r.ledger_revision_count=(SELECT count(*) FROM trading_deletion_revision_tasks WHERE request_id=$1)
        AND NOT EXISTS (SELECT 1 FROM trading_deletion_session_tasks s
-           WHERE s.request_id=$1 AND (s.book_id<>r.target_id OR s.account_id<=0 OR s.session_id<=0))
+           WHERE s.request_id=$1 AND (s.book_id<>r.target_id OR s.account_id<>p.account_id OR s.session_id<=0))
        AND NOT EXISTS (SELECT 1 FROM trading_deletion_object_tasks a
            WHERE a.request_id=$1 AND (a.artifact_id<=0 OR NOT EXISTS (
                SELECT 1 FROM trading_deletion_session_tasks s WHERE s.request_id=$1 AND s.session_id=a.session_id)))
@@ -40,6 +40,7 @@ SELECT r.analysis_run_count=0 AND r.reprocessing_run_count=0
                WHERE t.request_id=$1 AND t.run_id=d.run_id))
        AND NOT EXISTS (SELECT 1 FROM unresolved_children)
 FROM trading_deletion_requests r
+JOIN trading_book_deletion_parents p ON ` + bookParentIdentity + `
 JOIN trading_deletion_worksets w ON w.request_id=r.id
 JOIN trading_deletion_checkpoints copies ON copies.request_id=r.id AND copies.component='TEMPORARY_COPIES'
 JOIN trading_deletion_checkpoints runtime ON runtime.request_id=r.id AND runtime.component='COMPUTE_RUNTIME'
