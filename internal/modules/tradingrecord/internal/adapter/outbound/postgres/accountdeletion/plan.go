@@ -93,10 +93,10 @@ func (s Store) beginAccountCancellation(ctx context.Context, lease accountdelete
 func (s Store) loadBooks(ctx context.Context, lease accountdelete.Lease, afterBookID int64, limit int) ([]accountdelete.BookWork, error) {
 	books := make([]accountdelete.BookWork, 0, limit)
 	err := s.scope.ReadRows(ctx, s.pool, accountBookPlan,
-		[]any{lease.RequestID, lease.OwnerID, lease.AccountID, afterBookID, limit}, func(rows pgx.Rows) error {
+		[]any{lease.RequestID, lease.OwnerID, lease.AccountID, afterBookID, limit, lease.Generation}, func(rows pgx.Rows) error {
 			for rows.Next() {
 				var book accountdelete.BookWork
-				if err := rows.Scan(&book.BookID, &book.Generation, &book.IndependentRequestID, &book.Disposition); err != nil {
+				if err := rows.Scan(&book.BookID, &book.Generation, &book.IndependentRequestID, &book.Disposition, &book.ProofRecorded); err != nil {
 					return err
 				}
 				books = append(books, book)

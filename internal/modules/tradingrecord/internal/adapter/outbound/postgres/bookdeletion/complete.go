@@ -16,26 +16,9 @@ func (s *Store) Complete(ctx context.Context, lease bookdelete.Lease) (bool, err
 	if err := s.lockRawStorage(ctx, lease); err != nil {
 		return false, err
 	}
-	raw, err := s.readRawStorageEvidence(ctx, lease.RequestID)
-	if err != nil || !raw.recorded() {
+	verified, err := s.verifyCompletionMaterial(ctx, lease.RequestID, lease.BookID)
+	if err != nil || !verified {
 		return false, err
-	}
-
-	rows, err := s.primaryPurgeRelations(ctx)
-	if err != nil {
-		return false, err
-	}
-	if err := s.verifyPrimaryMaterialAbsent(ctx, lease.RequestID, rows); err != nil {
-		return false, err
-	}
-
-	var reprocessingAbsent bool
-	err = s.scope.Scan(ctx, s.pool, emptyReprocessingCoverage, []any{lease.RequestID, lease.BookID}, &reprocessingAbsent)
-	if err != nil {
-		return false, unavailable(err)
-	}
-	if !reprocessingAbsent {
-		return false, bookdelete.ErrIntegrity
 	}
 
 	updated, err := s.scope.Exec(ctx, s.pool, completeBookDeletion, bookLeaseArguments(lease)...)
@@ -49,6 +32,31 @@ func (s *Store) Complete(ctx context.Context, lease bookdelete.Lease) (bool, err
 		return false, bookdelete.ErrIntegrity
 	}
 
+	return true, nil
+}
+
+func (s *Store) verifyCompletionMaterial(ctx context.Context, requestID, bookID int64) (bool, error) {
+	raw, err := s.readRawStorageEvidence(ctx, requestID)
+	if err != nil || !raw.recorded() {
+		return false, err
+	}
+
+	rows, err := s.primaryPurgeRelations(ctx)
+	if err != nil {
+		return false, err
+	}
+	if err := s.verifyPrimaryMaterialAbsent(ctx, requestID, rows); err != nil {
+		return false, err
+	}
+
+	var reprocessingAbsent bool
+	err = s.scope.Scan(ctx, s.pool, emptyReprocessingCoverage, []any{requestID, bookID}, &reprocessingAbsent)
+	if err != nil {
+		return false, unavailable(err)
+	}
+	if !reprocessingAbsent {
+		return false, bookdelete.ErrIntegrity
+	}
 	return true, nil
 }
 

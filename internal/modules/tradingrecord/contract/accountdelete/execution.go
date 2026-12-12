@@ -37,6 +37,7 @@ type BookWork struct {
 	Generation           int64
 	IndependentRequestID *int64
 	Disposition          BookDisposition
+	ProofRecorded        bool
 }
 
 // Plan is a bounded discovery result. It provides no authority to purge or mark absence.

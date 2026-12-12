@@ -162,9 +162,8 @@ const bookLeaseIdentity = bookLeaseBinding + ` AND r.version=$5 AND r.state=$6`
 // The Record-owned Reprocessing marker is written only by Go admission, in
 // the same transaction as the Record workset and Analysis cleanup intent.
 // It identifies the original carrier even after the Book row has been purged.
-const bookExecutionCarrier = `
+const originalBookCarrier = `
     r.target_type='TRADING_BOOK' AND r.requested_scope='BOOK_SUBTREE'
-    AND r.state IN ('REQUESTED','CANCELLING_JOBS','PURGING_PRIMARY','PURGING_OBJECTS')
     AND r.execution_policy_version='DELETION_EXECUTION_V1'
     AND r.count_snapshot_status='REQUEST_TIME_SNAPSHOT' AND NOT r.legacy_coverage_unknown
     AND r.remediation_of IS NULL AND r.deletion_generation>0 AND r.account_count=0 AND r.book_count=1
@@ -175,6 +174,9 @@ const bookExecutionCarrier = `
     AND EXISTS (SELECT 1 FROM trading_deleted_resources t
         WHERE t.owner_member_id=r.owner_member_id AND t.target_type=r.target_type AND t.target_id=r.target_id
           AND t.deletion_request_id=r.id)`
+
+const bookExecutionCarrier = originalBookCarrier + `
+    AND r.state IN ('REQUESTED','CANCELLING_JOBS','PURGING_PRIMARY','PURGING_OBJECTS')`
 
 const claimBookDeletion = `
 WITH candidate AS (

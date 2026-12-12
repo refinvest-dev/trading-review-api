@@ -154,8 +154,12 @@ func (s *Store) lockRawStorage(ctx context.Context, lease bookdelete.Lease) erro
 		return err
 	}
 
+	return s.verifyRetainedDerivedEvidence(ctx, lease.RequestID)
+}
+
+func (s *Store) verifyRetainedDerivedEvidence(ctx context.Context, requestID int64) error {
 	var covered bool
-	err := s.scope.Scan(ctx, s.pool, retainedDerivedEvidence, []any{lease.RequestID}, &covered)
+	err := s.scope.Scan(ctx, s.pool, retainedDerivedEvidence, []any{requestID}, &covered)
 	if err != nil {
 		return unavailable(err)
 	}

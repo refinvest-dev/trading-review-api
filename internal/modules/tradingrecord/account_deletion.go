@@ -14,6 +14,10 @@ func (m *Module) BindAccountDeletionExecution(scope *database.Scope) accountdele
 	return composition.BindAccountDeletionExecution(m.pool, scope)
 }
 
+func (m *Module) BindAccountBookDependencyVerification(scope *database.Scope) accountdelete.BookDependencyVerification {
+	return composition.BindAccountBookDependencyVerification(m.pool, scope)
+}
+
 func (m *Module) BindReprocessingAccountInventory(scope *database.Scope) accountdelete.CaptureInventory {
 	return composition.BindReprocessingAccountInventory(m.pool, scope)
 }
