@@ -16,7 +16,10 @@ import (
 
 func BindExecution(pool *pgxpool.Pool, scope *database.Scope) accountdelete.Execution {
 	s := Store{pool: pool, scope: scope}
-	return accountdelete.Execution{Claim: s.claim, Plan: s.plan, Defer: s.deferExecution}
+	return accountdelete.Execution{
+		Claim: s.claim, Plan: s.plan, Defer: s.deferExecution,
+		PlanInternalNormalization: s.planInternalNormalization, FinishInternalNormalization: s.finishInternalNormalization,
+	}
 }
 
 func (s Store) claim(ctx context.Context, leaseFor time.Duration) (*accountdelete.Lease, error) {
@@ -41,35 +44,45 @@ func (s Store) claim(ctx context.Context, leaseFor time.Duration) (*accountdelet
 }
 
 func (s Store) lockLease(ctx context.Context, offered accountdelete.Lease) (accountdelete.Lease, error) {
-	if err := s.requireReadCommitted(ctx); err != nil {
+	if err := s.lockAccountRoot(ctx, offered); err != nil {
 		return accountdelete.Lease{}, err
+	}
+	return s.lockAccountRequest(ctx, offered)
+}
+
+func (s Store) lockAccountRoot(ctx context.Context, offered accountdelete.Lease) error {
+	if err := s.requireReadCommitted(ctx); err != nil {
+		return err
 	}
 
 	locks := bookscope.New(s.pool, s.scope)
 	owner, id := account.OwnerID(offered.OwnerID), account.ID(offered.AccountID)
 	if err := locks.LockAccountControl(ctx, owner, id); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return accountdelete.Lease{}, accountdelete.ErrExecutionControl
+			return accountdelete.ErrExecutionControl
 		}
-		return accountdelete.Lease{}, unavailable(err)
+		return unavailable(err)
 	}
 
 	root, err := locks.LockAccountRow(ctx, owner, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return accountdelete.Lease{}, accountdelete.ErrExecutionControl
+		return accountdelete.ErrExecutionControl
 	}
 	if err != nil {
-		return accountdelete.Lease{}, unavailable(err)
+		return unavailable(err)
 	}
 	if _, err := account.Restore(root); err != nil {
-		return accountdelete.Lease{}, accountdelete.ErrIntegrity
+		return accountdelete.ErrIntegrity
 	}
 	if root.Status != account.DeletionPending || root.DeletionGeneration != offered.Generation {
-		return accountdelete.Lease{}, accountdelete.ErrExecutionControl
+		return accountdelete.ErrExecutionControl
 	}
+	return nil
+}
 
+func (s Store) lockAccountRequest(ctx context.Context, offered accountdelete.Lease) (accountdelete.Lease, error) {
 	current := offered
-	err = s.scope.Scan(ctx, s.pool, lockAccountExecution, accountLeaseBinding(offered),
+	err := s.scope.Scan(ctx, s.pool, lockAccountExecution, accountLeaseBinding(offered),
 		&current.Version, &current.Phase, &current.ExpiresAt)
 	if err != nil {
 		return accountdelete.Lease{}, leaseError(err)
