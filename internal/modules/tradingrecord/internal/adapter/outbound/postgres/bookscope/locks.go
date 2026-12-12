@@ -44,10 +44,19 @@ func (l Locks) LockAccount(ctx context.Context, owner account.OwnerID, id accoun
 		return account.Snapshot{}, err
 	}
 
-	return l.LockAccountRow(ctx, owner, id)
+	row, rowErr := l.LockAccountRow(ctx, owner, id)
+	if rowErr != nil && !errors.Is(rowErr, pgx.ErrNoRows) {
+		return account.Snapshot{}, rowErr
+	}
+	if err := l.CheckAccountTombstone(ctx, owner, id); err != nil {
+		return account.Snapshot{}, err
+	}
+
+	return row, rowErr
 }
 
 // LockAccountRow requires the caller to have locked the Account control already.
+// An execution path must prove any authority to work under a tombstoned Account.
 func (l Locks) LockAccountRow(ctx context.Context, owner account.OwnerID, id account.ID) (account.Snapshot, error) {
 	var row account.Snapshot
 	rowErr := l.scope.Scan(
@@ -66,15 +75,11 @@ FROM trading_accounts WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`,
 		&row.UpdatedAt,
 		&row.Version,
 	)
-	if rowErr != nil && !errors.Is(rowErr, pgx.ErrNoRows) {
-		return account.Snapshot{}, rowErr
-	}
-
-	if err := l.checkTombstone(ctx, owner, int64(id), "TRADING_ACCOUNT"); err != nil {
-		return account.Snapshot{}, err
-	}
-
 	return row, rowErr
+}
+
+func (l Locks) CheckAccountTombstone(ctx context.Context, owner account.OwnerID, id account.ID) error {
+	return l.checkTombstone(ctx, owner, int64(id), "TRADING_ACCOUNT")
 }
 
 func (l Locks) missingAccountControl(ctx context.Context, owner account.OwnerID, id account.ID) error {

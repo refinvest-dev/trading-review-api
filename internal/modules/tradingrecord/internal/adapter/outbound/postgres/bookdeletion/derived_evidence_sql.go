@@ -1,11 +1,13 @@
 package bookdeletion
 
+import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
+
 // Revision files and local staged output need retained per-item evidence.
 // Record owns these worksets. Analysis and reprocessing are admitted here only
 // with zero affected Runs from the original, coordinated count snapshot.
 const retainedDerivedEvidence = `
 WITH expected_copies(request_id, scope_type, scope_id, artifact_role) AS (
-` + worksetCopyScopes + `
+` + deletionworkset.CopyScopes + `
 ), captured_copies AS (
     SELECT request_id,scope_type,scope_id,artifact_role FROM trading_deletion_copy_tasks WHERE request_id=$1
 ), copy_proofs AS (

@@ -1,5 +1,7 @@
 package bookdeletion
 
+import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
+
 // The live Book is still locked and its primary rows are still present. A
 // missing row in a captured workset must not look like confirmed absence.
 const temporaryCopiesEvidence = `
@@ -21,7 +23,7 @@ WITH ` + bookLiveSessions + `, live_inventory AS (
     SELECT 'REVISION', revision_id::text, r.import_session_id, '', NULL::text
     FROM trading_deletion_revision_tasks t LEFT JOIN trading_ledger_revisions r ON r.id=t.revision_id WHERE t.request_id=$1
 ), ` + bookNormalizationAttempts + `, expected_copies(request_id, scope_type, scope_id, artifact_role) AS (
-` + worksetCopyScopes + `
+` + deletionworkset.CopyScopes + `
 ), captured_copies AS (
     SELECT request_id, scope_type, scope_id, artifact_role FROM trading_deletion_copy_tasks WHERE request_id=$1
 ), item_proofs AS (
