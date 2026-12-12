@@ -39,6 +39,10 @@ func (s *Store) RecordFailure(ctx context.Context, lease bookdelete.Lease, kind 
 }
 
 func (s *Store) lockFailureScope(ctx context.Context, lease bookdelete.Lease, kind bookdelete.ExecutionFailureKind) error {
+	if err := s.lockExecutionControl(ctx, lease); err != nil {
+		return err
+	}
+
 	if lease.Phase == bookdelete.PhasePurgingObjects ||
 		(kind == bookdelete.DeadlineFailure && lease.Phase == bookdelete.PhasePurgingPrimary) {
 		if _, err := s.scope.Exec(ctx, s.pool, "SET LOCAL row_security=off"); err != nil {
@@ -56,7 +60,7 @@ func (s *Store) lockFailureScope(ctx context.Context, lease bookdelete.Lease, ki
 		}
 	}
 
-	if _, err := s.lockExecutionScope(ctx, lease); err != nil {
+	if _, err := s.lockLiveExecutionScope(ctx, lease); err != nil {
 		return err
 	}
 

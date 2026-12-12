@@ -45,6 +45,7 @@ func setup(t *testing.T) *harness {
 	db := accountbook.Open(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	t.Cleanup(cancel)
+	accountbook.InstallAccountControls(t, ctx, db.Pool, "../../../../../../migrations/tradingrecord/0003_account_controls.sql")
 	_, err := db.Pool.Exec(ctx, importSchema)
 	if err != nil {
 		t.Fatal("Import fixture setup failed")

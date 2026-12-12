@@ -1,6 +1,6 @@
 -- Record-owned storage guard shared by the two Run identity catalogs.
--- Install in the schema containing the Trading Review baseline before the catalogs.
-CREATE FUNCTION lock_trading_book_for_run_identity() RETURNS trigger
+-- Install after 0003_account_controls.sql and before the catalogs.
+CREATE OR REPLACE FUNCTION lock_trading_book_for_run_identity() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path TO pg_catalog, pg_temp
 AS $$
@@ -33,7 +33,13 @@ BEGIN
         RAISE EXCEPTION 'Run identity Book scope is unavailable' USING ERRCODE = '23503';
     END IF;
 
-    -- Keep the same Account → Book lock order as Record's Go Scope Guard.
+    -- Use the same retained control → Account → Book lock order as Go writers.
+    PERFORM account_id FROM trading_account_controls
+    WHERE account_id = parent_id AND owner_member_id = NEW.owner_member_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Run identity Account control is unavailable' USING ERRCODE = '23503';
+    END IF;
+
     SELECT status INTO account_status FROM trading_accounts
     WHERE id = parent_id AND owner_member_id = NEW.owner_member_id FOR UPDATE;
     IF NOT FOUND THEN

@@ -158,6 +158,27 @@ func TestBookRunIdentityRequiresReadCommitted(t *testing.T) {
 	requireFenceError(t, err, "25000", "")
 }
 
+func TestBookRunIdentityWaitsForAccountControl(t *testing.T) {
+	f := setupRunMembershipGuard(t)
+	parent, holder := holdAccountControl(t, f)
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := f.db.Pool.Exec(f.context, insertAnalysisIdentity, 11, ownerID, bookID)
+		done <- err
+	}()
+	waitForBlocker(t, f, holder, "")
+
+	if _, err := parent.Exec(f.context, `
+UPDATE trading_accounts SET status='DELETION_PENDING',deletion_generation=1,version=version+1 WHERE id=$1`, accountID); err != nil {
+		t.Fatal(err)
+	}
+	if err := parent.Commit(f.context); err != nil {
+		t.Fatal(err)
+	}
+	requireFenceError(t, waitControlResult(t, f, done), "23514", "trading_run_identity_scope_available")
+}
+
 func requireFenceError(t *testing.T, err error, sqlState, constraint string) {
 	t.Helper()
 

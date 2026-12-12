@@ -12,10 +12,13 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-var ErrTombstoned = errors.New("owned scope has a tombstone")
+var (
+	ErrTombstoned            = errors.New("owned scope has a tombstone")
+	ErrAccountControlMissing = errors.New("owned Account is missing its control row")
+)
 
-// Locks uses an existing READ COMMITTED scope. Callers lock Account before Book and
-// validate the current relationship and lifecycle for their own operation.
+// Locks uses an existing READ COMMITTED scope. Callers lock the Account control
+// before live Account and Book rows and validate lifecycle for their operation.
 type Locks struct {
 	pool  *pgxpool.Pool
 	scope *database.Scope
@@ -25,7 +28,27 @@ func New(pool *pgxpool.Pool, scope *database.Scope) Locks {
 	return Locks{pool: pool, scope: scope}
 }
 
+// LockAccountControl also works after the Account row is purged.
+func (l Locks) LockAccountControl(ctx context.Context, owner account.OwnerID, id account.ID) error {
+	var locked account.ID
+	return l.scope.Scan(ctx, l.pool, `SELECT account_id FROM trading_account_controls
+WHERE account_id=$1 AND owner_member_id=$2 FOR UPDATE`, []any{int64(id), int64(owner)}, &locked)
+}
+
 func (l Locks) LockAccount(ctx context.Context, owner account.OwnerID, id account.ID) (account.Snapshot, error) {
+	err := l.LockAccountControl(ctx, owner, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return account.Snapshot{}, l.missingAccountControl(ctx, owner, id)
+	}
+	if err != nil {
+		return account.Snapshot{}, err
+	}
+
+	return l.LockAccountRow(ctx, owner, id)
+}
+
+// LockAccountRow requires the caller to have locked the Account control already.
+func (l Locks) LockAccountRow(ctx context.Context, owner account.OwnerID, id account.ID) (account.Snapshot, error) {
 	var row account.Snapshot
 	rowErr := l.scope.Scan(
 		ctx,
@@ -52,6 +75,28 @@ FROM trading_accounts WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`,
 	}
 
 	return row, rowErr
+}
+
+func (l Locks) missingAccountControl(ctx context.Context, owner account.OwnerID, id account.ID) error {
+	if err := l.checkTombstone(ctx, owner, int64(id), "TRADING_ACCOUNT"); err != nil {
+		return err
+	}
+
+	// Account creation could have committed both rows after the lock lookup.
+	// Only an Account still missing its owner-qualified control is inconsistent.
+	var missing bool
+	err := l.scope.Scan(ctx, l.pool, `SELECT EXISTS(SELECT 1 FROM trading_accounts
+WHERE id=$1 AND owner_member_id=$2 AND NOT EXISTS (
+    SELECT 1 FROM trading_account_controls WHERE account_id=$1 AND owner_member_id=$2
+))`, []any{int64(id), int64(owner)}, &missing)
+	if err != nil {
+		return err
+	}
+	if missing {
+		return ErrAccountControlMissing
+	}
+
+	return pgx.ErrNoRows
 }
 
 func (l Locks) LockBook(ctx context.Context, owner account.OwnerID, id book.ID) (book.Snapshot, error) {

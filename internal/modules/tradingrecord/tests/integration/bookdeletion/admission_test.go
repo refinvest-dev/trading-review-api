@@ -36,6 +36,7 @@ func setup(t *testing.T) fixture {
 	db := accountbook.Open(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	t.Cleanup(cancel)
+	accountbook.InstallAccountControls(t, ctx, db.Pool, "../../../../../../migrations/tradingrecord/0003_account_controls.sql")
 
 	// Subset of Core migrations V1/V2/V13/V17 consumed by the Record participant.
 	_, err := db.Pool.Exec(ctx, `

@@ -199,6 +199,12 @@ RETURNING id,owner_member_id,venue,display_name,status,deletion_generation,creat
 		return nil, err
 	}
 
+	_, err = s.scope.Exec(ctx, s.pool, `INSERT INTO trading_account_controls (account_id,owner_member_id)
+VALUES ($1,$2)`, int64(saved.ID), int64(saved.Owner))
+	if err != nil {
+		return nil, err
+	}
+
 	restored, err := account.Restore(saved)
 	if err != nil {
 		return nil, errors.Join(command.ErrIntegrity, err)

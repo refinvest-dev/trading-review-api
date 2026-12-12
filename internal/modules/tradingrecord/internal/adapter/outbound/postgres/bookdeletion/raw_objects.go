@@ -147,7 +147,7 @@ func (s *Store) lockRawStorage(ctx context.Context, lease bookdelete.Lease) erro
 	if _, err := s.scope.Exec(ctx, s.pool, "SET LOCAL row_security=off"); err != nil {
 		return unavailable(err)
 	}
-	if err := s.lockExecutionRequest(ctx, lease); err != nil {
+	if err := s.lockRetainedExecutionRequest(ctx, lease); err != nil {
 		return err
 	}
 	if _, err := s.rawStorageWindow(ctx, lease); err != nil {

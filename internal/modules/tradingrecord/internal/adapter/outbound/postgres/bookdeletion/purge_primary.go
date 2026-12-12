@@ -22,9 +22,12 @@ func (s *Store) PurgePrimary(ctx context.Context, lease bookdelete.Lease) (bookd
 	if _, err := s.scope.Exec(ctx, s.pool, "SET LOCAL row_security=off"); err != nil {
 		return unconfirmed, unavailable(err)
 	}
+	if err := s.lockExecutionControl(ctx, lease); err != nil {
+		return unconfirmed, err
+	}
 
-	// A committed purge leaves only the retained control rows. Its replay is
-	// read-only under the request lock. Fresh removals always lock Account ? Book first.
+	// Inspect presence under the shared control. Fresh removals then lock the
+	// Account and Book. Replays can continue with the retained rows alone.
 	var bookPresent bool
 	err := s.scope.Scan(ctx, s.pool, `SELECT EXISTS (SELECT 1 FROM trading_books WHERE id=$1)`,
 		[]any{lease.BookID}, &bookPresent)
@@ -34,7 +37,7 @@ func (s *Store) PurgePrimary(ctx context.Context, lease bookdelete.Lease) (bookd
 
 	var parentID account.ID
 	if bookPresent {
-		parentID, err = s.lockExecutionScope(ctx, lease)
+		parentID, err = s.lockLiveExecutionScope(ctx, lease)
 		if err != nil {
 			return unconfirmed, err
 		}

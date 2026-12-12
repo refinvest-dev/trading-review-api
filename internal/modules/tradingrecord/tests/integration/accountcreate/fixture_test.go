@@ -48,6 +48,7 @@ func setup(t *testing.T) *harness {
 	db := accountbook.Open(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	t.Cleanup(cancel)
+	accountbook.InstallAccountControls(t, ctx, db.Pool, "../../../../../../migrations/tradingrecord/0003_account_controls.sql")
 	// Existing V1 relation shape, only inside the test-owned schema; Member rows are fixture stubs.
 	if _, err := db.Pool.Exec(ctx, `CREATE TABLE trading_idempotency(
 owner_member_id bigint NOT NULL REFERENCES members(id),operation_id varchar(80) NOT NULL,
@@ -184,8 +185,9 @@ func (h *harness) count(t *testing.T, query string, args ...any) int64 {
 func (h *harness) assertEmpty(t *testing.T) {
 	t.Helper()
 	if h.count(t, "SELECT count(*) FROM trading_accounts") != 2 ||
+		h.count(t, "SELECT count(*) FROM trading_account_controls") != 2 ||
 		h.count(t, "SELECT count(*) FROM trading_idempotency") != 0 {
-		t.Fatal("creation or mapping survived rollback")
+		t.Fatal("creation, control, or mapping survived rollback")
 	}
 }
 

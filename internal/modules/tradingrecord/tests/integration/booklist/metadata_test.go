@@ -103,6 +103,7 @@ func TestBookMetadataReadDoesNotPermitCreateOrReplay(t *testing.T) {
 	for _, mode := range []string{"archived parent", "archived book"} {
 		t.Run(mode, func(t *testing.T) {
 			h := setup(t)
+			accountbook.InstallAccountControls(t, h.ctx, h.pool, "../../../../../../migrations/tradingrecord/0003_account_controls.sql")
 			accountbook.InstallBookCreationAuthority(t, h.ctx, h.pool)
 			allocations := 0
 			creator, err := h.module.NewBookCreator(h.runner, tradingrecord.BookCreationOptions{
