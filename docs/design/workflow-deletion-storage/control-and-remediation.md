@@ -2,7 +2,8 @@
 
 상태: [저장 설계](README.md)의 기술/제품 후보 대조. 기존 terminal 실패/새 remediation 규약은 유지하고
 Account carrier·overlap coverage의 추가 의미는 [control DRAFT](https://github.com/refinvest-dev/context/blob/242777a5a4b5586105a909d0f0b9cd3722e9fdfa/docs/TRADING_REVIEW_DELETION_CONTROL_REVIEW_DRAFT.md)·
-[T02/T03](../account-book-storage/control-and-overlap.md)의 미채택/증적 대기로 구분한다.
+[T02/T03](../account-book-storage/control-and-overlap.md)의 물리 우선안/증적 대기로 구분한다.
+Account와 하위 Book의 제품 의미는 [ADR-096 적용 설계](account-admission-and-coverage.md)를 우선한다.
 
 ## 세 가지 접근 경로
 

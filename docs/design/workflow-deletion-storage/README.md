@@ -3,9 +3,10 @@
 상태: **구현 전 기술 검토안**. WUC-01~04를 저장 경계로 구체화하며 업무 코드·SQL/DDL·Worker 구현은 추가하지 않는다.
 제품 의미는 Context, 실제 업무 상태는 TradingRecord/Analysis가 소유한다. Workflow 자체 Aggregate/상태 테이블/engine은 없다.
 [Workflow Domain/Use Case](../workflow/README.md)·[Analysis 통합 판정](../analysis-decisions.md)·
-[Context 후보 연결](../workflow-contract-review.md)을 입력으로 한다. ADR-079/WP01~04·삭제 control DRAFT는 여전히 미채택이다.
+[Context 후보 연결](../workflow-contract-review.md)을 입력으로 한다. ADR-079 전체와 일반화된 삭제 control 후보는 미채택이다.
 
 Book DELETE는 [ADR-094의 Go 구현 경계](book-admission.md)에서 접수·동일 키 복구·공통 잠금의 적용 순서를 정한다.
+Account DELETE는 [ADR-096 적용 설계](account-admission-and-coverage.md)에서 접수·하위 Book 정리·완료 경계를 정한다.
 
 ## 읽는 순서
 

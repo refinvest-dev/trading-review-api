@@ -1,6 +1,8 @@
 # T02/T03: Root 이후 control·중첩 삭제와 count
 
-상태: **구체 권장안·미채택·새 SQL/DDL/경합 미실행**. [T01](transactions.md#t01-후속-source-대조와-writer-graph),
+상태: **물리 권장안·새 SQL/DDL/경합 미실행**. Account 삭제의 제품 의미는
+[ADR-096 적용 설계](../workflow-deletion-storage/account-admission-and-coverage.md)를 우선한다.
+[T01](transactions.md#t01-후속-source-대조와-writer-graph),
 [제품 control 후보](https://github.com/refinvest-dev/context/blob/f16b48c4a0ff2521212465f1a382d464fad64d7c/docs/TRADING_REVIEW_DELETION_CONTROL_REVIEW_DRAFT.md), [기존 인계 계획](handover.md)을 연결한다.
 Core source `6a4f11ca1228a803c9b1eccf334eaa2220ee3551`와 Go `00cc38ba5ce55f35a156858a59f03976a43db199` 기준이다.
 
