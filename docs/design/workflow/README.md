@@ -13,6 +13,7 @@
 |---|---|
 | [상태와 Domain](domain-and-ownership.md) | Record DeletionRequest/ReprocessingRun·Analysis checkpoint, 순수 불변식·영속 원자 경계 |
 | [삭제](deletion.md) | request-time count/checklist·Guard·actual absence·retry/재시작·Root 이후 control |
+| [Account 삭제 접수와 정리 권한](../workflow-deletion-storage/account-admission-and-coverage.md) | ADR-096·하위 Book 의존성·Account 전체 완료와 PostgreSQL 검증 순서 |
 | [복합 재처리](reprocessing.md) | source/target·private R2→A2·최종 공개·취소/UNKNOWN·ACK/수명 |
 | [Use Case·참여 capability](usecases.md) | WUC-01~12 C/Q/Result·Tx owner·오류·현재 public API와 내부 wire 공백 |
 | [Context 계약 후보 연결](../workflow-contract-review.md) | WP01~04·outputs/실패 receipt/retry/child·WR gate·미채택 상태 |
