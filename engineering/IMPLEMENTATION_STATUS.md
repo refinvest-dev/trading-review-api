@@ -96,7 +96,8 @@ Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-lis
 
 - [Book 삭제 E2E](https://github.com/refinvest-dev/integration/pull/84)는 Analysis·재처리 Run이 없는 Book의
   로컬 삭제를 실제 Core·Go API·Worker·Compute에서 연결했다. [Account 삭제](../docs/design/workflow-deletion-storage/account-admission-and-coverage.md)는
-  ADR-096 적용 설계까지 완료했다. 공유 제어 기준의 SQL/경합 검증·Account 접수 구현과 운영 인계는 후속이다.
+  ADR-096 적용 설계와 [Book의 원 Account 관계 저장 및 Worker 재개 검증](BOOK_DELETION_PARENT_VERIFICATION.md)을 완료했다.
+  공유 제어 기준의 SQL/경합 검증·Account 접수 구현과 운영 인계는 후속이다.
 
 - [CreateBook 검증](BOOK_CREATION_VERIFICATION.md), [Book 조립](../internal/modules/tradingrecord/book.go)
 

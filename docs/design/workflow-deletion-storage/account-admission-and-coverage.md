@@ -10,6 +10,7 @@ Book 경로를 검증했다. 아래는 새 Account 경로의 저장·실행 설�
 |---|---|
 | [Go Book 실행의 현재 Guard](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookdeletion/execution.go#L61) | 현재 Book 계획은 상위 Account가 `ACTIVE` 또는 `ARCHIVED`여야 진행한다. 정상 Guard는 유지하고 삭제 전용 제어 경로를 추가한다. |
 | [Go Book 완료와 보존 증거](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookdeletion/complete.go) | 물리 Book 제거 이후 현재 요청·tombstone·lease로 계속 진행한다. 향후 Account와 같은 영속 잠금 기준에 참여하고 불변 parent 관계를 검증한다. |
+| [Go Book의 원 Account 관계](../../../engineering/BOOK_DELETION_PARENT_VERIFICATION.md) | 접수에서 관계를 고정하고 Book 행 제거 뒤에도 원 요청과 비교한다. 공유 Account 잠금 기준은 후속 검증 대상이다. |
 | [Core Account 접수](https://github.com/refinvest-dev/core-api/blob/17f18d23c6d698e6fb773274deecdb8000e13107/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/account/delete/DeleteTradingAccountService.kt) | 기존 operation·hash·상태 허용을 유지한다. 정리 작업의 누락을 피하려면 Go 접수 시 count와 복원 가능한 하위 범위를 함께 고정한다. |
 | [Core 자식 검색](https://github.com/refinvest-dev/core-api/blob/17f18d23c6d698e6fb773274deecdb8000e13107/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/DeletionScopeRows.kt#L22) | Session 작업 행 경유의 검색만으로는 Session 0개 또는 Account 관계를 잃은 Book의 정리 의무를 보장할 수 없다. |
 

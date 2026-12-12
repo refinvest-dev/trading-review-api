@@ -13,11 +13,12 @@ const (
 	PhasePurgingObjects = "PURGING_OBJECTS"
 )
 
-// Lease identifies one claim and the request version observed by that claim.
+// Lease identifies one claim, its request version and the original Book parent.
 // Token is an opaque per-claim fence. It must not be logged.
 type Lease struct {
 	RequestID  int64
 	OwnerID    int64
+	AccountID  int64
 	BookID     int64
 	Generation int64
 	Version    int64

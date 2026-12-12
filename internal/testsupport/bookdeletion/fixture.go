@@ -4,6 +4,7 @@ package bookdeletion
 import (
 	"context"
 	_ "embed"
+	"os"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -36,9 +37,15 @@ func InstallAuthority(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
 }
 
 // InstallWorksets expects the harness to have installed the request and ImportSession tables.
-func InstallWorksets(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
+func InstallWorksets(t *testing.T, ctx context.Context, pool *pgxpool.Pool, parentMigration string) {
 	t.Helper()
 	install(t, ctx, pool, worksets)
+
+	ddl, err := os.ReadFile(parentMigration)
+	if err != nil {
+		t.Fatal("Book deletion parent migration:", err)
+	}
+	install(t, ctx, pool, string(ddl))
 }
 
 func install(t *testing.T, ctx context.Context, pool *pgxpool.Pool, sql string) {

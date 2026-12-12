@@ -102,7 +102,7 @@ eligible AS (
     FROM trading_deletion_requests r CROSS JOIN decision
     WHERE ` + bookLeaseIdentity + ` AND r.execution_lease_expires_at>decision.at AND r.completed_at IS NULL
       AND ` + bookExecutionCarrier + `
-      AND (NOT (` + beforeExecutionDeadline + `) OR ($8::boolean AND r.state IN ('CANCELLING_JOBS','PURGING_OBJECTS') AND r.attempt_count<5))
+      AND (NOT (` + beforeExecutionDeadline + `) OR ($9::boolean AND r.state IN ('CANCELLING_JOBS','PURGING_OBJECTS') AND r.attempt_count<5))
 )
 UPDATE trading_deletion_requests r
 SET state=CASE WHEN eligible.expired OR eligible.last_attempt THEN 'FAILED' ELSE r.state END,

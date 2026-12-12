@@ -21,7 +21,7 @@ func (s *Store) Claim(ctx context.Context, leaseFor time.Duration) (*bookdelete.
 	var lease bookdelete.Lease
 	var token pgtype.UUID
 	err := s.scope.Scan(ctx, s.pool, claimBookDeletion, []any{leaseFor.Milliseconds()},
-		&lease.RequestID, &lease.OwnerID, &lease.BookID, &lease.Generation, &lease.Version,
+		&lease.RequestID, &lease.OwnerID, &lease.AccountID, &lease.BookID, &lease.Generation, &lease.Version,
 		&lease.Phase, &token, &lease.ExpiresAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -56,8 +56,8 @@ func (s *Store) LoadCheckpoints(ctx context.Context, lease bookdelete.Lease) ([]
 	return components, nil
 }
 
-// Discover the parent from the still-present Book. Recheck the identity after
-// taking the same Account → Book locks used by admission.
+// Check the live Book against the claimed parent before and after taking the
+// Account → Book locks used by admission.
 func (s *Store) lockExecutionScope(ctx context.Context, lease bookdelete.Lease) (account.ID, error) {
 	var parentID account.ID
 	err := s.scope.Scan(ctx, s.pool, `SELECT account_id FROM trading_books WHERE id=$1 AND owner_member_id=$2`,
@@ -67,6 +67,9 @@ func (s *Store) lockExecutionScope(ctx context.Context, lease bookdelete.Lease) 
 	}
 	if err != nil {
 		return 0, unavailable(err)
+	}
+	if int64(parentID) != lease.AccountID {
+		return 0, bookdelete.ErrExecutionControl
 	}
 
 	owner, id := account.OwnerID(lease.OwnerID), book.ID(lease.BookID)
@@ -105,9 +108,12 @@ func (s *Store) lockExecutionScope(ctx context.Context, lease bookdelete.Lease) 
 func (s *Store) lockExecutionRequest(ctx context.Context, lease bookdelete.Lease) error {
 	var id int64
 	err := s.scope.Scan(ctx, s.pool, `
-SELECT id FROM trading_deletion_requests
-WHERE id=$1 AND owner_member_id=$2 AND target_type='TRADING_BOOK' AND target_id=$3 FOR UPDATE`,
-		[]any{lease.RequestID, lease.OwnerID, lease.BookID}, &id)
+SELECT r.id FROM trading_deletion_requests r
+JOIN trading_book_deletion_parents p ON `+bookParentIdentity+`
+WHERE r.id=$1 AND r.owner_member_id=$2 AND r.target_type='TRADING_BOOK' AND r.target_id=$3
+  AND r.deletion_generation=$4 AND p.account_id=$5
+FOR UPDATE OF r,p`,
+		[]any{lease.RequestID, lease.OwnerID, lease.BookID, lease.Generation, lease.AccountID}, &id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return bookdelete.ErrLeaseLost
 	}
@@ -119,12 +125,17 @@ WHERE id=$1 AND owner_member_id=$2 AND target_type='TRADING_BOOK' AND target_id=
 
 func bookLeaseArguments(lease bookdelete.Lease) []any {
 	token := pgtype.UUID{Bytes: lease.Token, Valid: true}
-	return []any{lease.RequestID, lease.OwnerID, lease.BookID, lease.Generation, lease.Version, lease.Phase, token}
+	return []any{lease.RequestID, lease.OwnerID, lease.BookID, lease.Generation, lease.Version, lease.Phase, token, lease.AccountID}
 }
+
+const bookParentIdentity = `
+    p.request_id=r.id AND p.owner_member_id=r.owner_member_id
+    AND p.book_id=r.target_id AND p.deletion_generation=r.deletion_generation`
 
 const bookLeaseBinding = `
     r.id=$1 AND r.owner_member_id=$2 AND r.target_id=$3 AND r.deletion_generation=$4
-    AND r.execution_lease_token=$7`
+    AND r.execution_lease_token=$7
+    AND EXISTS (SELECT 1 FROM trading_book_deletion_parents p WHERE ` + bookParentIdentity + ` AND p.account_id=$8)`
 
 const bookLeaseIdentity = bookLeaseBinding + ` AND r.version=$5 AND r.state=$6`
 
@@ -147,7 +158,8 @@ const bookExecutionCarrier = `
 
 const claimBookDeletion = `
 WITH candidate AS (
-    SELECT r.id FROM trading_deletion_requests r
+    SELECT r.id,p.account_id FROM trading_deletion_requests r
+    JOIN trading_book_deletion_parents p ON ` + bookParentIdentity + `
     WHERE ` + bookExecutionCarrier + `
       AND (r.next_attempt_at<=statement_timestamp() OR ` + executionDeadline + `<=statement_timestamp())
       AND ((r.execution_lease_token IS NULL AND r.execution_lease_expires_at IS NULL)
@@ -160,7 +172,7 @@ SET execution_lease_token=gen_random_uuid(),
     execution_lease_expires_at=clock_timestamp() + $1::bigint * interval '1 millisecond'
 FROM candidate
 WHERE r.id=candidate.id
-RETURNING r.id,r.owner_member_id,r.target_id,r.deletion_generation,r.version,r.state,
+RETURNING r.id,r.owner_member_id,candidate.account_id,r.target_id,r.deletion_generation,r.version,r.state,
           r.execution_lease_token,r.execution_lease_expires_at`
 
 // One statement observes the current lease and its persisted progress in the

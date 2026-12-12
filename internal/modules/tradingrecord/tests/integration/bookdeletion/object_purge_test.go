@@ -54,6 +54,7 @@ func TestBookWorkerObjectPurgeRejectsInvalidRetainedEvidence(t *testing.T) {
 	}{
 		{"no primary checkpoint", `DELETE FROM trading_deletion_checkpoints WHERE component='PRIMARY_DATA'`, bookdelete.ErrIntegrity},
 		{"missing Revision task", `DELETE FROM trading_deletion_revision_tasks`, bookdelete.ErrIntegrity},
+		{"wrong Session parent", `UPDATE trading_deletion_session_tasks SET account_id=account_id-1`, bookdelete.ErrIntegrity},
 		{"unconfirmed Revision files", `UPDATE trading_deletion_revision_tasks SET verified_at=NULL`, bookdelete.ErrIntegrity},
 		{"spool proof after copy checkpoint", `UPDATE trading_deletion_worksets SET legacy_copies_verified_at=clock_timestamp()+interval '1 hour'`, bookdelete.ErrIntegrity},
 		{"missing copy item", `DELETE FROM trading_deletion_copy_tasks WHERE scope_type='RUN'`, bookdelete.ErrIntegrity},

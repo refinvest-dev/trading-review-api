@@ -27,7 +27,7 @@ func setupWrite(t *testing.T) fixture {
 	t.Helper()
 	f := setupWorkflow(t)
 	f.exec(t, bookDeleteSources)
-	bookdeletion.InstallWorksets(t, f.context, f.db.Pool)
+	bookdeletion.InstallWorksets(t, f.context, f.db.Pool, "../../../../../../migrations/tradingrecord/0002_book_deletion_parents.sql")
 	f.exec(t, bookDeleteSeed)
 
 	return f
@@ -64,6 +64,7 @@ func TestAdmitBookSavesFixedWorksetAndReplaysOriginalReceipt(t *testing.T) {
 	}
 
 	f.assertAdmittedWorkset(t, requestID)
+	assertDeletionParent(t, f, true)
 
 	f.exec(t, `UPDATE trading_deletion_requests SET state='CANCELLING_JOBS' WHERE id=$1`, requestID)
 	replayed, err := deletion.AdmitBook(f.context, f.runAdmission(false), freshBookDelete, 7, 0)
@@ -211,6 +212,7 @@ SELECT (SELECT status='ACTIVE' AND deletion_generation=0 AND version=0 FROM trad
    AND NOT EXISTS(SELECT 1 FROM trading_deleted_resources)
    AND NOT EXISTS(SELECT 1 FROM trading_idempotency)
    AND NOT EXISTS(SELECT 1 FROM trading_deletion_worksets)
+   AND NOT EXISTS(SELECT 1 FROM trading_book_deletion_parents)
    AND NOT EXISTS(SELECT 1 FROM trading_deletion_session_tasks)
    AND NOT EXISTS(SELECT 1 FROM trading_deletion_object_tasks)
    AND NOT EXISTS(SELECT 1 FROM trading_deletion_revision_tasks)
