@@ -157,12 +157,12 @@ func TestBookPendingCommitAndSameKeyRetry(t *testing.T) {
 	blocked(t, h, gatePID, originalPID)
 	h.unchanged(t)
 
-	parentPID := make(chan int32, 1)
+	controlPID := make(chan int32, 1)
 	cfg := h.pool.Config()
 	cfg.ConnConfig.Tracer = queryStart(func(conn *pgx.Conn, data pgx.TraceQueryStartData) {
-		if strings.Contains(data.SQL, "FROM trading_accounts WHERE id=$1") {
+		if strings.Contains(data.SQL, "FROM trading_account_controls") && strings.Contains(data.SQL, "FOR UPDATE") {
 			select {
-			case parentPID <- int32(conn.PgConn().PID()):
+			case controlPID <- int32(conn.PgConn().PID()):
 			default:
 			}
 		}
@@ -181,8 +181,8 @@ func TestBookPendingCommitAndSameKeyRetry(t *testing.T) {
 		joined(t, work)
 	}()
 
-	// The old uncommitted key was invisible to Lookup. The parent row remains locked.
-	blocked(t, h, originalPID, pid(t, parentPID))
+	// The original uncommitted key was invisible to Lookup. The control stays locked.
+	blocked(t, h, originalPID, pid(t, controlPID))
 	h.unchanged(t)
 	if err := gate.Commit(h.ctx); err != nil {
 		t.Fatal(err)
