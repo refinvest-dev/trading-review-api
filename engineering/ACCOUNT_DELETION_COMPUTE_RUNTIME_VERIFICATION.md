@@ -23,5 +23,6 @@ generation·lease token·version·기한을 확인한다.
 [격리 PostgreSQL 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_compute_runtime_test.go)는
 두 Run의 부재 저장과 집계, 빈 범위, 누락·변조·늦은 attempt, 독립 요청의 version·component 변경, 모듈 작업 보류,
 잠금 대기 중 lease 만료, 체크포인트 저장 실패와 COMMIT 응답 유실을 검증한다.
-Compute 부재 응답은 fixture를 사용한다. Account의 두 체크포인트를 확인하는 `PURGING_PRIMARY` 전이·실제 purge,
-Analysis·재처리 전체 부재, Worker 프로세스 연결과 실제 서비스 E2E는 후속이다.
+Compute 부재 응답은 fixture를 사용한다. [Account의 `PURGING_PRIMARY` 진입](ACCOUNT_DELETION_PRIMARY_PURGE_ENTRY.md)이
+두 체크포인트와 현재 근거를 함께 확인한다. 실제 purge, Analysis·재처리 전체 부재, Worker 프로세스 연결과
+실제 서비스 E2E는 후속이다.

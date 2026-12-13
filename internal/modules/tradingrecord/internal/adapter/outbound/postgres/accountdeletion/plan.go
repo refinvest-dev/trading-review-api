@@ -10,6 +10,9 @@ import (
 )
 
 func (s Store) plan(ctx context.Context, offered accountdelete.Lease, afterBookID int64, limit int) (accountdelete.Plan, error) {
+	if offered.Phase != accountdelete.PhaseRequested && offered.Phase != accountdelete.PhaseCancellingJobs {
+		return accountdelete.Plan{}, accountdelete.ErrInvalidArgument
+	}
 	lease, err := s.lockLease(ctx, offered)
 	if err != nil {
 		return accountdelete.Plan{}, err

@@ -111,9 +111,7 @@ SELECT valid,legacy_copies_verified_at IS NULL FROM inventory_check`, args, &val
 }
 
 func (s Store) verifyTemporaryCopies(ctx context.Context, lease accountdelete.Lease) (bookdelete.TemporaryCopiesResult, error) {
-	const component = "TEMPORARY_COPIES"
-
-	evidence, err := s.loadCancellationCheckpoint(ctx, lease, accountTemporaryCopies, component)
+	evidence, err := s.loadCancellationCheckpoint(ctx, lease, accountTemporaryCopies, temporaryCopiesComponent)
 	if err != nil {
 		return bookdelete.TemporaryCopiesPending, err
 	}
@@ -123,7 +121,7 @@ func (s Store) verifyTemporaryCopies(ctx context.Context, lease accountdelete.Le
 	if !evidence.ready {
 		return bookdelete.TemporaryCopiesPending, nil
 	}
-	if err := s.recordCancellationCheckpoint(ctx, lease, component); err != nil {
+	if err := s.recordCancellationCheckpoint(ctx, lease, temporaryCopiesComponent); err != nil {
 		return bookdelete.TemporaryCopiesPending, err
 	}
 	return bookdelete.TemporaryCopiesRecorded, nil

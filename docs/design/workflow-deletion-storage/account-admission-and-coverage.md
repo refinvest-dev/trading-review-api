@@ -18,6 +18,7 @@ Book 경로를 검증했다. 아래는 새 Account 경로의 저장·실행 설�
 | [내부 Book Normalization 정리](../../../engineering/ACCOUNT_DELETION_INTERNAL_NORMALIZATION_VERIFICATION.md) | 원 Account 요청으로 하나의 Run을 정리하고 확정된 부재를 기록한다. |
 | [Account 임시 사본 정리와 체크포인트](../../../engineering/ACCOUNT_DELETION_TEMPORARY_COPIES_VERIFICATION.md) | 내부 Book 사본과 공유 spool의 실제 부재를 확인한다. 독립 Book의 원 검증 기록과 함께 Account `TEMPORARY_COPIES`를 확정한다. |
 | [Account Compute 부재 체크포인트](../../../engineering/ACCOUNT_DELETION_COMPUTE_RUNTIME_VERIFICATION.md) | 캡처한 Session·Run·attempt·dispatch와 Run별 부재를 대조한다. 독립 Book 원 검증 기록·현재 component를 함께 확인해 Account `COMPUTE_RUNTIME`를 기록한다. |
+| [Account primary purge 진입](../../../engineering/ACCOUNT_DELETION_PRIMARY_PURGE_ENTRY.md) | 두 체크포인트와 현재 근거를 같은 Tx에서 확인하고 기존 lease로 `PURGING_PRIMARY`를 시작한다. |
 | [Core Account 접수](https://github.com/refinvest-dev/core-api/blob/17f18d23c6d698e6fb773274deecdb8000e13107/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/account/delete/DeleteTradingAccountService.kt) | 기존 operation·hash·상태 허용을 유지한다. 정리 작업의 누락을 피하려면 Go 접수 시 count와 복원 가능한 하위 범위를 함께 고정한다. |
 | [Core 자식 검색](https://github.com/refinvest-dev/core-api/blob/17f18d23c6d698e6fb773274deecdb8000e13107/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/DeletionScopeRows.kt#L22) | Session 작업 행 경유의 검색만으로는 Session 0개 또는 Account 관계를 잃은 Book의 정리 의무를 보장할 수 없다. |
 
