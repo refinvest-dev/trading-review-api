@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
 )
 
 func (s *Store) PlanRawObject(ctx context.Context, lease bookdelete.Lease) (bookdelete.RawObjectPlan, error) {
@@ -172,7 +173,7 @@ func (s *Store) verifyRetainedDerivedEvidence(ctx context.Context, requestID int
 
 func (s *Store) nextRawObject(ctx context.Context, lease bookdelete.Lease) (bookdelete.RawObjectPlan, error) {
 	var plan bookdelete.RawObjectPlan
-	err := s.scope.Scan(ctx, s.pool, nextRawObject, []any{lease.RequestID},
+	err := s.scope.Scan(ctx, s.pool, deletionworkset.NextRawObject, []any{lease.RequestID},
 		&plan.Target.ArtifactID, &plan.Target.SessionID, &plan.Target.Role, &plan.Target.ObjectKey, &plan.Ready)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return bookdelete.RawObjectPlan{}, nil

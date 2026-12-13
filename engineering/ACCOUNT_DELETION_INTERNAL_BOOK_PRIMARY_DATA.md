@@ -15,8 +15,9 @@
 
 [Record 마이그레이션 0006](../migrations/tradingrecord/0006_account_internal_book_primary.sql)은 Book별 DB 부재 기록과
 Revision의 보존 관계를 추가한다. COMMIT 응답을 잃으면 새 lease로 원 작업 관계·tombstone·실제 DB 부재를 다시 확인한다.
-Account 행과 요청은 `PURGING_PRIMARY`에 머문다. 최종 [Account `PRIMARY_DATA`](ACCOUNT_DELETION_PRIMARY_DATA.md)를
-확정하려면 내부 Book의 Object·키·파생 결과 부재를 별도로 확인하는 후속 경로가 필요하다.
+Account 행과 요청은 `PURGING_PRIMARY`에 머문다. [내부 Book의 원본과 키 접근 정리](ACCOUNT_DELETION_INTERNAL_RAW_STORAGE.md)는
+DB 부재 증거를 소비한다. 최종 [Account `PRIMARY_DATA`](ACCOUNT_DELETION_PRIMARY_DATA.md)를 확정하려면
+내부 Book의 파생 결과 부재까지 확인해야 한다.
 
 [격리 PostgreSQL 검증](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_internal_primary_test.go)은
 Session 없는 Book, 독립 Book이 섞인 범위, 타 Account·외부 locator 및 ACK 보존, 영속 근거 불일치,

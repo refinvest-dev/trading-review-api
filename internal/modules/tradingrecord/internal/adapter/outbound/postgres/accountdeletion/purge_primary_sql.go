@@ -22,7 +22,8 @@ DELETE FROM trading_accounts WHERE id=$1 AND owner_member_id=$2 AND deletion_gen
 
 const yieldAccountPrimaryLease = decisionTime + `
 UPDATE trading_deletion_requests r
-SET version=r.version+1,updated_at=GREATEST(r.updated_at,decision.at),next_attempt_at=decision.at,
+SET version=r.version+1,updated_at=GREATEST(r.updated_at,decision.at),
+    next_attempt_at=LEAST(` + accountDeadline + `,decision.at+$8::bigint*interval '1 millisecond'),
     execution_lease_token=NULL,execution_lease_expires_at=NULL
 FROM decision
 WHERE ` + leaseIdentity + ` AND r.state='PURGING_PRIMARY' AND r.execution_lease_expires_at>decision.at
