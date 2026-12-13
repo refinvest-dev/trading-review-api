@@ -10,3 +10,7 @@ import (
 func BindAccountInventory(pool *pgxpool.Pool, scope *database.Scope) accountdelete.CaptureInventory {
 	return accountdeletion.Bind(pool, scope)
 }
+
+func BindEmptyAccountDeletion(pool *pgxpool.Pool, scope *database.Scope) accountdelete.VerifyEmptyAnalysis {
+	return accountdeletion.BindEmpty(pool, scope)
+}

@@ -9,7 +9,7 @@ import (
 )
 
 func (s Store) deferExecution(ctx context.Context, offered accountdelete.Lease, delay time.Duration) (accountdelete.DeferResult, error) {
-	lease, err := s.lockLease(ctx, offered)
+	lease, err := s.lockDeferLease(ctx, offered)
 	if err != nil {
 		return accountdelete.DeferResult{}, err
 	}
@@ -27,6 +27,22 @@ func (s Store) deferExecution(ctx context.Context, offered accountdelete.Lease, 
 		return accountdelete.DeferResult{}, leaseError(err)
 	}
 	return result, nil
+}
+
+func (s Store) lockDeferLease(ctx context.Context, offered accountdelete.Lease) (accountdelete.Lease, error) {
+	if offered.Phase != accountdelete.PhasePurgingPrimary {
+		return s.lockLease(ctx, offered)
+	}
+	lease, present, err := s.lockPrimaryLease(ctx, offered)
+	if err != nil {
+		return accountdelete.Lease{}, err
+	}
+	if !present {
+		if _, err := s.checkPrimaryCheckpoint(ctx, lease, false); err != nil {
+			return accountdelete.Lease{}, err
+		}
+	}
+	return lease, nil
 }
 
 // A normal wait consumes no dependency retry. At the original deadline the

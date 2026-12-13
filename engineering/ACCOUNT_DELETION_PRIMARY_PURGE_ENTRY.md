@@ -14,8 +14,9 @@
    COMMIT 결과가 불명확하면 같은 token과 직전 version으로 재호출해 정확히 다음 version을 복구할 수 있다.
    lease가 만료됐다면 다시 선점해 새 token으로 영속 단계를 확인한다.
 
-이 단계는 Account 행, 접근 차단과 tombstone, 하위 정리 작업 집합을 보존한다. Account 행과 하위 자료의 제거 및
-`PRIMARY_DATA` 확정은 후속 primary purge에서 처리하며 독립 Book의 보존 증거를 다시 검증한다.
+이 단계는 Account 행, 접근 차단과 tombstone, 하위 정리 작업 집합을 보존한다.
+[Account `PRIMARY_DATA` 확정](ACCOUNT_DELETION_PRIMARY_DATA.md)은 Book 범위 전체의 부재가 확인된 경우 Account 행을
+제거하며 독립 Book의 보존 증거를 다시 검증한다.
 24시간 기한에 도달한 Account는 기존 대기·실패 처리로 닫을 수 있다.
 
 [격리 PostgreSQL 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_primary_purge_test.go)는

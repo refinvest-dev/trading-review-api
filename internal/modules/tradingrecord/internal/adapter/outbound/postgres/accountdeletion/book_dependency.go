@@ -28,8 +28,13 @@ func (s Store) resolveBookDependency(ctx context.Context, offered accountdelete.
 		return bookdelete.CompletedBook{}, err
 	}
 
+	return s.loadCompletedBookDependency(ctx, lease, bookID)
+}
+
+// The caller already holds the Account control and request locks.
+func (s Store) loadCompletedBookDependency(ctx context.Context, lease accountdelete.Lease, bookID int64) (bookdelete.CompletedBook, error) {
 	ref := bookdelete.CompletedBook{OwnerID: lease.OwnerID, AccountID: lease.AccountID, BookID: bookID}
-	err = s.scope.Scan(ctx, s.pool, resolveCompletedBookDependency,
+	err := s.scope.Scan(ctx, s.pool, resolveCompletedBookDependency,
 		[]any{lease.RequestID, lease.OwnerID, lease.AccountID, bookID},
 		&ref.RequestID, &ref.Generation, &ref.Version, &ref.CompletedAt)
 	if errors.Is(err, pgx.ErrNoRows) {

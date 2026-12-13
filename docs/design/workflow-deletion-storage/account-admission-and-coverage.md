@@ -19,6 +19,7 @@ Book 경로를 검증했다. 아래는 새 Account 경로의 저장·실행 설�
 | [Account 임시 사본 정리와 체크포인트](../../../engineering/ACCOUNT_DELETION_TEMPORARY_COPIES_VERIFICATION.md) | 내부 Book 사본과 공유 spool의 실제 부재를 확인한다. 독립 Book의 원 검증 기록과 함께 Account `TEMPORARY_COPIES`를 확정한다. |
 | [Account Compute 부재 체크포인트](../../../engineering/ACCOUNT_DELETION_COMPUTE_RUNTIME_VERIFICATION.md) | 캡처한 Session·Run·attempt·dispatch와 Run별 부재를 대조한다. 독립 Book 원 검증 기록·현재 component를 함께 확인해 Account `COMPUTE_RUNTIME`를 기록한다. |
 | [Account primary purge 진입](../../../engineering/ACCOUNT_DELETION_PRIMARY_PURGE_ENTRY.md) | 두 체크포인트와 현재 근거를 같은 Tx에서 확인하고 기존 lease로 `PURGING_PRIMARY`를 시작한다. |
+| [Account PRIMARY_DATA 확정](../../../engineering/ACCOUNT_DELETION_PRIMARY_DATA.md) | Book이 없거나 원 독립 삭제 범위 전체가 확인된 Account에서 행 제거와 부재 기록을 같은 Tx에서 처리한다. |
 | [Core Account 접수](https://github.com/refinvest-dev/core-api/blob/17f18d23c6d698e6fb773274deecdb8000e13107/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/account/delete/DeleteTradingAccountService.kt) | 기존 operation·hash·상태 허용을 유지한다. 정리 작업의 누락을 피하려면 Go 접수 시 count와 복원 가능한 하위 범위를 함께 고정한다. |
 | [Core 자식 검색](https://github.com/refinvest-dev/core-api/blob/17f18d23c6d698e6fb773274deecdb8000e13107/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/DeletionScopeRows.kt#L22) | Session 작업 행 경유의 검색만으로는 Session 0개 또는 Account 관계를 잃은 Book의 정리 의무를 보장할 수 없다. |
 
@@ -54,7 +55,7 @@ READ COMMITTED 아래 실제 내부 Account 접수와 Book 접수의 두 커밋 
 | Analysis 접수·정리 | 같은 Tx에서 해당 Account·Book의 inventory와 cleanup intent를 확정한다. 후속 부재 증거는 Analysis가 제공한다. |
 | 독립 Book Worker | 원 Book 요청과 현재 Book lease를 확인하고 기존 단계에 맞춰 작업한다. Account receipt의 ID나 lease를 사용하지 않는다. |
 | Account Worker | 독립 Book 요청이 없는 Book은 원 Account 계획의 내부 정리 항목으로 소비한다. Account 작업과 Book 범위의 참조를 검증해 기존 증거 확인 절차를 재사용한다. 외부에 Book DELETE 요청을 생성하지 않는다. |
-| Account primary purge | 하위 Book의 전체 부재 증거와 Account 아래 DB 자료를 대조한다. Account 행의 제거·부재 확인과 `PRIMARY_DATA`를 한 Tx에서 저장한다. |
+| Account primary purge | 하위 Book의 전체 부재 증거와 Account 아래 DB 자료를 대조한다. Account 행의 제거·부재 확인과 `PRIMARY_DATA`를 한 Tx에서 저장한다. 원 Account에 속한 내부 Book 정리 근거가 남아 있으면 대기한다. |
 | 최종 판정 | 새 Tx에서 같은 제어 권한으로 Account 행 부재, 모듈별 범위 증거와 전체 체크리스트를 다시 확인해 `COMPLETED`와 lease 반환을 저장한다. |
 
 공개 요청의 reader와 변경이 필요한 Store를 구분한다. 서로 다른 키의 요청을 병합하거나 일반 `Update`를
