@@ -108,8 +108,9 @@ Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-lis
   [Account Compute 부재 집계](ACCOUNT_DELETION_COMPUTE_RUNTIME_VERIFICATION.md)는 원 작업과 per-Run 증거를
   대조하고 `COMPUTE_RUNTIME`을 기록한다. [Account primary purge 진입](ACCOUNT_DELETION_PRIMARY_PURGE_ENTRY.md)은
   두 체크포인트와 현재 근거를 다시 검증해 `PURGING_PRIMARY`로 전이한다. [Account PRIMARY_DATA 확정](ACCOUNT_DELETION_PRIMARY_DATA.md)은
-  Book이 없거나 원 독립 Book 부재가 모두 검증된 Account에서 행을 제거한다. 내부 Book의 DB·원본·키·파생 결과 정리,
-  완료·전용 인증·HTTP·Worker 실행 연결 및 운영 인계는 후속이다.
+  Book이 없거나 원 독립 Book 부재가 모두 검증된 Account에서 행을 제거한다.
+  [내부 Book의 DB 정리](ACCOUNT_DELETION_INTERNAL_BOOK_PRIMARY_DATA.md)는 Book과 하위 Record를 제거하고 Book별
+  DB 부재를 기록한다. 원본·키·파생 결과 부재, 완료·전용 인증·HTTP·Worker 실행 연결 및 운영 인계는 후속이다.
 
 - [CreateBook 검증](BOOK_CREATION_VERIFICATION.md), [Book 조립](../internal/modules/tradingrecord/book.go)
 

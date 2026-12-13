@@ -3,8 +3,8 @@
 [`AccountWorker.PurgePrimary`](../internal/workflow/application/deletion/account_primary_purge.go)는
 [ADR-096 적용 설계](../docs/design/workflow-deletion-storage/account-admission-and-coverage.md)의 `PURGING_PRIMARY`에서
 Account 행과 `PRIMARY_DATA`를 같은 트랜잭션에 처리한다. 이번에 지원하는 대상은 접수 시 Book 범위가 비어 있거나,
-범위 전체가 원 독립 삭제 요청으로 이미 정리된 Account다. 내부 Book의 DB·Object·키·파생 결과 정리가 남으면 현재 lease로
-대기한다.
+범위 전체가 원 독립 삭제 요청으로 이미 정리된 Account다. [내부 Book의 DB 정리](ACCOUNT_DELETION_INTERNAL_BOOK_PRIMARY_DATA.md)는
+별도로 DB 부재를 기록한다. 내부 Book의 Object·키·파생 결과 증거가 준비될 때까지 Account 행을 보존한다.
 
 1. 공유 Account 제어 행을 먼저 잠근다. Account 행이 있으면 owner·generation·`DELETION_PENDING`을 잠금 아래 대조한다.
    이후 원 요청·tombstone·`PURGING_PRIMARY`·token·version·만료를 확인한다. 첫 제거에는 요청 후 24시간 기한도 적용한다.
@@ -21,5 +21,5 @@ Account 행과 `PRIMARY_DATA`를 같은 트랜잭션에 처리한다. 이번에 
 [격리 PostgreSQL 검증](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_primary_data_test.go)은
 빈 Account, 독립 Book 완료 범위, 내부 Book 대기, 다른 Account·Member 보존, 독립 Book 키 증거 및 Account Analysis 불일치,
 저장 실패·lease 만료 롤백과 COMMIT 응답 유실 복구를 다룬다. Book 외부 자원 부재는 fixture의 영속 증거를 사용한다.
-내부 Book의 DB·Object·키 정리와 파생 결과 부재 확인, `PURGING_OBJECTS` 전이·terminal 판정, Worker 프로세스 연결 및
+내부 Book의 Object·키 정리와 파생 결과 부재 확인, `PURGING_OBJECTS` 전이·terminal 판정, Worker 프로세스 연결 및
 실제 서비스 E2E는 후속이다.

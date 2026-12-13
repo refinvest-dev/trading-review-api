@@ -14,6 +14,7 @@ type AccountDeletionParticipants struct {
 	VerifyAnalysis             bookdelete.VerifyCompletedBook
 	VerifyEmptyAccountAnalysis accountdelete.VerifyEmptyAnalysis
 	PurgePrimary               accountdelete.PrimaryPurge
+	PurgeInternalBookPrimary   accountdelete.PurgeInternalBookPrimary
 }
 
 type RunAccountDeletionParticipants func(context.Context, func(context.Context, AccountDeletionParticipants) error) error

@@ -36,12 +36,14 @@ func NewAccountDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*del
 	}
 	withParticipantsTx := func(ctx context.Context, fn func(context.Context, deletion.AccountDeletionParticipants) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
+			execution := record.BindAccountDeletionExecution(scope)
 			return fn(ctx, deletion.AccountDeletionParticipants{
 				Dependency:                 record.BindAccountBookDependencyVerification(scope),
 				VerifyRecord:               record.BindCompletedBookVerification(scope),
 				VerifyAnalysis:             analyses.BindCompletedBookVerification(scope),
 				VerifyEmptyAccountAnalysis: analyses.BindEmptyAccountDeletion(scope),
-				PurgePrimary:               record.BindAccountDeletionExecution(scope).PurgePrimary,
+				PurgePrimary:               execution.PurgePrimary,
+				PurgeInternalBookPrimary:   execution.PurgeInternalBookPrimary,
 			})
 		})
 		return accountWorkerCommitError(err)

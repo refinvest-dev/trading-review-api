@@ -121,16 +121,9 @@ func (s Store) checkPrimaryCheckpoint(ctx context.Context, lease accountdelete.L
 }
 
 func (s Store) recordPrimaryPurge(ctx context.Context, lease accountdelete.Lease) error {
-	var at time.Time
-	err := s.scope.Scan(ctx, s.pool, finishAccountPrimaryPurge, accountLeaseIdentity(lease), &at)
-	if errors.Is(err, pgx.ErrNoRows) {
-		if _, windowErr := s.executionWindow(ctx, lease); windowErr != nil {
-			return windowErr
-		}
-		return accountdelete.ErrIntegrity
-	}
+	at, err := s.yieldPrimaryLease(ctx, lease)
 	if err != nil {
-		return unavailable(err)
+		return err
 	}
 	inserted, err := s.scope.Exec(ctx, s.pool, `
 INSERT INTO trading_deletion_checkpoints (request_id,component,verified_at) VALUES ($1,'PRIMARY_DATA',$2)`, lease.RequestID, at)
@@ -141,4 +134,19 @@ INSERT INTO trading_deletion_checkpoints (request_id,component,verified_at) VALU
 		return accountdelete.ErrIntegrity
 	}
 	return nil
+}
+
+func (s Store) yieldPrimaryLease(ctx context.Context, lease accountdelete.Lease) (time.Time, error) {
+	var at time.Time
+	err := s.scope.Scan(ctx, s.pool, yieldAccountPrimaryLease, accountLeaseIdentity(lease), &at)
+	if errors.Is(err, pgx.ErrNoRows) {
+		if _, windowErr := s.executionWindow(ctx, lease); windowErr != nil {
+			return time.Time{}, windowErr
+		}
+		return time.Time{}, accountdelete.ErrIntegrity
+	}
+	if err != nil {
+		return time.Time{}, unavailable(err)
+	}
+	return at, nil
 }
