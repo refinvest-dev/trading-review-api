@@ -9,35 +9,47 @@ import (
 )
 
 func (s Store) primaryDependenciesReady(ctx context.Context, lease accountdelete.Lease) (bool, error) {
-	runtime, err := s.readCancellationCheckpoint(ctx, lease, accountComputeRuntime, computeRuntimeComponent)
+	state, err := s.internalBookPrimaryState(ctx, lease)
 	if err != nil {
 		return false, err
 	}
-	copies, err := s.readCancellationCheckpoint(ctx, lease, accountTemporaryCopies, temporaryCopiesComponent)
-	if err != nil {
+	if state.recorded {
+		// Internal Books still need raw/key and derived absence evidence.
+		return false, s.verifyRetainedInternalPrimary(ctx, lease)
+	}
+	if err := s.requirePrimaryCancellationEvidence(ctx, lease); err != nil {
 		return false, err
 	}
-	if !runtime.recorded || !copies.recorded {
-		return false, accountdelete.ErrIntegrity
+	if state.count != 0 {
+		return false, nil
 	}
-
-	var internal, clean bool
+	var clean bool
 	err = s.scope.Scan(ctx, s.pool, `
-SELECT EXISTS (SELECT 1 FROM trading_account_deletion_books WHERE request_id=$1 AND independent_request_id IS NULL),
-       NOT EXISTS (SELECT 1 FROM trading_books WHERE account_id=$2)
+SELECT NOT EXISTS (SELECT 1 FROM trading_books WHERE account_id=$2)
        AND NOT EXISTS (SELECT 1 FROM trading_reprocessing_account_deletion_tasks WHERE request_id=$1)`,
-		[]any{lease.RequestID, lease.AccountID}, &internal, &clean)
+		[]any{lease.RequestID, lease.AccountID}, &clean)
 	if err != nil {
 		return false, unavailable(err)
-	}
-	// Internal Books have no durable raw/key and derived absence proof yet.
-	if internal {
-		return false, nil
 	}
 	if !clean {
 		return false, accountdelete.ErrIntegrity
 	}
 	return true, nil
+}
+
+func (s Store) requirePrimaryCancellationEvidence(ctx context.Context, lease accountdelete.Lease) error {
+	runtime, err := s.readCancellationCheckpoint(ctx, lease, accountComputeRuntime, computeRuntimeComponent)
+	if err != nil {
+		return err
+	}
+	copies, err := s.readCancellationCheckpoint(ctx, lease, accountTemporaryCopies, temporaryCopiesComponent)
+	if err != nil {
+		return err
+	}
+	if !runtime.recorded || !copies.recorded {
+		return accountdelete.ErrIntegrity
+	}
+	return nil
 }
 
 func (s Store) verifyPrimaryBookDependencies(ctx context.Context, lease accountdelete.Lease, verify bookdelete.VerifyCompletedBook) error {

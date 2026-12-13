@@ -44,3 +44,22 @@ func (w *AccountWorker) PurgePrimary(ctx context.Context, lease accountdelete.Le
 	}
 	return result, nil
 }
+
+// PurgeInternalBookPrimary removes the Account's captured internal Book data
+// and yields the lease when the per-Book DB proofs commit.
+func (w *AccountWorker) PurgeInternalBookPrimary(ctx context.Context, lease accountdelete.Lease) (bookdelete.PrimaryPurgeResult, error) {
+	if !validAccountLease(lease) || lease.Phase != accountdelete.PhasePurgingPrimary {
+		return bookdelete.PrimaryPurgeUnconfirmed, accountdelete.ErrInvalidArgument
+	}
+
+	var result bookdelete.PrimaryPurgeResult
+	err := w.withParticipantsTx(ctx, func(ctx context.Context, p AccountDeletionParticipants) error {
+		var err error
+		result, err = p.PurgeInternalBookPrimary(ctx, lease, p.VerifyEmptyAccountAnalysis)
+		return err
+	})
+	if err != nil {
+		return bookdelete.PrimaryPurgeUnconfirmed, err
+	}
+	return result, nil
+}

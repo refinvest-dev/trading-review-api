@@ -28,6 +28,25 @@ func (s Store) beginPrimaryPurge(ctx context.Context, offered accountdelete.Leas
 		return nil, err
 	}
 
+	if current.Phase == accountdelete.PhasePurgingPrimary {
+		state, err := s.internalBookPrimaryState(ctx, current)
+		if err != nil {
+			return nil, err
+		}
+		if state.recorded {
+			if _, err := s.checkPrimaryCheckpoint(ctx, current, true); err != nil {
+				return nil, err
+			}
+			if err := s.verifyRetainedInternalPrimary(ctx, current); err != nil {
+				return nil, err
+			}
+			if _, err := s.executionWindow(ctx, current); err != nil {
+				return nil, err
+			}
+			return &current, nil
+		}
+	}
+
 	runtime, err := s.readCancellationCheckpoint(ctx, current, accountComputeRuntime, computeRuntimeComponent)
 	if err != nil {
 		return nil, err
