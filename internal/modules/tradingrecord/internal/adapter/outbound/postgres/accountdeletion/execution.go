@@ -21,7 +21,7 @@ func BindExecution(pool *pgxpool.Pool, scope *database.Scope) accountdelete.Exec
 		PlanInternalNormalization: s.planInternalNormalization, FinishInternalNormalization: s.finishInternalNormalization,
 		PlanTemporaryCopy: s.planTemporaryCopy, FinishTemporaryCopy: s.finishTemporaryCopy,
 		VerifyTemporaryCopies: s.verifyTemporaryCopies, VerifyComputeRuntime: s.verifyComputeRuntime,
-		BeginPrimaryPurge: s.beginPrimaryPurge,
+		BeginPrimaryPurge: s.beginPrimaryPurge, PurgePrimary: s.purgePrimary,
 	}
 }
 
@@ -54,6 +54,13 @@ func (s Store) lockLease(ctx context.Context, offered accountdelete.Lease) (acco
 }
 
 func (s Store) lockAccountRoot(ctx context.Context, offered accountdelete.Lease) error {
+	if err := s.lockAccountControl(ctx, offered); err != nil {
+		return err
+	}
+	return s.lockLiveAccount(ctx, offered)
+}
+
+func (s Store) lockAccountControl(ctx context.Context, offered accountdelete.Lease) error {
 	if err := s.requireReadCommitted(ctx); err != nil {
 		return err
 	}
@@ -66,8 +73,12 @@ func (s Store) lockAccountRoot(ctx context.Context, offered accountdelete.Lease)
 		}
 		return unavailable(err)
 	}
+	return nil
+}
 
-	root, err := locks.LockAccountRow(ctx, owner, id)
+func (s Store) lockLiveAccount(ctx context.Context, offered accountdelete.Lease) error {
+	locks := bookscope.New(s.pool, s.scope)
+	root, err := locks.LockAccountRow(ctx, account.OwnerID(offered.OwnerID), account.ID(offered.AccountID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return accountdelete.ErrExecutionControl
 	}

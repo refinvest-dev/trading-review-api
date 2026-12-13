@@ -8,13 +8,15 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
 
-type AccountBookVerificationParticipants struct {
-	Dependency     accountdelete.BookDependencyVerification
-	VerifyRecord   bookdelete.VerifyCompletedBook
-	VerifyAnalysis bookdelete.VerifyCompletedBook
+type AccountDeletionParticipants struct {
+	Dependency                 accountdelete.BookDependencyVerification
+	VerifyRecord               bookdelete.VerifyCompletedBook
+	VerifyAnalysis             bookdelete.VerifyCompletedBook
+	VerifyEmptyAccountAnalysis accountdelete.VerifyEmptyAnalysis
+	PurgePrimary               accountdelete.PrimaryPurge
 }
 
-type RunAccountBookVerification func(context.Context, func(context.Context, AccountBookVerificationParticipants) error) error
+type RunAccountDeletionParticipants func(context.Context, func(context.Context, AccountDeletionParticipants) error) error
 
 func (w *AccountWorker) VerifyBookDependency(ctx context.Context, lease accountdelete.Lease, bookID int64) (accountdelete.BookDependencyProof, error) {
 	if !validAccountLease(lease) || lease.Phase != accountdelete.PhaseCancellingJobs || bookID <= 0 {
@@ -22,15 +24,12 @@ func (w *AccountWorker) VerifyBookDependency(ctx context.Context, lease accountd
 	}
 
 	var proof accountdelete.BookDependencyProof
-	err := w.withDependencyTx(ctx, func(ctx context.Context, p AccountBookVerificationParticipants) error {
+	err := w.withParticipantsTx(ctx, func(ctx context.Context, p AccountDeletionParticipants) error {
 		ref, err := p.Dependency.Resolve(ctx, lease, bookID)
 		if err != nil {
 			return err
 		}
-		if err := p.VerifyRecord(ctx, ref); err != nil {
-			return err
-		}
-		if err := p.VerifyAnalysis(ctx, ref); err != nil {
+		if err := p.verifyCompletedBook(ctx, ref); err != nil {
 			return err
 		}
 
@@ -38,13 +37,22 @@ func (w *AccountWorker) VerifyBookDependency(ctx context.Context, lease accountd
 		return err
 	})
 	if err != nil {
-		if errors.Is(err, bookdelete.ErrIntegrity) {
-			return accountdelete.BookDependencyProof{}, accountdelete.ErrBookProofUnconfirmed
-		}
-		if errors.Is(err, bookdelete.ErrUnavailable) {
-			return accountdelete.BookDependencyProof{}, accountdelete.ErrUnavailable
-		}
 		return accountdelete.BookDependencyProof{}, err
 	}
 	return proof, nil
+}
+
+func (p AccountDeletionParticipants) verifyCompletedBook(ctx context.Context, ref bookdelete.CompletedBook) error {
+	err := p.VerifyRecord(ctx, ref)
+	if err == nil {
+		err = p.VerifyAnalysis(ctx, ref)
+	}
+	switch {
+	case errors.Is(err, bookdelete.ErrIntegrity):
+		return accountdelete.ErrBookProofUnconfirmed
+	case errors.Is(err, bookdelete.ErrUnavailable):
+		return accountdelete.ErrUnavailable
+	default:
+		return err
+	}
 }

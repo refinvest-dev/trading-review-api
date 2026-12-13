@@ -80,7 +80,14 @@ type Execution struct {
 	VerifyTemporaryCopies       func(context.Context, Lease) (bookdelete.TemporaryCopiesResult, error)
 	VerifyComputeRuntime        func(context.Context, Lease) (bookdelete.ComputeRuntimeResult, error)
 	BeginPrimaryPurge           func(context.Context, Lease) (*Lease, error)
+	PurgePrimary                PrimaryPurge
 }
+
+type PrimaryPurge func(context.Context, Lease, VerifyEmptyAnalysis, bookdelete.VerifyCompletedBook) (bookdelete.PrimaryPurgeResult, error)
+
+// VerifyEmptyAnalysis checks the Account admission inventory under the same
+// transaction and Account control as the Record purge.
+type VerifyEmptyAnalysis func(context.Context, Lease) error
 
 var (
 	ErrLeaseLost           = errors.New("Account deletion lease is no longer current")
