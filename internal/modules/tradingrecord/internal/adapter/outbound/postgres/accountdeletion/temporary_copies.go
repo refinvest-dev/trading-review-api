@@ -2,10 +2,8 @@ package accountdeletion
 
 import (
 	"context"
-	"errors"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
@@ -79,17 +77,17 @@ func (s Store) loadTemporaryCopy(
 	ctx context.Context, lease accountdelete.Lease, book accountdelete.InternalBook,
 ) (accountdelete.TemporaryCopyTarget, error) {
 	var target accountdelete.TemporaryCopyTarget
-	if err := s.lockTemporaryCopies(ctx, lease, book); err != nil {
+	if err := s.lockCancellationInventory(ctx, lease, book); err != nil {
 		return target, err
 	}
 
 	var valid bool
-	args := temporaryInventoryArgs(lease)
+	args := cancellationInventoryArgs(lease)
 	if book.ID == 0 {
 		var pending bool
 		err := s.scope.Scan(ctx, s.pool, temporaryInventory+`
 SELECT valid,legacy_copies_verified_at IS NULL FROM inventory_check`, args, &valid, &pending)
-		if err := temporaryInventoryError(valid, err); err != nil {
+		if err := cancellationInventoryError(valid, err); err != nil {
 			return target, err
 		}
 		if pending {
@@ -102,7 +100,7 @@ SELECT valid,legacy_copies_verified_at IS NULL FROM inventory_check`, args, &val
 	err := s.scope.Scan(ctx, s.pool, nextInternalCopy, append(args, book.ID),
 		&valid, &target.Kind, &target.ID, &target.Role, &target.Session,
 		&artifact.ArtifactID, &artifact.Role, &artifact.ObjectKey)
-	if err := temporaryInventoryError(valid, err); err != nil {
+	if err := cancellationInventoryError(valid, err); err != nil {
 		return accountdelete.TemporaryCopyTarget{}, err
 	}
 	if target.Kind == accountdelete.RawSlotCopy || target.Kind == accountdelete.ArtifactCopy {
@@ -113,65 +111,20 @@ SELECT valid,legacy_copies_verified_at IS NULL FROM inventory_check`, args, &val
 }
 
 func (s Store) verifyTemporaryCopies(ctx context.Context, lease accountdelete.Lease) (bookdelete.TemporaryCopiesResult, error) {
-	if err := s.lockTemporaryCopies(ctx, lease, accountdelete.InternalBook{}); err != nil {
-		return bookdelete.TemporaryCopiesPending, err
-	}
+	const component = "TEMPORARY_COPIES"
 
-	var valid, ready, recorded, checkpointValid bool
-	err := s.scope.Scan(ctx, s.pool, accountTemporaryCopies, temporaryInventoryArgs(lease),
-		&valid, &ready, &recorded, &checkpointValid)
-	if err := temporaryInventoryError(valid && checkpointValid, err); err != nil {
+	evidence, err := s.loadCancellationCheckpoint(ctx, lease, accountTemporaryCopies, component)
+	if err != nil {
 		return bookdelete.TemporaryCopiesPending, err
 	}
-	if _, err := s.executionWindow(ctx, lease); err != nil {
-		return bookdelete.TemporaryCopiesPending, err
-	}
-	if recorded {
-		if !ready {
-			return bookdelete.TemporaryCopiesPending, accountdelete.ErrIntegrity
-		}
+	if evidence.recorded {
 		return bookdelete.TemporaryCopiesAlreadyRecorded, nil
 	}
-	if !ready {
+	if !evidence.ready {
 		return bookdelete.TemporaryCopiesPending, nil
 	}
-
-	checkedAt, err := s.yieldCancellation(ctx, lease, 0)
-	if err != nil {
+	if err := s.recordCancellationCheckpoint(ctx, lease, component); err != nil {
 		return bookdelete.TemporaryCopiesPending, err
 	}
-	_, err = s.scope.Exec(ctx, s.pool, `
-INSERT INTO trading_deletion_checkpoints (request_id,component,verified_at) VALUES ($1,'TEMPORARY_COPIES',$2)`,
-		lease.RequestID, checkedAt)
-	if err != nil {
-		return bookdelete.TemporaryCopiesPending, unavailable(err)
-	}
 	return bookdelete.TemporaryCopiesRecorded, nil
-}
-
-func (s Store) lockTemporaryCopies(ctx context.Context, lease accountdelete.Lease, book accountdelete.InternalBook) error {
-	if _, err := s.scope.Exec(ctx, s.pool, "SET LOCAL row_security=off"); err != nil {
-		return unavailable(err)
-	}
-	if book.ID != 0 {
-		return s.lockInternalBookExecution(ctx, lease, book)
-	}
-	if err := s.lockAccountRoot(ctx, lease); err != nil {
-		return err
-	}
-	return s.lockCancellationRequest(ctx, lease)
-}
-
-func temporaryInventoryArgs(lease accountdelete.Lease) []any {
-	return []any{lease.RequestID, lease.OwnerID, lease.AccountID, lease.Generation}
-}
-
-func temporaryInventoryError(valid bool, err error) error {
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !valid) {
-		return accountdelete.ErrIntegrity
-	}
-	if err != nil {
-		return unavailable(err)
-	}
-	return nil
 }

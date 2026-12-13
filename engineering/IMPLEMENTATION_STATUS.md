@@ -105,7 +105,9 @@ Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-lis
   원 Account lease로 Compute에 요청하고 Run 단위 부재를 저장한다.
   [Account 임시 사본 정리](ACCOUNT_DELETION_TEMPORARY_COPIES_VERIFICATION.md)에서 내부 Book의 임시 파일과
   공유 spool을 확인하고 Account `TEMPORARY_COPIES`를 기록한다.
-  Account Compute 전체 집계, primary·원본·키 정리, 완료·전용 인증·HTTP·Worker 실행 연결과 운영 인계는 후속이다.
+  [Account Compute 부재 집계](ACCOUNT_DELETION_COMPUTE_RUNTIME_VERIFICATION.md)는 원 작업과 per-Run 증거를
+  대조하고 `COMPUTE_RUNTIME`을 기록한다. 두 체크포인트를 소비하는 `PURGING_PRIMARY` 전이와 primary·원본·키 정리,
+  완료·전용 인증·HTTP·Worker 실행 연결 및 운영 인계는 후속이다.
 
 - [CreateBook 검증](BOOK_CREATION_VERIFICATION.md), [Book 조립](../internal/modules/tradingrecord/book.go)
 
