@@ -11,6 +11,7 @@ import (
 const (
 	PhaseRequested      = "REQUESTED"
 	PhaseCancellingJobs = "CANCELLING_JOBS"
+	PhasePurgingPrimary = "PURGING_PRIMARY"
 )
 
 // Lease authorizes only its Account request. Token is opaque and must not be logged.
@@ -78,6 +79,7 @@ type Execution struct {
 	FinishTemporaryCopy         func(context.Context, Lease, InternalBook, TemporaryCopyTarget, bookdelete.CopyResult) error
 	VerifyTemporaryCopies       func(context.Context, Lease) (bookdelete.TemporaryCopiesResult, error)
 	VerifyComputeRuntime        func(context.Context, Lease) (bookdelete.ComputeRuntimeResult, error)
+	BeginPrimaryPurge           func(context.Context, Lease) (*Lease, error)
 }
 
 var (

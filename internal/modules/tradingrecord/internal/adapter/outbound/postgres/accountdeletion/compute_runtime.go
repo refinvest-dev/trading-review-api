@@ -8,9 +8,7 @@ import (
 )
 
 func (s Store) verifyComputeRuntime(ctx context.Context, lease accountdelete.Lease) (bookdelete.ComputeRuntimeResult, error) {
-	const component = "COMPUTE_RUNTIME"
-
-	evidence, err := s.loadCancellationCheckpoint(ctx, lease, accountComputeRuntime, component)
+	evidence, err := s.loadCancellationCheckpoint(ctx, lease, accountComputeRuntime, computeRuntimeComponent)
 	if err != nil {
 		return bookdelete.ComputeRuntimePending, err
 	}
@@ -20,7 +18,7 @@ func (s Store) verifyComputeRuntime(ctx context.Context, lease accountdelete.Lea
 	if !evidence.ready {
 		return bookdelete.ComputeRuntimePending, nil
 	}
-	if err := s.recordCancellationCheckpoint(ctx, lease, component); err != nil {
+	if err := s.recordCancellationCheckpoint(ctx, lease, computeRuntimeComponent); err != nil {
 		return bookdelete.ComputeRuntimePending, err
 	}
 	return bookdelete.ComputeRuntimeRecorded, nil

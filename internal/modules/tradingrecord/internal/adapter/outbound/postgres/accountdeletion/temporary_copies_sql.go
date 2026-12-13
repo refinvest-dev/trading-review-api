@@ -58,7 +58,8 @@ SELECT i.valid
        AND NOT EXISTS (SELECT 1 FROM artifact_targets p WHERE NOT (` + deletionworkset.ArtifactWorkspaceUnreferenced + `)),
        c.verified_at IS NOT NULL,
        (c.verified_at IS NULL OR (isfinite(c.verified_at)
-           AND c.verified_at BETWEEN GREATEST(r.requested_at,p.at,i.legacy_copies_verified_at) AND r.updated_at
+           AND c.verified_at BETWEEN GREATEST(r.requested_at,p.at,i.legacy_copies_verified_at)
+               AND LEAST(r.updated_at,statement_timestamp())
            ` + checkpointCoversIndependentBooks + `))
 FROM trading_deletion_requests r CROSS JOIN inventory_check i CROSS JOIN last_proof p
 LEFT JOIN trading_deletion_checkpoints c ON c.request_id=r.id AND c.component=$5

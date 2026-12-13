@@ -8,6 +8,11 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 )
 
+const (
+	computeRuntimeComponent  = "COMPUTE_RUNTIME"
+	temporaryCopiesComponent = "TEMPORARY_COPIES"
+)
+
 type cancellationEvidence struct {
 	ready    bool
 	recorded bool
@@ -19,15 +24,25 @@ func (s Store) loadCancellationCheckpoint(
 	if err := s.lockCancellationInventory(ctx, lease, accountdelete.InternalBook{}); err != nil {
 		return cancellationEvidence{}, err
 	}
+	evidence, err := s.readCancellationCheckpoint(ctx, lease, query, component)
+	if err != nil {
+		return cancellationEvidence{}, err
+	}
+	if _, err := s.executionWindow(ctx, lease); err != nil {
+		return cancellationEvidence{}, err
+	}
+	return evidence, nil
+}
 
+// The caller already holds the Account control, Account row and request locks.
+func (s Store) readCancellationCheckpoint(
+	ctx context.Context, lease accountdelete.Lease, query, component string,
+) (cancellationEvidence, error) {
 	var evidence cancellationEvidence
 	var valid, checkpointValid bool
 	args := append(cancellationInventoryArgs(lease), component)
 	err := s.scope.Scan(ctx, s.pool, query, args, &valid, &evidence.ready, &evidence.recorded, &checkpointValid)
 	if err := cancellationInventoryError(valid && checkpointValid, err); err != nil {
-		return cancellationEvidence{}, err
-	}
-	if _, err := s.executionWindow(ctx, lease); err != nil {
 		return cancellationEvidence{}, err
 	}
 	if evidence.recorded && !evidence.ready {
