@@ -20,4 +20,5 @@
 Core flat·Go scoped locator, 다른 파일 보존, 공유·미확인 locator, 작업 집합 누락, 처리 중 lease·locator 변경,
 파일 제거 후 증거 저장 복구, 독립 Book 키 증거, 두 체크포인트의 rollback과 재확인을 검증한다.
 기존 작업·체크포인트 테이블을 사용한다. 외부 키 저장소·Object 버전, Worker 프로세스 연결, 운영 root 인계 및 실제
-서비스 E2E는 후속이다. Account 행 제거와 `PRIMARY_DATA` 확정에는 내부 Book의 파생 결과 증거가 추가로 필요하다.
+서비스 E2E는 후속이다. Account 행 제거는 두 체크포인트에
+[파생 결과 증거](ACCOUNT_DELETION_DERIVED_RESULTS.md)가 더해졌을 때 진행한다.

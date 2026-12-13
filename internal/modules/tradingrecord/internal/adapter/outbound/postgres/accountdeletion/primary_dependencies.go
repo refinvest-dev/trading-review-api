@@ -16,15 +16,26 @@ func (s Store) primaryDependenciesReady(ctx context.Context, lease accountdelete
 		return false, err
 	}
 	if state.recorded {
-		// Internal Books still need raw/key and derived absence evidence.
-		return false, s.verifyRetainedInternalPrimary(ctx, lease)
-	}
-	if err := s.requirePrimaryCancellationEvidence(ctx, lease); err != nil {
+		if err := s.verifyRetainedInternalPrimary(ctx, lease); err != nil {
+			return false, err
+		}
+		derived, err := s.readInternalDerivedEvidence(ctx, lease)
+		if err != nil {
+			return false, err
+		}
+		raw, err := s.readInternalRawEvidence(ctx, lease.RequestID)
+		if err != nil {
+			return false, err
+		}
+		if !derived.recorded || !raw.recorded {
+			return false, nil
+		}
+	} else if state.count != 0 {
+		return false, nil
+	} else if err := s.requirePrimaryCancellationEvidence(ctx, lease); err != nil {
 		return false, err
 	}
-	if state.count != 0 {
-		return false, nil
-	}
+
 	var clean bool
 	err = s.scope.Scan(ctx, s.pool, `
 SELECT NOT EXISTS (SELECT 1 FROM trading_books WHERE account_id=$2)
