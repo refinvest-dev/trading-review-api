@@ -18,7 +18,8 @@ Normalization Run 정리를 연결한다.
 
 검증된 Run은 재선점 후 다시 호출하지 않는다. 호출 중 lease를 잃거나 결과 저장이 실패하면 부재를 확정할 수 없다.
 결과 저장 COMMIT이 불명확하면 재선점 후 작업 행을 확인하고, 검증이 기록되지 않았으면 같은 Compute 요청 식별자로 재시도한다.
-계획 결과가 비어 있어도 `COMPUTE_RUNTIME` 체크포인트를 기록하지 않는다.
+계획 결과가 비어 있으면 [Account Compute 집계](ACCOUNT_DELETION_COMPUTE_RUNTIME_VERIFICATION.md)가
+원 작업 집합과 Run별 증거를 별도로 확인한다.
 
 [격리 PostgreSQL 및 TLS fixture 검증](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_normalization_test.go)은
 다른 Book의 Run 보존, 원 요청과 다른 Compute 응답 거부, 정상 대기, DB 잠금 밖 호출, 시도별 부재 저장과 재개,

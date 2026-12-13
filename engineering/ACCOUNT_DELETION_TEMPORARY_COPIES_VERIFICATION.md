@@ -29,5 +29,6 @@ generation·version·완료 시각에 결속한 [검증 기록](ACCOUNT_DELETION
 대상 파일 정리·같은 Account 내 Book 분리·원본과 타 범위 보호, spool 정상 대기, 늦은 업로드 후보, 외부 호출 시 잠금 해제,
 정합성 오류 및 체크포인트 실패 rollback, 독립 Book receipt와 재선점을 확인한다.
 기존 작업 테이블·저장소 어댑터를 사용한다. Account Worker 프로세스 조립, 실제 서비스 E2E, Analysis·재처리 Run이
-있는 요청의 사본 증거, `COMPUTE_RUNTIME` 전체 집계와 원본·키·primary 정리는 후속이다. Account 전체 작업 집합을 대조하는
-SQL의 대규모 데이터 비용과 실제 스토리지 인계 범위는 별도로 검증해야 한다.
+있는 요청의 사본 증거와 원본·키·primary 정리는 후속이다.
+[별도의 `COMPUTE_RUNTIME` 집계](ACCOUNT_DELETION_COMPUTE_RUNTIME_VERIFICATION.md)는 Compute 부재를 확인한다.
+Account 전체 작업 집합을 대조하는 SQL의 대규모 데이터 비용과 실제 스토리지 인계 범위는 별도로 검증해야 한다.

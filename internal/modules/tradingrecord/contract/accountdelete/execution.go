@@ -77,6 +77,7 @@ type Execution struct {
 	PlanTemporaryCopy           func(context.Context, Lease, InternalBook) (TemporaryCopyPlan, error)
 	FinishTemporaryCopy         func(context.Context, Lease, InternalBook, TemporaryCopyTarget, bookdelete.CopyResult) error
 	VerifyTemporaryCopies       func(context.Context, Lease) (bookdelete.TemporaryCopiesResult, error)
+	VerifyComputeRuntime        func(context.Context, Lease) (bookdelete.ComputeRuntimeResult, error)
 }
 
 var (
