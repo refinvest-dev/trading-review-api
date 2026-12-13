@@ -82,10 +82,14 @@ type Execution struct {
 	BeginPrimaryPurge           func(context.Context, Lease) (*Lease, error)
 	PurgePrimary                PrimaryPurge
 	PurgeInternalBookPrimary    PurgeInternalBookPrimary
+	PlanInternalRawObject       func(context.Context, Lease) (bookdelete.RawObjectPlan, error)
+	FinishInternalRawObject     func(context.Context, Lease, bookdelete.RawObjectTarget, bookdelete.CopyResult) error
+	VerifyInternalRawStorage    VerifyInternalRawStorage
 }
 
 type PrimaryPurge func(context.Context, Lease, VerifyEmptyAnalysis, bookdelete.VerifyCompletedBook) (bookdelete.PrimaryPurgeResult, error)
 type PurgeInternalBookPrimary func(context.Context, Lease, VerifyEmptyAnalysis) (bookdelete.PrimaryPurgeResult, error)
+type VerifyInternalRawStorage func(context.Context, Lease, VerifyEmptyAnalysis, bookdelete.VerifyCompletedBook) (bookdelete.RawStorageResult, error)
 
 // VerifyEmptyAnalysis checks the Account admission inventory under the same
 // transaction and Account control as the Record purge.

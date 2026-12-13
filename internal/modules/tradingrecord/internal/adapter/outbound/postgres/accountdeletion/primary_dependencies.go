@@ -2,6 +2,8 @@ package accountdeletion
 
 import (
 	"context"
+	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
@@ -78,6 +80,9 @@ WHERE request_id=$1 AND independent_request_id IS NOT NULL AND book_id>$2 ORDER 
 			if err != nil {
 				return err
 			}
+			if err := s.requireVerifiedBookReceipt(ctx, lease, ref); err != nil {
+				return err
+			}
 			if err := verify(ctx, ref); err != nil {
 				return err
 			}
@@ -87,6 +92,19 @@ WHERE request_id=$1 AND independent_request_id IS NOT NULL AND book_id>$2 ORDER 
 			return nil
 		}
 	}
+}
+
+func (s Store) requireVerifiedBookReceipt(ctx context.Context, lease accountdelete.Lease, ref bookdelete.CompletedBook) error {
+	var at time.Time
+	err := s.scope.Scan(ctx, s.pool, readRecordedBookDependency,
+		[]any{lease.RequestID, ref.BookID, lease.Generation, ref.RequestID, ref.Generation, ref.Version, ref.CompletedAt}, &at)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && at.Before(ref.CompletedAt)) {
+		return accountdelete.ErrBookProofUnconfirmed
+	}
+	if err != nil {
+		return unavailable(err)
+	}
+	return nil
 }
 
 func (s Store) verifyAccountPrimaryAbsent(ctx context.Context, lease accountdelete.Lease) error {

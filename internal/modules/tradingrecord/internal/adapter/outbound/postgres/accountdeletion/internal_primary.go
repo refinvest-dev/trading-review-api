@@ -61,7 +61,7 @@ func (s Store) purgeInternalBookPrimary(
 	if err := s.lockLiveAccount(ctx, lease); err != nil {
 		return unconfirmed, err
 	}
-	at, err := s.yieldPrimaryLease(ctx, lease)
+	at, err := s.yieldPrimaryLease(ctx, lease, 0)
 	if err != nil {
 		return unconfirmed, err
 	}
