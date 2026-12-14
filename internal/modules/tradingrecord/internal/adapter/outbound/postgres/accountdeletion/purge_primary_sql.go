@@ -20,7 +20,8 @@ CROSS JOIN LATERAL (
     WHERE c.request_id=r.id AND c.component IN ('COMPUTE_RUNTIME','TEMPORARY_COPIES')
 ) available
 LEFT JOIN trading_deletion_checkpoints p ON p.request_id=r.id AND p.component='PRIMARY_DATA'
-WHERE ` + leaseIdentity + ` AND r.state='PURGING_PRIMARY' AND r.execution_lease_expires_at>decision.at`
+WHERE ` + leaseIdentity + ` AND r.state IN ('PURGING_PRIMARY','PURGING_OBJECTS')
+  AND r.execution_lease_expires_at>decision.at`
 
 const deleteAccountPrimary = `
 DELETE FROM trading_accounts WHERE id=$1 AND owner_member_id=$2 AND deletion_generation=$3 AND status='DELETION_PENDING'`

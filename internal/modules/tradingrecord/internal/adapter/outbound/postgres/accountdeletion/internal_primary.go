@@ -117,7 +117,7 @@ func (s Store) lockRetainedInternalBooks(ctx context.Context, offered accountdel
 	if offered.Phase != accountdelete.PhasePurgingPrimary {
 		return accountdelete.Lease{}, false, accountdelete.ErrInvalidArgument
 	}
-	lease, present, err := s.lockPrimaryLease(ctx, offered)
+	lease, present, err := s.lockCurrentPurgeLease(ctx, offered)
 	if err != nil {
 		return accountdelete.Lease{}, false, err
 	}

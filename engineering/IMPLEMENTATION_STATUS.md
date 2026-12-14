@@ -113,7 +113,9 @@ Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-lis
   `RAW_OBJECTS`·`RAW_KEYS`로 확정한다. [내부 Book 파생 결과 부재](ACCOUNT_DELETION_DERIVED_RESULTS.md)는 원 Record 작업 증거와
   Analysis의 빈 scope를 확인해 `DERIVED_RESULTS`를 기록한다. [Account PRIMARY_DATA 확정](ACCOUNT_DELETION_PRIMARY_DATA.md)은
   내부 Book과 원 독립 Book의 근거를 다시 확인하고 Account 행 제거와 체크포인트를 함께 커밋한다.
-  `PURGING_OBJECTS` 전이·완료, 전용 인증·HTTP·Worker 실행 연결과 운영 인계는 후속이다.
+  [Account 완료](ACCOUNT_DELETION_COMPLETION.md)는 원 요청에서 `PURGING_OBJECTS`로 진입하고,
+  실제 행 부재와 Record·Analysis의 전체 체크리스트를 다시 검증해 `COMPLETED`와 lease 반환을 함께 저장한다.
+  전용 인증·HTTP·Worker 프로세스 연결과 운영 인계는 후속이다.
 
 - [CreateBook 검증](BOOK_CREATION_VERIFICATION.md), [Book 조립](../internal/modules/tradingrecord/book.go)
 

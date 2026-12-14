@@ -38,7 +38,7 @@ func (w *AccountWorker) Claim(ctx context.Context, leaseFor time.Duration) (*acc
 
 func (w *AccountWorker) Plan(ctx context.Context, lease accountdelete.Lease, afterBookID int64, limit int) (accountdelete.Plan, error) {
 	if !validAccountLease(lease) || afterBookID < 0 || limit < 1 || limit > 100 ||
-		lease.Phase == accountdelete.PhasePurgingPrimary || (lease.Phase == accountdelete.PhaseRequested && afterBookID != 0) {
+		!accountPlanningPhase(lease.Phase) || (lease.Phase == accountdelete.PhaseRequested && afterBookID != 0) {
 		return accountdelete.Plan{}, accountdelete.ErrInvalidArgument
 	}
 
@@ -76,6 +76,10 @@ func (w *AccountWorker) Defer(ctx context.Context, lease accountdelete.Lease, de
 func validAccountLease(lease accountdelete.Lease) bool {
 	return lease.RequestID > 0 && lease.OwnerID > 0 && lease.AccountID > 0 &&
 		lease.Generation > 0 && lease.Version >= 0 && lease.Token != [16]byte{} &&
-		(lease.Phase == accountdelete.PhaseRequested || lease.Phase == accountdelete.PhaseCancellingJobs ||
-			lease.Phase == accountdelete.PhasePurgingPrimary)
+		(accountPlanningPhase(lease.Phase) || lease.Phase == accountdelete.PhasePurgingPrimary ||
+			lease.Phase == accountdelete.PhasePurgingObjects)
+}
+
+func accountPlanningPhase(phase string) bool {
+	return phase == accountdelete.PhaseRequested || phase == accountdelete.PhaseCancellingJobs
 }

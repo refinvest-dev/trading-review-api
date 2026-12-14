@@ -31,4 +31,8 @@ SELECT EXISTS (SELECT 1 FROM trading_analysis_account_deletion_worksets
 AND NOT EXISTS (SELECT 1 FROM trading_analysis_account_deletion_tasks WHERE request_id=$1)
 AND NOT EXISTS (
     SELECT 1 FROM trading_analysis_run_identities n JOIN trading_account_deletion_book_scope b ON b.book_id=n.trading_book_id
-    WHERE b.account_id=$3)`
+    WHERE b.account_id=$3)
+AND NOT EXISTS (
+    SELECT 1 FROM trading_analysis_run_identities n
+    JOIN trading_account_deletion_retained_book_scope b ON b.book_id=n.trading_book_id
+    WHERE b.request_id=$1)`

@@ -30,16 +30,20 @@ func (s Store) deferExecution(ctx context.Context, offered accountdelete.Lease, 
 }
 
 func (s Store) lockDeferLease(ctx context.Context, offered accountdelete.Lease) (accountdelete.Lease, error) {
-	if offered.Phase != accountdelete.PhasePurgingPrimary {
+	if offered.Phase != accountdelete.PhasePurgingPrimary && offered.Phase != accountdelete.PhasePurgingObjects {
 		return s.lockLease(ctx, offered)
 	}
-	lease, present, err := s.lockPrimaryLease(ctx, offered)
+	lease, present, err := s.lockCurrentPurgeLease(ctx, offered)
 	if err != nil {
 		return accountdelete.Lease{}, err
 	}
-	if !present {
-		if _, err := s.checkPrimaryCheckpoint(ctx, lease, false); err != nil {
+	if !present || offered.Phase == accountdelete.PhasePurgingObjects {
+		recorded, err := s.checkPrimaryCheckpoint(ctx, lease, present)
+		if err != nil {
 			return accountdelete.Lease{}, err
+		}
+		if !recorded {
+			return accountdelete.Lease{}, accountdelete.ErrIntegrity
 		}
 	}
 	return lease, nil
