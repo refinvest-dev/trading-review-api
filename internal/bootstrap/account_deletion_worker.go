@@ -46,6 +46,8 @@ func NewAccountDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*del
 				PurgeInternalBookPrimary:   execution.PurgeInternalBookPrimary,
 				VerifyInternalRawStorage:   execution.VerifyInternalRawStorage,
 				VerifyInternalDerived:      execution.VerifyInternalDerived,
+				BeginObjectPurge:           execution.BeginObjectPurge,
+				Complete:                   execution.Complete,
 			})
 		})
 		return accountWorkerCommitError(err)

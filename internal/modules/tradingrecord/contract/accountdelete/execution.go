@@ -12,6 +12,7 @@ const (
 	PhaseRequested      = "REQUESTED"
 	PhaseCancellingJobs = "CANCELLING_JOBS"
 	PhasePurgingPrimary = "PURGING_PRIMARY"
+	PhasePurgingObjects = "PURGING_OBJECTS"
 )
 
 // Lease authorizes only its Account request. Token is opaque and must not be logged.
@@ -86,12 +87,16 @@ type Execution struct {
 	FinishInternalRawObject     func(context.Context, Lease, bookdelete.RawObjectTarget, bookdelete.CopyResult) error
 	VerifyInternalRawStorage    VerifyInternalRawStorage
 	VerifyInternalDerived       VerifyInternalDerived
+	BeginObjectPurge            BeginObjectPurge
+	Complete                    Complete
 }
 
 type PrimaryPurge func(context.Context, Lease, VerifyEmptyAnalysis, bookdelete.VerifyCompletedBook) (bookdelete.PrimaryPurgeResult, error)
 type PurgeInternalBookPrimary func(context.Context, Lease, VerifyEmptyAnalysis) (bookdelete.PrimaryPurgeResult, error)
 type VerifyInternalRawStorage func(context.Context, Lease, VerifyEmptyAnalysis, bookdelete.VerifyCompletedBook) (bookdelete.RawStorageResult, error)
 type VerifyInternalDerived func(context.Context, Lease, VerifyEmptyAnalysis, bookdelete.VerifyCompletedBook) (DerivedResult, error)
+type BeginObjectPurge func(context.Context, Lease, VerifyEmptyAnalysis, bookdelete.VerifyCompletedBook) (*Lease, error)
+type Complete func(context.Context, Lease, VerifyEmptyAnalysis, bookdelete.VerifyCompletedBook) (bool, error)
 
 type DerivedResult uint8
 

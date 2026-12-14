@@ -28,6 +28,7 @@ func (f fixture) installAccountAdmission(t *testing.T) {
 		"../../../../../../migrations/tradingrecord/0004_account_deletion_worksets.sql",
 		"../../../../../../migrations/tradingrecord/0005_account_book_dependency_proofs.sql",
 		"../../../../../../migrations/tradingrecord/0006_account_internal_book_primary.sql",
+		"../../../../../../migrations/tradingrecord/0007_account_deletion_retained_book_scope.sql",
 		"../../../../../../migrations/analysis/0001_account_deletion_inventory.sql",
 	} {
 		ddl, err := os.ReadFile(path)

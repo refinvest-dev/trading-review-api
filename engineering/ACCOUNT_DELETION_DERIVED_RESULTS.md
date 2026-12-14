@@ -19,4 +19,5 @@
 
 [격리 PostgreSQL 검증](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_derived_results_test.go)은
 양쪽 처리 순서, 늦은 Revision 증거 거절, `PRIMARY_DATA` 저장 실패 시 행 제거 rollback, 재선점과 원 receipt를 확인한다.
-고정 fixture의 Compute 및 사본 증거를 사용한다. `PURGING_OBJECTS` 전이, terminal 판정과 Worker 프로세스 연결은 후속 범위다.
+고정 fixture의 Compute 및 사본 증거를 사용한다. [`PURGING_OBJECTS` 전이와 완료](ACCOUNT_DELETION_COMPLETION.md)에서도
+원 파생 결과 증거를 확인한다. Worker 프로세스 연결은 후속 범위다.

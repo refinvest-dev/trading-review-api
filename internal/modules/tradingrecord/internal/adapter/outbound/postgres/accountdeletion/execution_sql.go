@@ -39,7 +39,7 @@ RETURNING decision.at`
 // admission. Legacy Account receipts and remediation have their own rules.
 const accountExecutionCarrier = `
     r.id>0 AND r.target_type='TRADING_ACCOUNT' AND r.requested_scope='ACCOUNT_SUBTREE'
-    AND r.state IN ('REQUESTED','CANCELLING_JOBS','PURGING_PRIMARY') AND r.completed_at IS NULL
+    AND r.state IN ('REQUESTED','CANCELLING_JOBS','PURGING_PRIMARY','PURGING_OBJECTS') AND r.completed_at IS NULL
     AND r.execution_policy_version='DELETION_EXECUTION_V1'
     AND r.count_snapshot_status='REQUEST_TIME_SNAPSHOT' AND NOT r.legacy_coverage_unknown
     AND r.remediation_of IS NULL AND r.deletion_generation>0 AND r.account_count=1

@@ -10,7 +10,8 @@ import (
 // BeginPrimaryPurge returns nil when the cancellation checkpoints are pending.
 // A successful entry retains the current token and expiry under the new version.
 func (w *AccountWorker) BeginPrimaryPurge(ctx context.Context, lease accountdelete.Lease) (*accountdelete.Lease, error) {
-	if !validAccountLease(lease) || lease.Phase == accountdelete.PhaseRequested {
+	if !validAccountLease(lease) ||
+		(lease.Phase != accountdelete.PhaseCancellingJobs && lease.Phase != accountdelete.PhasePurgingPrimary) {
 		return nil, accountdelete.ErrInvalidArgument
 	}
 

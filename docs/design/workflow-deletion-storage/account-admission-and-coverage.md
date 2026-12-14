@@ -23,6 +23,7 @@ Book 경로를 검증했다. 아래는 새 Account 경로의 저장·실행 설�
 | [내부 Book 원본·키 접근 정리](../../../engineering/ACCOUNT_DELETION_INTERNAL_RAW_STORAGE.md) | 내부 Book의 원본 부재와 로컬 DEK 접근 부재를 검증해 Account `RAW_OBJECTS`·`RAW_KEYS`를 기록한다. |
 | [내부 Book 파생 결과 정리 검증](../../../engineering/ACCOUNT_DELETION_DERIVED_RESULTS.md) | 내부 Book의 캡처·Compute·사본·DB 증거와 Analysis의 빈 Account scope를 대조해 `DERIVED_RESULTS`를 기록한다. |
 | [Account PRIMARY_DATA 확정](../../../engineering/ACCOUNT_DELETION_PRIMARY_DATA.md) | 내부 Book과 원 독립 Book의 근거를 다시 확인하고, Account 행 제거와 부재 기록을 같은 Tx에서 처리한다. |
+| [Account 완료 판정](../../../engineering/ACCOUNT_DELETION_COMPLETION.md) | 보존된 원 요청에서 `PURGING_OBJECTS`로 진입하고, 원 체크리스트와 현재 부재를 대조해 `COMPLETED`를 확정한다. |
 | [Core Account 접수](https://github.com/refinvest-dev/core-api/blob/17f18d23c6d698e6fb773274deecdb8000e13107/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/account/delete/DeleteTradingAccountService.kt) | 기존 operation·hash·상태 허용을 유지한다. 정리 작업의 누락을 피하려면 Go 접수 시 count와 복원 가능한 하위 범위를 함께 고정한다. |
 | [Core 자식 검색](https://github.com/refinvest-dev/core-api/blob/17f18d23c6d698e6fb773274deecdb8000e13107/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/DeletionScopeRows.kt#L22) | Session 작업 행 경유의 검색만으로는 Session 0개 또는 Account 관계를 잃은 Book의 정리 의무를 보장할 수 없다. |
 

@@ -20,7 +20,7 @@ func (s Store) purgePrimary(
 		return unconfirmed, accountdelete.ErrInvalidArgument
 	}
 
-	lease, present, err := s.lockPrimaryLease(ctx, offered)
+	lease, present, err := s.lockCurrentPurgeLease(ctx, offered)
 	if err != nil {
 		return unconfirmed, err
 	}
@@ -73,7 +73,18 @@ func (s Store) purgePrimary(
 	return bookdelete.PrimaryPurgeRecorded, nil
 }
 
-func (s Store) lockPrimaryLease(ctx context.Context, offered accountdelete.Lease) (accountdelete.Lease, bool, error) {
+func (s Store) lockCurrentPurgeLease(ctx context.Context, offered accountdelete.Lease) (accountdelete.Lease, bool, error) {
+	current, present, err := s.lockAccountPurge(ctx, offered)
+	if err != nil {
+		return accountdelete.Lease{}, false, err
+	}
+	if current.Version != offered.Version || current.Phase != offered.Phase {
+		return accountdelete.Lease{}, false, accountdelete.ErrLeaseLost
+	}
+	return current, present, nil
+}
+
+func (s Store) lockAccountPurge(ctx context.Context, offered accountdelete.Lease) (accountdelete.Lease, bool, error) {
 	if _, err := s.scope.Exec(ctx, s.pool, "SET LOCAL row_security=off"); err != nil {
 		return accountdelete.Lease{}, false, unavailable(err)
 	}
@@ -96,9 +107,6 @@ func (s Store) lockPrimaryLease(ctx context.Context, offered accountdelete.Lease
 	current, err := s.lockAccountRequest(ctx, offered)
 	if err != nil {
 		return accountdelete.Lease{}, false, err
-	}
-	if current.Version != offered.Version || current.Phase != offered.Phase {
-		return accountdelete.Lease{}, false, accountdelete.ErrLeaseLost
 	}
 	return current, present, nil
 }

@@ -24,4 +24,5 @@ Account 행과 `PRIMARY_DATA`를 같은 트랜잭션에 처리한다. 빈 Book �
 저장 실패·lease 만료 롤백과 COMMIT 응답 유실 복구를 다룬다. Book 외부 자원 부재는 fixture의 영속 증거를 사용한다.
 [내부 Book 검증](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_derived_results_test.go)은 부분 증거의 대기,
 두 증거 확보 뒤 Account 행 제거, 저장 실패 rollback, 재선점과 원 receipt를 확인한다.
-`PURGING_OBJECTS` 전이·terminal 판정, Worker 프로세스 연결 및 실제 서비스 E2E는 후속이다.
+[`PURGING_OBJECTS` 전이와 완료](ACCOUNT_DELETION_COMPLETION.md)는 남겨 둔 제어 권한에서 원 근거를 재검증한다.
+Worker 프로세스 연결 및 실제 서비스 E2E는 후속이다.
