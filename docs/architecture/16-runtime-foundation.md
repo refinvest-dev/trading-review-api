@@ -163,6 +163,13 @@ RLS가 참조나 tombstone을 가리는 실행은 오류로 처리한다. 시작
 Main 시작, 주기적 복구, 저장소 격리, 읽기 전용 DB 거절, 배치 timeout 재시도와 종료 순서를 확인했다.
 운영 DDL 적용·역할/마운트 인계와 기존 Core 정리 종료 증거는 별도다.
 
+### 삭제 Worker
+
+`book-deletion`과 `account-deletion`은 각각 독립적으로 선택한다. 두 모드는 같은 loop의 종료·readiness 처리와
+Compute·로컬 저장소 어댑터를 사용하며 각자의 원 요청과 lease를 선점한다.
+[Book 실행 검증](../../engineering/BOOK_DELETION_WORKER_RUNTIME.md)과
+[Account 실행 검증](../../engineering/ACCOUNT_DELETION_WORKER_RUNTIME.md)에 설정과 지원 범위를 기록했다.
+
 ## Startup 실패 진단
 
 Main의 기존 configuration_invalid/CONFIG_INVALID·process_failed/RUNTIME_FAILED 요약은 유지한다.

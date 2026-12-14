@@ -22,4 +22,5 @@
 [격리 PostgreSQL 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_primary_purge_test.go)는
 두 집계의 실제 저장 경로, 누락·오래된 근거와 늦은 업로드, 독립 Book receipt 변경, 잠금 대기 중 lease 만료,
 기한 초과, 전이 write 실패, 동일 token 재호출, lease 재선점 및 COMMIT 응답 유실을 검증한다.
-부재 근거는 fixture를 사용한다. Worker 프로세스 연결과 실제 서비스 E2E는 후속이다.
+부재 근거는 fixture를 사용한다. [Account Worker 실행](ACCOUNT_DELETION_WORKER_RUNTIME.md)이
+이 전이를 호출한다. 실제 서비스 E2E는 후속이다.

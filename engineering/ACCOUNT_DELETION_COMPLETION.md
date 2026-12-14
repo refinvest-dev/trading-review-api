@@ -23,5 +23,5 @@ Account 행 제거 이후 구간을 처리한다. 기존 격리 구현에서 지
 
 [격리 PostgreSQL 검증](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_completion_test.go)은
 빈 범위·완료된 독립 Book·내부 Book, 재선점과 stale lease, 부분 증거와 늦은 Analysis 자료 거절,
-단계 진입·완료 rollback, COMMIT 응답 유실과 기한 초과를 다룬다. Worker 프로세스 연결, Account 삭제 HTTP,
-실제 서비스 E2E와 운영에서의 backup 만료 추적은 후속 범위다.
+단계 진입·완료 rollback, COMMIT 응답 유실과 기한 초과를 다룬다. [Account Worker 실행](ACCOUNT_DELETION_WORKER_RUNTIME.md)이
+완료 판정을 호출한다. Account 삭제 HTTP, 실제 서비스 E2E와 운영에서의 backup 만료 추적은 후속 범위다.

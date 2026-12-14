@@ -8,21 +8,12 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
 
-type BookEffects struct {
-	Normalization bookdelete.PurgeNormalization
-	RunCopy       bookdelete.PurgeRunCopy
-	SessionCopy   bookdelete.PurgeSessionCopy
-	ArtifactCopy  bookdelete.PurgeArtifactCopy
-	LegacyCopy    bookdelete.PurgeLegacyCopy
-	RawObject     bookdelete.PurgeRawObject
-}
-
 type BookCycle struct {
 	worker  *BookWorker
-	effects BookEffects
+	effects CleanupEffects
 }
 
-func NewBookCycle(worker *BookWorker, effects BookEffects) *BookCycle {
+func NewBookCycle(worker *BookWorker, effects CleanupEffects) *BookCycle {
 	return &BookCycle{worker: worker, effects: effects}
 }
 

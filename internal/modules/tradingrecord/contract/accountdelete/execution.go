@@ -17,14 +17,15 @@ const (
 
 // Lease authorizes only its Account request. Token is opaque and must not be logged.
 type Lease struct {
-	RequestID  int64
-	OwnerID    int64
-	AccountID  int64
-	Generation int64
-	Version    int64
-	Phase      string
-	Token      [16]byte
-	ExpiresAt  time.Time
+	RequestID       int64
+	OwnerID         int64
+	AccountID       int64
+	Generation      int64
+	Version         int64
+	Phase           string
+	Token           [16]byte
+	ExpiresAt       time.Time
+	DeadlineReached bool
 }
 
 type BookDisposition string
@@ -63,6 +64,14 @@ type InternalBook struct {
 	Generation int64
 }
 
+type CancellationWork uint8
+
+const (
+	VerifyIndependentBook CancellationWork = iota + 1
+	CancelInternalNormalization
+	RemoveInternalCopy
+)
+
 // InternalNormalizationPlan describes a pending Run under the Account's own lease.
 type InternalNormalizationPlan struct {
 	Target        *bookdelete.NormalizationTarget
@@ -70,9 +79,10 @@ type InternalNormalizationPlan struct {
 }
 
 type Execution struct {
-	Claim func(context.Context, time.Duration) (*Lease, error)
-	Plan  func(ctx context.Context, lease Lease, afterBookID int64, limit int) (Plan, error)
-	Defer func(context.Context, Lease, time.Duration) (DeferResult, error)
+	Claim                func(context.Context, time.Duration) (*Lease, error)
+	Plan                 func(ctx context.Context, lease Lease, afterBookID int64, limit int) (Plan, error)
+	Defer                func(context.Context, Lease, time.Duration) (DeferResult, error)
+	NextCancellationBook func(context.Context, Lease, CancellationWork) (*InternalBook, error)
 
 	PlanInternalNormalization   func(context.Context, Lease, InternalBook) (InternalNormalizationPlan, error)
 	FinishInternalNormalization func(context.Context, Lease, InternalBook, bookdelete.NormalizationTarget, bookdelete.NormalizationResult) error

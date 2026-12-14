@@ -28,5 +28,6 @@ Normalization Run 정리를 연결한다.
 선택한 Book의 전체 작업 집합을 대조하는 비용은 대규모 데이터에서 검증해야 한다.
 
 이 단계는 기존 작업 테이블을 사용한다. [Account 임시 사본 정리](ACCOUNT_DELETION_TEMPORARY_COPIES_VERIFICATION.md)는
-개별 Run 증거를 사용한다. 실제 Python Compute를 사용하는 Account E2E 및 Account Worker 프로세스 연결,
-Analysis·재처리 부재 증명, 원본·키·Book 및 Account 행 정리와 terminal 완료는 후속이다.
+개별 Run 증거를 사용한다. [Account Worker 실행](ACCOUNT_DELETION_WORKER_RUNTIME.md)은 TLS Compute fixture와
+로컬 저장소에서 이를 호출한다. 실제 Python Compute를 사용하는 Account E2E와 Analysis·재처리 Run이 있는
+범위의 부재 증명은 후속이다.

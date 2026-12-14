@@ -21,5 +21,6 @@ DB 부재 증거를 소비한다. 최종 [Account `PRIMARY_DATA`](ACCOUNT_DELETI
 
 [격리 PostgreSQL 검증](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_internal_primary_test.go)은
 Session 없는 Book, 독립 Book이 섞인 범위, 타 Account·외부 locator 및 ACK 보존, 영속 근거 불일치,
-lease 만료·쓰기 실패 rollback, COMMIT 응답 유실을 다룬다. Worker 프로세스 연결과 실제 서비스 E2E는 후속이다.
+lease 만료·쓰기 실패 rollback, COMMIT 응답 유실을 다룬다.
+[Account Worker 실행](ACCOUNT_DELETION_WORKER_RUNTIME.md)이 이 정리를 호출한다. 실제 서비스 E2E는 후속이다.
 대상 Book 전체를 한 트랜잭션에 처리하므로 대형 Account에서의 잠금·lease 예산은 운영 활성화 전에 검증해야 한다.

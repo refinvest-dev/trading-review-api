@@ -25,4 +25,4 @@ Account 행과 `PRIMARY_DATA`를 같은 트랜잭션에 처리한다. 빈 Book �
 [내부 Book 검증](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_derived_results_test.go)은 부분 증거의 대기,
 두 증거 확보 뒤 Account 행 제거, 저장 실패 rollback, 재선점과 원 receipt를 확인한다.
 [`PURGING_OBJECTS` 전이와 완료](ACCOUNT_DELETION_COMPLETION.md)는 남겨 둔 제어 권한에서 원 근거를 재검증한다.
-Worker 프로세스 연결 및 실제 서비스 E2E는 후속이다.
+[Account Worker 실행](ACCOUNT_DELETION_WORKER_RUNTIME.md)이 이 경로를 호출한다. 실제 서비스 E2E는 후속이다.
