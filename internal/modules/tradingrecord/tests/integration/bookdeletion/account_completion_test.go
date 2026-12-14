@@ -154,7 +154,7 @@ func TestAccountCompletionRecoversUnknownCommits(t *testing.T) {
 }
 
 func TestAccountCompletionHonorsDeadlineAfterAccountRemoval(t *testing.T) {
-	f, worker, lease := prepareAccountCompletion(t, "empty")
+	f, worker, lease := prepareAccountCompletion(t, "internal")
 	lease = purgeAccountForCompletion(t, f, worker, lease)
 	lease = enterAccountObjectPurge(t, f, worker, lease)
 	f.exec(t, `
@@ -167,6 +167,7 @@ UPDATE trading_deletion_worksets w SET captured_at=expired.requested_at FROM exp
 	if done, err := worker.Complete(f.context, lease); done || !errors.Is(err, accountdelete.ErrExecutionDeadline) {
 		t.Fatalf("late completion was accepted: %v, %v", done, err)
 	}
+	f.exec(t, `DELETE FROM trading_deletion_checkpoints WHERE request_id=$1 AND component='DERIVED_RESULTS'`, accountRequestID)
 	if result, err := worker.Defer(f.context, lease, time.Second); err != nil || !result.Failed {
 		t.Fatalf("deadline could not end the retained request: %+v, %v", result, err)
 	}
@@ -175,7 +176,8 @@ SELECT NOT EXISTS (SELECT 1 FROM trading_accounts WHERE id=$2)
 AND EXISTS (SELECT 1 FROM trading_deletion_requests WHERE id=$1 AND state='FAILED'
     AND execution_lease_token IS NULL AND completed_at IS NULL
     AND failure_code='DELETION_PARTIALLY_COMPLETED')
-AND (SELECT count(*)=6 FROM trading_deletion_checkpoints WHERE request_id=$1)`)
+AND (SELECT count(*)=5 FROM trading_deletion_checkpoints WHERE request_id=$1)
+AND EXISTS (SELECT 1 FROM trading_deletion_checkpoints WHERE request_id=$1 AND component='PRIMARY_DATA')`)
 }
 
 func prepareAccountCompletion(t *testing.T, scope string) (fixture, *deletion.AccountWorker, accountdelete.Lease) {

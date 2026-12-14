@@ -37,13 +37,17 @@ func (s Store) lockDeferLease(ctx context.Context, offered accountdelete.Lease) 
 	if err != nil {
 		return accountdelete.Lease{}, err
 	}
-	if !present || offered.Phase == accountdelete.PhasePurgingObjects {
-		recorded, err := s.checkPrimaryCheckpoint(ctx, lease, present)
-		if err != nil {
-			return accountdelete.Lease{}, err
-		}
-		if !recorded {
+	if offered.Phase == accountdelete.PhasePurgingObjects {
+		// A missing completion proof must still allow this retained request
+		// to be deferred or closed as failed at its original deadline.
+		if present {
 			return accountdelete.Lease{}, accountdelete.ErrIntegrity
+		}
+		return lease, nil
+	}
+	if !present {
+		if _, err := s.checkPrimaryCheckpoint(ctx, lease, false); err != nil {
+			return accountdelete.Lease{}, err
 		}
 	}
 	return lease, nil
