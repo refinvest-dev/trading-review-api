@@ -73,6 +73,10 @@ func MatchesBook(r *http.Request) bool {
 	return matches(r, bookPrefix)
 }
 
+func MatchesAccount(r *http.Request) bool {
+	return matches(r, accountPrefix)
+}
+
 func matches(r *http.Request, prefix string) bool {
 	id, matched := strings.CutPrefix(r.URL.Path, prefix)
 	return r.Method == http.MethodDelete && matched && id != "" && !strings.Contains(id, "/")

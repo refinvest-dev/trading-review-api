@@ -27,6 +27,7 @@ type ownerRuntime struct {
 	accountCreateEnabled    bool
 	bookCreateEnabled       bool
 	bookDeleteEnabled       bool
+	accountDeleteEnabled    bool
 	importCreateEnabled     bool
 	importUploadEnabled     bool
 	importSessionGetEnabled bool
@@ -42,12 +43,12 @@ type ownerRuntime struct {
 
 func (s ownerRuntime) hasRoute() bool {
 	return s.metadataEnabled || s.accountListEnabled || s.bookListEnabled ||
-		s.accountCreateEnabled || s.bookCreateEnabled || s.bookDeleteEnabled || s.importCreateEnabled || s.importSessionGetEnabled ||
+		s.accountCreateEnabled || s.bookCreateEnabled || s.bookDeleteEnabled || s.accountDeleteEnabled || s.importCreateEnabled || s.importSessionGetEnabled ||
 		s.importUploadEnabled || s.importSessionListBytes > 0
 }
 
 func (s ownerRuntime) allocatesID() bool {
-	return s.accountCreateEnabled || s.bookCreateEnabled || s.bookDeleteEnabled || s.importCreateEnabled || s.importUploadEnabled
+	return s.accountCreateEnabled || s.bookCreateEnabled || s.bookDeleteEnabled || s.accountDeleteEnabled || s.importCreateEnabled || s.importUploadEnabled
 }
 
 func readOwnerRuntime(ctx context.Context, path string, writeTimeout time.Duration) (ownerRuntime, error) {
@@ -93,7 +94,7 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 	fields, err := optionalOwnerObject(raw, []string{
 		"metadataEnabled", "accountListEnabled", "bookListEnabled", "importSessionGetEnabled",
 		"importSessionListEnabled", "importSessionListResponseBytes",
-		"accountCreateEnabled", "bookCreateEnabled", "bookDeleteEnabled", "importCreateEnabled",
+		"accountCreateEnabled", "bookCreateEnabled", "bookDeleteEnabled", "accountDeleteEnabled", "importCreateEnabled",
 		"importCreateSettings", "snowflakeNode", "snowflakeTimeout",
 		"importArtifactUploadEnabled", "importArtifactUploadSettings",
 	}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
@@ -110,6 +111,7 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		"accountCreateEnabled":        &result.accountCreateEnabled,
 		"bookCreateEnabled":           &result.bookCreateEnabled,
 		"bookDeleteEnabled":           &result.bookDeleteEnabled,
+		"accountDeleteEnabled":        &result.accountDeleteEnabled,
 		"importCreateEnabled":         &result.importCreateEnabled,
 		"importSessionGetEnabled":     &result.importSessionGetEnabled,
 		"importSessionListEnabled":    &importSessionListEnabled,
@@ -222,6 +224,9 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		return result, errOwnerRuntime
 	}
 	for _, caller := range result.admission.Callers {
+		if caller.DeleteAccountAllowed && (!result.accountDeleteEnabled || caller.ID != "core-api") {
+			return result, errOwnerRuntime
+		}
 		if caller.DeleteBookAllowed && (!result.bookDeleteEnabled || caller.ID != "core-api") {
 			return result, errOwnerRuntime
 		}
@@ -329,7 +334,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 	for _, entry := range entries {
 		fields, err := optionalOwnerObject(entry, []string{
 			"listAccountsAllowed", "listBooksAllowed", "createAccountAllowed", "createBookAllowed",
-			"deleteBookAllowed",
+			"deleteBookAllowed", "deleteAccountAllowed",
 			"createImportAllowed", "getImportSessionAllowed", "listImportSessionsAllowed", "uploadArtifactAllowed",
 		}, "id", "credentials", "readAllowed")
 		if err != nil {
@@ -346,6 +351,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			"createAccountAllowed":      &caller.CreateAccountAllowed,
 			"createBookAllowed":         &caller.CreateBookAllowed,
 			"deleteBookAllowed":         &caller.DeleteBookAllowed,
+			"deleteAccountAllowed":      &caller.DeleteAccountAllowed,
 			"createImportAllowed":       &caller.CreateImportAllowed,
 			"getImportSessionAllowed":   &caller.GetImportSessionAllowed,
 			"listImportSessionsAllowed": &caller.ListImportSessionsAllowed,

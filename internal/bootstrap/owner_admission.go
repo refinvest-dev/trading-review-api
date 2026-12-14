@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
@@ -60,6 +61,7 @@ func newOwnerRuntimeHTTP(
 	}
 	var nextAccountID, nextBookID func(context.Context) (int64, error)
 	var deleteBook bookdelete.Execute
+	var deleteAccount accountdelete.ExecuteAuthorized
 	var importAdmission *tradingrecord.ImportAdmissionOptions
 	var upload importartifact.UploadCapabilities
 	if selection.allocatesID() {
@@ -75,6 +77,12 @@ func newOwnerRuntimeHTTP(
 		}
 		if selection.bookDeleteEnabled {
 			deleteBook, err = newBookDeletionExecute(pool, runner, allocator.Next)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
+		if selection.accountDeleteEnabled {
+			deleteAccount, err = newAccountDeletionExecute(pool, runner, allocator.Next)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -98,7 +106,7 @@ func newOwnerRuntimeHTTP(
 		Accounts:                    selection.accountListEnabled,
 		Books:                       selection.bookListEnabled,
 		ImportSessionsResponseBytes: selection.importSessionListBytes,
-	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission, upload.UploadSession, deleteBook)
+	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission, upload.UploadSession, deleteBook, deleteAccount)
 	closeUpload := func() {
 		if upload.Close != nil {
 			if err := upload.Close(); err != nil {
