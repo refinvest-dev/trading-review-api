@@ -1,8 +1,16 @@
-# Account DELETE 격리 HTTP 검증
+# Account DELETE HTTP와 Main 등록
 
-[Context 내부 위임·wire 후보](https://github.com/refinvest-dev/context/blob/9bf8b3a5eed103b19786710b3d929f0d417c804b/docs/TRADING_REVIEW_DELETE_ACCOUNT_WIRE_DRAFT.md)를
+[Context 내부 위임·wire 후보](https://github.com/refinvest-dev/context/blob/c16c3e05d5fd4ea22a3c8b5b38529420ca12bb5d/docs/TRADING_REVIEW_DELETE_ACCOUNT_WIRE_DRAFT.md)를
 [`bootstrap.NewAccountDeletionHTTP`](../internal/bootstrap/account_deletion_http.go)에 연결했다.
-이 함수는 개별 핸들러를 조립한다. 실제 Main에 등록할 때는 Context 후보 리뷰와 Core Auth의 운영 권위 준비가 필요하다.
+동일한 접수 조립을 API Main의 `owner-query` TLS runtime에서 선택할 수 있다. Context 내부 wire 후보를 기준으로 한다.
+
+## Main 설정
+
+- 보호된 owner runtime snapshot에서 `accountDeleteEnabled: true`를 설정한다. 기본값은 `false`다.
+  해당 `core-api` caller에만 `deleteAccountAllowed: true`를 부여한다.
+- 다른 쓰기와 같은 영속 Snowflake allocator를 사용한다. 명시한 node와 timeout, 해당 node의 사전 seed가 필요하다.
+- 운영 인계 전에 Core Auth [Account DELETE 권위 설정과 함수](https://github.com/refinvest-dev/core-api/pull/195),
+  같은 primary에서 Go 역할의 함수 실행 권한, Go 삭제 Worker 소유권과 Core TR 쓰기 중단을 함께 확인한다.
 
 ## 요청 처리
 
@@ -24,4 +32,6 @@ Book scope와 별도 caller 권한, authority 응답 결속, 정규 ID·body/que
 ID 할당 중 Member revision 변경, Account 행 없는 원 영수증, 실제 COMMIT 응답 유실의 복구를 확인한다.
 Book DELETE의 공통 HTTP 처리·응답 형식은 기존 테스트로 회귀 검증한다.
 
-Core의 Account DELETE issuer·권위 설정/함수, Main 등록, Core 중계·삭제 상태 GET 호환, 실제 서비스 E2E와 운영 인계는 후속 범위다.
+[Main runtime 검사](../internal/bootstrap/owner_runtime_test.go)는 실제 TLS listener와 격리 PostgreSQL에서
+Account DELETE 미선택 404·선택 후 무자격 요청 401 및 별도 Book selector를 검증한다.
+Core 중계와 상태 조회는 Core 테스트에서 확인하며, 실제 서비스 E2E와 운영 인계는 별도다.
