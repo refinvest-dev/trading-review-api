@@ -12,7 +12,7 @@ import (
 )
 
 func (s Store) planInternalRawObject(ctx context.Context, offered accountdelete.Lease) (bookdelete.RawObjectPlan, error) {
-	lease, ready, err := s.lockInternalRawStorage(ctx, offered)
+	lease, ready, err := s.lockRetainedInternalBooks(ctx, offered)
 	if err != nil || !ready {
 		return bookdelete.RawObjectPlan{}, err
 	}
@@ -38,7 +38,7 @@ func (s Store) finishInternalRawObject(
 		return accountdelete.ErrIntegrity
 	}
 
-	lease, ready, err := s.lockInternalRawStorage(ctx, offered)
+	lease, ready, err := s.lockRetainedInternalBooks(ctx, offered)
 	if err != nil {
 		return err
 	}
@@ -83,7 +83,7 @@ func (s Store) verifyInternalRawStorage(
 	if verifyEmptyAnalysis == nil || verifyBook == nil {
 		return pending, accountdelete.ErrInvalidArgument
 	}
-	lease, ready, err := s.lockInternalRawStorage(ctx, offered)
+	lease, ready, err := s.lockRetainedInternalBooks(ctx, offered)
 	if err != nil || !ready {
 		return pending, err
 	}
@@ -125,30 +125,6 @@ VALUES ($1,'RAW_OBJECTS',$2),($1,'RAW_KEYS',$2)`, lease.RequestID, at)
 		return pending, accountdelete.ErrIntegrity
 	}
 	return bookdelete.RawStorageRecorded, nil
-}
-
-func (s Store) lockInternalRawStorage(ctx context.Context, offered accountdelete.Lease) (accountdelete.Lease, bool, error) {
-	if offered.Phase != accountdelete.PhasePurgingPrimary {
-		return accountdelete.Lease{}, false, accountdelete.ErrInvalidArgument
-	}
-	lease, present, err := s.lockPrimaryLease(ctx, offered)
-	if err != nil {
-		return accountdelete.Lease{}, false, err
-	}
-	if !present {
-		return accountdelete.Lease{}, false, accountdelete.ErrExecutionControl
-	}
-	if _, err := s.checkPrimaryCheckpoint(ctx, lease, present); err != nil {
-		return accountdelete.Lease{}, false, err
-	}
-	state, err := s.internalBookPrimaryState(ctx, lease)
-	if err != nil || !state.recorded {
-		return lease, false, err
-	}
-	if err := s.verifyRetainedInternalPrimary(ctx, lease); err != nil {
-		return accountdelete.Lease{}, false, err
-	}
-	return lease, true, nil
 }
 
 func (s Store) nextInternalRawObject(ctx context.Context, requestID int64) (bookdelete.RawObjectPlan, error) {

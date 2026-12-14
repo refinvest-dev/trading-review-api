@@ -85,11 +85,21 @@ type Execution struct {
 	PlanInternalRawObject       func(context.Context, Lease) (bookdelete.RawObjectPlan, error)
 	FinishInternalRawObject     func(context.Context, Lease, bookdelete.RawObjectTarget, bookdelete.CopyResult) error
 	VerifyInternalRawStorage    VerifyInternalRawStorage
+	VerifyInternalDerived       VerifyInternalDerived
 }
 
 type PrimaryPurge func(context.Context, Lease, VerifyEmptyAnalysis, bookdelete.VerifyCompletedBook) (bookdelete.PrimaryPurgeResult, error)
 type PurgeInternalBookPrimary func(context.Context, Lease, VerifyEmptyAnalysis) (bookdelete.PrimaryPurgeResult, error)
 type VerifyInternalRawStorage func(context.Context, Lease, VerifyEmptyAnalysis, bookdelete.VerifyCompletedBook) (bookdelete.RawStorageResult, error)
+type VerifyInternalDerived func(context.Context, Lease, VerifyEmptyAnalysis, bookdelete.VerifyCompletedBook) (DerivedResult, error)
+
+type DerivedResult uint8
+
+const (
+	DerivedPending DerivedResult = iota
+	DerivedAlreadyRecorded
+	DerivedRecorded
+)
 
 // VerifyEmptyAnalysis checks the Account admission inventory under the same
 // transaction and Account control as the Record purge.

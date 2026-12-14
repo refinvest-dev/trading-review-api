@@ -113,6 +113,30 @@ func (s Store) internalBookPrimaryState(ctx context.Context, lease accountdelete
 	return internalPrimaryState{count: count, recorded: recorded != 0}, nil
 }
 
+func (s Store) lockRetainedInternalBooks(ctx context.Context, offered accountdelete.Lease) (accountdelete.Lease, bool, error) {
+	if offered.Phase != accountdelete.PhasePurgingPrimary {
+		return accountdelete.Lease{}, false, accountdelete.ErrInvalidArgument
+	}
+	lease, present, err := s.lockPrimaryLease(ctx, offered)
+	if err != nil {
+		return accountdelete.Lease{}, false, err
+	}
+	if !present {
+		return accountdelete.Lease{}, false, accountdelete.ErrExecutionControl
+	}
+	if _, err := s.checkPrimaryCheckpoint(ctx, lease, present); err != nil {
+		return accountdelete.Lease{}, false, err
+	}
+	state, err := s.internalBookPrimaryState(ctx, lease)
+	if err != nil || !state.recorded {
+		return lease, false, err
+	}
+	if err := s.verifyRetainedInternalPrimary(ctx, lease); err != nil {
+		return accountdelete.Lease{}, false, err
+	}
+	return lease, true, nil
+}
+
 func (s Store) removeInternalPrimaryRows(ctx context.Context, lease accountdelete.Lease, count int64) error {
 	var revisionsBound bool
 	err := s.scope.Scan(ctx, s.pool, bindInternalRevisionBooks, []any{lease.RequestID}, &revisionsBound)

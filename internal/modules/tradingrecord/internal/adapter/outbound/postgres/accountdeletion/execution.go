@@ -25,6 +25,7 @@ func BindExecution(pool *pgxpool.Pool, scope *database.Scope) accountdelete.Exec
 		PurgeInternalBookPrimary: s.purgeInternalBookPrimary,
 		PlanInternalRawObject:    s.planInternalRawObject, FinishInternalRawObject: s.finishInternalRawObject,
 		VerifyInternalRawStorage: s.verifyInternalRawStorage,
+		VerifyInternalDerived:    s.verifyInternalDerived,
 	}
 }
 

@@ -125,8 +125,7 @@ func (s Store) recordPrimaryPurge(ctx context.Context, lease accountdelete.Lease
 	if err != nil {
 		return err
 	}
-	inserted, err := s.scope.Exec(ctx, s.pool, `
-INSERT INTO trading_deletion_checkpoints (request_id,component,verified_at) VALUES ($1,'PRIMARY_DATA',$2)`, lease.RequestID, at)
+	inserted, err := s.scope.Exec(ctx, s.pool, recordAccountPrimary, lease.RequestID, at)
 	if err != nil {
 		return unavailable(err)
 	}
