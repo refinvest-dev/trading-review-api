@@ -29,6 +29,7 @@ type OwnerQueryCaller struct {
 	CreateAccountAllowed      bool
 	CreateBookAllowed         bool
 	DeleteBookAllowed         bool
+	DeleteAccountAllowed      bool
 	CreateImportAllowed       bool
 	GetImportSessionAllowed   bool
 	ListImportSessionsAllowed bool
@@ -98,6 +99,7 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 			CreateAccountAllowed:      caller.CreateAccountAllowed,
 			CreateBookAllowed:         caller.CreateBookAllowed,
 			DeleteBookAllowed:         caller.DeleteBookAllowed,
+			DeleteAccountAllowed:      caller.DeleteAccountAllowed,
 			CreateImportAllowed:       caller.CreateImportAllowed,
 			GetImportSessionAllowed:   caller.GetImportSessionAllowed,
 			ListImportSessionsAllowed: caller.ListImportSessionsAllowed,

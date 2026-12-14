@@ -14,6 +14,7 @@ const (
 	ImportSessionListProfile
 	ImportArtifactUploadProfile
 	BookDeleteProfile
+	AccountDeleteProfile
 )
 
 const AccountListScope = "trading-review:owner:accounts:list"
@@ -21,6 +22,7 @@ const BookListScope = "trading-review:owner:books:list"
 const AccountCreateScope = "trading-review:owner:accounts:create"
 const BookCreateScope = "trading-review:owner:books:create"
 const BookDeleteScope = "trading-review:owner:books:delete"
+const AccountDeleteScope = "trading-review:owner:accounts:delete"
 const ImportCreateScope = "trading-review:import:create"
 const ImportSessionGetScope = "trading-review:import:session:read"
 const ImportSessionListScope = "trading-review:import:sessions:list"
@@ -34,7 +36,7 @@ func (p Profile) Valid() bool {
 }
 
 func (p Profile) IsWrite() bool {
-	return p == AccountCreateProfile || p == BookCreateProfile || p == BookDeleteProfile ||
+	return p == AccountCreateProfile || p == BookCreateProfile || p == BookDeleteProfile || p == AccountDeleteProfile ||
 		p == ImportCreateProfile || p == ImportArtifactUploadProfile
 }
 
@@ -65,6 +67,8 @@ func (p Profile) Scope() string {
 		return BookCreateScope
 	case BookDeleteProfile:
 		return BookDeleteScope
+	case AccountDeleteProfile:
+		return AccountDeleteScope
 	case ImportCreateProfile:
 		return ImportCreateScope
 	case ImportSessionGetProfile:

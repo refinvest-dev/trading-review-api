@@ -267,17 +267,7 @@ AND NOT EXISTS (SELECT 1 FROM trading_deletion_requests WHERE target_type='TRADI
 func TestAccountAdmissionReplaysLegacyReceiptWithoutAccountRow(t *testing.T) {
 	f := setupRunMembershipGuard(t)
 	f.installAccountAdmission(t)
-	f.exec(t, `
-INSERT INTO trading_deletion_requests (
-    id,owner_member_id,target_type,target_id,requested_scope,state,deletion_generation,
-    account_count,book_count,import_session_count,artifact_count,ledger_revision_count,
-    analysis_run_count,reprocessing_run_count,requested_at,revoked_at,updated_at,backup_purge_due_at)
-VALUES (61,9007199254740993,'TRADING_ACCOUNT',777,'ACCOUNT_SUBTREE','PURGING_OBJECTS',2,
-    1,3,9,11,0,0,0,now(),now(),now(),now()+interval '30 days');
-INSERT INTO trading_deletion_checkpoints
-SELECT id,'PRIMARY_DATA',requested_at FROM trading_deletion_requests WHERE id=61;`)
-	f.exec(t, `
-INSERT INTO trading_idempotency VALUES (9007199254740993,'deleteTradingAccount','legacy-account',$1,61)`, legacyAccountFingerprint)
+	f.seedLegacyAccountReceipt(t)
 
 	admit := f.accountAdmission(t)
 	cmd := accountdelete.Command{OwnerID: freshAccountDelete.OwnerID, AccountID: 777, Key: "legacy-account"}
@@ -290,6 +280,21 @@ INSERT INTO trading_idempotency VALUES (9007199254740993,'deleteTradingAccount',
 	if _, err := admit(f.context, cmd, 6, 0); !errors.Is(err, accountdelete.ErrAuthorityDenied) {
 		t.Fatalf("stale Member revision bypassed fence: %v", err)
 	}
+}
+
+func (f fixture) seedLegacyAccountReceipt(t *testing.T) {
+	t.Helper()
+	f.exec(t, `
+INSERT INTO trading_deletion_requests (
+    id,owner_member_id,target_type,target_id,requested_scope,state,deletion_generation,
+    account_count,book_count,import_session_count,artifact_count,ledger_revision_count,
+    analysis_run_count,reprocessing_run_count,requested_at,revoked_at,updated_at,backup_purge_due_at)
+VALUES (61,9007199254740993,'TRADING_ACCOUNT',777,'ACCOUNT_SUBTREE','PURGING_OBJECTS',2,
+    1,3,9,11,0,0,0,now(),now(),now(),now()+interval '30 days');
+INSERT INTO trading_deletion_checkpoints
+SELECT id,'PRIMARY_DATA',requested_at FROM trading_deletion_requests WHERE id=61;`)
+	f.exec(t, `
+INSERT INTO trading_idempotency VALUES (9007199254740993,'deleteTradingAccount','legacy-account',$1,61)`, legacyAccountFingerprint)
 }
 
 func (f fixture) expectAccountState(t *testing.T, query string) {

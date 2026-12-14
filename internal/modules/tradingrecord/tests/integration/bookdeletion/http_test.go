@@ -38,10 +38,15 @@ func (f fixture) serveDeletionHTTP(t *testing.T, authority *deletionAuthority, n
 func callDeleteHTTP(t *testing.T, server *httptest.Server, credentials owneradmission.Request,
 	target, key string, body io.Reader, change func(*http.Request), status int) map[string]any {
 	t.Helper()
+	return callSubtreeDeleteHTTP(t, server, credentials, deleteBookPath, target, key, body, change, status)
+}
 
+func callSubtreeDeleteHTTP(t *testing.T, server *httptest.Server, credentials owneradmission.Request,
+	prefix, target, key string, body io.Reader, change func(*http.Request), status int) map[string]any {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 9*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, server.URL+deleteBookPath+target, body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, server.URL+prefix+target, body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +76,7 @@ func requireDeleteHTTPError(t *testing.T, fields map[string]any, code string, re
 	message, ok := fields["message"].(string)
 	if len(fields) != 4 || fields["code"] != code || fields["traceId"] != deleteTraceID ||
 		fields["retryable"] != retryable || !ok || message == "" {
-		t.Fatalf("invalid Book DELETE error: %+v", fields)
+		t.Fatalf("invalid subtree DELETE error: %+v", fields)
 	}
 }
 

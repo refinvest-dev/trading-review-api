@@ -19,6 +19,19 @@ func NewAccountDeletionAdmission(
 	runner *database.Runner,
 	lockMember func(context.Context, *database.Scope, int64, int64) error,
 ) (accountdelete.Execute, error) {
+	withTx, err := accountDeletionTransaction(pool, runner, lockMember)
+	if err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context, cmd accountdelete.Command, revision, requestID int64) (accountdelete.Receipt, error) {
+		return deletion.AdmitAccount(ctx, withTx, cmd, revision, requestID)
+	}, nil
+}
+
+func accountDeletionTransaction(
+	pool *pgxpool.Pool, runner *database.Runner,
+	lockMember func(context.Context, *database.Scope, int64, int64) error,
+) (deletion.RunAccountAdmission, error) {
 	if pool == nil || runner == nil || lockMember == nil {
 		return nil, accountdelete.ErrUnavailable
 	}
@@ -32,7 +45,7 @@ func NewAccountDeletionAdmission(
 		return nil, accountdelete.ErrUnavailable
 	}
 
-	withTx := func(ctx context.Context, fn func(context.Context, deletion.AccountParticipants) error) error {
+	return func(ctx context.Context, fn func(context.Context, deletion.AccountParticipants) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return fn(ctx, deletion.AccountParticipants{
 				LockMemberAuthority: func(ctx context.Context, owner, revision int64) error {
@@ -47,9 +60,5 @@ func NewAccountDeletionAdmission(
 			return errors.Join(accountdelete.ErrOutcomeUnknown, err)
 		}
 		return err
-	}
-
-	return func(ctx context.Context, cmd accountdelete.Command, revision, requestID int64) (accountdelete.Receipt, error) {
-		return deletion.AdmitAccount(ctx, withTx, cmd, revision, requestID)
 	}, nil
 }
