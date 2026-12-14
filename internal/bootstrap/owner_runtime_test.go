@@ -136,45 +136,75 @@ func TestOwnerRuntimeFileSnapshotAndFailureRedaction(t *testing.T) {
 	}
 }
 
-func TestOwnerRuntimeSelectsBookDeleteWithItsOwnCallerPermission(t *testing.T) {
-	material := ownerMaterial(t)
-	material["metadataEnabled"] = false
-	material["bookDeleteEnabled"] = true
-	material["snowflakeNode"], material["snowflakeTimeout"] = 25, "1s"
-	caller := material["callers"].([]any)[0].(map[string]any)
-	caller["readAllowed"], caller["deleteBookAllowed"] = false, true
+func TestOwnerRuntimeSelectsDeletionWithItsOwnCallerPermission(t *testing.T) {
+	for _, operation := range []struct {
+		name, selector, permission string
+	}{
+		{"Book", "bookDeleteEnabled", "deleteBookAllowed"},
+		{"Account", "accountDeleteEnabled", "deleteAccountAllowed"},
+	} {
+		t.Run(operation.name, func(t *testing.T) {
+			material := ownerMaterial(t)
+			material["metadataEnabled"], material[operation.selector] = false, true
+			material["snowflakeNode"], material["snowflakeTimeout"] = 25, "1s"
+			caller := material["callers"].([]any)[0].(map[string]any)
+			caller["readAllowed"], caller[operation.permission] = false, true
 
-	decode := func() (ownerRuntime, error) {
-		raw, err := json.Marshal(material)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return decodeOwnerRuntime(raw, 10*time.Second)
-	}
-	selected, err := decode()
-	if err != nil || !selected.bookDeleteEnabled || selected.metadataEnabled || !selected.allocatesID() ||
-		!selected.admission.Callers[0].DeleteBookAllowed {
-		t.Fatalf("standalone Book deletion selector: %v", err)
-	}
+			decode := func() (ownerRuntime, error) {
+				raw, err := json.Marshal(material)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return decodeOwnerRuntime(raw, 10*time.Second)
+			}
+			selected, err := decode()
+			if err != nil || selected.metadataEnabled || !selected.allocatesID() {
+				t.Fatalf("standalone deletion selector: %v", err)
+			}
+			account := operation.name == "Account"
+			if selected.accountDeleteEnabled != account || selected.bookDeleteEnabled == account ||
+				selected.admission.Callers[0].DeleteAccountAllowed != account || selected.admission.Callers[0].DeleteBookAllowed == account {
+				t.Fatal("deletion selector and permission must affect the same operation")
+			}
 
-	caller["id"] = "gateway"
-	if _, err := decode(); err == nil {
-		t.Fatal("Book deletion permission accepted an unsupported caller")
-	}
-	caller["id"] = "core-api"
-	material["metadataEnabled"], material["bookDeleteEnabled"] = true, false
-	delete(material, "snowflakeNode")
-	delete(material, "snowflakeTimeout")
-	if _, err := decode(); err == nil {
-		t.Fatal("Book deletion caller permission bypassed the selector")
+			caller["id"] = "gateway"
+			if _, err := decode(); err == nil {
+				t.Fatal("deletion permission accepted an unsupported caller")
+			}
+			caller["id"] = "core-api"
+			material["metadataEnabled"], material[operation.selector] = true, false
+			delete(material, "snowflakeNode")
+			delete(material, "snowflakeTimeout")
+			if _, err := decode(); err == nil {
+				t.Fatal("deletion caller permission bypassed the selector")
+			}
+		})
 	}
 }
 
 func TestOwnerRuntimeMountsTLSAndDrainsBeforeResourceClose(t *testing.T) {
+	for _, selected := range []bool{false, true} {
+		name := "account_delete_off"
+		if selected {
+			name = "account_delete_on"
+		}
+		t.Run(name, func(t *testing.T) {
+			checkOwnerRuntimeTLS(t, selected)
+		})
+	}
+}
+
+func checkOwnerRuntimeTLS(t *testing.T, accountDeleteEnabled bool) {
+	t.Helper()
 	cfg := runtimeConfig(t, config.API)
 	cfg.Address = "127.0.0.1:0"
 	cfg.APIMode = config.OwnerQuery
 	material := ownerMaterial(t)
+	if accountDeleteEnabled {
+		material["accountDeleteEnabled"] = true
+		material["snowflakeNode"], material["snowflakeTimeout"] = 25, "1s"
+		material["callers"].([]any)[0].(map[string]any)["deleteAccountAllowed"] = true
+	}
 	cfg.OwnerQueryFile = ownerFile(t, material)
 	logger := logging.New(io.Discard, slog.LevelInfo, cfg.Role)
 	lc := net.ListenConfig{}
@@ -200,14 +230,28 @@ func TestOwnerRuntimeMountsTLSAndDrainsBeforeResourceClose(t *testing.T) {
 	transport := &http.Transport{Proxy: nil, TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}}
 	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport, Timeout: 3 * time.Second}
+	accountStatus := http.StatusNotFound
+	if accountDeleteEnabled {
+		accountStatus = http.StatusUnauthorized
+	}
 	for _, tc := range []struct {
+		method string
 		path   string
 		status int
 	}{
-		{"/livez", 200}, {"/readyz", 200}, {"/internal/trading-review/v1/accounts/1", 401},
-		{"/internal/trading-review/v1/books/1", 401}, {"/internal/trading-review/v1/accounts", 404},
+		{http.MethodGet, "/livez", 200},
+		{http.MethodGet, "/readyz", 200},
+		{http.MethodGet, "/internal/trading-review/v1/accounts/1", 401},
+		{http.MethodGet, "/internal/trading-review/v1/books/1", 401},
+		{http.MethodGet, "/internal/trading-review/v1/accounts", 404},
+		{http.MethodDelete, "/internal/trading-review/v1/accounts/1", accountStatus},
+		{http.MethodDelete, "/internal/trading-review/v1/books/1", 404},
 	} {
-		response, err := client.Get("https://" + listener.Addr().String() + tc.path)
+		request, err := http.NewRequestWithContext(ctx, tc.method, "https://"+listener.Addr().String()+tc.path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := client.Do(request)
 		if err != nil {
 			t.Fatal("runtime TLS request failed", err)
 		}

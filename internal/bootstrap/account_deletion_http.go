@@ -18,19 +18,28 @@ func NewAccountDeletionHTTP(
 	pool *pgxpool.Pool, runner *database.Runner, options tradingrecord.OwnerQueryAdmissionOptions,
 	nextID func(context.Context) (int64, error),
 ) (http.Handler, func(), error) {
+	execute, err := newAccountDeletionExecute(pool, runner, nextID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return tradingrecord.NewAccountDeletionHTTP(options, execute)
+}
+
+func newAccountDeletionExecute(
+	pool *pgxpool.Pool, runner *database.Runner, nextID func(context.Context) (int64, error),
+) (accountdelete.ExecuteAuthorized, error) {
 	if pool == nil || runner == nil || nextID == nil {
-		return nil, nil, owneradmission.ErrConfig
+		return nil, owneradmission.ErrConfig
 	}
 	records, err := tradingrecord.New(pool)
 	if err != nil {
-		return nil, nil, owneradmission.ErrConfig
+		return nil, owneradmission.ErrConfig
 	}
 	withTx, err := accountDeletionTransaction(pool, runner, records.LockAccountDeletionMember)
 	if err != nil {
-		return nil, nil, owneradmission.ErrConfig
+		return nil, owneradmission.ErrConfig
 	}
-	execute := func(ctx context.Context, cmd accountdelete.Command, revision int64) (accountdelete.Receipt, error) {
+	return func(ctx context.Context, cmd accountdelete.Command, revision int64) (accountdelete.Receipt, error) {
 		return deletion.AdmitAuthorizedAccount(ctx, withTx, nextID, cmd, revision)
-	}
-	return tradingrecord.NewAccountDeletionHTTP(options, execute)
+	}, nil
 }

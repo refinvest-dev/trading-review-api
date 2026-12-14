@@ -138,7 +138,7 @@ func TestImportSessionListHTTPAuthorityAndProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, close, err := module.NewOwnerRuntimeHTTP(h.runner, options, nil, nil, tradingrecord.OwnerListSelection{}, nil, nil, true, &creation, nil, nil)
+	handler, close, err := module.NewOwnerRuntimeHTTP(h.runner, options, nil, nil, tradingrecord.OwnerListSelection{}, nil, nil, true, &creation, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -89,7 +89,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		return nil, nil, err
 	}
 	var createAccount, createBook, createImport, getImportSession, listImportSessions, uploadArtifact, fallback http.Handler
-	var deleteBook http.Handler
+	var deleteBook, deleteAccount http.Handler
 	if o.CreateAccount != nil {
 		createAccount = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
 		fallback = createAccount
@@ -108,6 +108,17 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		}
 		if fallback == nil {
 			fallback = deleteBook
+		}
+	}
+
+	if o.DeleteAccount != nil {
+		deleteAccount, err = deletehttp.NewAccount(gate.DeleteAccountInput, o.RequestTimeout)
+		if err != nil {
+			close()
+			return nil, nil, err
+		}
+		if fallback == nil {
+			fallback = deleteAccount
 		}
 	}
 
@@ -172,6 +183,8 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			createBook.ServeHTTP(w, r)
 		case deleteBook != nil && deletehttp.MatchesBook(r):
 			deleteBook.ServeHTTP(w, r)
+		case deleteAccount != nil && deletehttp.MatchesAccount(r):
+			deleteAccount.ServeHTTP(w, r)
 		case createImport != nil && importhttp.MatchesCreate(r):
 			createImport.ServeHTTP(w, r)
 		case getImportSession != nil && importhttp.MatchesGet(r):
