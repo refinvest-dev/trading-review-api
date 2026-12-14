@@ -116,7 +116,8 @@ Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-lis
   [Account 완료](ACCOUNT_DELETION_COMPLETION.md)는 원 요청에서 `PURGING_OBJECTS`로 진입하고,
   실제 행 부재와 Record·Analysis의 전체 체크리스트를 다시 검증해 `COMPLETED`와 lease 반환을 함께 저장한다.
   [Account 삭제 Worker](ACCOUNT_DELETION_WORKER_RUNTIME.md)는 명시 모드에서 기존 요청을 자동 처리하며,
-  중단 뒤 원 lease와 체크포인트로 재개한다. 전용 인증·HTTP·실제 서비스 E2E와 운영 인계는 후속이다.
+  중단 뒤 원 lease와 체크포인트로 재개한다. [Account DELETE 전용 권위와 HTTP](ACCOUNT_DELETION_HTTP_VERIFICATION.md)는
+  내부 wire 후보로 격리 검증했다. Core Auth 구현·Main 등록·중계·실제 서비스 E2E와 운영 인계는 후속이다.
 
 - [CreateBook 검증](BOOK_CREATION_VERIFICATION.md), [Book 조립](../internal/modules/tradingrecord/book.go)
 

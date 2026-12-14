@@ -14,6 +14,11 @@ type Command struct {
 	Key       string
 }
 
+type Input struct {
+	AccountID int64
+	Key       string
+}
+
 // Target describes the live Account and version locked for first admission.
 type Target struct {
 	ID         int64
@@ -70,6 +75,7 @@ type Admission struct {
 }
 
 type Execute func(ctx context.Context, cmd Command, revision, requestID int64) (Receipt, error)
+type ExecuteAuthorized func(ctx context.Context, cmd Command, revision int64) (Receipt, error)
 
 func (c Command) Validate() error {
 	if c.OwnerID <= 0 || c.AccountID <= 0 {

@@ -3,7 +3,8 @@
 [ADR-096](../docs/design/workflow-deletion-storage/account-admission-and-coverage.md)의 Go 내부 접수 경로다.
 [조립 함수](../internal/bootstrap/account_deletion.go)가 같은 READ COMMITTED Tx에 Record의 접수·재처리 저장소와
 Analysis의 inventory 저장소를 바인딩한다. 호출자는 새 Snowflake 후보와 해당 Tx에 바인딩할 Account 삭제 Member 검증 함수를 공급한다.
-현재 검증에서는 PostgreSQL Member fixture가 권위 행을 잠근다. 공개 활성화에는 Account DELETE 전용 권위·HTTP·Core 중계 연결이 필요하다.
+격리 접수와 [Account DELETE HTTP](ACCOUNT_DELETION_HTTP_VERIFICATION.md)는 PostgreSQL Member fixture로 권위 행을 잠근다.
+공개 활성화에는 Core 권위 함수·Main 등록과 Core 중계가 필요하다.
 
 ## 원 요청과 정리 범위
 

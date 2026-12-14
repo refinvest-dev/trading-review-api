@@ -29,6 +29,7 @@ import (
 const (
 	deleteAudience          = "refinvest:trading-review:account-book:v1"
 	deleteScope             = "trading-review:owner:books:delete"
+	deleteAccountScope      = "trading-review:owner:accounts:delete"
 	deleteIssuer            = "https://issuer.invalid/book-delete"
 	deleteServiceCredential = "abcdefghijklmnopqrstuv0123456789ABCDEFGHIJK"
 	deleteAuthorityKey      = "bcdefghijklmnopqrstuvw0123456789ABCDEFGHIJK"
@@ -45,7 +46,11 @@ type deletionAuthority struct {
 
 func newDeletionAuthority(t *testing.T) *deletionAuthority {
 	t.Helper()
+	return newDeletionAuthorityFor(t, deleteScope)
+}
 
+func newDeletionAuthorityFor(t *testing.T, expectedScope string) *deletionAuthority {
+	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +63,7 @@ func newDeletionAuthority(t *testing.T) *deletionAuthority {
 		if r.Method != http.MethodPost || r.URL.Path != "/internal/trading-review/v1/delegations/check" ||
 			r.Header.Get("Authorization") != "Bearer "+deleteAuthorityKey || r.Header.Get("Baggage") != "" ||
 			json.NewDecoder(r.Body).Decode(&req) != nil || req.ExpectedActor != "core-api" || req.CheckID == "" {
-			t.Error("invalid Book deletion authority request")
+			t.Error("invalid deletion authority request")
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -68,8 +73,8 @@ func newDeletionAuthority(t *testing.T) *deletionAuthority {
 			return
 		}
 		claims := token.Claims.(jwt.MapClaims)
-		if claims["scope"] != deleteScope || claims["aud"] != deleteAudience {
-			t.Error("wrong operation reached Book deletion authority")
+		if claims["scope"] != expectedScope || claims["aud"] != deleteAudience {
+			t.Error("wrong operation reached deletion authority")
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -96,9 +101,12 @@ func newDeletionAuthority(t *testing.T) *deletionAuthority {
 	trust := x509.NewCertPool()
 	trust.AddCert(server.Certificate())
 	identity.options = tradingrecord.OwnerQueryAdmissionOptions{
-		Keys:    []tradingrecord.OwnerQueryVerificationKey{{Issuer: deleteIssuer, KID: "book-delete", Public: &key.PublicKey}},
-		Callers: []tradingrecord.OwnerQueryCaller{{ID: "core-api", Credentials: []string{deleteServiceCredential}, DeleteBookAllowed: true}},
-		Now:     func() time.Time { return identity.now }, RequestTimeout: 5 * time.Second, MaxInFlight: 2,
+		Keys: []tradingrecord.OwnerQueryVerificationKey{{Issuer: deleteIssuer, KID: "book-delete", Public: &key.PublicKey}},
+		Callers: []tradingrecord.OwnerQueryCaller{{
+			ID: "core-api", Credentials: []string{deleteServiceCredential},
+			DeleteBookAllowed: expectedScope == deleteScope, DeleteAccountAllowed: expectedScope == deleteAccountScope,
+		}},
+		Now: func() time.Time { return identity.now }, RequestTimeout: 5 * time.Second, MaxInFlight: 2,
 		AuthorityEndpoint: server.URL + "/internal/trading-review/v1/delegations/check", AuthorityRootCAs: trust,
 		AuthorityCredential: func(context.Context) (string, error) { return deleteAuthorityKey, nil },
 		AuthorityTimeout:    time.Second, AuthorityConnections: 2,

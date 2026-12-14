@@ -30,4 +30,5 @@
 - [Worker Main 검증](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_worker_main_test.go)은 격리 PostgreSQL,
   TLS Compute fixture, 임시 파일을 사용한다. 100개가 넘는 Book의 범위, Compute 중단 뒤 새 lease 재개, 체크포인트 뒤
   재시작 시 중복 Compute 호출 방지, 독립 Book 완료 대기, 원 기한 초과 요청의 실패 확정과 다른 파일 보존을 확인한다.
-  Account 삭제 HTTP, 실제 서비스 E2E와 운영 배포는 후속 범위다.
+  [Account 삭제 HTTP](ACCOUNT_DELETION_HTTP_VERIFICATION.md)는 격리 검증했다. Main 등록, Core 중계, 실제 서비스 E2E와
+  운영 배포는 후속 범위다.

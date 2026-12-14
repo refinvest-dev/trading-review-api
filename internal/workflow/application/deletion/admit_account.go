@@ -16,11 +16,8 @@ type AccountParticipants struct {
 type RunAccountAdmission func(context.Context, func(context.Context, AccountParticipants) error) error
 
 func AdmitAccount(ctx context.Context, withTx RunAccountAdmission, cmd accountdelete.Command, revision, requestID int64) (accountdelete.Receipt, error) {
-	if err := cmd.Validate(); err != nil {
+	if err := validateAccountAdmission(cmd, revision); err != nil {
 		return accountdelete.Receipt{}, err
-	}
-	if revision <= 0 {
-		return accountdelete.Receipt{}, accountdelete.ErrAuthorityUnavailable
 	}
 
 	var receipt accountdelete.Receipt
@@ -37,11 +34,7 @@ func AdmitAccount(ctx context.Context, withTx RunAccountAdmission, cmd accountde
 }
 
 func admitAccount(ctx context.Context, participants AccountParticipants, cmd accountdelete.Command, revision, requestID int64) (accountdelete.Receipt, error) {
-	if err := participants.LockMemberAuthority(ctx, cmd.OwnerID, revision); err != nil {
-		return accountdelete.Receipt{}, err
-	}
-
-	existing, err := participants.Record.Replay(ctx, cmd)
+	existing, target, err := prepareAccount(ctx, participants, cmd, revision)
 	if err != nil {
 		return accountdelete.Receipt{}, err
 	}
@@ -49,10 +42,6 @@ func admitAccount(ctx context.Context, participants AccountParticipants, cmd acc
 		return *existing, nil
 	}
 
-	target, err := participants.Record.LockTarget(ctx, cmd)
-	if err != nil {
-		return accountdelete.Receipt{}, err
-	}
 	if requestID <= 0 {
 		return accountdelete.Receipt{}, accountdelete.ErrIntegrity
 	}
@@ -79,4 +68,26 @@ func admitAccount(ctx context.Context, participants AccountParticipants, cmd acc
 	}
 
 	return receipt, nil
+}
+
+func validateAccountAdmission(cmd accountdelete.Command, revision int64) error {
+	if err := cmd.Validate(); err != nil {
+		return err
+	}
+	if revision <= 0 {
+		return accountdelete.ErrAuthorityUnavailable
+	}
+	return nil
+}
+
+func prepareAccount(ctx context.Context, participants AccountParticipants, cmd accountdelete.Command, revision int64) (*accountdelete.Receipt, accountdelete.Target, error) {
+	if err := participants.LockMemberAuthority(ctx, cmd.OwnerID, revision); err != nil {
+		return nil, accountdelete.Target{}, err
+	}
+	existing, err := participants.Record.Replay(ctx, cmd)
+	if err != nil || existing != nil {
+		return existing, accountdelete.Target{}, err
+	}
+	target, err := participants.Record.LockTarget(ctx, cmd)
+	return nil, target, err
 }

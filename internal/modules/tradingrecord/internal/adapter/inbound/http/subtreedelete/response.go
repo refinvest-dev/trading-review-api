@@ -1,13 +1,25 @@
-package bookdelete
+package subtreedelete
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strconv"
 	"time"
-
-	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
+
+type receiptData struct {
+	id, targetID                int64
+	state                       string
+	affected                    affectedResources
+	requestedAt, revokedAt      time.Time
+	updatedAt, backupPurgeDueAt time.Time
+	completedAt                 *time.Time
+	failureCode                 *string
+	components                  []string
+}
+
+var errReceiptIntegrity = errors.New("invalid subtree deletion receipt")
 
 type receiptResponse struct {
 	ID                        string            `json:"id"`
@@ -47,56 +59,56 @@ type failureResponse struct {
 	Retryable bool   `json:"retryable"`
 }
 
-func marshalReceipt(bookID string, receipt command.Receipt) ([]byte, error) {
-	if receipt.ID <= 0 || receipt.BookID <= 0 || strconv.FormatInt(receipt.BookID, 10) != bookID ||
-		receipt.RequestedAt.IsZero() || receipt.RevokedAt.IsZero() ||
-		receipt.UpdatedAt.IsZero() || receipt.BackupPurgeDueAt.IsZero() {
-		return nil, command.ErrIntegrity
+func marshalReceipt(target subtree, id string, receipt receiptData) ([]byte, error) {
+	if receipt.id <= 0 || receipt.targetID <= 0 || strconv.FormatInt(receipt.targetID, 10) != id ||
+		receipt.requestedAt.IsZero() || receipt.revokedAt.IsZero() ||
+		receipt.updatedAt.IsZero() || receipt.backupPurgeDueAt.IsZero() {
+		return nil, errReceiptIntegrity
 	}
-	switch receipt.State {
+	switch receipt.state {
 	case "REQUESTED", "CANCELLING_JOBS", "PURGING_PRIMARY", "PURGING_OBJECTS", "COMPLETED", "FAILED":
 	default:
-		return nil, command.ErrIntegrity
+		return nil, errReceiptIntegrity
 	}
 
-	resources := affectedResources(receipt.Affected)
+	resources := receipt.affected
 	switch resources.SnapshotStatus {
 	case "", "LEGACY_PARTIAL", "REQUEST_TIME_SNAPSHOT":
 	default:
-		return nil, command.ErrIntegrity
+		return nil, errReceiptIntegrity
 	}
-	retryable := receipt.State != "COMPLETED" && receipt.State != "FAILED"
+	retryable := receipt.state != "COMPLETED" && receipt.state != "FAILED"
 	body := receiptResponse{
-		ID: strconv.FormatInt(receipt.ID, 10), TargetType: "TRADING_BOOK", TargetID: bookID,
-		RequestedScope: "BOOK_SUBTREE", State: receipt.State, AffectedResources: resources,
-		RevokedAt:                 receipt.RevokedAt.UTC(),
+		ID: strconv.FormatInt(receipt.id, 10), TargetType: target.targetType, TargetID: id,
+		RequestedScope: target.scope, State: receipt.state, AffectedResources: resources,
+		RevokedAt:                 receipt.revokedAt.UTC(),
 		PrimaryPurgeStatus:        componentProgress(receipt, true, "PRIMARY_DATA", "DERIVED_RESULTS"),
 		ObjectPurgeStatus:         componentProgress(receipt, false, "RAW_OBJECTS", "RAW_KEYS", "TEMPORARY_COPIES"),
 		ComputeRuntimePurgeStatus: componentProgress(receipt, false, "COMPUTE_RUNTIME"),
-		BackupPurgeStatus:         "IN_PROGRESS", BackupPurgeDueAt: receipt.BackupPurgeDueAt.UTC(),
-		Retryable: retryable, RequestedAt: receipt.RequestedAt.UTC(), UpdatedAt: receipt.UpdatedAt.UTC(),
+		BackupPurgeStatus:         "IN_PROGRESS", BackupPurgeDueAt: receipt.backupPurgeDueAt.UTC(),
+		Retryable: retryable, RequestedAt: receipt.requestedAt.UTC(), UpdatedAt: receipt.updatedAt.UTC(),
 	}
-	if receipt.CompletedAt != nil {
-		at := receipt.CompletedAt.UTC()
+	if receipt.completedAt != nil {
+		at := receipt.completedAt.UTC()
 		body.CompletedAt = &at
 	}
-	if receipt.FailureCode != nil {
-		message, ok := failureMessage(*receipt.FailureCode)
+	if receipt.failureCode != nil {
+		message, ok := failureMessage(*receipt.failureCode)
 		if !ok {
-			return nil, command.ErrIntegrity
+			return nil, errReceiptIntegrity
 		}
-		body.Failure = &failureResponse{Code: *receipt.FailureCode, Message: message, Retryable: retryable}
+		body.Failure = &failureResponse{Code: *receipt.failureCode, Message: message, Retryable: retryable}
 	}
 
 	return json.Marshal(body)
 }
 
-// Keep the existing Book subtree projection. Completion is based on verified
+// Keep the existing subtree projection. Completion is based on verified
 // checkpoints of every required component in the group.
-func componentProgress(receipt command.Receipt, primary bool, components ...string) string {
+func componentProgress(receipt receiptData, primary bool, components ...string) string {
 	complete := true
 	for _, component := range components {
-		if !slices.Contains(receipt.VerifiedComponents, component) {
+		if !slices.Contains(receipt.components, component) {
 			complete = false
 			break
 		}
@@ -104,9 +116,9 @@ func componentProgress(receipt command.Receipt, primary bool, components ...stri
 	switch {
 	case complete:
 		return "COMPLETED"
-	case receipt.State == "FAILED":
+	case receipt.state == "FAILED":
 		return "FAILED"
-	case receipt.State == "REQUESTED" || primary && receipt.State == "CANCELLING_JOBS":
+	case receipt.state == "REQUESTED" || primary && receipt.state == "CANCELLING_JOBS":
 		return "NOT_STARTED"
 	default:
 		return "IN_PROGRESS"

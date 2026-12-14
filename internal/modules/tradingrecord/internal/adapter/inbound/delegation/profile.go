@@ -83,8 +83,8 @@ func (g *Gate) verify(compact, actor string, now int64, profile authority.Profil
 		return authority.Expected{}, owneradmission.ErrDelegation
 	}
 	if scope != profile.Scope() {
-		if profile == authority.BookDeleteProfile {
-			// ADR-094 treats the signed token's scope mismatch as a caller denial.
+		if profile == authority.BookDeleteProfile || profile == authority.AccountDeleteProfile {
+			// A verified deletion token for another scope grants no access here.
 			return authority.Expected{}, owneradmission.ErrForbidden
 		}
 		return authority.Expected{}, owneradmission.ErrDelegation

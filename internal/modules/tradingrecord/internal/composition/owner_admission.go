@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
@@ -20,9 +21,9 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
 	createhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/accountcreate"
 	bookhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate"
-	deletehttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/bookdelete"
 	importhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/importsession"
 	ownerhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery"
+	deletehttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/subtreedelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -41,6 +42,7 @@ type OwnerAdmissionCaller struct {
 	CreateAccountAllowed      bool
 	CreateBookAllowed         bool
 	DeleteBookAllowed         bool
+	DeleteAccountAllowed      bool
 	CreateImportAllowed       bool
 	GetImportSessionAllowed   bool
 	ListImportSessionsAllowed bool
@@ -65,6 +67,7 @@ type OwnerAdmissionOptions struct {
 	CreateAccount                  func(context.Context, accountcreate.Command, int64) (accountcreate.Result, error)
 	CreateBook                     func(context.Context, bookcreate.Command, int64) (bookcreate.Result, error)
 	DeleteBook                     bookdelete.Execute
+	DeleteAccount                  accountdelete.ExecuteAuthorized
 	CreateImport                   importcreate.Admit
 	GetImportSession               importsession.Get
 	ListImportSessions             importsession.List
@@ -98,7 +101,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		}
 	}
 	if o.DeleteBook != nil {
-		deleteBook, err = deletehttp.New(gate.DeleteBookInput, o.RequestTimeout)
+		deleteBook, err = deletehttp.NewBook(gate.DeleteBookInput, o.RequestTimeout)
 		if err != nil {
 			close()
 			return nil, nil, err
@@ -167,7 +170,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			createAccount.ServeHTTP(w, r)
 		case createBook != nil && bookhttp.Matches(r):
 			createBook.ServeHTTP(w, r)
-		case deleteBook != nil && deletehttp.Matches(r):
+		case deleteBook != nil && deletehttp.MatchesBook(r):
 			deleteBook.ServeHTTP(w, r)
 		case createImport != nil && importhttp.MatchesCreate(r):
 			createImport.ServeHTTP(w, r)
@@ -193,6 +196,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 		ListImportSessions: o.ListImportSessions,
 		UploadArtifact:     o.UploadArtifact,
 		DeleteBook:         o.DeleteBook,
+		DeleteAccount:      o.DeleteAccount,
 	}
 	var forbidden []string
 	for _, key := range o.Keys {
@@ -207,6 +211,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 			CreateAccountAllowed:      caller.CreateAccountAllowed,
 			CreateBookAllowed:         caller.CreateBookAllowed,
 			DeleteBookAllowed:         caller.DeleteBookAllowed,
+			DeleteAccountAllowed:      caller.DeleteAccountAllowed,
 			CreateImportAllowed:       caller.CreateImportAllowed,
 			GetImportSessionAllowed:   caller.GetImportSessionAllowed,
 			ListImportSessionsAllowed: caller.ListImportSessionsAllowed,
