@@ -26,7 +26,8 @@ Book ID 순으로 한 페이지에 최대 100개를 읽으며 미확인 원 요�
 [`PROOF_REQUIRED` 검증과 `ProofRecorded`](ACCOUNT_DELETION_BOOK_DEPENDENCY_VERIFICATION.md)를 내부 Worker에 연결했다.
 [`INTERNAL` Book의 Normalization 정리](ACCOUNT_DELETION_INTERNAL_NORMALIZATION_VERIFICATION.md)는
 한 호출에 한 Run을 처리한다. [Account 행 제거](ACCOUNT_DELETION_PRIMARY_DATA.md)와
-[완료](ACCOUNT_DELETION_COMPLETION.md)는 보존된 Account 제어 행을 사용한다. `cmd/worker` 활성화는 후속이다.
+[완료](ACCOUNT_DELETION_COMPLETION.md)는 보존된 Account 제어 행을 사용한다.
+[`cmd/worker` 실행](ACCOUNT_DELETION_WORKER_RUNTIME.md)은 명시 모드에서 원 요청을 자동 선점한다.
 
 [격리 PostgreSQL 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/account_worker_test.go)에서
 요청 잠금 건너뛰기, 재선점과 stale lease, 첫 계획 COMMIT 응답 유실, 제어 행 경합, bounded 페이지,

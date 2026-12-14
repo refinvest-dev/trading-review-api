@@ -12,13 +12,15 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
-type bookDeletionLoop struct {
+type deletionLoop struct {
+	name     string
 	tick     func(context.Context, time.Duration) error
 	close    func()
 	interval time.Duration
@@ -28,15 +30,45 @@ type bookDeletionLoop struct {
 }
 
 func prepareBookDeletionLoop(
-	ctx context.Context, pool *pgxpool.Pool, runner *database.Runner, settings config.BookDeletion,
-) (*bookDeletionLoop, error) {
+	ctx context.Context, pool *pgxpool.Pool, runner *database.Runner, settings config.DeletionWorker,
+) (*deletionLoop, error) {
 	worker, err := NewBookDeletionWorker(pool, runner)
 	if err != nil {
 		return nil, err
 	}
-	roots, err := readBookComputeRoots(settings.ComputeCAFile)
+	effects, closeEffects, err := prepareDeletionEffects(ctx, settings)
 	if err != nil {
 		return nil, err
+	}
+	return newDeletionLoop("book_deletion", settings, deletion.NewBookCycle(worker, effects).Tick, closeEffects), nil
+}
+
+func prepareAccountDeletionLoop(
+	ctx context.Context, pool *pgxpool.Pool, runner *database.Runner, settings config.DeletionWorker,
+) (*deletionLoop, error) {
+	worker, err := NewAccountDeletionWorker(pool, runner)
+	if err != nil {
+		return nil, err
+	}
+	effects, closeEffects, err := prepareDeletionEffects(ctx, settings)
+	if err != nil {
+		return nil, err
+	}
+	return newDeletionLoop("account_deletion", settings, deletion.NewAccountCycle(worker, effects).Tick, closeEffects), nil
+}
+
+func newDeletionLoop(name string, settings config.DeletionWorker, tick func(context.Context, time.Duration) error, closeEffects func()) *deletionLoop {
+	return &deletionLoop{
+		name: name, tick: tick, close: closeEffects,
+		interval: settings.PollInterval, timeout: settings.TickTimeout, lease: settings.Lease,
+	}
+}
+
+func prepareDeletionEffects(ctx context.Context, settings config.DeletionWorker) (deletion.CleanupEffects, func(), error) {
+	var effects deletion.CleanupEffects
+	roots, err := readDeletionComputeRoots(settings.ComputeCAFile)
+	if err != nil {
+		return effects, nil, err
 	}
 
 	var closes []func()
@@ -57,22 +89,22 @@ func prepareBookDeletionLoop(
 		Credential: func(context.Context) (string, error) { return settings.ComputeKey, nil },
 	})
 	if err != nil {
-		return nil, err
+		return effects, nil, err
 	}
 	closes = append(closes, closeEffect)
 	run, closeEffect, err := tradingrecord.PrepareRunCopyPurge(settings.CoreWorkspaceRoot)
 	if err != nil {
-		return nil, err
+		return effects, nil, err
 	}
 	closes = append(closes, closeEffect)
 	session, closeEffect, err := tradingrecord.PrepareSessionCopyPurge(settings.CoreRawRoot, settings.GoRawRoot, settings.StorageID)
 	if err != nil {
-		return nil, err
+		return effects, nil, err
 	}
 	closes = append(closes, closeEffect)
 	artifact, closeEffect, err := tradingrecord.PrepareArtifactCopyPurge(settings.CoreRawRoot, settings.GoRawRoot, settings.StorageID)
 	if err != nil {
-		return nil, err
+		return effects, nil, err
 	}
 	closes = append(closes, closeEffect)
 	legacy, closeEffect, err := tradingrecord.PrepareLegacyCopyPurge(tradingrecord.LegacyCopyOptions{
@@ -80,30 +112,27 @@ func prepareBookDeletionLoop(
 		CoreResultTempRoots: settings.CoreResultTempRoots,
 	})
 	if err != nil {
-		return nil, err
+		return effects, nil, err
 	}
 	closes = append(closes, closeEffect)
 	object, closeEffect, err := tradingrecord.PrepareRawObjectPurge(settings.CoreRawRoot, settings.GoRawRoot, settings.StorageID)
 	if err != nil {
-		return nil, err
+		return effects, nil, err
 	}
 	closes = append(closes, closeEffect)
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return effects, nil, err
 	}
 
-	cycle := deletion.NewBookCycle(worker, deletion.BookEffects{
+	effects = deletion.CleanupEffects{
 		Normalization: normalization, RunCopy: run, SessionCopy: session,
 		ArtifactCopy: artifact, LegacyCopy: legacy, RawObject: object,
-	})
+	}
 	prepared = true
-	return &bookDeletionLoop{
-		tick: cycle.Tick, close: closeEffects,
-		interval: settings.PollInterval, timeout: settings.TickTimeout, lease: settings.Lease,
-	}, nil
+	return effects, closeEffects, nil
 }
 
-func readBookComputeRoots(path string) (*x509.CertPool, error) {
+func readDeletionComputeRoots(path string) (*x509.CertPool, error) {
 	if path == "" {
 		return nil, nil
 	}
@@ -127,7 +156,7 @@ func readBookComputeRoots(path string) (*x509.CertPool, error) {
 	return roots, nil
 }
 
-func (w *bookDeletionLoop) start(ctx context.Context, logger *slog.Logger) <-chan struct{} {
+func (w *deletionLoop) start(ctx context.Context, logger *slog.Logger) <-chan struct{} {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -162,22 +191,23 @@ func (w *bookDeletionLoop) start(ctx context.Context, logger *slog.Logger) <-cha
 	return done
 }
 
-func (w *bookDeletionLoop) observe(logger *slog.Logger, err error) {
+func (w *deletionLoop) observe(logger *slog.Logger, err error) {
 	var failure *bookdelete.ExecutionFailure
+	event := w.name + "_tick"
 	switch {
-	case err == nil, errors.Is(err, bookdelete.ErrLeaseLost):
+	case err == nil, errors.Is(err, bookdelete.ErrLeaseLost), errors.Is(err, accountdelete.ErrLeaseLost):
 		w.ready.Store(true)
 	case errors.As(err, &failure):
 		w.ready.Store(true)
-		logger.Warn("book_deletion_tick", "code", "execution_failure_recorded", "terminal", failure.Decision.Terminal)
+		logger.Warn(event, "code", "execution_failure_recorded", "terminal", failure.Decision.Terminal)
 	default:
 		w.ready.Store(false)
 		code := "tick_failed"
 		if errors.Is(err, context.DeadlineExceeded) {
 			code = "tick_deadline"
-		} else if errors.Is(err, bookdelete.ErrLeaseOutcomeUnknown) {
+		} else if errors.Is(err, bookdelete.ErrLeaseOutcomeUnknown) || errors.Is(err, accountdelete.ErrLeaseOutcomeUnknown) {
 			code = "commit_unknown"
 		}
-		logger.Warn("book_deletion_tick", "code", code)
+		logger.Warn(event, "code", code)
 	}
 }

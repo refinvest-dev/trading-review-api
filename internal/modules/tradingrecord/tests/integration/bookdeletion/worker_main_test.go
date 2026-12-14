@@ -81,7 +81,7 @@ FOR EACH ROW WHEN (NEW.component='PRIMARY_DATA') EXECUTE FUNCTION acknowledge_af
 			t.Cleanup(server.Close)
 			bookWorkerRuntimeSettings(t, f, settings, server)
 
-			stop := startBookWorkerMain(t, f.context, settings)
+			stop := startDeletionWorkerMain(t, f.context, settings)
 			if interruptCompute {
 				select {
 				case <-firstCall:
@@ -98,7 +98,7 @@ FROM trading_deletion_requests WHERE id=$1`, requestID).Scan(&retained)
 					t.Fatalf("shutdown changed unconfirmed evidence: %t, %v", retained, err)
 				}
 
-				stop = startBookWorkerMain(t, f.context, settings)
+				stop = startDeletionWorkerMain(t, f.context, settings)
 			}
 			if spool != "" {
 				waitForBookReceipt(t, f, func(receipt *bookdelete.Receipt) bool {
@@ -108,7 +108,7 @@ FROM trading_deletion_requests WHERE id=$1`, requestID).Scan(&retained)
 				if err := os.Remove(spool); err != nil {
 					t.Fatal(err)
 				}
-				stop = startBookWorkerMain(t, f.context, settings)
+				stop = startDeletionWorkerMain(t, f.context, settings)
 			}
 
 			receipt := waitForBookReceipt(t, f, func(receipt *bookdelete.Receipt) bool {
@@ -190,15 +190,16 @@ func bookWorkerRuntimeSettings(t *testing.T, f fixture, values map[string]string
 	values["REFINVEST_INTERNAL_API_KEY"] = "local-fixture-key"
 }
 
-func startBookWorkerMain(t *testing.T, parent context.Context, values map[string]string) func() {
+func startDeletionWorkerMain(t *testing.T, parent context.Context, values map[string]string) func() {
 	t.Helper()
 	ctx, cancel := context.WithCancel(parent)
 	done := make(chan int, 1)
+	var logs strings.Builder
 	go func() {
 		done <- bootstrap.Main(ctx, config.Worker, func(key string) (string, bool) {
 			value, present := values[key]
 			return value, present
-		}, io.Discard)
+		}, &logs)
 		close(done)
 	}()
 
@@ -212,7 +213,7 @@ func startBookWorkerMain(t *testing.T, parent context.Context, values map[string
 		select {
 		case code := <-done:
 			if code != 0 {
-				t.Errorf("Worker exited with code %d", code)
+				t.Errorf("Worker exited with code %d\n%s", code, logs.String())
 			}
 		case <-time.After(5 * time.Second):
 			t.Error("Worker did not stop")

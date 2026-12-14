@@ -51,3 +51,39 @@ func TestBookDeletionWorkerRequiresExplicitModeAndPreparedSettings(t *testing.T)
 		t.Fatalf("book deletion Worker mode affected the API: %v", err)
 	}
 }
+
+func TestAccountDeletionWorkerLoadsOnlyItsSettings(t *testing.T) {
+	root := t.TempDir()
+	values := map[string]string{
+		"TRADING_REVIEW_DATABASE_URL": "fixture",
+		"TRADING_REVIEW_WORKER_MODE":  "account-deletion",
+		"REFINVEST_INTERNAL_API_KEY":  "fixture-key",
+	}
+	for _, key := range []string{"CORE_RAW_ROOT", "GO_RAW_ROOT", "CORE_WORKSPACE_ROOT", "REVISION_ROOT", "CORE_TEMP_ROOTS"} {
+		values[accountDeletePrefix+key] = root
+	}
+	values[accountDeletePrefix+"STORAGE_ID"] = "00000000-0000-4000-8000-000000000010"
+	values[accountDeletePrefix+"COMPUTE_ORIGIN"] = "https://example.test"
+	values[accountDeletePrefix+"POLL_INTERVAL"] = "250ms"
+	values[bookDeletePrefix+"TICK_TIMEOUT"] = "invalid"
+	lookup := func(key string) (string, bool) {
+		value, present := values[key]
+		return value, present
+	}
+	settings, err := ReadSettings(filepath.Join(root, ".env"), lookup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := settings.Runtime(Worker)
+	if err != nil || cfg.AccountDeletion == nil || cfg.BookDeletion != nil || cfg.RawRecovery != nil ||
+		cfg.AccountDeletion.PollInterval != 250*time.Millisecond {
+		t.Fatalf("invalid Account deletion settings: %v", err)
+	}
+	if cfg, err := settings.Runtime(API); err != nil || cfg.AccountDeletion != nil {
+		t.Fatalf("Account deletion Worker mode affected the API: %v", err)
+	}
+	cfg.BookDeletion = cfg.AccountDeletion
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("multiple Worker modes were accepted")
+	}
+}

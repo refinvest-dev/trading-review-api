@@ -18,6 +18,7 @@ func BindExecution(pool *pgxpool.Pool, scope *database.Scope) accountdelete.Exec
 	s := Store{pool: pool, scope: scope}
 	return accountdelete.Execution{
 		Claim: s.claim, Plan: s.plan, Defer: s.deferExecution,
+		NextCancellationBook:      s.nextCancellationBook,
 		PlanInternalNormalization: s.planInternalNormalization, FinishInternalNormalization: s.finishInternalNormalization,
 		PlanTemporaryCopy: s.planTemporaryCopy, FinishTemporaryCopy: s.finishTemporaryCopy,
 		VerifyTemporaryCopies: s.verifyTemporaryCopies, VerifyComputeRuntime: s.verifyComputeRuntime,
@@ -40,7 +41,7 @@ func (s Store) claim(ctx context.Context, leaseFor time.Duration) (*accountdelet
 	var token pgtype.UUID
 	err := s.scope.Scan(ctx, s.pool, claimAccountDeletion, []any{leaseFor.Milliseconds()},
 		&lease.RequestID, &lease.OwnerID, &lease.AccountID, &lease.Generation, &lease.Version,
-		&lease.Phase, &token, &lease.ExpiresAt)
+		&lease.Phase, &token, &lease.ExpiresAt, &lease.DeadlineReached)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

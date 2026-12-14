@@ -30,7 +30,7 @@ type runtime struct {
 	handler        http.Handler
 	ownerClose     func()
 	rawRecovery    *rawRecoveryWorker
-	bookDeletion   *bookDeletionLoop
+	deletion       *deletionLoop
 	tlsConfig      *tls.Config
 	maxConnections int
 	draining       atomic.Bool
@@ -70,20 +70,20 @@ func (r *runtime) healthHandler() http.Handler {
 
 func (r *runtime) workerReady() bool {
 	return (r.rawRecovery != nil && r.rawRecovery.ready.Load()) ||
-		(r.bookDeletion != nil && r.bookDeletion.ready.Load())
+		(r.deletion != nil && r.deletion.ready.Load())
 }
 
 func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 	var workerDone <-chan struct{}
 	stopWorker := func() {}
 	unjoined := "raw_recovery_not_joined"
-	if r.rawRecovery != nil || r.bookDeletion != nil {
+	if r.rawRecovery != nil || r.deletion != nil {
 		var workerCtx context.Context
 		workerCtx, stopWorker = context.WithCancel(ctx)
 		defer stopWorker()
-		if r.bookDeletion != nil {
-			unjoined = "book_deletion_not_joined"
-			workerDone = r.bookDeletion.start(workerCtx, r.logger)
+		if r.deletion != nil {
+			unjoined = r.deletion.name + "_not_joined"
+			workerDone = r.deletion.start(workerCtx, r.logger)
 		} else {
 			workerDone = r.rawRecovery.start(workerCtx, r.logger)
 		}
@@ -125,9 +125,9 @@ func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 }
 
 func (r *runtime) closeResources() {
-	if r.bookDeletion != nil {
-		r.bookDeletion.close()
-		r.bookDeletion = nil
+	if r.deletion != nil {
+		r.deletion.close()
+		r.deletion = nil
 	}
 	if r.rawRecovery != nil {
 		if err := r.rawRecovery.close(); err != nil {

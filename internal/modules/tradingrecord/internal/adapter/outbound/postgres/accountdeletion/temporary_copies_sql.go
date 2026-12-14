@@ -2,24 +2,23 @@ package accountdeletion
 
 import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
 
-const nextInternalCopy = temporaryInventory + `,
-ready_copies(kind,id,role,session_id,artifact_id,artifact_role,object_key) AS (
-    SELECT 'RUN',n.id::text,'',0,0,'',''
+const internalReadyCopies = `,
+ready_copies(book_id,kind,id,role,session_id,artifact_id,artifact_role,object_key) AS (
+    SELECT n.trading_book_id,'RUN',n.id::text,'',0,0,'',''
     FROM runs n JOIN trading_deletion_copy_tasks c ON c.request_id=$1
         AND c.scope_type='RUN' AND c.scope_id=n.id::text AND c.verified_at IS NULL
-    WHERE n.trading_book_id=$5 AND NOT EXISTS (SELECT 1 FROM trading_deletion_runtime_tasks t
+    WHERE NOT EXISTS (SELECT 1 FROM trading_deletion_runtime_tasks t
         WHERE t.request_id=$1 AND t.run_id=n.id AND t.verified_at IS NULL)
     UNION ALL
-    SELECT 'SESSION',s.id::text,'',s.id,0,'',''
+    SELECT s.trading_book_id,'SESSION',s.id::text,'',s.id,0,'',''
     FROM sessions s JOIN trading_deletion_copy_tasks c ON c.request_id=$1
         AND c.scope_type='SESSION' AND c.scope_id=s.id::text AND c.verified_at IS NULL
-    WHERE s.trading_book_id=$5
-        AND NOT EXISTS (SELECT 1 FROM trading_raw_upload_candidates u WHERE u.import_session_id=s.id)
+    WHERE NOT EXISTS (SELECT 1 FROM trading_raw_upload_candidates u WHERE u.import_session_id=s.id)
     UNION ALL
-    SELECT p.kind,p.scope_id,p.role,p.import_session_id,p.artifact_id,p.artifact_role,COALESCE(p.object_key,'')
+    SELECT p.trading_book_id,p.kind,p.scope_id,p.role,p.import_session_id,p.artifact_id,p.artifact_role,COALESCE(p.object_key,'')
     FROM artifact_targets p JOIN trading_deletion_copy_tasks c ON c.request_id=$1 AND c.scope_type=p.kind
         AND c.scope_id=p.scope_id AND c.artifact_role=p.role AND c.verified_at IS NULL
-    WHERE p.trading_book_id=$5 AND ` + deletionworkset.ArtifactWorkspaceUnreferenced + `
+    WHERE ` + deletionworkset.ArtifactWorkspaceUnreferenced + `
       AND NOT EXISTS (SELECT 1 FROM trading_raw_upload_candidates u WHERE u.import_session_id=p.import_session_id)
       AND EXISTS (SELECT 1 FROM trading_deletion_copy_tasks c WHERE c.request_id=$1
           AND c.scope_type='SESSION' AND c.scope_id=p.import_session_id::text AND c.artifact_role='' AND c.verified_at IS NOT NULL)
@@ -27,12 +26,14 @@ ready_copies(kind,id,role,session_id,artifact_id,artifact_role,object_key) AS (
           AND c.scope_type='RAW_SLOT' AND c.scope_id=p.import_session_id::text AND c.artifact_role=p.artifact_role
           AND c.verified_at IS NOT NULL))
     UNION ALL
-    SELECT 'REVISION',v.id::text,'',0,0,'',''
+    SELECT v.trading_book_id,'REVISION',v.id::text,'',0,0,'',''
     FROM revisions v JOIN trading_deletion_revision_tasks t ON t.request_id=$1
         AND t.revision_id=v.id AND t.verified_at IS NULL
-    WHERE v.trading_book_id=$5
-), next_copy AS (
-    SELECT * FROM ready_copies
+)`
+
+const nextInternalCopy = temporaryInventory + internalReadyCopies + `,
+next_copy AS (
+    SELECT * FROM ready_copies WHERE book_id=$5
     ORDER BY array_position(ARRAY['RUN','SESSION','RAW_SLOT','ARTIFACT','REVISION'],kind),id,role LIMIT 1
 )
 SELECT i.valid,COALESCE(c.kind,''),COALESCE(c.id,''),COALESCE(c.role,''),COALESCE(c.session_id,0),

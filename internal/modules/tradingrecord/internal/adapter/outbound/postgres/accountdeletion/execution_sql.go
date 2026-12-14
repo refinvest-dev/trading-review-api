@@ -70,7 +70,7 @@ SET execution_lease_token=gen_random_uuid(),
     execution_lease_expires_at=clock_timestamp()+$1::bigint*interval '1 millisecond'
 FROM candidate WHERE r.id=candidate.id
 RETURNING r.id,r.owner_member_id,r.target_id,r.deletion_generation,r.version,r.state,
-    r.execution_lease_token,r.execution_lease_expires_at`
+    r.execution_lease_token,r.execution_lease_expires_at,` + accountDeadline + `<=statement_timestamp()`
 
 const lockAccountExecution = `
 SELECT r.version,r.state,r.execution_lease_expires_at FROM trading_deletion_requests r

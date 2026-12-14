@@ -131,7 +131,15 @@ func openWithSettings(startup context.Context, cfg config.Config, logger *slog.L
 			r.closeResources()
 			return nil, err
 		}
-		r.bookDeletion = loop
+		r.deletion = loop
+	}
+	if cfg.AccountDeletion != nil {
+		loop, err := prepareAccountDeletionLoop(startup, pool, runner, *cfg.AccountDeletion)
+		if err != nil {
+			r.closeResources()
+			return nil, err
+		}
+		r.deletion = loop
 	}
 	r.handler = r.healthHandler()
 	if cfg.APIMode == config.OwnerQuery {
