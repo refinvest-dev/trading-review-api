@@ -69,6 +69,8 @@ CreateImportSession의 pin/원 replay·scalar 100·ACTIVE parent·Tx 보장은 C
 ## 작업 완료
 문서 작업은 링크·정본 충돌·diff를 검사한다. 코드 생성 이후 format/vet/unit/import-boundary 및
 변경에 필요한 PostgreSQL 테스트를 실행한다. E2E 전 integration 계약 동기화 검사가 필수다.
+문서 링크·anchor는 `python -B scripts/check-doc-links.py --changed`(전체는 인수 없이)로 검사한다.
+실행 절차는 [verify-change skill](.agents/skills/verify-change/SKILL.md)을 따른다.
 아직 존재하지 않는 명령·테스트·서버를 실행했다고 보고하지 않는다. 실패·미실행을 구분한다.
 테스트 DB는 integration 전용이다. 기존 사용자 데이터 DB를 테스트 초기화 대상으로 사용하지 않는다.
 
@@ -187,3 +189,9 @@ Context ADR-080/081과 ADR-082 신규 profile 정책은 해당 범위가 채택/
 ## ADR-082 요청 예산·경계 검토
 
 [요청 예산 검토](docs/design/workflow-request-budget-review.md)를 따른다. 문자/byte/개수/depth 측정은 실제 HTTP/메모리·업무 수용이 아니다.
+
+## 에이전트 도구 호환
+
+이 파일은 Codex와 Claude Code가 공유하는 단일 정본이다. Claude는 [CLAUDE.md](CLAUDE.md)의 `@AGENTS.md` import로 읽는다.
+도구 전용 설정만 `CLAUDE.md`·`.claude/`에 두고 규칙을 복제하지 않는다. 공용 절차는 `.agents/skills/`가 정본이다.
+Codex 기본 `project_doc_max_bytes`(32 KiB)를 넘으면 지시가 잘리므로 진행 상황은 구현 현황·준비도에 기록한다.
