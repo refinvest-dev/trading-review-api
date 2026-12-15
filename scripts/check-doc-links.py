@@ -142,12 +142,24 @@ def check_target(source: Path, number: int, raw: str, result: Result) -> None:
 
 
 def _sibling_checkout_exists(resolved: Path) -> bool:
-    """For a target outside the repo, report it only when its top sibling directory exists."""
-    workspace = REPO_ROOT.parent.parent
-    if not is_inside(resolved, workspace):
-        return False
-    relative = resolved.relative_to(workspace).parts
-    return bool(relative) and (workspace / relative[0]).is_dir() and relative[0] != REPO_ROOT.parent.name
+    """For a missing target outside the repo, report it only when another checkout holds that path.
+
+    The nearest existing ancestor of the target is looked up; if it lies inside a Git checkout
+    other than this repository, the sibling is present and the link is really broken. Otherwise
+    the sibling checkout is absent and the link is counted as unavailable.
+    """
+    ancestor = resolved.parent
+    while not ancestor.exists():
+        if ancestor.parent == ancestor:
+            return False
+        ancestor = ancestor.parent
+    probe = ancestor
+    while True:
+        if (probe / ".git").exists():
+            return probe.resolve() != REPO_ROOT
+        if probe.parent == probe:
+            return False
+        probe = probe.parent
 
 
 def check_file(path: Path, result: Result) -> None:
