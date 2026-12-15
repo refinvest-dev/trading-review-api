@@ -141,6 +141,14 @@ func openWithSettings(startup context.Context, cfg config.Config, logger *slog.L
 		}
 		r.deletion = loop
 	}
+	if cfg.RawArtifactDelete != nil {
+		loop, err := prepareRawArtifactDeletionLoop(startup, pool, runner, *cfg.RawArtifactDelete)
+		if err != nil {
+			r.closeResources()
+			return nil, err
+		}
+		r.deletion = loop
+	}
 	r.handler = r.healthHandler()
 	if cfg.APIMode == config.OwnerQuery {
 		handler, close, err := newOwnerRuntimeHTTP(startup, pool, runner, owner, pins, logger)

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -193,19 +194,25 @@ func (w *deletionLoop) start(ctx context.Context, logger *slog.Logger) <-chan st
 
 func (w *deletionLoop) observe(logger *slog.Logger, err error) {
 	var failure *bookdelete.ExecutionFailure
+	var rawFailure *artifactdelete.ExecutionFailure
 	event := w.name + "_tick"
 	switch {
-	case err == nil, errors.Is(err, bookdelete.ErrLeaseLost), errors.Is(err, accountdelete.ErrLeaseLost):
+	case err == nil, errors.Is(err, bookdelete.ErrLeaseLost), errors.Is(err, accountdelete.ErrLeaseLost),
+		errors.Is(err, artifactdelete.ErrLeaseLost):
 		w.ready.Store(true)
 	case errors.As(err, &failure):
 		w.ready.Store(true)
 		logger.Warn(event, "code", "execution_failure_recorded", "terminal", failure.Decision.Terminal)
+	case errors.As(err, &rawFailure):
+		w.ready.Store(true)
+		logger.Warn(event, "code", "execution_failure_recorded", "terminal", rawFailure.Terminal)
 	default:
 		w.ready.Store(false)
 		code := "tick_failed"
 		if errors.Is(err, context.DeadlineExceeded) {
 			code = "tick_deadline"
-		} else if errors.Is(err, bookdelete.ErrLeaseOutcomeUnknown) || errors.Is(err, accountdelete.ErrLeaseOutcomeUnknown) {
+		} else if errors.Is(err, bookdelete.ErrLeaseOutcomeUnknown) || errors.Is(err, accountdelete.ErrLeaseOutcomeUnknown) ||
+			errors.Is(err, artifactdelete.ErrLeaseOutcomeUnknown) {
 			code = "commit_unknown"
 		}
 		logger.Warn(event, "code", code)

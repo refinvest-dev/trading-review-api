@@ -87,3 +87,62 @@ func TestAccountDeletionWorkerLoadsOnlyItsSettings(t *testing.T) {
 		t.Fatal("multiple Worker modes were accepted")
 	}
 }
+
+func TestRawArtifactDeletionWorkerNeedsOnlyItsOwnRootsAndCompute(t *testing.T) {
+	root := t.TempDir()
+	values := map[string]string{
+		"TRADING_REVIEW_DATABASE_URL": "fixture",
+		"TRADING_REVIEW_WORKER_MODE":  "raw-artifact-deletion",
+		"REFINVEST_INTERNAL_API_KEY":  "fixture-key",
+	}
+	for _, key := range []string{"CORE_RAW_ROOT", "GO_RAW_ROOT", "CORE_WORKSPACE_ROOT"} {
+		values[rawArtifactPrefix+key] = root
+	}
+	values[rawArtifactPrefix+"STORAGE_ID"] = "00000000-0000-4000-8000-000000000010"
+	values[rawArtifactPrefix+"COMPUTE_ORIGIN"] = "https://example.test"
+	values[rawArtifactPrefix+"POLL_INTERVAL"] = "250ms"
+	// Another mode's invalid settings and the legacy roots stay unused.
+	values[bookDeletePrefix+"TICK_TIMEOUT"] = "invalid"
+	values[rawArtifactPrefix+"REVISION_ROOT"] = "relative"
+	values[rawArtifactPrefix+"CORE_TEMP_ROOTS"] = "relative"
+	lookup := func(key string) (string, bool) {
+		value, present := values[key]
+		return value, present
+	}
+	settings, err := ReadSettings(filepath.Join(root, ".env"), lookup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := settings.Runtime(Worker)
+	if err != nil || cfg.RawArtifactDelete == nil || cfg.BookDeletion != nil || cfg.AccountDeletion != nil ||
+		cfg.RawRecovery != nil || cfg.RawArtifactDelete.PollInterval != 250*time.Millisecond ||
+		cfg.RawArtifactDelete.RevisionRoot != "" || len(cfg.RawArtifactDelete.CoreResultTempRoots) != 0 ||
+		cfg.RawArtifactDelete.TickTimeout != 20*time.Second || cfg.RawArtifactDelete.Lease != time.Minute {
+		t.Fatalf("invalid Raw-only deletion settings: %v", err)
+	}
+	if cfg, err := settings.Runtime(API); err != nil || cfg.RawArtifactDelete != nil {
+		t.Fatalf("Raw-only deletion Worker mode affected the API: %v", err)
+	}
+
+	mixed := cfg
+	mixed.BookDeletion = cfg.RawArtifactDelete
+	if err := mixed.Validate(); err == nil {
+		t.Fatal("multiple Worker modes were accepted")
+	}
+	legacy := *cfg.RawArtifactDelete
+	legacy.RevisionRoot = root
+	cfg.RawArtifactDelete = &legacy
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("legacy roots were accepted for the Raw-only mode")
+	}
+
+	values[rawArtifactPrefix+"COMPUTE_ORIGIN"] = ""
+	if _, err := Load(Worker, lookup); err == nil {
+		t.Fatal("missing Compute origin was allowed")
+	}
+	values[rawArtifactPrefix+"COMPUTE_ORIGIN"] = "https://example.test"
+	values[rawArtifactPrefix+"CORE_WORKSPACE_ROOT"] = "relative"
+	if _, err := Load(Worker, lookup); err == nil {
+		t.Fatal("relative workspace root was allowed")
+	}
+}
