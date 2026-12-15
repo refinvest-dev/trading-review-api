@@ -9,7 +9,6 @@ ALTER TABLE trading_import_sessions
     ADD COLUMN failure_user_action text,
     ADD COLUMN failure_occurred_at timestamptz;
 ALTER TABLE trading_source_artifacts
-    ADD COLUMN retention_status text NOT NULL DEFAULT 'ACTIVE',
     ADD COLUMN version bigint NOT NULL DEFAULT 0;
 ALTER TABLE trading_normalization_runs
     ADD COLUMN input_json jsonb NOT NULL DEFAULT '{}',

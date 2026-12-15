@@ -20,7 +20,23 @@ const bookNormalizationAttempts = `live_runs AS (
     FROM trading_deletion_runtime_tasks WHERE request_id=$1
 )`
 
-const unresolvedBookChildren = `unresolved_children AS (
+// A child request is settled when it is complete with every component of its
+// kind inside its own window. A FAILED Raw-only request is also resolved by a
+// settled remediation of the same Artifact and generation, which owns the same
+// locator and key work.
+const unresolvedBookChildren = `settled_children AS (
+    SELECT d.id
+    FROM trading_deletion_requests d
+    JOIN trading_deletion_requests root ON root.id=$1 AND d.owner_member_id=root.owner_member_id
+    WHERE d.target_type IN ('TRADING_IMPORT_SESSION','TRADING_SOURCE_ARTIFACT')
+      AND d.state='COMPLETED' AND d.completed_at IS NOT NULL AND isfinite(d.completed_at)
+      AND d.completed_at>=d.requested_at AND d.completed_at<=d.updated_at AND NOT d.legacy_coverage_unknown
+      AND (SELECT count(*) FROM trading_deletion_checkpoints c
+           WHERE c.request_id=d.id AND c.verified_at BETWEEN d.requested_at AND d.completed_at
+             AND (c.component IN ('RAW_OBJECTS','RAW_KEYS','TEMPORARY_COPIES','COMPUTE_RUNTIME')
+                  OR (d.target_type='TRADING_IMPORT_SESSION' AND c.component IN ('PRIMARY_DATA','DERIVED_RESULTS'))))
+          = CASE WHEN d.target_type='TRADING_SOURCE_ARTIFACT' THEN 4 ELSE 6 END
+), unresolved_children AS (
     SELECT d.id
     FROM trading_deletion_requests d
     JOIN trading_deletion_requests root ON root.id=$1 AND d.owner_member_id=root.owner_member_id
@@ -31,11 +47,11 @@ const unresolvedBookChildren = `unresolved_children AS (
       AND (s.trading_book_id=root.target_id
            OR EXISTS (SELECT 1 FROM trading_deletion_session_tasks t WHERE t.request_id=d.id AND t.book_id=root.target_id)
            OR (s.id IS NULL AND NOT EXISTS (SELECT 1 FROM trading_deletion_session_tasks t WHERE t.request_id=d.id)))
-      AND (d.state<>'COMPLETED' OR d.completed_at IS NULL OR NOT isfinite(d.completed_at)
-           OR d.completed_at<d.requested_at OR d.completed_at>d.updated_at OR d.legacy_coverage_unknown
-           OR (SELECT count(*) FROM trading_deletion_checkpoints c
-               WHERE c.request_id=d.id AND c.verified_at BETWEEN d.requested_at AND d.completed_at
-                 AND (c.component IN ('RAW_OBJECTS','RAW_KEYS','TEMPORARY_COPIES','COMPUTE_RUNTIME')
-                      OR (d.target_type='TRADING_IMPORT_SESSION' AND c.component IN ('PRIMARY_DATA','DERIVED_RESULTS'))))
-              <> CASE WHEN d.target_type='TRADING_SOURCE_ARTIFACT' THEN 4 ELSE 6 END)
+      AND d.id NOT IN (SELECT id FROM settled_children)
+      AND NOT (d.state='FAILED' AND d.requested_scope='RAW_ONLY' AND EXISTS (
+            SELECT 1 FROM trading_deletion_requests fix
+            WHERE fix.remediation_of=d.id AND fix.owner_member_id=d.owner_member_id
+              AND fix.requested_scope=d.requested_scope AND fix.target_type=d.target_type
+              AND fix.target_id=d.target_id AND fix.deletion_generation=d.deletion_generation
+              AND fix.id IN (SELECT id FROM settled_children)))
 )`
