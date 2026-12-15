@@ -39,6 +39,8 @@ func NewRawArtifactDeletionExecution(pool *pgxpool.Pool, runner *database.Runner
 			_, err := write(ctx, lease)
 			return err
 		},
+		VerifyRawKeys:         rawExecutionTx(pool, runner, (*artifactdeletion.Store).VerifyRawKeys),
+		Complete:              rawExecutionTx(pool, runner, (*artifactdeletion.Store).Complete),
 		PlanCopy:              rawExecutionTx(pool, runner, (*artifactdeletion.Store).PlanCopy),
 		VerifyTemporaryCopies: rawExecutionTx(pool, runner, (*artifactdeletion.Store).VerifyTemporaryCopies),
 		FinishCopy: func(ctx context.Context, lease artifactdelete.Lease, target artifactdelete.CopyTarget, result artifactdelete.CopyResult) error {
