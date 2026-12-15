@@ -27,7 +27,16 @@ func NewRawArtifactDeletionExecution(pool *pgxpool.Pool, runner *database.Runner
 			_, err := write(ctx, lease)
 			return err
 		},
-		VerifyComputeRuntime: rawExecutionTx(pool, runner, (*artifactdeletion.Store).VerifyComputeRuntime),
+		VerifyComputeRuntime:  rawExecutionTx(pool, runner, (*artifactdeletion.Store).VerifyComputeRuntime),
+		PlanCopy:              rawExecutionTx(pool, runner, (*artifactdeletion.Store).PlanCopy),
+		VerifyTemporaryCopies: rawExecutionTx(pool, runner, (*artifactdeletion.Store).VerifyTemporaryCopies),
+		FinishCopy: func(ctx context.Context, lease artifactdelete.Lease, target artifactdelete.CopyTarget, result artifactdelete.CopyResult) error {
+			write := rawExecutionTx(pool, runner, func(store *artifactdeletion.Store, ctx context.Context, lease artifactdelete.Lease) (struct{}, error) {
+				return struct{}{}, store.FinishCopy(ctx, lease, target, result)
+			})
+			_, err := write(ctx, lease)
+			return err
+		},
 		Defer: func(ctx context.Context, lease artifactdelete.Lease, delay time.Duration) (artifactdelete.DeferResult, error) {
 			write := rawExecutionTx(pool, runner, func(store *artifactdeletion.Store, ctx context.Context, lease artifactdelete.Lease) (artifactdelete.DeferResult, error) {
 				return store.DeferExecution(ctx, lease, delay)

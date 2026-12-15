@@ -57,6 +57,56 @@ type NormalizationProgress struct {
 
 type ProcessNormalization func(context.Context, Lease) (NormalizationProgress, error)
 
+// CopyKind names one temporary-copy namespace captured at admission.
+type CopyKind string
+
+const (
+	CopyRawSlot  CopyKind = "RAW_SLOT"
+	CopyArtifact CopyKind = "ARTIFACT"
+	CopyRun      CopyKind = "RUN"
+)
+
+// CopyTarget identifies one captured copy. RAW_SLOT uses SessionID and Role,
+// ARTIFACT uses ArtifactID and RUN uses RunID. ObjectKey is the adopted locator
+// that the purge must preserve for the later RAW_OBJECTS step.
+type CopyTarget struct {
+	Kind       CopyKind
+	ArtifactID int64
+	SessionID  int64
+	Role       string
+	ObjectKey  string
+	RunID      string
+}
+
+// CopyPlan is empty when no captured copy can be handled by the current claim.
+type CopyPlan struct {
+	Target        *CopyTarget
+	ExecuteBefore time.Time
+	Unresolved    bool
+}
+
+// CopyResult is supplied by the trusted file adapter after it verifies the
+// namespace under its deletion fence. Pending keeps the request retryable.
+type CopyResult uint8
+
+const (
+	CopyPending CopyResult = iota
+	CopyAbsent
+)
+
+// CopyProgress reports one committed copy result or the component status.
+// Recording an absence or a new checkpoint releases the current lease.
+type CopyProgress struct {
+	Copy       *CopyTarget
+	Checkpoint CheckpointResult
+}
+
+type ProcessCopies func(context.Context, Lease) (CopyProgress, error)
+
+// PurgeCopy removes one captured namespace under its own file fence. It may
+// report CopyAbsent only after the namespace and its publishing files are gone.
+type PurgeCopy func(context.Context, CopyTarget) (CopyResult, error)
+
 type CheckpointResult uint8
 
 const (
@@ -71,12 +121,15 @@ type DeferResult struct {
 }
 
 type Execution struct {
-	Claim                func(context.Context, time.Duration) (*Lease, error)
-	BeginCancellation    func(context.Context, Lease) (Lease, error)
-	PlanNormalization    func(context.Context, Lease) (NormalizationPlan, error)
-	FinishNormalization  func(context.Context, Lease, NormalizationReceipt) error
-	VerifyComputeRuntime func(context.Context, Lease) (CheckpointResult, error)
-	Defer                func(context.Context, Lease, time.Duration) (DeferResult, error)
+	Claim                 func(context.Context, time.Duration) (*Lease, error)
+	BeginCancellation     func(context.Context, Lease) (Lease, error)
+	PlanNormalization     func(context.Context, Lease) (NormalizationPlan, error)
+	FinishNormalization   func(context.Context, Lease, NormalizationReceipt) error
+	VerifyComputeRuntime  func(context.Context, Lease) (CheckpointResult, error)
+	PlanCopy              func(context.Context, Lease) (CopyPlan, error)
+	FinishCopy            func(context.Context, Lease, CopyTarget, CopyResult) error
+	VerifyTemporaryCopies func(context.Context, Lease) (CheckpointResult, error)
+	Defer                 func(context.Context, Lease, time.Duration) (DeferResult, error)
 }
 
 var (
@@ -84,6 +137,7 @@ var (
 	ErrExecutionControl         = errors.New("raw artifact deletion requires its original Account control")
 	ErrExecutionDeadline        = errors.New("raw artifact deletion execution deadline passed")
 	ErrLeaseOutcomeUnknown      = errors.New("raw artifact deletion execution transaction outcome unknown")
+	ErrCopyStorageUnavailable   = errors.New("raw artifact temporary copy storage unavailable")
 	ErrNormalizationConfig      = errors.New("invalid raw artifact normalization client configuration")
 	ErrNormalizationUnavailable = errors.New("raw artifact normalization dependency unavailable")
 	ErrNormalizationConflict    = errors.New("raw artifact normalization deletion identity conflict")
