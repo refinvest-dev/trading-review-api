@@ -1,4 +1,4 @@
-// Package artifactdeletion implements Raw-only admission in the caller's transaction.
+// Package artifactdeletion implements Raw-only admission and execution in the caller's transaction.
 package artifactdeletion
 
 import (
@@ -27,12 +27,8 @@ func New(pool *pgxpool.Pool, scope *database.Scope) *Store {
 }
 
 func (s *Store) Claim(ctx context.Context, cmd artifactdelete.Command, fingerprint string) (persistence.RawArtifactDeletionClaim, error) {
-	var isolation string
-	if err := s.scope.Scan(ctx, s.pool, "SHOW transaction_isolation", nil, &isolation); err != nil {
-		return persistence.RawArtifactDeletionClaim{}, storageError(err)
-	}
-	if isolation != "read committed" {
-		return persistence.RawArtifactDeletionClaim{}, artifactdelete.ErrUnavailable
+	if err := s.requireReadCommitted(ctx); err != nil {
+		return persistence.RawArtifactDeletionClaim{}, err
 	}
 
 	count, err := s.scope.Exec(ctx, s.pool, `
@@ -102,6 +98,18 @@ FOR KEY SHARE OF r`, []any{requestID, cmd.OwnerID, cmd.ArtifactID},
 	}
 
 	return r, nil
+}
+
+func (s *Store) requireReadCommitted(ctx context.Context) error {
+	var isolation string
+	if err := s.scope.Scan(ctx, s.pool, "SHOW transaction_isolation", nil, &isolation); err != nil {
+		return storageError(err)
+	}
+	if isolation != "read committed" {
+		return artifactdelete.ErrUnavailable
+	}
+
+	return nil
 }
 
 func storageError(err error) error {

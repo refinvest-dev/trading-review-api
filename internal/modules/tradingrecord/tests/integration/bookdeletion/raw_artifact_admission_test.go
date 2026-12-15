@@ -24,7 +24,7 @@ var rawDelete = artifactdelete.Command{OwnerID: 9007199254740993, ArtifactID: 20
 func setupRawAdmission(t *testing.T) fixture {
 	t.Helper()
 	f := setupWrite(t)
-	for _, name := range []string{"0001_raw_upload_candidates.sql", "0008_raw_artifact_deletion_details.sql"} {
+	for _, name := range []string{"0001_raw_upload_candidates.sql", "0008_raw_artifact_deletion_details.sql", "0009_raw_deletion_normalization_inventory.sql"} {
 		raw, err := os.ReadFile("../../../../../../migrations/tradingrecord/" + name)
 		if err != nil {
 			t.Fatal(err)
