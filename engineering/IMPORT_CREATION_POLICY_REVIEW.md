@@ -27,7 +27,7 @@
 | G05/06 | 작은 승인 provider와 Tx/순서/UNKNOWN 보장 채택 | 정확 manifest/typed capability·carrier/SQL/FK/unique graph·전체 writer·실제 DB/운영 |
 
 Context 현재 OpenAPI는 설명만 보완한다. Go C/Q/Result·Domain/Application/Store·HTTP/Worker·migration은 추가하지 않았다.
-원 [CIS-A01~12](../docs/design/import-create-implementation.md#미실행-수용-계획)는 이번 정책의 후속 수용 계획이며 아직 미실행이다.
+원 [CIS-A01~12](../docs/design/import-create-implementation.md#수용-계획과-현재-증거)는 이번 정책의 후속 수용 계획이며 아직 미실행이다.
 과거 [착수 조사](IMPORT_CREATION_SCOPE_REVIEW.md)의 당시 미채택 문구/source는 역사 기록으로 유지한다.
 
 ## 검증과 미실행
