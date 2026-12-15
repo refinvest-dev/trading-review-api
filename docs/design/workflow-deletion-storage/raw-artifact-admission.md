@@ -3,7 +3,9 @@
 [Context ADR-098](https://github.com/refinvest-dev/context/blob/6855a57e585841b4c7dc050d922f3fd66717ecc2/docs/TRADING_REVIEW_RAW_DELETION_POLICY.md)의
 `DeleteTradingSourceArtifact`를 Go의 저장 경계에 적용한다. 공개·내부 API와 Member Authority는
 [Context #107](https://github.com/refinvest-dev/context/pull/107)에서 반영됐다. 이 문서는 TradingRecord 접수 설계이며
-[Worker 실행 및 겹치는 삭제](raw-artifact-execution.md)와 함께 읽는다. 실제 Go Store·SQL·Runtime 수용은 후속이다.
+[Worker 실행 및 겹치는 삭제](raw-artifact-execution.md)와 함께 읽는다.
+[접수 Store의 격리 PostgreSQL 검증](../../../engineering/RAW_ARTIFACT_DELETION_ADMISSION_VERIFICATION.md)에서
+구현과 남은 Runtime 수용 범위를 확인한다.
 
 ## 현재 구현에서 재사용할 경계
 
