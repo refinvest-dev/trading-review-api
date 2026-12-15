@@ -160,6 +160,8 @@ type Execution struct {
 	PlanRawObject         func(context.Context, Lease) (RawObjectPlan, error)
 	FinishRawObject       func(context.Context, Lease, RawObjectTarget, CopyResult) error
 	VerifyRawObjects      func(context.Context, Lease) (CheckpointResult, error)
+	VerifyRawKeys         func(context.Context, Lease) (CheckpointResult, error)
+	Complete              func(context.Context, Lease) (bool, error)
 	VerifyTemporaryCopies func(context.Context, Lease) (CheckpointResult, error)
 	Defer                 func(context.Context, Lease, time.Duration) (DeferResult, error)
 }
