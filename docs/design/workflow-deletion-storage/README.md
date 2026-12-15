@@ -9,6 +9,7 @@ Book DELETE는 [ADR-094의 Go 구현 경계](book-admission.md)에서 접수·�
 Account DELETE는 [ADR-096 적용 설계](account-admission-and-coverage.md)에서 접수·하위 Book 정리·완료 경계를 정한다.
 Raw-only DELETE는 [접수와 저장](raw-artifact-admission.md)·[Worker와 실제 부재](raw-artifact-execution.md)에서
 ADR-098의 대상별 차단, 원 키 복구, 겹치는 삭제의 증거와 수용 순서를 정한다.
+Book·Account 같은 상위 삭제가 Raw-only를 기다리는 연결은 [상위 의존성 설계](raw-artifact-parent-dependency.md)에서 정한다.
 
 ## 읽는 순서
 
