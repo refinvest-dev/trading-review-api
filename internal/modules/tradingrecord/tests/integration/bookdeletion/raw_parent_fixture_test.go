@@ -1,11 +1,12 @@
 package bookdeletion_test
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
 
 // setupRawUnderBook composes the Raw-only admission fixture with the Book
@@ -48,7 +49,7 @@ func (f fixture) withBookPrimaryData(t *testing.T) {
 func (f fixture) admitBookAfterRaw(t *testing.T) {
 	t.Helper()
 
-	if _, err := deletion.AdmitBook(f.context, f.runAdmission(true), freshBookDelete, 7, requestID); err != nil {
+	if _, err := f.runtimeAdmission(t)(f.context, freshBookDelete, 7, requestID); err != nil {
 		t.Fatal("admit Book deletion:", err)
 	}
 }
@@ -92,4 +93,180 @@ SELECT (SELECT status FROM trading_books WHERE id=9223372036854775807)='DELETION
 	f.assertRawCondition(t, `
 SELECT (SELECT state FROM trading_deletion_requests WHERE id=$1)='COMPLETED'
    AND (SELECT state FROM trading_deletion_requests WHERE id=$2)='REQUESTED'`, rawRequestID, requestID)
+}
+
+// rawUnderBlockedBook admits the Raw-only request first and then the Book, and
+// installs the Book purge projection.
+func rawUnderBlockedBook(t *testing.T) fixture {
+	t.Helper()
+
+	f := setupRawUnderBook(t)
+	f.withKeyColumns(t)
+	f.exec(t, `UPDATE trading_source_artifacts SET object_key=$1 WHERE id=201`, rawOriginalKey)
+	f.admitRawForExecution(t)
+	f.admitBookAfterRaw(t)
+	f.withBookPrimaryData(t)
+
+	return f
+}
+
+// Where the Book request stopped when it was driven through its real steps.
+type bookStage string
+
+const (
+	stageRuntime bookStage = "waiting for COMPUTE_RUNTIME"
+	stageCopies  bookStage = "waiting for TEMPORARY_COPIES"
+	stagePurged  bookStage = "primary data purged"
+)
+
+// driveBook runs the Book request through the real cancellation checkpoints and
+// the primary purge. The Compute and temporary copy proofs are seeded because
+// their own evidence is verified by other tests; the Raw-only dependency is not.
+func driveBook(t *testing.T, f fixture) bookStage {
+	t.Helper()
+
+	worker, lease := claimRuntimePlan(t, f)
+	seedTemporaryCopyProofs(t, f)
+	result, err := worker.VerifyComputeRuntime(f.context, lease)
+	if err != nil {
+		t.Fatal("verify runtime:", err)
+	}
+	if result != bookdelete.ComputeRuntimeRecorded {
+		return stageRuntime
+	}
+
+	lease = reclaimCancellation(t, f, worker)
+	copies, err := worker.VerifyTemporaryCopies(f.context, lease)
+	if err != nil {
+		t.Fatal("verify temporary copies:", err)
+	}
+	if copies != bookdelete.TemporaryCopiesRecorded {
+		return stageCopies
+	}
+
+	started, err := worker.BeginPrimaryPurge(f.context, reclaimCancellation(t, f, worker))
+	if err != nil || started == nil {
+		t.Fatalf("enter primary purge: %v, %v", started != nil, err)
+	}
+	if purged, err := worker.PurgePrimary(f.context, *started); purged != bookdelete.PrimaryPurgeRecorded || err != nil {
+		t.Fatalf("primary purge: %v, %v", purged, err)
+	}
+	f.assertRawCondition(t, `
+SELECT NOT EXISTS (SELECT 1 FROM trading_import_sessions WHERE id=101)
+   AND EXISTS (SELECT 1 FROM trading_deletion_checkpoints WHERE request_id=$1 AND component='PRIMARY_DATA')`, requestID)
+
+	return stagePurged
+}
+
+func (f fixture) assertBookStage(t *testing.T, want bookStage) {
+	t.Helper()
+
+	if got := driveBook(t, f); got != want {
+		t.Fatalf("Book stopped at %q, want %q", got, want)
+	}
+}
+
+// completeRaw drives the admitted Raw-only request through every phase.
+func (f fixture) completeRaw(t *testing.T) {
+	t.Helper()
+
+	execute := f.rawExecution(t)
+	f.proveAfterAdmission(t, execute)
+	f.removeAfterProof(t, execute)
+	if result, err := execute.VerifyRawKeys(f.context, f.claimRaw(t, execute)); err != nil || result != artifactdelete.CheckpointRecorded {
+		t.Fatalf("keys were not recorded: %v, %v", result, err)
+	}
+	if done, err := execute.Complete(f.context, f.claimRaw(t, execute)); err != nil || !done {
+		t.Fatalf("Raw-only did not complete: %v, %v", done, err)
+	}
+}
+
+func TestBookWaitsForARawArtifactRequestThatIsNotComplete(t *testing.T) {
+	t.Run("requested", func(t *testing.T) {
+		rawUnderBlockedBook(t).assertBookStage(t, stageRuntime)
+	})
+	t.Run("copies proven", func(t *testing.T) {
+		f := rawUnderBlockedBook(t)
+		f.proveAfterAdmission(t, f.rawExecution(t))
+
+		f.assertBookStage(t, stageRuntime)
+	})
+}
+
+func TestBookFollowsACompletedRawArtifactRequest(t *testing.T) {
+	t.Run("completed after the Book was blocked", func(t *testing.T) {
+		f := rawUnderBlockedBook(t)
+		f.completeRaw(t)
+
+		f.assertBookStage(t, stagePurged)
+	})
+	t.Run("completed before the Book was blocked", func(t *testing.T) {
+		f := setupRawUnderBook(t)
+		f.withKeyColumns(t)
+		f.exec(t, `UPDATE trading_source_artifacts SET object_key=$1 WHERE id=201`, rawOriginalKey)
+		f.admitRawForExecution(t)
+		f.completeRaw(t)
+		f.admitBookAfterRaw(t)
+		f.withBookPrimaryData(t)
+
+		f.assertBookStage(t, stagePurged)
+	})
+}
+
+const failRaw = `
+UPDATE trading_deletion_requests SET state='FAILED',failure_code='DELETION_PARTIALLY_COMPLETED',
+    execution_lease_token=NULL,execution_lease_expires_at=NULL WHERE id=$1`
+
+// remediateRaw adds a remediation of the failed Raw-only request.
+func (f fixture) remediateRaw(t *testing.T, state string, checkpoints int) {
+	t.Helper()
+
+	const id = rawRequestID - 7
+	// The shared fixture indexes every request of a target; only originals are unique.
+	f.exec(t, `
+DROP INDEX trading_deletion_original_scope_uq;
+CREATE UNIQUE INDEX trading_deletion_original_scope_uq
+    ON trading_deletion_requests(owner_member_id,target_type,target_id) WHERE remediation_of IS NULL`)
+	f.exec(t, `
+CREATE TEMP TABLE remediation AS SELECT * FROM trading_deletion_requests WHERE id=`+itoa(rawRequestID)+`;
+UPDATE remediation SET id=`+itoa(id)+`,remediation_of=`+itoa(rawRequestID)+`,state='`+state+`',
+    updated_at=now(),completed_at=CASE WHEN '`+state+`'='COMPLETED' THEN now() END,failure_code=NULL;
+INSERT INTO trading_deletion_requests SELECT * FROM remediation;
+DROP TABLE remediation`)
+	f.exec(t, `
+INSERT INTO trading_deletion_checkpoints(request_id,component,verified_at)
+SELECT r.id,c.component,r.updated_at FROM trading_deletion_requests r,unnest($2::text[]) AS c(component) WHERE r.id=$1`,
+		id, []string{"COMPUTE_RUNTIME", "TEMPORARY_COPIES", "RAW_OBJECTS", "RAW_KEYS"}[:checkpoints])
+}
+
+func itoa(v int64) string { return strconv.FormatInt(v, 10) }
+
+func TestBookNeedsACompleteRemediationOfAFailedRawArtifactRequest(t *testing.T) {
+	t.Run("failed without remediation", func(t *testing.T) {
+		f := rawUnderBlockedBook(t)
+		f.exec(t, failRaw, rawRequestID)
+
+		f.assertBookStage(t, stageRuntime)
+	})
+	t.Run("remediation still running", func(t *testing.T) {
+		f := rawUnderBlockedBook(t)
+		f.exec(t, failRaw, rawRequestID)
+		f.remediateRaw(t, "PURGING_OBJECTS", 2)
+
+		f.assertBookStage(t, stageRuntime)
+	})
+	t.Run("completed remediation without all components", func(t *testing.T) {
+		f := rawUnderBlockedBook(t)
+		f.exec(t, failRaw, rawRequestID)
+		f.remediateRaw(t, "COMPLETED", 3)
+
+		f.assertBookStage(t, stageRuntime)
+	})
+	t.Run("completed remediation", func(t *testing.T) {
+		f := rawUnderBlockedBook(t)
+		f.exec(t, failRaw, rawRequestID)
+		f.remediateRaw(t, "COMPLETED", 4)
+
+		f.assertBookStage(t, stagePurged)
+	})
 }

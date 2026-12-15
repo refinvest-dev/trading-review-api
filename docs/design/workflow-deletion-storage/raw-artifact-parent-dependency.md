@@ -1,22 +1,24 @@
 # 상위 삭제의 Raw-only 의존성 설계
 
-상태: **구현 전 설계안**. 코드·DDL·테스트는 추가하지 않았다. 제품 의미는 [Raw-only 접수와 저장](raw-artifact-admission.md)과
+상태: **Book·Account 경로 모두 `COMPUTE_RUNTIME`·`TEMPORARY_COPIES` 단계까지 격리 검증**. 제품 의미는 [Raw-only 접수와 저장](raw-artifact-admission.md)과
 [Worker와 실제 부재](raw-artifact-execution.md#겹치는-삭제와-증거-검증)이 이미 정했고, 이 문서는 그 요구를
 **현재 Go 상위 삭제(Book·Account) SQL에 어떻게 연결할지**와 검증 순서를 정한다.
 
 ## 현재 코드가 인식하는 범위
 
-2026-12-15 `main`(75b072c)의 코드를 읽어 확인했다. 실행해서 재현한 결과가 아니다.
+2026-12-16 `main`(c56d9a4)의 코드와 격리 PostgreSQL 실행으로 확인했다.
+
+> 정정: 이 문서의 첫 판은 상위 삭제 SQL에 `RAW_ONLY`가 나오지 않는다는 검색 결과로 "인식하지 않는다"고 적었다.
+> 틀린 결론이다. Book 증거 SQL은 요청 **범위**가 아니라 `target_type`으로 하위 Artifact·Session 삭제 요청을 찾는다.
 
 | 항목 | 확인한 사실 |
 |---|---|
 | 접수 순서 | Book이 먼저 차단되면 새 Raw-only는 거절되고, Raw-only가 먼저면 원 receipt가 유지된다. 두 순서는 `TestRawArtifactAdmissionAndBookDeletionCommitOrder`가 검증한다. |
-| Book·Account 접수 | `bookdeletion/write.go`·`accountdeletion/write.go`는 요청 범위를 `BOOK_SUBTREE`·`ACCOUNT_SUBTREE`로만 다룬다. 같은 대상의 `RAW_ONLY` 요청을 읽거나 자기 요청에 고정하지 않는다. |
-| Book·Account 실행 | `deletionworkset/book_primary.go`는 접수 때 캡처한 작업 목록으로 행을 지운다. 진행 중인 Raw-only 요청이 같은 Artifact·Session을 아직 쓰는지 확인하는 조건이 없다. |
-| Raw-only 실행 | 선점 SQL(`artifactdeletion/execution_sql.go`)은 Account 제어 행을 identity로 읽고 ACTIVE를 요구하지 않는 것으로 보인다. 상위가 차단된 뒤의 계획·완료 Tx도 같은지는 테스트로 확인해야 한다. |
-| Account의 독립 Book 대기 | `accountdeletion/book_dependency.go`는 독립 Book 요청이 `COMPLETED`인지만 확인한다. Book 안의 Raw-only 의무는 그 Book의 완료 조건에 들어 있어야 의미가 있다. |
-
-따라서 "두 요청이 모두 접수된 뒤 상위 Worker가 진행하는 구간"이 설계에는 있으나 구현·검증이 없다.
+| Book의 하위 요청 인식 | `bookdeletion/cancellation_evidence_sql.go`의 `unresolved_children`이 Book의 Session·Artifact를 대상으로 한 요청 중 미완료인 것을 찾는다. `COMPUTE_RUNTIME`·`TEMPORARY_COPIES` 증거(와 `PURGING_PRIMARY` 직전 재확인)가 이를 준비 조건에 넣으므로 Raw-only가 끝나기 전에는 Book이 두 체크포인트를 기록하지 못한다. |
+| Book의 실제 결함(수정) | ① 원 Raw-only가 `FAILED`이면 remediation이 `COMPLETED`여도 원 요청이 계속 미해결로 남아 Book이 대기했다. ② Raw-only가 Book 접수 뒤에 끝나면 Artifact 행의 `object_key`가 NULL이 되어 접수 때 캡처한 locator와 달라지고 `TEMPORARY_COPIES` 확인이 `ErrIntegrity`로 막혔다. ③ Raw-only 객체 정리가 같은 locator를 캡처한 상위 요청을 경쟁 claim으로 보고 대기했다([#225](https://github.com/refinvest-dev/trading-review-api/pull/225)에서 수정). |
+| Account의 하위 요청 인식 | `accountdeletion/cancellation_inventory_sql.go`의 `unresolvedAccountChildren`이 같은 구조이며 위 ①·②와 같은 결함이 있었다. 같은 방식으로 고쳤고 수정 전 실패·수정 후 통과를 확인했다. |
+| Raw-only 실행 | 선점 SQL은 Account 제어 행을 identity로 읽고 ACTIVE를 요구하지 않는다. 상위가 Book을 차단한 뒤에도 Raw-only가 완료까지 진행함을 확인했다. |
+| 영속 증거 | Book 요청은 어떤 Raw-only에 의존했는지를 남기지 않는다. 판정은 매번 현재 요청 행을 읽는다(D4의 2단계). |
 
 ## 보호할 불변식
 
@@ -46,14 +48,15 @@
 
 ### D3. 게이트 위치
 
-게이트는 상위 요청이 DB 행을 지우기 **직전**과 **완료 직전**에 둔다.
+별도 게이트를 새로 넣지 않는다. 기존 `unresolved_children`이 Book의 `COMPUTE_RUNTIME`·`TEMPORARY_COPIES` 체크포인트
+기록 조건에 있고, `PURGING_PRIMARY` 진입은 두 체크포인트가 모두 있어야 가능하며 `PurgePrimary`가 같은 증거를 다시 확인한다.
+따라서 책임지는 Raw-only가 끝나기 전에는 Book이 행을 지우는 단계에 들어가지 못한다. 처음 설계안은 `PURGING_PRIMARY`
+진입에 새 조건을 넣는 것이었으나, 같은 조건이 이미 앞 단계에 있어 중복이라 구현하지 않았다.
 
-- 단계 이전(`PURGING_PRIMARY` 진입)과 `PRIMARY_DATA` 확정 Tx에서, 책임지는 Raw-only가 모두 만족 조건이면 진행하고 아니면 상위를 그 단계에 머무르게 한다.
-- `COMPUTE_RUNTIME`·`TEMPORARY_COPIES` 확인은 막지 않는다. Compute 부재 확인과 임시 사본 정리는 요청 ID·generation별로 독립이며 멱등이다. 겹쳐 실행해도 서로의 증거를 쓰지 않는다.
-- 만족 조건: Raw-only 요청이 `COMPLETED`이고 네 체크포인트(`COMPUTE_RUNTIME`·`TEMPORARY_COPIES`·`RAW_OBJECTS`·`RAW_KEYS`)가 있으며 같은 target·generation이다. `FAILED`이면 `remediation_of`가 그 요청이고 같은 scope·generation인 `COMPLETED` 요청이 있을 때만 만족한다.
+- 만족 조건: Raw-only 요청이 `COMPLETED`이고 네 체크포인트(`COMPUTE_RUNTIME`·`TEMPORARY_COPIES`·`RAW_OBJECTS`·`RAW_KEYS`)가 요청 구간 안에 있다. `FAILED`이면 `remediation_of`가 그 요청이고 같은 scope·target·generation인 요청이 위 조건을 만족할 때만 해소된다(`settled_children`).
 - 불만족은 상위 실패가 아니다. 상위의 24시간 기한 안에서는 정상 대기이고, 기한이 지나면 기존 `Defer`가 `FAILED`와 `DELETION_PARTIALLY_COMPLETED`를 기록한다.
-
-게이트를 PURGING_PRIMARY 앞에 두면 Raw-only가 끝난 뒤에야 Artifact·Session 행이 지워진다. 그 결과 Raw-only의 `PURGING_PRIMARY`·객체 정리가 대상 행을 잃고 `FAILED`가 되는 경로와, 상위의 객체 정리가 같은 locator를 중복 삭제하는 경로가 함께 막힌다.
+- 같은 locator의 정리 권한은 Raw-only가 갖는다. 상위가 먼저 접수 때 캡처한 key는 Raw-only가 `RAW_KEYS`를 기록한 뒤 Artifact 행에서 NULL이 되며, Book의 사본 증거는 같은 Artifact의 Raw-only 요청이 같은 key를 `RAW_KEYS`까지 처리했을 때만 그 불일치를 허용한다.
+- 상위가 Raw-only의 객체·키 단계를 건너뛰고 직접 지우는 경로는 열려 있지 않다. 이는 위 대기 조건이 막는다.
 
 ### D4. 저장 방식은 두 단계로 나눈다
 
@@ -105,7 +108,7 @@
 | 재시작·commit 응답 유실 | 게이트 통과·대기 판정이 같은 원 요청으로 재현된다. |
 | 중복 정리 | 같은 locator에 대해 Raw-only와 상위의 객체 정리가 겹치지 않으며 상위의 `RAW_OBJECTS`가 NULL locator를 증거 없이 부재로 처리하지 않는다. |
 
-위 표는 이번 문서에서 실행하지 않았다.
+검증 표 중 Book·Account 경로(Raw-only 미완료 대기, 완료 뒤 진행, 접수 전후 완료, `FAILED`·remediation 네 경우)는 격리 PostgreSQL에서 `COMPUTE_RUNTIME`·`TEMPORARY_COPIES` 기록까지 실행했다. Account의 per-item 증거(Run·사본)는 다른 테스트가 검증하므로 이 테스트는 시드했다. 이후 단계(primary purge·객체·키·완료), 독립 Book 아래 Raw-only, 접수 동시성·기한·commit 응답 유실은 실행하지 않았다.
 
 ## 남은 결정과 gate
 

@@ -68,7 +68,17 @@ WHERE d.owner_member_id=$2 AND d.target_type IN ('TRADING_IMPORT_SESSION','TRADI
            WHERE c.request_id=d.id AND c.verified_at BETWEEN d.requested_at AND d.completed_at
              AND (c.component IN ('RAW_OBJECTS','RAW_KEYS','TEMPORARY_COPIES','COMPUTE_RUNTIME')
                   OR (d.target_type='TRADING_IMPORT_SESSION' AND c.component IN ('PRIMARY_DATA','DERIVED_RESULTS'))))
-          <> CASE WHEN d.target_type='TRADING_SOURCE_ARTIFACT' THEN 4 ELSE 6 END)`
+          <> CASE WHEN d.target_type='TRADING_SOURCE_ARTIFACT' THEN 4 ELSE 6 END)
+  AND NOT (d.state='FAILED' AND d.requested_scope='RAW_ONLY' AND EXISTS (
+       SELECT 1 FROM trading_deletion_requests fix
+       WHERE fix.remediation_of=d.id AND fix.owner_member_id=d.owner_member_id
+         AND fix.requested_scope=d.requested_scope AND fix.target_type=d.target_type
+         AND fix.target_id=d.target_id AND fix.deletion_generation=d.deletion_generation
+         AND fix.state='COMPLETED' AND fix.completed_at IS NOT NULL AND isfinite(fix.completed_at)
+         AND fix.completed_at BETWEEN fix.requested_at AND fix.updated_at AND NOT fix.legacy_coverage_unknown
+         AND (SELECT count(*) FROM trading_deletion_checkpoints c
+              WHERE c.request_id=fix.id AND c.verified_at BETWEEN fix.requested_at AND fix.completed_at
+                AND c.component IN ('RAW_OBJECTS','RAW_KEYS','TEMPORARY_COPIES','COMPUTE_RUNTIME'))=4))`
 
 const originalAccountBooksMatch = `
        AND r.book_count=(SELECT count(*) FROM trading_account_deletion_books b WHERE b.request_id=$1 AND b.live_at_admission)
