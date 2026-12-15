@@ -69,10 +69,14 @@ func (c *Client) Close() {
 }
 
 func (c *Client) Purge(ctx context.Context, command bookdelete.NormalizationDeletion) (bookdelete.NormalizationResult, error) {
+	target := command.Target
+	return c.purge(ctx, target.RunID, target.SessionID, target.SourceDeletionGeneration, command.RequestID, command.Generation)
+}
+
+func (c *Client) purge(ctx context.Context, run string, sessionID, sourceGeneration, requestID, generation int64) (bookdelete.NormalizationResult, error) {
 	var empty bookdelete.NormalizationResult
-	t := command.Target
-	if !runID.MatchString(t.RunID) || t.RunID == "00000000-0000-0000-0000-000000000000" ||
-		t.SessionID <= 0 || t.SourceDeletionGeneration < 0 || command.RequestID <= 0 || command.Generation <= 0 {
+	if !runID.MatchString(run) || run == "00000000-0000-0000-0000-000000000000" ||
+		sessionID <= 0 || sourceGeneration < 0 || requestID <= 0 || generation <= 0 {
 		return empty, bookdelete.ErrInvalidArgument
 	}
 
@@ -86,15 +90,15 @@ func (c *Client) Purge(ctx context.Context, command bookdelete.NormalizationDele
 		return empty, dependencyError(call)
 	}
 	wire := requestBody{
-		SessionID: strconv.FormatInt(t.SessionID, 10), SourceGeneration: t.SourceDeletionGeneration,
-		RequestID: strconv.FormatInt(command.RequestID, 10), Generation: command.Generation,
+		SessionID: strconv.FormatInt(sessionID, 10), SourceGeneration: sourceGeneration,
+		RequestID: strconv.FormatInt(requestID, 10), Generation: generation,
 	}
 	body, err := json.Marshal(wire)
 	if err != nil {
 		return empty, bookdelete.ErrInvalidArgument
 	}
 	request, err := http.NewRequestWithContext(call, http.MethodPut,
-		c.origin+"/trading-review/normalization-runs/"+t.RunID+"/deletion", bytes.NewReader(body))
+		c.origin+"/trading-review/normalization-runs/"+run+"/deletion", bytes.NewReader(body))
 	if err != nil {
 		return empty, bookdelete.ErrNormalizationConfig
 	}
@@ -128,7 +132,7 @@ func (c *Client) Purge(ctx context.Context, command bookdelete.NormalizationDele
 	if len(raw) > maxReplyBytes {
 		return empty, bookdelete.ErrNormalizationReceipt
 	}
-	return decode(raw, t.RunID, wire)
+	return decode(raw, run, wire)
 }
 
 func validKey(key string) bool {

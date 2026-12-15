@@ -48,6 +48,15 @@ type NormalizationReceipt struct {
 	RetryAfter       time.Duration
 }
 
+// NormalizationProgress reports a committed Run receipt or the component status.
+// Recording a receipt or a new checkpoint releases the current lease.
+type NormalizationProgress struct {
+	Receipt    *NormalizationReceipt
+	Checkpoint CheckpointResult
+}
+
+type ProcessNormalization func(context.Context, Lease) (NormalizationProgress, error)
+
 type CheckpointResult uint8
 
 const (
@@ -71,9 +80,12 @@ type Execution struct {
 }
 
 var (
-	ErrLeaseLost           = errors.New("raw artifact deletion lease is no longer current")
-	ErrExecutionControl    = errors.New("raw artifact deletion requires its original Account control")
-	ErrExecutionDeadline   = errors.New("raw artifact deletion execution deadline passed")
-	ErrLeaseOutcomeUnknown = errors.New("raw artifact deletion execution transaction outcome unknown")
-	ErrNormalizationProof  = errors.New("raw artifact normalization receipt does not match the current work")
+	ErrLeaseLost                = errors.New("raw artifact deletion lease is no longer current")
+	ErrExecutionControl         = errors.New("raw artifact deletion requires its original Account control")
+	ErrExecutionDeadline        = errors.New("raw artifact deletion execution deadline passed")
+	ErrLeaseOutcomeUnknown      = errors.New("raw artifact deletion execution transaction outcome unknown")
+	ErrNormalizationConfig      = errors.New("invalid raw artifact normalization client configuration")
+	ErrNormalizationUnavailable = errors.New("raw artifact normalization dependency unavailable")
+	ErrNormalizationConflict    = errors.New("raw artifact normalization deletion identity conflict")
+	ErrNormalizationProof       = errors.New("raw artifact normalization receipt does not match the current work")
 )
