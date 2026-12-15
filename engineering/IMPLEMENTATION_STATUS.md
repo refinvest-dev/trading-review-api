@@ -3,7 +3,7 @@
 > **Owner Query 보안 채택:** Context ADR-086은 두 metadata 단건 GET의 서비스 인증·RS256 위임·현재 authority·오류/키 운영 정책을 확정했다.
 > [Go 적용 지도](../docs/design/owner-query-auth-policy.md)를 먼저 읽는다. Core issuer/state·Go 인증 capability와 [두 GET HTTP Handler](OWNER_QUERY_HTTP_VERIFICATION.md)는 명시 준비/격리 검증했다. ADR-074 전체·목록/쓰기/Worker 권한, 실제 키/회원 초기화·HTTP/운영 수용은 별도다.
 
-기준일: 2026-12-01. **이 문서는 실제 코드와 증적의 진입점**이다. CreateAccount·CreateBook 저장과 Account/Book metadata 단건·목록, CreateImportSession 접수/원 replay를 구현·검증했다. [Book 목록 Go admission/HTTP](BOOK_LIST_HTTP_VERIFICATION.md)와 [Main의 독립 선택·수명](BOOK_LIST_RUNTIME_VERIFICATION.md)을 연결했다. Core 중계와 함께 [Book 목록 실제 수용](BOOK_LIST_SERVICE_ACCEPTANCE.md)에서 경합·취소·종료 10개와 scope·페이지·소비자 7개를 연결했다. 운영 인계는 별도다. Account 목록의 HTTP는 [명시 Main 선택/수명](ACCOUNT_LIST_RUNTIME_VERIFICATION.md)까지 연결했으며 [일반 Main16개·snapshot8개 실제 수용](ACCOUNT_LIST_SERVICE_ACCEPTANCE.md)을 각각 연결했다. 실제 Web UI·전체 AL-A·성능/운영은 별도다.
+기준일: 2026-12-01. 삭제 Worker·Core 중계·서비스 E2E 항목은 2026-12-15까지의 병합을 확인했다. 다른 항목은 각 행의 검증 기록 시점을 따른다. **이 문서는 실제 코드와 증적의 진입점**이다. CreateAccount·CreateBook 저장과 Account/Book metadata 단건·목록, CreateImportSession 접수/원 replay를 구현·검증했다. [Book 목록 Go admission/HTTP](BOOK_LIST_HTTP_VERIFICATION.md)와 [Main의 독립 선택·수명](BOOK_LIST_RUNTIME_VERIFICATION.md)을 연결했다. Core 중계와 함께 [Book 목록 실제 수용](BOOK_LIST_SERVICE_ACCEPTANCE.md)에서 경합·취소·종료 10개와 scope·페이지·소비자 7개를 연결했다. 운영 인계는 별도다. Account 목록의 HTTP는 [명시 Main 선택/수명](ACCOUNT_LIST_RUNTIME_VERIFICATION.md)까지 연결했으며 [일반 Main16개·snapshot8개 실제 수용](ACCOUNT_LIST_SERVICE_ACCEPTANCE.md)을 각각 연결했다. 실제 Web UI·전체 AL-A·성능/운영은 별도다.
 [CreateBook ADR-090 저장 검증](BOOK_CREATION_AUTHORITY_RECOVERY_VERIFICATION.md)에서 현재 Member의 Tx 잠금, 레거시 timezone 재호출과 실제 커밋 응답 유실을 검증했다. [Book 생성 전용 위임과 내부 POST](BOOK_CREATION_HTTP_VERIFICATION.md)를 모듈에서 격리 조립했다. [Go Main 선택과 수명](BOOK_CREATION_RUNTIME_VERIFICATION.md)을 연결했다. 운영 이관은 별도다.
 [CreateAccount 회원 권한](ACCOUNT_CREATION_AUTHORITY_VERIFICATION.md)은 ADR-089의 동일 트랜잭션 검사와 Core 차단 경합을 격리 검증했다. [실제 커밋 응답 유실과 같은 키 복구](ACCOUNT_CREATION_UNKNOWN_RECOVERY_VERIFICATION.md)까지 격리 검증했다. [생성 전용 Go POST](ACCOUNT_CREATION_HTTP_VERIFICATION.md)는 TLS·권위 fixture·실제 PostgreSQL과 연결했다. [Core capability](https://github.com/refinvest-dev/core-api/pull/168)와 [Go Main 선택](ACCOUNT_CREATION_RUNTIME_VERIFICATION.md)이 연결됐다. 일반 서비스 수용과 운영 인계는 별도다.
 두 metadata GET의 명시 TLS Main·실제 Core callback fixture는 [새 검증](OWNER_QUERY_RUNTIME_VERIFICATION.md)을 따른다. 운영 인계는 별도다.
@@ -118,8 +118,10 @@ Account 목록의 [ADR-087 HTTP/위임 채택 적용](../docs/design/account-lis
   실제 행 부재와 Record·Analysis의 전체 체크리스트를 다시 검증해 `COMPLETED`와 lease 반환을 함께 저장한다.
   [Account 삭제 Worker](ACCOUNT_DELETION_WORKER_RUNTIME.md)는 명시 모드에서 기존 요청을 자동 처리하며,
   중단 뒤 원 lease와 체크포인트로 재개한다. [Account DELETE 전용 권위와 HTTP](ACCOUNT_DELETION_HTTP_VERIFICATION.md)는
-  내부 wire 후보를 격리 HTTP와 기본 비활성 API Main에 연결했다. Core Auth는 전용 위임·권위 capability를 제공한다.
-  Core 중계·상태 호환은 Core 저장소에서 검증하며 실제 서비스 E2E와 운영 인계가 남아 있다.
+  내부 wire 후보를 격리 HTTP와 기본 비활성 API Main에 연결했다. Core는 [전용 위임·권위](https://github.com/refinvest-dev/core-api/pull/195)와
+  [공개 Account DELETE의 Go 중계](https://github.com/refinvest-dev/core-api/pull/196)를 병합했다. 중계는 기본 비활성이며 선택 전에 Core 삭제 Worker 중단을 요구한다.
+  [공개 DELETE부터 Go Worker 완료까지의 서비스 E2E](https://github.com/refinvest-dev/integration/pull/87)와 [Account·Book 삭제 전환 리허설](https://github.com/refinvest-dev/integration/pull/88),
+  [인계 차단 사유 점검](https://github.com/refinvest-dev/integration/pull/89)도 병합됐다. 운영 데이터 인계·Core Worker 종료·백업 물리 만료는 후속이다.
 
 - [CreateBook 검증](BOOK_CREATION_VERIFICATION.md), [Book 조립](../internal/modules/tradingrecord/book.go)
 
