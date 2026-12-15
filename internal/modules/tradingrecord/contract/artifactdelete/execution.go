@@ -166,6 +166,22 @@ type Execution struct {
 	Defer                 func(context.Context, Lease, time.Duration) (DeferResult, error)
 }
 
+// ExecutionFailure reports the disposition after the deadline failure
+// transaction committed. Terminal is true when the request became FAILED.
+type ExecutionFailure struct {
+	Terminal bool
+	Cause    error
+}
+
+func (e *ExecutionFailure) Error() string {
+	if e.Terminal {
+		return "raw artifact deletion execution failed"
+	}
+	return "raw artifact deletion execution retry scheduled"
+}
+
+func (e *ExecutionFailure) Unwrap() error { return e.Cause }
+
 var (
 	ErrLeaseLost                   = errors.New("raw artifact deletion lease is no longer current")
 	ErrExecutionControl            = errors.New("raw artifact deletion requires its original Account control")

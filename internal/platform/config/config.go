@@ -21,6 +21,7 @@ type Config struct {
 	RawRecovery       *RawRecovery
 	BookDeletion      *DeletionWorker
 	AccountDeletion   *DeletionWorker
+	RawArtifactDelete *DeletionWorker
 	Address           string
 	DatabaseURL       string
 	LogLevel          slog.Level
@@ -91,6 +92,8 @@ func Load(role string, lookup func(string) (string, bool)) (Config, error) {
 			c.BookDeletion, err = loadDeletionWorker(get, bookDeletePrefix)
 		case "account-deletion":
 			c.AccountDeletion, err = loadDeletionWorker(get, accountDeletePrefix)
+		case "raw-artifact-deletion":
+			c.RawArtifactDelete, err = loadRawArtifactDeletionWorker(get)
 		default:
 			return c, fmt.Errorf("invalid TRADING_REVIEW_WORKER_MODE")
 		}
@@ -152,7 +155,7 @@ func (c Config) Validate() error {
 		}
 	}
 	if c.BookDeletion != nil {
-		if c.Role != Worker || c.RawRecovery != nil || c.AccountDeletion != nil {
+		if c.Role != Worker || c.RawRecovery != nil || c.AccountDeletion != nil || c.RawArtifactDelete != nil {
 			return fmt.Errorf("book deletion requires a dedicated Worker mode")
 		}
 		if err := c.BookDeletion.validate(); err != nil {
@@ -160,10 +163,18 @@ func (c Config) Validate() error {
 		}
 	}
 	if c.AccountDeletion != nil {
-		if c.Role != Worker || c.RawRecovery != nil {
+		if c.Role != Worker || c.RawRecovery != nil || c.RawArtifactDelete != nil {
 			return fmt.Errorf("account deletion requires a dedicated Worker mode")
 		}
 		if err := c.AccountDeletion.validate(); err != nil {
+			return err
+		}
+	}
+	if c.RawArtifactDelete != nil {
+		if c.Role != Worker || c.RawRecovery != nil {
+			return fmt.Errorf("raw artifact deletion requires a dedicated Worker mode")
+		}
+		if err := c.RawArtifactDelete.validateRawArtifact(); err != nil {
 			return err
 		}
 	}
