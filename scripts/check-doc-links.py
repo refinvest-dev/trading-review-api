@@ -8,6 +8,7 @@ Usage:
   python -B scripts/check-doc-links.py              # all tracked Markdown files
   python -B scripts/check-doc-links.py --changed    # files changed vs. main (+ working tree)
   python -B scripts/check-doc-links.py docs/a.md    # explicit files
+  python -B scripts/check-doc-links.py --exclude "docs/TRADING_*"   # skip synced snapshots
 
 Checked:
   - relative file/directory targets exist
@@ -23,6 +24,7 @@ Exit status: 0 when no broken link is found, 1 otherwise, 2 on usage errors.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import re
 import subprocess
 import sys
@@ -138,7 +140,9 @@ def check_target(source: Path, number: int, raw: str, result: Result) -> None:
     if fragment and resolved.is_file() and resolved.suffix.lower() == ".md":
         result.anchors += 1
         if fragment not in anchors_of(resolved) and fragment.lower() not in anchors_of(resolved):
-            result.broken.append(f"{location}: missing anchor #{fragment} in {path_part or source.name}")
+            result.broken.append(
+                f"{location}: missing anchor #{fragment} in {path_part or source.name}"
+            )
 
 
 def _sibling_checkout_exists(resolved: Path) -> bool:
@@ -187,20 +191,45 @@ def select_files(args: argparse.Namespace) -> list[Path]:
         names = set(git_lines("diff", "--name-only", "--diff-filter=d", base))
         names |= set(git_lines("ls-files", "--others", "--exclude-standard"))
     else:
-        names = set(git_lines("ls-files")) | set(git_lines("ls-files", "--others", "--exclude-standard"))
-    return sorted(REPO_ROOT / name for name in names if name.lower().endswith(".md") and (REPO_ROOT / name).is_file())
+        names = set(git_lines("ls-files")) | set(
+            git_lines("ls-files", "--others", "--exclude-standard")
+        )
+    return sorted(
+        REPO_ROOT / name
+        for name in names
+        if name.lower().endswith(".md") and (REPO_ROOT / name).is_file()
+    )
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("files", nargs="*", help="Markdown files to check (default: all tracked)")
-    parser.add_argument("--changed", action="store_true", help="only Markdown files changed since --base")
+    parser.add_argument(
+        "--changed", action="store_true", help="only Markdown files changed since --base"
+    )
     parser.add_argument("--base", default="main", help="base ref for --changed (default: main)")
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="GLOB",
+        help="skip source files matching this repo-relative glob (repeatable)",
+    )
     args = parser.parse_args()
     if args.files and args.changed:
         parser.error("give files or --changed, not both")
 
-    files = select_files(args)
+    files = [
+        path
+        for path in select_files(args)
+        if not any(
+            fnmatch.fnmatch(path.relative_to(REPO_ROOT).as_posix(), pattern)
+            for pattern in args.exclude
+            if is_inside(path, REPO_ROOT)
+        )
+    ]
     result = Result()
     for path in files:
         if not path.is_file():
