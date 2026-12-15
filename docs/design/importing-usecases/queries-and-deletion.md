@@ -71,7 +71,8 @@ ArtifactID에서 Session/Book/Account chain을 권한 범위 내 해석하며 cl
 Raw Scope generation·DeletionRequest·요청 시점 count/checklist·필요 Session/Run 무효화와 key mapping을 원자 저장한다.
 정규화 진행 중이면 lifecycle SOURCE_ARTIFACT_DELETED로 PROCESSING_FAILED·Compute 취소/늦은 결과 차단을 연결한다.
 이를 Book 전체 generation 무효화·이미 발행된 Ledger/Analysis 삭제로 확대하지 않는다.
-현 source는 Session.deletionGeneration을 증가시키므로 input source generation과 현재 Raw/Book Guard의 구체 SQL 연결은 후속이다.
+[Raw-only 저장·Tx 설계](../workflow-deletion-storage/raw-artifact-admission.md)에 기존 Session 세대의 할당과 원 요청의
+고정 세대, Run의 불변 input source generation을 구분했다. 실제 SQL 연결과 writer 경합은 구현에서 검증한다.
 
 Object/DEK/Compute 취소·purge는 Tx 밖 Worker가 checkpoint로 재개한다. 실제 부재를 검증해야 COMPLETED이며
 202/취소 요청 수용/TTL만으로 완료로 바꾸지 않는다. raw는 backup 제외라는 정본과 backup 상태의 해당 여부를 대조한다.
@@ -81,7 +82,9 @@ Object/DEK/Compute 취소·purge는 Tx 밖 Worker가 checkpoint로 재개한다.
 정상 Artifact lookup이 이미 차단됐다고 이 control replay를 무조건 410으로 막지 않는다.
 반대로 부모/더 넓은 삭제와 겹칠 때 target/권한을 생략한 새 request 생성도 허용하지 않는다.
 멱등 row를 먼저 잡는 기존 source와 일반 command의 parent-first 순서 차이는 전체 lock graph로 검토한다.
-stale target/retention·삭제 overlap 오류의 정확한 매핑과 operation별 410 누락은 API 리뷰다.
+ADR-098의 [Raw-only API 계약](https://github.com/refinvest-dev/context/blob/6855a57e585841b4c7dc050d922f3fd66717ecc2/docs/TRADING_REVIEW_RAW_DELETION_POLICY.md)에서
+410과 기존 요청 재호출을 확정했다. [Worker/증거 설계](../workflow-deletion-storage/raw-artifact-execution.md)에서 겹치는 삭제와
+retention writer의 참여를 구체화했다.
 
 수용: accepted raw-only에서 결과 보존, 실행 중 삭제/늦은 결과, 동일 scope replay·상위 삭제 overlap,
 DB 실패 전체 rollback·Object/키 일부 실패·worker 재시작·형식상 DELETED와 실제 부재 구분.

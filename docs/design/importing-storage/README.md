@@ -16,6 +16,8 @@ ADR-076/074/075 초안 merge·schema/CI 성공은 정책 채택이나 쓰기 aut
 4. [ID·값·인계](identity-and-handover.md): 실제 migration·NULL/시간/JSON·legacy·운영 gate.
 5. [source 차이·수용 계획](review-and-acceptance.md): 10개 리뷰·24개 미실행 계획.
 6. [계약 전파 현황](../../../engineering/IMPORT_CONTRACT_PROPAGATION_REVIEW.md): source/CI/snapshot 시점과 설계·업무 이관의 구분.
+7. [Raw-only 접수](../workflow-deletion-storage/raw-artifact-admission.md)·[실행 검증](../workflow-deletion-storage/raw-artifact-execution.md):
+   ADR-098의 차단·고정 세대·작업 항목과 실제 부재, 중첩 의존성의 상세 설계.
 
 TradingRecord가 Session/Artifact·NormalizationRun·Ledger/Guard·정규화 dispatch/ACK를 소유한다.
 Run은 Session 소속 실행 모델이며 독립 상태/별도 table을 가져도 Session의 current Run·입력/삭제 권위를 우회하지 않는다.
