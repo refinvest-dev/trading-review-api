@@ -1,7 +1,7 @@
 -- Projection of the Core V3/V5/V8 purge dependencies. Data is synthetic.
 ALTER TABLE trading_books ADD FOREIGN KEY (latest_ledger_revision_id) REFERENCES trading_ledger_revisions(id);
 ALTER TABLE trading_import_sessions ADD COLUMN created_ledger_revision_id uuid REFERENCES trading_ledger_revisions(id),
-    ADD COLUMN active_normalization_run_id uuid;
+    ADD COLUMN IF NOT EXISTS active_normalization_run_id uuid;
 ALTER TABLE trading_ledger_revisions ADD COLUMN run_id uuid REFERENCES trading_normalization_runs(id),
     ADD UNIQUE (id, trading_book_id);
 
@@ -58,7 +58,8 @@ UPDATE trading_books b SET latest_ledger_revision_id=r.id FROM trading_ledger_re
 UPDATE trading_import_sessions s SET created_ledger_revision_id=r.id,active_normalization_run_id=r.run_id
 FROM trading_ledger_revisions r WHERE r.import_session_id=s.id;
 INSERT INTO trading_source_evidence_snapshots
-SELECT s.trading_book_id,'source',s.id,a.id FROM trading_import_sessions s JOIN trading_source_artifacts a ON a.import_session_id=s.id;
+SELECT DISTINCT ON (s.id) s.trading_book_id,'source',s.id,a.id FROM trading_import_sessions s JOIN trading_source_artifacts a ON a.import_session_id=s.id
+ORDER BY s.id,a.id;
 INSERT INTO trading_records SELECT trading_book_id,'record',snapshot_id FROM trading_source_evidence_snapshots;
 INSERT INTO trading_ledger_revision_records SELECT id,trading_book_id,'record' FROM trading_ledger_revisions;
 INSERT INTO trading_ledger_review_units SELECT id,'unit' FROM trading_ledger_revisions;

@@ -68,15 +68,31 @@
 
 ### D5. 보류하는 선택
 
-- Raw-only가 상위 차단 중에도 끝까지 가도록 선점·계획·완료 Tx가 상위 ACTIVE를 요구하지 않음을 테스트로 먼저 확인한다. 요구한다면 Raw-only 쪽을 고쳐야 하며, 이것이 이 설계의 선행 확인이다.
+- Raw-only가 상위 차단 중에도 끝까지 가도록 선점·계획·완료 Tx가 상위 ACTIVE를 요구하지 않음을 테스트로 먼저 확인한다. 요구한다면 Raw-only 쪽을 고쳐야 하며, 이것이 이 설계의 선행 확인이다. 결과는 아래 "선행 확인 결과"에 있다.
 - 상위가 Raw-only를 직접 실행하거나 Raw-only 요청을 상위 요청으로 병합하는 방식은 택하지 않는다. 같은 원본의 정리 권한이 둘이 되고 원 count가 바뀐다.
 - 상위가 Raw-only를 기다리다 기한을 넘기는 경우의 운영 절차(어느 쪽을 remediation할지)는 운영 인계 범위다.
 
 ## 검증 계획
 
-선행: Raw-only fixture와 Book·Account Worker fixture를 한 격리 DB에서 함께 구성할 수 있어야 한다. 현재 두 fixture는
-같은 테이블·컬럼·함수를 각자 만들어 합치면 충돌한다(2026-12-15 시도에서 `trading_raw_upload_candidates`·`active_normalization_run_id`
-중복 생성). 공용 fixture 정리가 첫 구현 단위다.
+선행: Raw-only fixture와 Book·Account Worker fixture를 한 격리 DB에서 함께 구성할 수 있어야 한다. 두 fixture가 같은
+컬럼·테이블(`active_normalization_run_id`, `trading_artifact_read_grants`)과 같은 Session의 Artifact 하나당 evidence snapshot
+하나라는 가정을 각자 세워 합치면 충돌했다. Book 쪽 `primary-data.sql`을 겹침에 안전하게 고치고
+`raw_parent_fixture_test.go`의 조립 helper로 합쳤다. Account Worker fixture와의 조립은 아직 하지 않았다.
+
+### 선행 확인 결과
+
+격리 PostgreSQL에서 Raw-only가 먼저 접수된 뒤 Book 차단이 commit된 상태로 Raw-only를 완료까지 진행했다
+(`TestRawArtifactContinuesToCompletionAfterTheBookIsBlocked`).
+
+- 선점·취소·정규화·사본·키·완료 Tx는 Book 차단에 막히지 않았다.
+- **객체 단계는 막혔다.** Raw-only의 객체 정리 SQL(`artifactdeletion/object_sql.go`)은 같은 locator를 가진 **다른 요청**의
+  객체 작업이 있으면 다른 claim으로 보고 대기한다. Book 접수가 같은 Artifact를 자기 객체 작업으로 캡처하므로 Raw-only는
+  상위 요청이 사라지기 전까지 진행하지 못했다. 이대로 D3의 게이트를 넣으면 상위는 Raw-only를, Raw-only는 상위를 기다리는
+  순환 대기가 된다.
+- 그래서 같은 Artifact·Session·역할을 캡처한 `BOOK_SUBTREE`·`ACCOUNT_SUBTREE` 요청(같은 owner)은 경쟁 claim으로 보지 않도록
+  Raw-only 객체 SQL을 좁게 고쳤다. 다른 Artifact가 같은 locator를 쓰거나 다른 종류의 요청이 잡은 경우는 기존대로 대기한다.
+  원본·키 정리 권한은 Raw-only가 갖고, 상위는 이후 부재만 확인한다는 D3의 단일 권한 규칙과 일치한다.
+- 상위가 같은 locator를 먼저 정리하는 경로는 이번에 막지 않았다. 그것은 게이트(다음 단계)가 맡는다.
 
 | 검증 | 통과 조건 |
 |---|---|

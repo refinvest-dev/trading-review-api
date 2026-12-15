@@ -20,6 +20,12 @@ func (f fixture) provePriorComponents(t *testing.T, execute artifactdelete.Execu
 	t.Helper()
 	f.exec(t, `UPDATE trading_source_artifacts SET object_key=$1 WHERE id=201`, rawOriginalKey)
 	f.admitRawForExecution(t)
+	f.proveAfterAdmission(t, execute)
+}
+
+// proveAfterAdmission records the prior component evidence for an admitted request.
+func (f fixture) proveAfterAdmission(t *testing.T, execute artifactdelete.Execution) {
+	t.Helper()
 	f.startReleased(t, execute)
 	f.finishCopies(t, execute)
 	f.verifyRuntime(t, execute)
