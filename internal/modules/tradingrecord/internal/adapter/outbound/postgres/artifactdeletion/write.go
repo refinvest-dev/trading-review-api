@@ -11,6 +11,10 @@ import (
 )
 
 func (s *Store) StoreNew(ctx context.Context, cmd artifactdelete.Command, target persistence.RawArtifactDeletionTarget, requestID int64) error {
+	if _, err := s.scope.Exec(ctx, s.pool, "SET LOCAL row_security=off"); err != nil {
+		return storageError(err)
+	}
+
 	runs, err := s.lockRuns(ctx, cmd, target)
 	if err != nil {
 		return err
@@ -104,10 +108,18 @@ VALUES ($1,$5,$6,$2,$7)`, requestID, target.SessionID, target.BookID, target.Acc
 	if err := s.captureDetails(ctx, cmd, target, requestID, runs.unresolved); err != nil {
 		return err
 	}
-	_, err = s.scope.Exec(ctx, s.pool, `
-INSERT INTO trading_deletion_worksets(request_id,captured_at) VALUES ($1,$2)`, requestID, now)
+	if _, err := s.scope.Exec(ctx, s.pool, "INSERT INTO trading_deletion_worksets(request_id,captured_at) VALUES ($1,$2)", requestID, now); err != nil {
+		return storageError(err)
+	}
+	sealed, err := s.scope.Exec(ctx, s.pool, sealNormalizationInventory, requestID, runs.affected)
+	if err != nil {
+		return storageError(err)
+	}
+	if sealed != 1 {
+		return artifactdelete.ErrIntegrity
+	}
 
-	return storageError(err)
+	return nil
 }
 
 func (s *Store) captureDetails(ctx context.Context, cmd artifactdelete.Command, target persistence.RawArtifactDeletionTarget, requestID int64, unresolved []string) error {

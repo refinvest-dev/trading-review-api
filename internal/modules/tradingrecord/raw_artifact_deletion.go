@@ -18,3 +18,9 @@ func NewRawArtifactDeletion(
 ) (artifactdelete.Execute, error) {
 	return composition.NewRawArtifactDeletion(pool, runner, lockMember)
 }
+
+// NewRawArtifactDeletionExecution prepares the in-process execution steps.
+// Each step has its own transaction and can be used without an HTTP admission path.
+func NewRawArtifactDeletionExecution(pool *pgxpool.Pool, runner *database.Runner) (artifactdelete.Execution, error) {
+	return composition.NewRawArtifactDeletionExecution(pool, runner)
+}

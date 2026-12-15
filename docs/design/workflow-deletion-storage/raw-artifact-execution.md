@@ -3,6 +3,8 @@
 [Raw-only 접수와 저장](raw-artifact-admission.md)에서 고정한 요청·범위를 실행한다.
 [Context Normalization Runtime 계약](https://github.com/refinvest-dev/context/blob/6855a57e585841b4c7dc050d922f3fd66717ecc2/docs/TRADING_RUNTIME_DELETION.md)과
 [공통 삭제 실행 규칙](execution-and-checkpoints.md)을 사용한다. Raw-only가 요구하는 원본·키·사본·정규화 실행만 검증한다.
+[격리 실행 Store 검증](../../../engineering/RAW_ARTIFACT_DELETION_EXECUTION_VERIFICATION.md)에서 접수 시 정규화
+작업 목록의 해시를 고정하고 현재 lease로만 결과를 저장한 범위를 확인한다.
 
 ## 실행 단계
 
