@@ -25,6 +25,12 @@ func (f fixture) removeOriginal(t *testing.T, execute artifactdelete.Execution) 
 	t.Helper()
 	f.withKeyColumns(t)
 	f.provePriorComponents(t, execute)
+	f.removeAfterProof(t, execute)
+}
+
+// removeAfterProof removes the original once the prior components are proven.
+func (f fixture) removeAfterProof(t *testing.T, execute artifactdelete.Execution) {
+	t.Helper()
 	lease := f.enterObjects(t, execute)
 	if _, err := execute.Defer(f.context, lease, time.Second); err != nil {
 		t.Fatal(err)
