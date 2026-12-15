@@ -41,3 +41,12 @@ func PrepareRawArtifactCopies(
 ) (artifactdelete.ProcessCopies, func(), error) {
 	return composition.PrepareRawArtifactCopies(pool, runner, runRoot, coreRoot, goRoot, storageID)
 }
+
+// PrepareRawArtifactObjects connects the adopted original to the fenced Core
+// and Go file purge. The caller owns scheduling and calls the returned function
+// when it stops using the capability.
+func PrepareRawArtifactObjects(
+	pool *pgxpool.Pool, runner *database.Runner, coreRoot, goRoot, storageID string,
+) (artifactdelete.ProcessRawObjects, func(), error) {
+	return composition.PrepareRawArtifactObjects(pool, runner, coreRoot, goRoot, storageID)
+}

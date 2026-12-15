@@ -107,6 +107,33 @@ type ProcessCopies func(context.Context, Lease) (CopyProgress, error)
 // report CopyAbsent only after the namespace and its publishing files are gone.
 type PurgeCopy func(context.Context, CopyTarget) (CopyResult, error)
 
+// RawObjectTarget identifies the adopted original whose absence is verified.
+type RawObjectTarget struct {
+	ArtifactID int64
+	SessionID  int64
+	Role       string
+	ObjectKey  string
+}
+
+// RawObjectPlan is empty when no original can be handled by the current claim.
+// Unresolved reports a request whose original locator cannot prove absence.
+type RawObjectPlan struct {
+	Target        *RawObjectTarget
+	ExecuteBefore time.Time
+	Unresolved    bool
+}
+
+// RawObjectProgress reports one committed absence or the component status.
+type RawObjectProgress struct {
+	Object     *RawObjectTarget
+	Checkpoint CheckpointResult
+}
+
+type ProcessRawObjects func(context.Context, Lease) (RawObjectProgress, error)
+
+// PurgeRawObject confirms one original's absence in the prepared roots.
+type PurgeRawObject func(context.Context, RawObjectTarget) (CopyResult, error)
+
 type CheckpointResult uint8
 
 const (
@@ -128,18 +155,24 @@ type Execution struct {
 	VerifyComputeRuntime  func(context.Context, Lease) (CheckpointResult, error)
 	PlanCopy              func(context.Context, Lease) (CopyPlan, error)
 	FinishCopy            func(context.Context, Lease, CopyTarget, CopyResult) error
+	BeginPrimaryPurge     func(context.Context, Lease) (Lease, error)
+	BeginObjectPurge      func(context.Context, Lease) (Lease, error)
+	PlanRawObject         func(context.Context, Lease) (RawObjectPlan, error)
+	FinishRawObject       func(context.Context, Lease, RawObjectTarget, CopyResult) error
+	VerifyRawObjects      func(context.Context, Lease) (CheckpointResult, error)
 	VerifyTemporaryCopies func(context.Context, Lease) (CheckpointResult, error)
 	Defer                 func(context.Context, Lease, time.Duration) (DeferResult, error)
 }
 
 var (
-	ErrLeaseLost                = errors.New("raw artifact deletion lease is no longer current")
-	ErrExecutionControl         = errors.New("raw artifact deletion requires its original Account control")
-	ErrExecutionDeadline        = errors.New("raw artifact deletion execution deadline passed")
-	ErrLeaseOutcomeUnknown      = errors.New("raw artifact deletion execution transaction outcome unknown")
-	ErrCopyStorageUnavailable   = errors.New("raw artifact temporary copy storage unavailable")
-	ErrNormalizationConfig      = errors.New("invalid raw artifact normalization client configuration")
-	ErrNormalizationUnavailable = errors.New("raw artifact normalization dependency unavailable")
-	ErrNormalizationConflict    = errors.New("raw artifact normalization deletion identity conflict")
-	ErrNormalizationProof       = errors.New("raw artifact normalization receipt does not match the current work")
+	ErrLeaseLost                   = errors.New("raw artifact deletion lease is no longer current")
+	ErrExecutionControl            = errors.New("raw artifact deletion requires its original Account control")
+	ErrExecutionDeadline           = errors.New("raw artifact deletion execution deadline passed")
+	ErrLeaseOutcomeUnknown         = errors.New("raw artifact deletion execution transaction outcome unknown")
+	ErrRawObjectStorageUnavailable = errors.New("raw artifact original storage unavailable")
+	ErrCopyStorageUnavailable      = errors.New("raw artifact temporary copy storage unavailable")
+	ErrNormalizationConfig         = errors.New("invalid raw artifact normalization client configuration")
+	ErrNormalizationUnavailable    = errors.New("raw artifact normalization dependency unavailable")
+	ErrNormalizationConflict       = errors.New("raw artifact normalization deletion identity conflict")
+	ErrNormalizationProof          = errors.New("raw artifact normalization receipt does not match the current work")
 )
