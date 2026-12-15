@@ -79,7 +79,7 @@ Storage 구현 검증에 포함한다.
 의존 방향은 상위에서 기존 Raw-only 또는 그 remediation으로 흐른다. Account가 기존 Book에 위임하는 정리에서는
 Book에 연결된 Raw-only 의무를 그 Book의 증거에 포함해 상위까지 확인한다. Account 자체 Book 정리 계획이라면
 Account가 직접 관계를 확인한다. 순환 대기나 동일 자원의 별도 정리 권한을 중복 발행하지 않는다.
-상위 Worker의 기존 SQL이 이 의존성을 인식하는지는 후속 양방향 경합 테스트로 검증한다.
+상위 Worker의 기존 SQL은 이 의존성을 인식하지 않는다(코드 확인). 연결 방식과 검증 순서는 [상위 삭제의 Raw-only 의존성 설계](raw-artifact-parent-dependency.md)를 따른다.
 
 ## 복구와 구현 수용 순서
 
