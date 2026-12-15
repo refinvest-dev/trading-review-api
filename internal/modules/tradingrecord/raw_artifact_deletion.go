@@ -32,3 +32,12 @@ func PrepareRawArtifactNormalization(
 ) (artifactdelete.ProcessNormalization, func(), error) {
 	return composition.PrepareRawArtifactNormalization(pool, runner, options)
 }
+
+// PrepareRawArtifactCopies connects one bounded temporary-copy step to the
+// existing fenced file adapters. The caller owns scheduling and calls the
+// returned function when it stops using the capability.
+func PrepareRawArtifactCopies(
+	pool *pgxpool.Pool, runner *database.Runner, runRoot, coreRoot, goRoot, storageID string,
+) (artifactdelete.ProcessCopies, func(), error) {
+	return composition.PrepareRawArtifactCopies(pool, runner, runRoot, coreRoot, goRoot, storageID)
+}
