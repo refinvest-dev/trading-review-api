@@ -24,3 +24,11 @@ func NewRawArtifactDeletion(
 func NewRawArtifactDeletionExecution(pool *pgxpool.Pool, runner *database.Runner) (artifactdelete.Execution, error) {
 	return composition.NewRawArtifactDeletionExecution(pool, runner)
 }
+
+// PrepareRawArtifactNormalization connects one bounded Compute step. The caller
+// owns scheduling and closes the client when it stops using the capability.
+func PrepareRawArtifactNormalization(
+	pool *pgxpool.Pool, runner *database.Runner, options NormalizationDeletionOptions,
+) (artifactdelete.ProcessNormalization, func(), error) {
+	return composition.PrepareRawArtifactNormalization(pool, runner, options)
+}
