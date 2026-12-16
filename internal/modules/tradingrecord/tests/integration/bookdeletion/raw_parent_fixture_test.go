@@ -7,6 +7,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
 // setupRawUnderBook composes the Raw-only admission fixture with the Book
@@ -114,13 +115,14 @@ func rawUnderBlockedBook(t *testing.T) fixture {
 type bookStage string
 
 const (
-	stageRuntime bookStage = "waiting for COMPUTE_RUNTIME"
-	stageCopies  bookStage = "waiting for TEMPORARY_COPIES"
-	stagePurged  bookStage = "primary data purged"
+	stageRuntime   bookStage = "waiting for COMPUTE_RUNTIME"
+	stageCopies    bookStage = "waiting for TEMPORARY_COPIES"
+	stageStorage   bookStage = "waiting for RAW storage"
+	stageFinishing bookStage = "waiting for completion"
+	stageCompleted bookStage = "completed"
 )
 
-// driveBook runs the Book request through the real cancellation checkpoints and
-// the primary purge. The Compute and temporary copy proofs are seeded because
+// driveBook runs the Book request through its real steps to completion. The Compute and temporary copy proofs are seeded because
 // their own evidence is verified by other tests; the Raw-only dependency is not.
 func driveBook(t *testing.T, f fixture) bookStage {
 	t.Helper()
@@ -155,7 +157,54 @@ func driveBook(t *testing.T, f fixture) bookStage {
 SELECT NOT EXISTS (SELECT 1 FROM trading_import_sessions WHERE id=101)
    AND EXISTS (SELECT 1 FROM trading_deletion_checkpoints WHERE request_id=$1 AND component='PRIMARY_DATA')`, requestID)
 
-	return stagePurged
+	return finishBook(t, f, worker)
+}
+
+// finishBook removes the captured Objects, records Raw storage and completes the
+// request. The storage adapter reports every captured Object as absent.
+func finishBook(t *testing.T, f fixture, worker *deletion.BookWorker) bookStage {
+	t.Helper()
+
+	next, err := worker.Claim(f.context, testLease)
+	if err != nil || next == nil {
+		t.Fatalf("claim after primary purge: %v", err)
+	}
+	lease, err := worker.BeginObjectPurge(f.context, *next)
+	if err != nil || lease == nil {
+		t.Fatalf("enter object purge: %v, %v", lease != nil, err)
+	}
+
+	current := *lease
+	for range 4 {
+		result, err := worker.ProcessRawObject(f.context, current, absentRawObject)
+		if err != nil {
+			t.Fatal("process Raw object:", err)
+		}
+		if result == bookdelete.CopyNoWork {
+			break
+		}
+		current = claimRawObjectPhase(t, f, worker)
+	}
+
+	recorded, err := worker.VerifyRawStorage(f.context, current)
+	if err != nil {
+		t.Fatal("verify Raw storage:", err)
+	}
+	if recorded != bookdelete.RawStorageRecorded {
+		return stageStorage
+	}
+
+	done, err := worker.Complete(f.context, claimRawObjectPhase(t, f, worker))
+	if err != nil {
+		t.Fatal("complete Book deletion:", err)
+	}
+	if !done {
+		return stageFinishing
+	}
+	f.assertRawCondition(t, `
+SELECT state='COMPLETED' AND completed_at IS NOT NULL FROM trading_deletion_requests WHERE id=$1`, requestID)
+
+	return stageCompleted
 }
 
 func (f fixture) assertBookStage(t *testing.T, want bookStage) {
@@ -198,7 +247,7 @@ func TestBookFollowsACompletedRawArtifactRequest(t *testing.T) {
 		f := rawUnderBlockedBook(t)
 		f.completeRaw(t)
 
-		f.assertBookStage(t, stagePurged)
+		f.assertBookStage(t, stageCompleted)
 	})
 	t.Run("completed before the Book was blocked", func(t *testing.T) {
 		f := setupRawUnderBook(t)
@@ -209,7 +258,7 @@ func TestBookFollowsACompletedRawArtifactRequest(t *testing.T) {
 		f.admitBookAfterRaw(t)
 		f.withBookPrimaryData(t)
 
-		f.assertBookStage(t, stagePurged)
+		f.assertBookStage(t, stageCompleted)
 	})
 }
 
@@ -267,6 +316,31 @@ func TestBookNeedsACompleteRemediationOfAFailedRawArtifactRequest(t *testing.T) 
 		f.exec(t, failRaw, rawRequestID)
 		f.remediateRaw(t, "COMPLETED", 4)
 
-		f.assertBookStage(t, stagePurged)
+		f.assertBookStage(t, stageCompleted)
 	})
+}
+
+// A captured task without a locator is accepted only with the Raw-only proof of
+// that same Artifact. Damaging the state or checkpoints of the child is already
+// rejected by the earlier rechecks, so this moves the proof to another Artifact
+// as the Book enters its object phase.
+func TestBookKeepsAnUnknownLocatorWithoutTheRawArtifactProof(t *testing.T) {
+	f := setupRawUnderBook(t)
+	f.withKeyColumns(t)
+	f.exec(t, `UPDATE trading_source_artifacts SET object_key=$1 WHERE id=201`, rawOriginalKey)
+	f.admitRawForExecution(t)
+	f.completeRaw(t)
+	f.admitBookAfterRaw(t)
+	f.withBookPrimaryData(t)
+	f.exec(t, `
+CREATE FUNCTION move_raw_proof() RETURNS trigger LANGUAGE plpgsql AS $move$
+BEGIN
+    UPDATE trading_deletion_requests SET target_id=202 WHERE id=`+itoa(rawRequestID)+`;
+    RETURN NEW;
+END $move$;
+CREATE TRIGGER move_raw_proof AFTER UPDATE OF state ON trading_deletion_requests
+    FOR EACH ROW WHEN (NEW.requested_scope='BOOK_SUBTREE' AND NEW.state='PURGING_OBJECTS')
+    EXECUTE FUNCTION move_raw_proof()`)
+
+	f.assertBookStage(t, stageStorage)
 }

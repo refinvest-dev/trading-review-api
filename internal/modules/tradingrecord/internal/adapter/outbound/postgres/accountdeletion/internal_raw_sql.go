@@ -17,7 +17,7 @@ WITH tasks AS (
 ), primary_floor AS (
     SELECT max(verified_at) AS at FROM trading_account_deletion_book_primary WHERE request_id=$1
 ), proof AS (
-    SELECT count(*) AS count,count(*) FILTER (WHERE verified_at IS NULL)=0 AS all_verified,
+    SELECT count(*) AS count,
            max(verified_at) AS latest FROM tasks
 )
 SELECT p.at IS NOT NULL
@@ -38,7 +38,8 @@ SELECT p.at IS NOT NULL
             OR (o.request_id IS NOT NULL AND k.request_id IS NOT NULL
                 AND isfinite(o.verified_at) AND o.verified_at=k.verified_at
                 AND o.verified_at BETWEEN GREATEST(p.at,f.latest) AND LEAST(r.updated_at,statement_timestamp()))),
-       f.all_verified
+       NOT EXISTS (SELECT 1 FROM tasks t WHERE t.verified_at IS NULL
+           AND NOT (` + deletionworkset.RawRemovedByRawOnly + `))
        AND NOT EXISTS (SELECT 1 FROM tasks t WHERE NOT (` + deletionworkset.RawLocatorUnclaimed + `))
        AND NOT EXISTS (SELECT 1 FROM trading_artifact_read_grants g
            WHERE g.artifact_id IN (SELECT artifact_id FROM tasks) OR g.session_id IN ` + deletionworkset.CapturedSessionIDs + `)
