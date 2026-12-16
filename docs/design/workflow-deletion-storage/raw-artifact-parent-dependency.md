@@ -1,6 +1,6 @@
 # 상위 삭제의 Raw-only 의존성 설계
 
-상태: **Book·Account 경로 모두 `COMPUTE_RUNTIME`·`TEMPORARY_COPIES` 단계까지 격리 검증**. 제품 의미는 [Raw-only 접수와 저장](raw-artifact-admission.md)과
+상태: **Book·Account 경로 모두 `COMPLETED`까지 격리 검증**. 제품 의미는 [Raw-only 접수와 저장](raw-artifact-admission.md)과
 [Worker와 실제 부재](raw-artifact-execution.md#겹치는-삭제와-증거-검증)이 이미 정했고, 이 문서는 그 요구를
 **현재 Go 상위 삭제(Book·Account) SQL에 어떻게 연결할지**와 검증 순서를 정한다.
 
@@ -15,6 +15,7 @@
 |---|---|
 | 접수 순서 | Book이 먼저 차단되면 새 Raw-only는 거절되고, Raw-only가 먼저면 원 receipt가 유지된다. 두 순서는 `TestRawArtifactAdmissionAndBookDeletionCommitOrder`가 검증한다. |
 | Book의 하위 요청 인식 | `bookdeletion/cancellation_evidence_sql.go`의 `unresolved_children`이 Book의 Session·Artifact를 대상으로 한 요청 중 미완료인 것을 찾는다. `COMPUTE_RUNTIME`·`TEMPORARY_COPIES` 증거(와 `PURGING_PRIMARY` 직전 재확인)가 이를 준비 조건에 넣으므로 Raw-only가 끝나기 전에는 Book이 두 체크포인트를 기록하지 못한다. |
+| 뒤 단계의 실제 결함(수정) | ④ Raw-only가 상위 접수 **전에** 끝나면 상위가 캡처한 객체 작업의 `object_key`가 NULL이다. NULL은 "위치를 모름"이라 지우지도 확인하지도 않으므로 그 작업이 미검증으로 남아 Book·Account(내부 Book)가 `RAW_OBJECTS`·`RAW_KEYS`에서 계속 대기했다. 독립 Book을 가진 Account는 그 Book이 끝나지 못해 함께 막혔다. |
 | Book의 실제 결함(수정) | ① 원 Raw-only가 `FAILED`이면 remediation이 `COMPLETED`여도 원 요청이 계속 미해결로 남아 Book이 대기했다. ② Raw-only가 Book 접수 뒤에 끝나면 Artifact 행의 `object_key`가 NULL이 되어 접수 때 캡처한 locator와 달라지고 `TEMPORARY_COPIES` 확인이 `ErrIntegrity`로 막혔다. ③ Raw-only 객체 정리가 같은 locator를 캡처한 상위 요청을 경쟁 claim으로 보고 대기했다([#225](https://github.com/refinvest-dev/trading-review-api/pull/225)에서 수정). |
 | Account의 하위 요청 인식 | `accountdeletion/cancellation_inventory_sql.go`의 `unresolvedAccountChildren`이 같은 구조이며 위 ①·②와 같은 결함이 있었다. 같은 방식으로 고쳤고 수정 전 실패·수정 후 통과를 확인했다. |
 | Raw-only 실행 | 선점 SQL은 Account 제어 행을 identity로 읽고 ACTIVE를 요구하지 않는다. 상위가 Book을 차단한 뒤에도 Raw-only가 완료까지 진행함을 확인했다. |
@@ -56,6 +57,7 @@
 - 만족 조건: Raw-only 요청이 `COMPLETED`이고 네 체크포인트(`COMPUTE_RUNTIME`·`TEMPORARY_COPIES`·`RAW_OBJECTS`·`RAW_KEYS`)가 요청 구간 안에 있다. `FAILED`이면 `remediation_of`가 그 요청이고 같은 scope·target·generation인 요청이 위 조건을 만족할 때만 해소된다(`settled_children`).
 - 불만족은 상위 실패가 아니다. 상위의 24시간 기한 안에서는 정상 대기이고, 기한이 지나면 기존 `Defer`가 `FAILED`와 `DELETION_PARTIALLY_COMPLETED`를 기록한다.
 - 같은 locator의 정리 권한은 Raw-only가 갖는다. 상위가 먼저 접수 때 캡처한 key는 Raw-only가 `RAW_KEYS`를 기록한 뒤 Artifact 행에서 NULL이 되며, Book의 사본 증거는 같은 Artifact의 Raw-only 요청이 같은 key를 `RAW_KEYS`까지 처리했을 때만 그 불일치를 허용한다.
+- 상위가 locator 없이 캡처한 객체 작업은 같은 owner·Artifact의 `COMPLETED` Raw-only 요청에 `RAW_OBJECTS`·`RAW_KEYS`가 있을 때만 부재가 입증된 것으로 본다(`deletionworkset.RawRemovedByRawOnly`). 작업에 `verified_at`을 만들어 넣지 않고 저장소를 호출하지 않는다. 그 밖의 NULL locator는 기존대로 대기한다.
 - 상위가 Raw-only의 객체·키 단계를 건너뛰고 직접 지우는 경로는 열려 있지 않다. 이는 위 대기 조건이 막는다.
 
 ### D4. 저장 방식은 두 단계로 나눈다
@@ -80,7 +82,7 @@
 선행: Raw-only fixture와 Book·Account Worker fixture를 한 격리 DB에서 함께 구성할 수 있어야 한다. 두 fixture가 같은
 컬럼·테이블(`active_normalization_run_id`, `trading_artifact_read_grants`)과 같은 Session의 Artifact 하나당 evidence snapshot
 하나라는 가정을 각자 세워 합치면 충돌했다. Book 쪽 `primary-data.sql`을 겹침에 안전하게 고치고
-`raw_parent_fixture_test.go`의 조립 helper로 합쳤다. Account Worker fixture와의 조립은 아직 하지 않았다.
+`raw_parent_fixture_test.go`의 조립 helper로 합쳤다. Account Worker fixture와의 조립은 `raw_parent_account_test.go`에 있다.
 
 ### 선행 확인 결과
 
@@ -108,7 +110,11 @@
 | 재시작·commit 응답 유실 | 게이트 통과·대기 판정이 같은 원 요청으로 재현된다. |
 | 중복 정리 | 같은 locator에 대해 Raw-only와 상위의 객체 정리가 겹치지 않으며 상위의 `RAW_OBJECTS`가 NULL locator를 증거 없이 부재로 처리하지 않는다. |
 
-검증 표 중 Book·Account 경로(Raw-only 미완료 대기, 완료 뒤 진행, 접수 전후 완료, `FAILED`·remediation 네 경우)는 격리 PostgreSQL에서 `COMPUTE_RUNTIME`·`TEMPORARY_COPIES` 기록까지 실행했다. Account의 per-item 증거(Run·사본)는 다른 테스트가 검증하므로 이 테스트는 시드했다. 이후 단계(primary purge·객체·키·완료), 독립 Book 아래 Raw-only, 접수 동시성·기한·commit 응답 유실은 실행하지 않았다.
+검증 표 중 Book과 내부 Book을 가진 Account 경로(Raw-only 미완료 대기, 접수 전후 완료, `FAILED`·remediation 네 경우)는 격리 PostgreSQL에서 `COMPLETED`까지 실행했다. 대기 시나리오는 `COMPUTE_RUNTIME`에서 멈추는 것까지다. 독립 Book은 Raw-only가 Book 접수 전·후에 끝난 뒤 Book이 완료되고 Account가 그 증거로 완료되는 두 경우를 실행했다.
+
+새 NULL locator 조건의 반대 시나리오는 증거가 다른 Artifact의 것인 경우다. 자식 요청의 상태·체크포인트를 훼손하면 객체 단계의 기존 재확인이 먼저 `ErrIntegrity`로 거절한다.
+
+Account의 per-item 증거(Run·사본)는 다른 테스트가 검증하므로 시드했고, remediation은 접수 경로가 아니라 합성 행으로 만들었으며, 저장소 adapter는 캡처한 객체를 부재로 답하는 fake다. 독립 Book이 진행 중일 때 접수한 Account, 독립 Book의 `FAILED`·remediation, 접수 동시성·기한·commit 응답 유실은 실행하지 않았다.
 
 ## 남은 결정과 gate
 
