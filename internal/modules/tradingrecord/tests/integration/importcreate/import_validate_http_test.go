@@ -17,6 +17,7 @@ func (r validateRig) serve(t *testing.T, identity *importHTTPIdentity) *httptest
 	if err != nil {
 		t.Fatal(err)
 	}
+	identity.options.Callers[0].CreateImportAllowed = false
 	identity.options.Callers[0].ValidateImportAllowed = true
 	handler, close, err := module.NewOwnerRuntimeHTTP(r.runner, identity.options, nil, nil, tradingrecord.OwnerListSelection{},
 		nil, nil, false, nil, nil, nil, nil, nil, r.validate)
