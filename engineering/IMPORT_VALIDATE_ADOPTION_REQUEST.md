@@ -1,7 +1,9 @@
 # ValidateImportSession 채택 요청안
 
-상태: **Context에 올릴 요청안이며 미채택**. 이 문서는 정책·공개 계약·runtime을 바꾸지 않는다.
-작성일 2026-12-17, 대조 기준은 context `origin/main`(afa7b01)과 이 저장소 `main`(9a21687)이다.
+상태: **Context가 ADR-099로 채택했다.** 이 문서는 채택 전 요청 기록이며 아래의 '제안'·'미채택' 서술은 작성 당시
+(context afa7b01, 이 저장소 9a21687) 기준이다. 현재 기준은
+[채택 정책](https://github.com/refinvest-dev/context/blob/3bb3665/docs/TRADING_REVIEW_IMPORT_VALIDATE_POLICY.md)과
+[Go 접수 설계](../docs/design/import-validate-admission.md)다.
 
 ## 요청 배경
 

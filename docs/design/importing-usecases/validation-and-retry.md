@@ -2,6 +2,8 @@
 
 [공통 기준](README.md)과 [Run Domain](../importing-domain/normalization-run.md)을 함께 읽는다.
 두 command는 계산 완료가 아니라 durable 실행 접수다. Worker의 실제 grant/poll/result/publication/ACK 구현은 후속이다.
+Validate 정책은 ADR-099가 채택했고 Go의 처리 순서·저장 형식은 [접수 설계](../import-validate-admission.md)를 따른다.
+Retry는 아직 채택 전이다.
 
 ## ValidateImportSession
 
@@ -12,7 +14,7 @@
 
 body 자체는 필수 JSON object이며 `{}`와 targetVersionSet만 있는 object가 현 계약이다.
 선택값의 absent/null 처리와 duplicate key/unknown field·버전 필드 검증을 adapter와 Application 경계로 나눈다.
-Result 우선안은 SessionID receipt, public은 현재 Session view와 202다. RunID/Compute jobId는 public DTO에 임의 추가하지 않는다.
+Result는 접수 Tx에서 읽은 현재 Session view이고 public은 202다. RunID/Compute jobId는 public DTO에 임의 추가하지 않는다.
 
 RECEIVED와 정확히 두 UPLOADED·실행 가능한 ACTIVE raw, 올바른 role별 descriptor/hash/TTL·VersionSet·정책을 확인한다.
 owner와 Account→Book→Session Guard/현재 generation을 lock 아래 다시 검사한다. 기존 current Run이 있으면
@@ -37,15 +39,12 @@ admission 전 dependency/전환 gate 실패는 503이며 Run/Dispatch/mapping을
 접수 뒤 Compute의 결정적 source 오류는 202 이후 REJECTED, 운영/integrity/delivery 실패는 PROCESSING_FAILED다.
 timeout/Compute capacity가 즉시 source rejection을 뜻하지 않는다.
 
-**버전 선택은 미확정 리뷰다.** OpenAPI는 omitted targetVersionSet을 admission 시 current exact set으로 설명하지만
-source factory는 생성 때 Session.versionSetJson을 고정해 사용하고 다른 요청값을 VERSION_UNAVAILABLE로 거절한다.
-실행 가능성 검사도 currentJson과의 전체 equality다. 어느 쪽으로 통일할지 Context에서 먼저 정리하며
-Go 카드가 최신 version 지원 범위나 재처리 동작을 바꾸지 않는다. [IUC-R02](review-and-acceptance.md)를 따른다.
+버전 선택은 ADR-099가 확정했다. 생략·`null`은 Session의 원 pin을 쓰고, 명시 값은 pin과 canonical exact 일치만 받는다.
+실행 가능성은 current 전체와의 일치가 아니라 승인 catalog의 원 pin exact 지원으로 판단한다.
 
 멱등성은 owner+validateTradingImportSession+key다. 현 payload는 SessionID와 requested target의 canonical 표현,
 `validate` marker다. omitted와 명시적 pinned set이 같게 resolve돼도 fingerprint가 같다는 보장은 없다.
-replay에서 현재 버전 availability/gate를 검사하는 순서가 기존 접수 반환을 불필요하게 막는지 검토한다.
-반대로 이미 차단된 scope를 replay가 우회해서는 안 된다. 새 실행 admission·현재 읽기 권한·기존 접수 복구를 구분한다.
+원 요청 replay에는 버전 실행 가능성·raw 만료·pin 비교를 다시 적용하지 않는다. 현재 owner·부모·삭제 Guard는 적용한다.
 
 수용: role 누락·raw TTL 경계·generation 변경, 동일/다른 key 동시 Validate와 active Run 불일치,
 버전 요청 absent/null/exact/unsupported·current 변경, 중간 DB 실패/UNKNOWN·202 응답 유실,

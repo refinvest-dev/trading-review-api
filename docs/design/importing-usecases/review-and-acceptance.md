@@ -9,9 +9,9 @@
 | ID | 관측·우려 | 권장 방향·확정 위치 |
 |---|---|---|
 | IUC-R01 | API 설명 filename 선택 vs OpenAPI UploadArtifactMetadata.required 6개·Core 필수 검사. Domain 저장은 null | 기존 schema/consumer 영향부터 Context 정본을 통일. Go에서 선택값 완성으로 선언하지 않음 |
-| IUC-R02 | Validate omitted target은 schema상 admission current, Core는 Session 생성 pin만 허용·current equality 확인 | version 선택/변경·executable registry·replay 시 current 변경을 Context에서 결정. Go 임의 repin 금지 |
+| IUC-R02 | Validate omitted target은 schema상 admission current, Core는 Session 생성 pin만 허용·current equality 확인 | ADR-099가 Session 생성 pin·승인 catalog exact 지원·replay 비재검사로 확정. [접수 설계](../import-validate-admission.md) |
 | IUC-R03 | 명시 retry는 새 Run/old input/result pair 보존, retry/delivery policy는 현재 settings 사용 | 계산 pin과 실행 정책을 분리해 새 Run 정책 선택/감사·budget을 리뷰. 새 hard deadline 적용 없음 |
-| IUC-R04 | A helper length+NUL vs Validate/Retry B length+colon, request target absent/explicit·policy resolve의 payload 차이 | operation별 byte 호환성·legacy mapping·원요청/resolve 의미와 고정 vector를 Context에서 확정. 통일 refactor 금지 |
+| IUC-R04 | A helper length+NUL vs Validate/Retry B length+colon, request target absent/explicit·policy resolve의 payload 차이 | operation별 byte 호환성·legacy mapping·원요청/resolve 의미와 고정 vector를 Context에서 확정. 통일 refactor 금지. Validate의 B profile·생략/명시 구분은 ADR-099가 확정(vector 미작성) |
 | IUC-R05 | command 뒤 Get/publication 조회, 반환 시 상태 진전·삭제·response 유실 가능 | receipt+Query composition 우선안. commit과 응답 실패·현재 replay 의미를 internal/public 계약 리뷰로 연결 |
 | IUC-R06 | Core에 quality-report 전용 route/Use Case 검색 결과 없음; Artifact mapper는 coverage/detection null 고정 | canonical 필요 surface와 source 미구현/누락을 구분. verified coverage/report mapping·새 query 상세화 필요 |
 | IUC-R07 | Core Session response의 uploaded/missing roles·canValidate는 schema 미정의; quality 배열 응답 상한 미정 | 실제 Web 소비/optional·empty/null·bounded projection을 Context에서 검토. 추가 field·잘라내기·0 합성 금지 |
