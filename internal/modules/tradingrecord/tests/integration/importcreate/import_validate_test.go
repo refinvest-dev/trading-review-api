@@ -416,8 +416,8 @@ func TestImportValidateMemberLockWaitsForRevocation(t *testing.T) {
 	if err := tx.Commit(r.ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := <-done; !errors.Is(err, importvalidate.ErrAuthorityUnavailable) {
-		t.Fatalf("a revision that changed while waiting: %v", err)
+	if err := <-done; !errors.Is(err, importvalidate.ErrAuthorityDenied) {
+		t.Fatalf("a Member revoked while waiting: %v", err)
 	}
 	r.assertNothingAdmitted(t)
 }
