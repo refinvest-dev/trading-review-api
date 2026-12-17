@@ -43,10 +43,24 @@ PostgreSQL 통합 테스트가 확인하려는 것(미실행): 한 Tx 안의 Run
 거절 시 claim rollback, 전환 pause의 replay 포함 거절, Member 잠금 대기와 revision 변경, 삭제 pending·부재 Session.
 fixture의 Run 표는 Core의 Flyway 표 중 Go가 쓰는 열만 옮긴 것이며 Core의 실제 migration으로 만든 DB가 아니다.
 
+## Raw-only 삭제와의 commit 순서
+
+코드를 읽어 확인한 점(실행하지 않았다):
+
+- 두 쓰기 경로는 Account control → Account → Book → Session `FOR UPDATE` 순서가 같다. 삭제는 그 뒤에 Artifact와 Run을 잠그고
+  접수는 Artifact를 잠근 뒤 Run을 넣는다. 둘 다 Session 행을 먼저 잠그므로 동시에 진행되지 않고 한쪽이 먼저 commit된 상태를 다른 쪽이 본다.
+- 접수가 먼저면 Session의 `active_normalization_run_id`가 채워져 있고 Run의 `input_json.artifacts[].artifactId`가 JSON 숫자라서
+  삭제의 `artifactMembership`이 영향 Run으로 분류한다. unresolved legacy로 빠지지 않는다.
+- 삭제가 먼저면 artifact가 `DELETION_PENDING`이라 접수가 `ACTIVE`가 아닌 슬롯으로 거절한다(`410 SOURCE_ARTIFACT_DELETED`, ADR-099).
+
+이 두 순서를 같은 DB에서 이어서 실행하는 테스트는 `tests/integration/importcreate/import_validate_raw_delete_test.go`다.
+접수 쪽 fixture에 삭제 쪽 task 표를 더했고, Run·attempt·Dispatch 표는 접수 fixture의 것을 그대로 쓴다. 삭제 fixture의 축약된 Run 표를
+쓰지 않았다. 이 파일은 로컬에서 컴파일·vet만 했고 **PostgreSQL에서는 실행하지 않았다**.
+
 ## 남은 일
 
 - 위 PostgreSQL 통합 테스트의 실제 실행(CI)과 Core의 실제 schema에서의 확인
-- Raw-only 삭제가 Go가 접수한 Run을 `affected`로 판별해 `OBSOLETE`로 바꾸는 두 commit 순서, Core의 Run 복원 규칙이 저장 row를 읽는지
+- 위 두 commit 순서 테스트의 실제 실행(CI), Core의 Run 복원 규칙이 저장 row를 읽는지
 - Auth의 Validate용 Member 잠금 함수(후보 이름 `lock_trading_import_validate_member`만 fixture에 있다)
 - RetryPolicy·전달 정책의 배포 설정 key, grant 갱신 기한 해석의 context 확인
 - 구현 순서 3: 내부 HTTP·위임·명시 Main 선택(기본 off), 그리고 `Provider.Supports`를 root 옵션의 `Supports`에 연결하는 조립

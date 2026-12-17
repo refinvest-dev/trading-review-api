@@ -224,7 +224,7 @@ commit 결과를 모르면 `VALIDATE_IMPORT_SESSION_OUTCOME_UNKNOWN`만 반환�
 [정본의 구현 수용 표](https://github.com/refinvest-dev/context/blob/3bb3665/docs/TRADING_REVIEW_IMPORT_VALIDATE_POLICY.md)에
 Go에서 다음을 더한다. 모두 **미실행**이다.
 
-- Go가 접수한 Run을 Raw-only 삭제가 `affected`로 판별해 `OBSOLETE`로 바꾼다. 두 commit 순서 모두.
+- Go가 접수한 Run을 Raw-only 삭제가 `affected`로 판별해 `OBSOLETE`로 바꾼다. 두 commit 순서 모두. 코드 읽기로 확인하고 [테스트를 추가](../../engineering/IMPORT_VALIDATE_ADMISSION_VERIFICATION.md#raw-only-삭제와의-commit-순서)했다. PostgreSQL 실행은 미실행.
 - 저장한 row를 Core의 Run 복원 규칙(identity 일치·`Duration.parse`)이 읽을 수 있다.
 - 전환 gate가 paused면 Run·Dispatch·mapping 없이 503이다.
 - catalog에서 뺀 pin의 replay는 성공하고 신규 key는 422다.
