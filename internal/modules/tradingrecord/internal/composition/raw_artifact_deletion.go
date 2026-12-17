@@ -44,6 +44,29 @@ func NewRawArtifactDeletion(
 	return importing.NewRawArtifactDeletion(run), nil
 }
 
+// NewRawArtifactDeletionAuthorized prepares the HTTP-facing admission. The
+// request ID is allocated only after replay and the live target are checked.
+func NewRawArtifactDeletionAuthorized(
+	pool *pgxpool.Pool, runner *database.Runner, nextID func(context.Context) (int64, error),
+) (artifactdelete.ExecuteAuthorized, error) {
+	if nextID == nil {
+		return nil, artifactdelete.ErrUnavailable
+	}
+	execute, err := NewRawArtifactDeletion(pool, runner,
+		func(ctx context.Context, scope *database.Scope, owner, revision int64) error {
+			return LockRawArtifactDeletionMember(ctx, pool, scope, owner, revision)
+		})
+	if err != nil {
+		return nil, err
+	}
+
+	return importing.WithPreparedRequestID(execute, nextID), nil
+}
+
+func LockRawArtifactDeletionMember(ctx context.Context, pool *pgxpool.Pool, scope *database.Scope, owner, revision int64) error {
+	return artifactdeletion.LockMember(ctx, pool, scope, owner, revision)
+}
+
 func rawArtifactAuthorityError(err error) error {
 	switch {
 	case errors.Is(err, context.Canceled):

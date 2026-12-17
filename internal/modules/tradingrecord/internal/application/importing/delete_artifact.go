@@ -3,6 +3,7 @@ package importing
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -38,6 +39,33 @@ func NewRawArtifactDeletion(run RawArtifactDeletionTx) artifactdelete.Execute {
 	}
 }
 
+// WithPreparedRequestID checks replay and the live target first, with no ID.
+// Only a new request prepares an ID outside the Tx; the second call repeats the
+// Member, key and scope checks before anything is written.
+func WithPreparedRequestID(
+	execute artifactdelete.Execute, nextID func(context.Context) (int64, error),
+) artifactdelete.ExecuteAuthorized {
+	return func(ctx context.Context, cmd artifactdelete.Command, revision int64) (artifactdelete.Receipt, error) {
+		receipt, err := execute(ctx, cmd, revision, 0)
+		if !errors.Is(err, artifactdelete.ErrIDRequired) {
+			return receipt, err
+		}
+
+		id, err := nextID(ctx)
+		if err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return artifactdelete.Receipt{}, err
+			}
+			return artifactdelete.Receipt{}, artifactdelete.ErrUnavailable
+		}
+		if id <= 0 {
+			return artifactdelete.Receipt{}, artifactdelete.ErrIntegrity
+		}
+
+		return execute(ctx, cmd, revision, id)
+	}
+}
+
 func admitRawArtifactDeletion(ctx context.Context, store persistence.RawArtifactDeletionStore, cmd artifactdelete.Command, requestID int64) (artifactdelete.Receipt, error) {
 	fingerprint := framedFingerprint(strconv.FormatInt(cmd.ArtifactID, 10))
 	claim, err := store.Claim(ctx, cmd, fingerprint)
@@ -66,7 +94,7 @@ func admitRawArtifactDeletion(ctx context.Context, store persistence.RawArtifact
 		return *existing, nil
 	}
 	if requestID == 0 {
-		return artifactdelete.Receipt{}, artifactdelete.ErrInvalidArgument
+		return artifactdelete.Receipt{}, artifactdelete.ErrIDRequired
 	}
 
 	if err := store.StoreNew(ctx, cmd, target, requestID); err != nil {

@@ -182,19 +182,59 @@ func TestOwnerRuntimeSelectsDeletionWithItsOwnCallerPermission(t *testing.T) {
 	}
 }
 
-func TestOwnerRuntimeMountsTLSAndDrainsBeforeResourceClose(t *testing.T) {
-	for _, selected := range []bool{false, true} {
-		name := "account_delete_off"
-		if selected {
-			name = "account_delete_on"
+func TestOwnerRuntimeSelectsRawArtifactDeletionWithItsOwnCallerPermission(t *testing.T) {
+	material := ownerMaterial(t)
+	material["metadataEnabled"], material["importArtifactDeleteEnabled"] = false, true
+	material["snowflakeNode"], material["snowflakeTimeout"] = 25, "1s"
+	caller := material["callers"].([]any)[0].(map[string]any)
+	caller["readAllowed"], caller["deleteArtifactAllowed"] = false, true
+
+	decode := func() (ownerRuntime, error) {
+		raw, err := json.Marshal(material)
+		if err != nil {
+			t.Fatal(err)
 		}
-		t.Run(name, func(t *testing.T) {
-			checkOwnerRuntimeTLS(t, selected)
+		return decodeOwnerRuntime(raw, 10*time.Second)
+	}
+	selected, err := decode()
+	if err != nil || selected.metadataEnabled || !selected.allocatesID() || !selected.artifactDeleteEnabled ||
+		selected.accountDeleteEnabled || selected.bookDeleteEnabled || selected.importUploadEnabled {
+		t.Fatalf("standalone Raw-only deletion selector: %v", err)
+	}
+	permission := selected.admission.Callers[0]
+	if !permission.DeleteArtifactAllowed || permission.UploadArtifactAllowed || permission.DeleteAccountAllowed || permission.DeleteBookAllowed {
+		t.Fatal("Raw-only deletion permission must not widen another operation")
+	}
+
+	caller["id"] = "gateway"
+	if _, err := decode(); err == nil {
+		t.Fatal("Raw-only deletion permission accepted an unsupported caller")
+	}
+	caller["id"] = "core-api"
+	material["metadataEnabled"], material["importArtifactDeleteEnabled"] = true, false
+	delete(material, "snowflakeNode")
+	delete(material, "snowflakeTimeout")
+	if _, err := decode(); err == nil {
+		t.Fatal("Raw-only deletion caller permission bypassed the selector")
+	}
+}
+
+func TestOwnerRuntimeMountsTLSAndDrainsBeforeResourceClose(t *testing.T) {
+	for _, selected := range []struct {
+		name            string
+		account, rawDel bool
+	}{
+		{"account_delete_off", false, false},
+		{"account_delete_on", true, false},
+		{"raw_artifact_delete_on", false, true},
+	} {
+		t.Run(selected.name, func(t *testing.T) {
+			checkOwnerRuntimeTLS(t, selected.account, selected.rawDel)
 		})
 	}
 }
 
-func checkOwnerRuntimeTLS(t *testing.T, accountDeleteEnabled bool) {
+func checkOwnerRuntimeTLS(t *testing.T, accountDeleteEnabled, rawArtifactDeleteEnabled bool) {
 	t.Helper()
 	cfg := runtimeConfig(t, config.API)
 	cfg.Address = "127.0.0.1:0"
@@ -204,6 +244,11 @@ func checkOwnerRuntimeTLS(t *testing.T, accountDeleteEnabled bool) {
 		material["accountDeleteEnabled"] = true
 		material["snowflakeNode"], material["snowflakeTimeout"] = 25, "1s"
 		material["callers"].([]any)[0].(map[string]any)["deleteAccountAllowed"] = true
+	}
+	if rawArtifactDeleteEnabled {
+		material["importArtifactDeleteEnabled"] = true
+		material["snowflakeNode"], material["snowflakeTimeout"] = 25, "1s"
+		material["callers"].([]any)[0].(map[string]any)["deleteArtifactAllowed"] = true
 	}
 	cfg.OwnerQueryFile = ownerFile(t, material)
 	logger := logging.New(io.Discard, slog.LevelInfo, cfg.Role)
@@ -234,6 +279,10 @@ func checkOwnerRuntimeTLS(t *testing.T, accountDeleteEnabled bool) {
 	if accountDeleteEnabled {
 		accountStatus = http.StatusUnauthorized
 	}
+	artifactStatus := http.StatusNotFound
+	if rawArtifactDeleteEnabled {
+		artifactStatus = http.StatusUnauthorized
+	}
 	for _, tc := range []struct {
 		method string
 		path   string
@@ -246,6 +295,7 @@ func checkOwnerRuntimeTLS(t *testing.T, accountDeleteEnabled bool) {
 		{http.MethodGet, "/internal/trading-review/v1/accounts", 404},
 		{http.MethodDelete, "/internal/trading-review/v1/accounts/1", accountStatus},
 		{http.MethodDelete, "/internal/trading-review/v1/books/1", 404},
+		{http.MethodDelete, "/internal/trading-review/v1/source-artifacts/1", artifactStatus},
 	} {
 		request, err := http.NewRequestWithContext(ctx, tc.method, "https://"+listener.Addr().String()+tc.path, nil)
 		if err != nil {

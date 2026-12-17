@@ -11,6 +11,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
@@ -23,6 +24,7 @@ import (
 	bookhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate"
 	importhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/importsession"
 	ownerhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery"
+	rawdeletehttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/rawdelete"
 	deletehttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/subtreedelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -43,6 +45,7 @@ type OwnerAdmissionCaller struct {
 	CreateBookAllowed         bool
 	DeleteBookAllowed         bool
 	DeleteAccountAllowed      bool
+	DeleteArtifactAllowed     bool
 	CreateImportAllowed       bool
 	GetImportSessionAllowed   bool
 	ListImportSessionsAllowed bool
@@ -68,6 +71,7 @@ type OwnerAdmissionOptions struct {
 	CreateBook                     func(context.Context, bookcreate.Command, int64) (bookcreate.Result, error)
 	DeleteBook                     bookdelete.Execute
 	DeleteAccount                  accountdelete.ExecuteAuthorized
+	DeleteArtifact                 artifactdelete.ExecuteAuthorized
 	CreateImport                   importcreate.Admit
 	GetImportSession               importsession.Get
 	ListImportSessions             importsession.List
@@ -89,7 +93,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		return nil, nil, err
 	}
 	var createAccount, createBook, createImport, getImportSession, listImportSessions, uploadArtifact, fallback http.Handler
-	var deleteBook, deleteAccount http.Handler
+	var deleteBook, deleteAccount, deleteArtifact http.Handler
 	if o.CreateAccount != nil {
 		createAccount = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
 		fallback = createAccount
@@ -119,6 +123,17 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		}
 		if fallback == nil {
 			fallback = deleteAccount
+		}
+	}
+
+	if o.DeleteArtifact != nil {
+		deleteArtifact, err = rawdeletehttp.New(gate.DeleteArtifactInput, o.RequestTimeout)
+		if err != nil {
+			close()
+			return nil, nil, err
+		}
+		if fallback == nil {
+			fallback = deleteArtifact
 		}
 	}
 
@@ -185,6 +200,8 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			deleteBook.ServeHTTP(w, r)
 		case deleteAccount != nil && deletehttp.MatchesAccount(r):
 			deleteAccount.ServeHTTP(w, r)
+		case deleteArtifact != nil && rawdeletehttp.Matches(r):
+			deleteArtifact.ServeHTTP(w, r)
 		case createImport != nil && importhttp.MatchesCreate(r):
 			createImport.ServeHTTP(w, r)
 		case getImportSession != nil && importhttp.MatchesGet(r):
@@ -210,6 +227,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 		UploadArtifact:     o.UploadArtifact,
 		DeleteBook:         o.DeleteBook,
 		DeleteAccount:      o.DeleteAccount,
+		DeleteArtifact:     o.DeleteArtifact,
 	}
 	var forbidden []string
 	for _, key := range o.Keys {
@@ -225,6 +243,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 			CreateBookAllowed:         caller.CreateBookAllowed,
 			DeleteBookAllowed:         caller.DeleteBookAllowed,
 			DeleteAccountAllowed:      caller.DeleteAccountAllowed,
+			DeleteArtifactAllowed:     caller.DeleteArtifactAllowed,
 			CreateImportAllowed:       caller.CreateImportAllowed,
 			GetImportSessionAllowed:   caller.GetImportSessionAllowed,
 			ListImportSessionsAllowed: caller.ListImportSessionsAllowed,
