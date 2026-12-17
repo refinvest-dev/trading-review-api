@@ -6,6 +6,7 @@ import (
 	"io"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
 )
 
@@ -135,4 +136,19 @@ func (p *Provider) Resolve(ctx context.Context, policy *string) (command.PinProf
 			ProfileID: origin.ProfileID, EvidenceSHA256: origin.EvidenceSHA256, TermsID: origin.TermsID, TermsSHA256: origin.TermsSHA256},
 		ManifestJSON: archives.Manifest.Raw(), ApprovalEvidenceJSON: archives.Evidence.Raw(), TermsSnapshotJSON: archives.Terms.Raw(),
 	}, nil
+}
+
+// Supports reports whether this release holds exactly the stored pin: the same profile, origin references
+// (manifest, approval evidence and terms digests), policy and version document. It answers from the
+// release already loaded and never substitutes a nearby or current profile.
+func (p *Provider) Supports(origin pinport.NativeOrigin, policy importing.Policy, versionsJSON string) bool {
+	if p == nil || versionsJSON == "" {
+		return false
+	}
+	prepared, ok := p.prepared[origin.ProfileID]
+	if !ok {
+		return false
+	}
+	pins := prepared.Pins()
+	return prepared.Origin() == origin && pins.Policy() == policy && pins.VersionsJSON() == versionsJSON
 }
