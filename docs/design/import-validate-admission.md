@@ -1,8 +1,8 @@
 # ValidateImportSession 접수 설계
 
 상태: **설계**(2026-12-17). 구현 순서 1의 순수 계산(`domain/normalization`)은 [구현·검증](../../engineering/IMPORT_VALIDATE_NORMALIZATION_DOMAIN_VERIFICATION.md)했다.
-구현 순서 2의 Use Case·접수 Store·조립은 [구현·검증](../../engineering/IMPORT_VALIDATE_ADMISSION_VERIFICATION.md)했다(PostgreSQL 통합 테스트는 미실행).
-내부 HTTP·위임·명시 Main 선택(기본 off)은 [구현·검증](../../engineering/IMPORT_VALIDATE_HTTP_VERIFICATION.md)했다(PostgreSQL HTTP 통합 테스트는 미실행).
+구현 순서 2의 Use Case·접수 Store·조립은 [구현·검증](../../engineering/IMPORT_VALIDATE_ADMISSION_VERIFICATION.md)했다(CI 통과(Linux, `-race`, 필수 PostgreSQL)).
+내부 HTTP·위임·명시 Main 선택(기본 off)은 [구현·검증](../../engineering/IMPORT_VALIDATE_HTTP_VERIFICATION.md)했다(CI 통과(Linux, `-race`, 필수 PostgreSQL)).
 아래 SQL 표현은 PostgreSQL에서 실행해 확인하지 않았다.
 
 제품 정책 정본은 [ADR-099 검증 접수 위임과 재호출 정책](https://github.com/refinvest-dev/context/blob/3bb3665/docs/TRADING_REVIEW_IMPORT_VALIDATE_POLICY.md)이다.
@@ -216,15 +216,15 @@ commit 결과를 모르면 `VALIDATE_IMPORT_SESSION_OUTCOME_UNKNOWN`만 반환�
 ## 구현 순서
 
 1. `domain/normalization`: identity·hash·key와 고정 vector. **구현·검증 완료**.
-2. 접수 Use Case·Store, PostgreSQL 통합 테스트. **구현 완료, PostgreSQL 통합 테스트 미실행**.
-3. 내부 HTTP·위임·명시 Main 선택. 기본 off. **구현 완료, PostgreSQL HTTP 통합 테스트 미실행**.
+2. 접수 Use Case·Store, PostgreSQL 통합 테스트. **구현 완료, PostgreSQL 통합 테스트 CI 통과**.
+3. 내부 HTTP·위임·명시 Main 선택. 기본 off. **구현 완료, PostgreSQL HTTP 통합 테스트 CI 통과**.
 
 ## 수용 기준
 
 [정본의 구현 수용 표](https://github.com/refinvest-dev/context/blob/3bb3665/docs/TRADING_REVIEW_IMPORT_VALIDATE_POLICY.md)에
-Go에서 다음을 더한다. 모두 **미실행**이다.
+Go에서 다음을 더한다. 상태는 항목별로 적는다. Core의 실제 migration으로 만든 DB에서는 어느 것도 확인하지 않았다.
 
-- Go가 접수한 Run을 Raw-only 삭제가 `affected`로 판별해 `OBSOLETE`로 바꾼다. 두 commit 순서 모두. 코드 읽기로 확인하고 [테스트를 추가](../../engineering/IMPORT_VALIDATE_ADMISSION_VERIFICATION.md#raw-only-삭제와의-commit-순서)했다. PostgreSQL 실행은 미실행.
-- 저장한 row를 Core의 Run 복원 규칙(identity 일치·`Duration.parse`)이 읽을 수 있다.
-- 전환 gate가 paused면 Run·Dispatch·mapping 없이 503이다.
-- catalog에서 뺀 pin의 replay는 성공하고 신규 key는 422다.
+- Go가 접수한 Run을 Raw-only 삭제가 `affected`로 판별해 `OBSOLETE`로 바꾼다. 두 commit 순서 모두. [테스트](../../engineering/IMPORT_VALIDATE_ADMISSION_VERIFICATION.md#raw-only-삭제와의-commit-순서)가 CI에서 통과했다.
+- 저장한 row를 Core의 Run 복원 규칙(identity 일치·`Duration.parse`)이 읽을 수 있다. **미확인**.
+- 전환 gate가 paused면 Run·Dispatch·mapping 없이 503이다. replay 포함 CI 통과.
+- catalog에서 뺀 pin의 replay는 성공하고 신규 key는 422다. 단위 테스트(fake Store)만 통과했고 PostgreSQL에서는 확인하지 않았다.
