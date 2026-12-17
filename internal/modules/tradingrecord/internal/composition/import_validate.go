@@ -3,6 +3,7 @@ package composition
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
@@ -22,9 +23,13 @@ import (
 // loaded at startup whether it holds exactly the stored pin (policy, origin and version document; the archive
 // bodies are not part of the question). It never reads the current configuration.
 type ImportValidateOptions struct {
-	Supports func(command.PinProfile) bool
-	Retry    normalization.RetryPolicy
-	Delivery normalization.DeliveryPolicy
+	Supports                func(command.PinProfile) bool
+	RetryPolicyVersion      string
+	MaxAttempts             int
+	MaxElapsed              time.Duration
+	InitialDelay, MaxDelay  time.Duration
+	Jitter                  string
+	MaxAcceptedPayloadBytes int64
 }
 
 // NewImportValidator binds ValidateImportSession admission to the transaction Runner. It installs no route.
@@ -47,7 +52,12 @@ func NewImportValidator(pool *pgxpool.Pool, runner *database.Runner, options Imp
 		})
 	}
 
-	validator, err := service.NewValidator(runImportValidation(pool, runner), supports, options.Retry, options.Delivery,
+	retry := normalization.RetryPolicy{
+		Version: options.RetryPolicyVersion, MaxAttempts: options.MaxAttempts, MaxElapsed: options.MaxElapsed,
+		InitialDelay: options.InitialDelay, MaxDelay: options.MaxDelay, Jitter: options.Jitter,
+	}
+	delivery := normalization.DeliveryPolicy{MaxAcceptedPayloadBytes: options.MaxAcceptedPayloadBytes}
+	validator, err := service.NewValidator(runImportValidation(pool, runner), supports, retry, delivery,
 		systemClock, newValidationIDs)
 	if err != nil {
 		return nil, err

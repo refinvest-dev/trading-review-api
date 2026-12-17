@@ -243,6 +243,16 @@ func TestExplicitTargetMustEqualTheStoredPin(t *testing.T) {
 		t.Fatalf("an explicit target equal to the pin must be accepted: %v", err)
 	}
 
+	spaced := newFakeStore()
+	cmd.Target = " {\"v\" : \"1\"}"
+	if _, err := newRig(t, spaced, true).validate.Execute(context.Background(), cmd); !errors.Is(err, importvalidate.ErrInvalidArgument) {
+		t.Fatalf("text that is not an object is a malformed request: %v", err)
+	}
+	cmd.Target = "{\"v\" : \"1\"}"
+	if _, err := newRig(t, newFakeStore(), true).validate.Execute(context.Background(), cmd); err != nil {
+		t.Fatalf("the same target with other whitespace is canonicalized before comparison: %v", err)
+	}
+
 	for name, change := range map[string]func(*fakeValidationStore, *importvalidate.Command){
 		"different": func(_ *fakeValidationStore, c *importvalidate.Command) { c.Target = `{"v":"2"}` },
 		"partial":   func(_ *fakeValidationStore, c *importvalidate.Command) { c.Target = `{}` },
@@ -434,8 +444,9 @@ func TestInvalidCommandIsRejectedBeforeAnyTransaction(t *testing.T) {
 		"owner":         func(c *importvalidate.Command) { c.OwnerID = 0 },
 		"revision":      func(c *importvalidate.Command) { c.MemberRevision = 0 },
 		"session":       func(c *importvalidate.Command) { c.SessionID = -1 },
-		"target":        func(c *importvalidate.Command) { c.Target = `{ "a" : "1" }` },
 		"target syntax": func(c *importvalidate.Command) { c.Target = `{` },
+		"target type":   func(c *importvalidate.Command) { c.Target = `[]` },
+		"target float":  func(c *importvalidate.Command) { c.Target = `{"v":1.5}` },
 	} {
 		store := newFakeStore()
 		cmd := validateCommand()

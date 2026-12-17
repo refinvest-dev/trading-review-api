@@ -46,3 +46,26 @@ func NewInstalledImportPinResolver(ctx context.Context, directory, approvalFile,
 	})
 	return importPinResolver(provider, err)
 }
+
+// ImportPinCatalog is one immutable release seen from two sides: Resolve selects a profile for a new
+// Session, and Supports answers whether the release holds exactly a stored profile.
+type ImportPinCatalog struct {
+	Resolve  func(context.Context, *string) (command.PinProfile, error)
+	Supports func(command.PinProfile) bool
+}
+
+// NewInstalledImportPinCatalog prepares local files like NewInstalledImportPinResolver and keeps the
+// Provider's exact-support answer, which the validation admission uses for a stored pin.
+func NewInstalledImportPinCatalog(ctx context.Context, directory, approvalFile, releaseSHA string,
+	actual command.PinBuildBindings,
+) (ImportPinCatalog, error) {
+	provider, err := importpins.LoadInstalledProvider(ctx, importpins.Installation{
+		ArtifactDirectory: directory, ApprovalFile: approvalFile, ReleaseSHA256: releaseSHA, ActualBuilds: actual,
+	})
+	resolve, err := importPinResolver(provider, err)
+	if err != nil {
+		return ImportPinCatalog{}, err
+	}
+
+	return ImportPinCatalog{Resolve: resolve, Supports: provider.SupportsProfile}, nil
+}

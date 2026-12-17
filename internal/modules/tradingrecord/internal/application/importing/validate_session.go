@@ -49,11 +49,15 @@ func (v *Validator) Execute(ctx context.Context, cmd importvalidate.Command) (im
 	if v == nil || v.run == nil {
 		return importsession.SessionView{}, importvalidate.ErrUnavailable
 	}
-	if cmd.OwnerID <= 0 || cmd.MemberRevision <= 0 || cmd.SessionID <= 0 || !validTarget(cmd.Target) {
+	if cmd.OwnerID <= 0 || cmd.MemberRevision <= 0 || cmd.SessionID <= 0 {
 		return importsession.SessionView{}, importvalidate.ErrInvalidArgument
 	}
 	if !idempotency.ValidKey(cmd.Key) {
 		return importsession.SessionView{}, importvalidate.ErrInvalidKey
+	}
+	target, err := canonicalTarget(cmd.Target)
+	if err != nil {
+		return importsession.SessionView{}, err
 	}
 	if err := ctx.Err(); err != nil {
 		return importsession.SessionView{}, err
@@ -63,7 +67,8 @@ func (v *Validator) Execute(ctx context.Context, cmd importvalidate.Command) (im
 	if err != nil {
 		return importsession.SessionView{}, importvalidate.ErrUnavailable
 	}
-	fingerprint := normalization.ValidateFingerprint(cmd.SessionID, cmd.Target)
+	cmd.Target = target
+	fingerprint := normalization.ValidateFingerprint(cmd.SessionID, target)
 
 	var view importsession.SessionView
 	err = v.run(ctx, account.OwnerID(cmd.OwnerID), cmd.MemberRevision, func(ctx context.Context, store persistence.ImportValidationStore) error {
@@ -77,12 +82,20 @@ func (v *Validator) Execute(ctx context.Context, cmd importvalidate.Command) (im
 	return view, nil
 }
 
-func validTarget(target string) bool {
-	if target == "" {
-		return true
+// canonicalTarget accepts only a JSON object of strings, nested objects, arrays and integers, the shape of a
+// version set. Anything else cannot equal a stored pin and is a malformed request, not a version mismatch.
+func canonicalTarget(raw string) (string, error) {
+	if raw == "" {
+		return "", nil
 	}
-	canonical, err := normalization.CanonicalText(target)
-	return err == nil && canonical == target
+	if raw[0] != '{' {
+		return "", importvalidate.ErrInvalidArgument
+	}
+	canonical, err := normalization.CanonicalText(raw)
+	if err != nil {
+		return "", importvalidate.ErrInvalidArgument
+	}
+	return canonical, nil
 }
 
 func (v *Validator) admit(

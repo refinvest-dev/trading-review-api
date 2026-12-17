@@ -19,6 +19,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/authority"
@@ -39,6 +40,7 @@ type Gate struct {
 	deleteAccount      accountdelete.ExecuteAuthorized
 	deleteArtifact     artifactdelete.ExecuteAuthorized
 	createImport       importcreate.Admit
+	validateImport     importvalidate.Execute
 	getImportSession   importsession.Get
 	listImportSessions importsession.List
 	uploadArtifact     importartifact.UploadSession
@@ -64,6 +66,7 @@ type Caller struct {
 	DeleteAccountAllowed      bool
 	DeleteArtifactAllowed     bool
 	CreateImportAllowed       bool
+	ValidateImportAllowed     bool
 	GetImportSessionAllowed   bool
 	ListImportSessionsAllowed bool
 	UploadArtifactAllowed     bool
@@ -84,6 +87,7 @@ type Options struct {
 	DeleteAccount      accountdelete.ExecuteAuthorized
 	DeleteArtifact     artifactdelete.ExecuteAuthorized
 	CreateImport       importcreate.Admit
+	ValidateImport     importvalidate.Execute
 	GetImportSession   importsession.Get
 	ListImportSessions importsession.List
 	UploadArtifact     importartifact.UploadSession
@@ -103,6 +107,7 @@ type credential struct {
 	accountDeleteAllowed     bool
 	artifactDeleteAllowed    bool
 	importCreateAllowed      bool
+	importValidateAllowed    bool
 	importSessionGetAllowed  bool
 	importSessionListAllowed bool
 	artifactUploadAllowed    bool
@@ -114,7 +119,8 @@ var credentialPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
 func New(o Options) (*Gate, error) {
 	hasOperation := o.Account != nil || o.ListAccounts != nil || o.ListBooks != nil || o.GetImportSession != nil ||
 		o.ListImportSessions != nil || o.CreateAccount != nil || o.CreateBook != nil || o.CreateImport != nil ||
-		o.UploadArtifact != nil || o.DeleteBook != nil || o.DeleteAccount != nil || o.DeleteArtifact != nil
+		o.UploadArtifact != nil || o.DeleteBook != nil || o.DeleteAccount != nil || o.DeleteArtifact != nil ||
+		o.ValidateImport != nil
 	if len(o.Keys) == 0 || len(o.Keys) > 32 || len(o.Callers) == 0 || len(o.Callers) > 64 ||
 		o.Check == nil || o.Now == nil || (o.Account == nil) != (o.Book == nil) ||
 		!hasOperation || o.Timeout <= 0 || o.MaxInFlight < 1 || o.MaxInFlight > 1024 {
@@ -123,7 +129,7 @@ func New(o Options) (*Gate, error) {
 	g := &Gate{
 		keys: make(map[keyID]*rsa.PublicKey), check: o.Check, now: o.Now,
 		account: o.Account, book: o.Book, listAccounts: o.ListAccounts, listBooks: o.ListBooks,
-		createAccount: o.CreateAccount, createBook: o.CreateBook, createImport: o.CreateImport, getImportSession: o.GetImportSession,
+		createAccount: o.CreateAccount, createBook: o.CreateBook, createImport: o.CreateImport, validateImport: o.ValidateImport, getImportSession: o.GetImportSession,
 		deleteBook:         o.DeleteBook,
 		deleteAccount:      o.DeleteAccount,
 		deleteArtifact:     o.DeleteArtifact,
@@ -170,6 +176,9 @@ func New(o Options) (*Gate, error) {
 		if caller.CreateImportAllowed && (o.CreateImport == nil || caller.ID != "core-api") {
 			return nil, owneradmission.ErrConfig
 		}
+		if caller.ValidateImportAllowed && (o.ValidateImport == nil || caller.ID != "core-api") {
+			return nil, owneradmission.ErrConfig
+		}
 		if caller.GetImportSessionAllowed && (o.GetImportSession == nil || caller.ID != "core-api") {
 			return nil, owneradmission.ErrConfig
 		}
@@ -197,6 +206,7 @@ func New(o Options) (*Gate, error) {
 				accountDeleteAllowed:     caller.DeleteAccountAllowed,
 				artifactDeleteAllowed:    caller.DeleteArtifactAllowed,
 				importCreateAllowed:      caller.CreateImportAllowed,
+				importValidateAllowed:    caller.ValidateImportAllowed,
 				importSessionGetAllowed:  caller.GetImportSessionAllowed,
 				importSessionListAllowed: caller.ListImportSessionsAllowed,
 				artifactUploadAllowed:    caller.UploadArtifactAllowed,
@@ -286,7 +296,8 @@ func (g *Gate) runWithDecision(
 		if ctx.Err() != nil && !errors.Is(err, accountcreate.ErrOutcomeUnknown) && !errors.Is(err, bookcreate.ErrOutcomeUnknown) &&
 			!errors.Is(err, bookdelete.ErrOutcomeUnknown) && !errors.Is(err, accountdelete.ErrOutcomeUnknown) &&
 			!errors.Is(err, artifactdelete.ErrOutcomeUnknown) &&
-			!errors.Is(err, importcreate.ErrOutcomeUnknown) && !errors.Is(err, importartifact.ErrOutcomeUnknown) &&
+			!errors.Is(err, importcreate.ErrOutcomeUnknown) && !errors.Is(err, importvalidate.ErrOutcomeUnknown) &&
+			!errors.Is(err, importartifact.ErrOutcomeUnknown) &&
 			!errors.Is(err, importartifact.ErrBodyDeadline) {
 			err = ctx.Err()
 		}
@@ -329,6 +340,8 @@ func (g *Gate) runWithDecision(
 				allowed = candidate.artifactDeleteAllowed
 			case authority.ImportCreateProfile:
 				allowed = candidate.importCreateAllowed
+			case authority.ImportValidateProfile:
+				allowed = candidate.importValidateAllowed
 			case authority.ImportSessionGetProfile:
 				allowed = candidate.importSessionGetAllowed
 			case authority.ImportSessionListProfile:
