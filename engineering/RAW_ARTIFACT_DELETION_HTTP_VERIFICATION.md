@@ -45,12 +45,16 @@ Account 후보를 그대로 따랐다. **Auth가 이름·권한·caller 컬럼�
 | [위임 gate](../internal/modules/tradingrecord/internal/adapter/inbound/delegation/artifact_delete_test.go) | 전용 profile·현재 revision, 다른 scope·audience 7종이 authority 전에 거절, 다른 operation 미개방, 전용 caller 권한, 설정 거절, 커밋 응답 유실 보존 | 실행·통과 |
 | [ID 준비](../internal/modules/tradingrecord/internal/application/importing/delete_artifact_id_test.go) | 재호출·결속은 ID 미소비, 새 요청만 한 번 할당, allocator 실패·취소·비정상 ID, 첫 호출 결과 보존 | 실행·통과 |
 | [Authority 클라이언트](../internal/modules/tradingrecord/internal/adapter/outbound/coreauthority/profile_test.go), [Main selector 해석](../internal/bootstrap/owner_runtime_test.go) | 새 profile의 응답 scope 대조, selector·permission 결속, 지원하지 않는 caller·selector 우회 거절 | 실행·통과 |
-| [Main TLS 마운트](../internal/bootstrap/owner_runtime_test.go) | 미선택 404·선택 401 경로를 `raw_artifact_delete_on`으로 추가 | **작성·컴파일만. PostgreSQL이 필요해 skip됨** |
-| [PostgreSQL HTTP 통합](../internal/modules/tradingrecord/tests/integration/bookdeletion/raw_artifact_http_test.go) | 실제 TLS·권위 fixture·Auth 후보 함수. 접수·원 키·새 키 결속·타 대상 키 충돌·Member 차단·ID 준비 중 revision 변경·COMMIT 응답 유실 복구 | **작성·컴파일·vet만. 실행하지 못함(테스트 DB 없음)** |
+| [Main TLS 마운트](../internal/bootstrap/owner_runtime_test.go) | 미선택 404·선택 401 경로를 `raw_artifact_delete_on`으로 추가 | 로컬은 컴파일만 했다(PostgreSQL이 없어 skip). **CI 통과(Linux, `-race`, 필수 PostgreSQL)**: PR #231 |
+| [PostgreSQL HTTP 통합](../internal/modules/tradingrecord/tests/integration/bookdeletion/raw_artifact_http_test.go) | 실제 TLS·권위 fixture·Auth 후보 함수. 접수·원 키·새 키 결속·타 대상 키 충돌·Member 차단·ID 준비 중 revision 변경·COMMIT 응답 유실 복구 | 로컬은 컴파일·vet만 했다(테스트 DB 없음). **CI 통과(Linux, `-race`, 필수 PostgreSQL)**: PR #231 |
 
-전체 `go test ./...`는 46개 패키지가 통과했다. 이 세션에는 `TRADING_REVIEW_TEST_DATABASE_URL`이 없어 PostgreSQL을 쓰는 모든 테스트가
-skip됐다. 새 통합 테스트뿐 아니라 기존 Raw-only 접수·Worker 통합 테스트도 이 환경에서는 실행하지 못했다. CI(Linux, `-race`,
-`TRADING_REVIEW_REQUIRE_DB=1`)에서 확인해야 한다.
+로컬 `go test ./...`는 46개 패키지가 통과했다. 그 세션에는 `TRADING_REVIEW_TEST_DATABASE_URL`이 없어 PostgreSQL을 쓰는 테스트가
+모두 skip됐고, 새 통합 테스트와 기존 Raw-only 접수·Worker 통합 테스트도 실행하지 못했다.
+
+PR #231의 CI는 `TRADING_REVIEW_REQUIRE_DB=1`로 `go test -race ./...`를 실행하므로 DB가 없으면 skip이 아니라 실패한다.
+첫 실행(61744238)은 `Check formatting`(gofmt)에서 실패해 테스트 단계에 이르지 못했다. `ingress_test.go`의 서식을 고친 뒤
+e1c915c가 통과했고, 이것이 위 테스트들의 첫 실제 실행이다. `go test`를 `-v` 없이 실행하므로 로그에는 패키지 단위
+결과(`internal/bootstrap`, `tests/integration/bookdeletion`)만 남고 개별 테스트 이름은 남지 않는다.
 
 ## 남은 조건
 
