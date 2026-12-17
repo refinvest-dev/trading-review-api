@@ -1,0 +1,58 @@
+# Raw-only DELETE HTTP와 Main 선택
+
+[Context ADR-098](https://github.com/refinvest-dev/context/blob/6855a57e585841b4c7dc050d922f3fd66717ecc2/docs/TRADING_REVIEW_RAW_DELETION_POLICY.md)의
+내부 `DELETE /internal/trading-review/v1/source-artifacts/{artifactId}`(`deleteOwnerTradingSourceArtifact`)를
+[격리 접수](RAW_ARTIFACT_DELETION_ADMISSION_VERIFICATION.md)에 연결했다. [Account DELETE](ACCOUNT_DELETION_HTTP_VERIFICATION.md)와
+같은 구성이며, 기본값은 모두 꺼져 있다.
+
+## Main 설정
+
+- 보호된 owner runtime snapshot에서 `importArtifactDeleteEnabled: true`를 설정한다. 기본값은 `false`다.
+  `core-api` caller에만 `deleteArtifactAllowed: true`를 부여한다. 다른 caller와 selector 없는 허용은 시작 전에 거절한다.
+- 다른 쓰기와 같은 영속 Snowflake allocator를 쓴다. 명시한 node와 timeout, 해당 node의 사전 seed가 필요하다.
+- 이 operation의 허용은 업로드·생성·조회·Book/Account 삭제 permission과 독립이다. 다른 permission이나 scope로 호출할 수 없다.
+
+## 요청 처리
+
+1. TLS·Core 서비스 credential·RS256 위임·caller 권한을 확인한다. 위임은 `aud=refinvest:trading-review:import:v1`과
+   `scope=trading-review:import:artifact:delete`를 정확히 요구한다. 다른 scope는 authority 호출 전에 `403 CALLER_NOT_ALLOWED`,
+   다른 audience는 `401 USER_DELEGATION_INVALID`다. Core authority 응답은 토큰·caller·scope와 대조한다.
+2. canonical 양수 int64 경로 ID와 단일 `Idempotency-Key`를 해석한다. query·body·인코딩된 경로는 `400 REQUEST_INVALID`다.
+3. 접수 Tx가 `lock_trading_source_artifact_delete_member`로 현재 Member와 승인 revision을 공유 잠금한다. 이어서
+   기존 [접수](RAW_ARTIFACT_DELETION_ADMISSION_VERIFICATION.md)의 키 판정·소유 검증·차단을 수행한다.
+4. **요청 ID는 새 요청일 때만 Tx 밖에서 준비한다.** ID 없이 한 번 호출해 원 키·새 키 결속을 먼저 처리하고, 새 요청이
+   필요하다고 판정된 때만(`ErrIDRequired`) allocator를 호출해 두 번째 Tx에서 모든 권위·키·소유 검사를 다시 한다.
+   그래서 재호출·새 키 결속·거절은 ID를 소비하지 않고, ID 준비 중 Member revision이 바뀌면 `503 AUTHORITY_UNAVAILABLE`이다.
+5. 202는 기존 `DeletionRequest`의 `RAW_ONLY` 형태다. `primaryPurgeStatus`·`backupPurgeStatus`는 `NOT_APPLICABLE`이고
+   `backupPurgeDueAt`은 없다. 객체·키·사본은 `objectPurgeStatus`, 영향 실행은 `computeRuntimePurgeStatus`로 검증된
+   체크포인트만 반영한다. 보존된 `LEGACY_PARTIAL`은 바꾸지 않는다.
+6. 롤백이 확인된 경합은 재시도 가능한 `409 CONCURRENT_MODIFICATION`, 커밋 결과를 모르면
+   `503 DELETE_SOURCE_ARTIFACT_OUTCOME_UNKNOWN`이며 같은 키·원본으로 원 요청을 복구한다. 손상 매핑은 `500 INTERNAL_ERROR`다.
+
+## Auth 선행 조건
+
+Context에는 이 operation의 Member 잠금 함수의 이름과 정의가 없다. Account는 `lock_trading_account_delete_member`처럼
+Auth가 소유한다. Go는 후보 이름 `lock_trading_source_artifact_delete_member(bigint, bigint) → boolean`
+(true 허용, false 거절, NULL revision 변경)에 의존하고, 테스트 fixture
+([후보 SQL](../internal/modules/tradingrecord/tests/integration/bookdeletion/testdata/raw-artifact-delete-authority-candidate.sql))는
+Account 후보를 그대로 따랐다. **Auth가 이름·권한·caller 컬럼을 확정하기 전에는 운영 DDL로 간주하지 않는다.** Go는 운영 DDL을 적용하지 않는다.
+
+## 검증 범위
+
+| 검증 | 범위 | 상태 |
+|---|---|---|
+| [handler 단위](../internal/modules/tradingrecord/internal/adapter/inbound/http/rawdelete/handler_test.go) | TLS fixture 서버·가짜 접수. 응답 형태(17개 필드), 검증된 체크포인트만의 진행, 엄격한 입력 15종, ADR-098 오류표 17종, 잘못된 receipt, 평문·credential 형태, 경로 매칭 | 실행·통과 |
+| [위임 gate](../internal/modules/tradingrecord/internal/adapter/inbound/delegation/artifact_delete_test.go) | 전용 profile·현재 revision, 다른 scope·audience 7종이 authority 전에 거절, 다른 operation 미개방, 전용 caller 권한, 설정 거절, 커밋 응답 유실 보존 | 실행·통과 |
+| [ID 준비](../internal/modules/tradingrecord/internal/application/importing/delete_artifact_id_test.go) | 재호출·결속은 ID 미소비, 새 요청만 한 번 할당, allocator 실패·취소·비정상 ID, 첫 호출 결과 보존 | 실행·통과 |
+| [Authority 클라이언트](../internal/modules/tradingrecord/internal/adapter/outbound/coreauthority/profile_test.go), [Main selector 해석](../internal/bootstrap/owner_runtime_test.go) | 새 profile의 응답 scope 대조, selector·permission 결속, 지원하지 않는 caller·selector 우회 거절 | 실행·통과 |
+| [Main TLS 마운트](../internal/bootstrap/owner_runtime_test.go) | 미선택 404·선택 401 경로를 `raw_artifact_delete_on`으로 추가 | **작성·컴파일만. PostgreSQL이 필요해 skip됨** |
+| [PostgreSQL HTTP 통합](../internal/modules/tradingrecord/tests/integration/bookdeletion/raw_artifact_http_test.go) | 실제 TLS·권위 fixture·Auth 후보 함수. 접수·원 키·새 키 결속·타 대상 키 충돌·Member 차단·ID 준비 중 revision 변경·COMMIT 응답 유실 복구 | **작성·컴파일·vet만. 실행하지 못함(테스트 DB 없음)** |
+
+전체 `go test ./...`는 46개 패키지가 통과했다. 이 세션에는 `TRADING_REVIEW_TEST_DATABASE_URL`이 없어 PostgreSQL을 쓰는 모든 테스트가
+skip됐다. 새 통합 테스트뿐 아니라 기존 Raw-only 접수·Worker 통합 테스트도 이 환경에서는 실행하지 못했다. CI(Linux, `-race`,
+`TRADING_REVIEW_REQUIRE_DB=1`)에서 확인해야 한다.
+
+## 남은 조건
+
+Core의 공개 DELETE 중계와 기존 상태 GET, 실제 서비스 E2E, Auth의 Member 잠금 함수 확정, 운영 Snowflake node seed,
+Worker와의 단일 writer·운영 인계는 별도다. 이 기록은 Go 격리 HTTP·Main 선택만 다루며 운영 활성화나 서비스 수용이 아니다.
