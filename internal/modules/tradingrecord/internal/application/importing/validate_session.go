@@ -1,0 +1,284 @@
+package importing
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/idempotency"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+)
+
+// RunImportValidation runs fn in one transaction that already holds the transition gate and the Member lock
+// for the given revision.
+type RunImportValidation func(context.Context, account.OwnerID, int64, func(context.Context, persistence.ImportValidationStore) error) error
+
+// SupportsPin reports whether the approved catalog holds exactly this stored pin. It is never answered from
+// the current configuration, and a pin that is current today is not thereby executable.
+type SupportsPin func(pinport.NativeOrigin, importing.Policy, string) bool
+
+// ValidationIDs are the identifiers of a new Run; they are discarded when the request ends as a replay.
+type ValidationIDs struct{ RunID, DispatchID, AttemptToken string }
+
+type Validator struct {
+	run      RunImportValidation
+	supports SupportsPin
+	retry    normalization.RetryPolicy
+	delivery normalization.DeliveryPolicy
+	now      func() time.Time
+	newIDs   func() (ValidationIDs, error)
+}
+
+func NewValidator(
+	run RunImportValidation, supports SupportsPin, retry normalization.RetryPolicy, delivery normalization.DeliveryPolicy,
+	now func() time.Time, newIDs func() (ValidationIDs, error),
+) (*Validator, error) {
+	if run == nil || supports == nil || now == nil || newIDs == nil || retry.Validate() != nil || delivery.Validate() != nil {
+		return nil, importvalidate.ErrUnavailable
+	}
+	return &Validator{run: run, supports: supports, retry: retry, delivery: delivery, now: now, newIDs: newIDs}, nil
+}
+
+func (v *Validator) Execute(ctx context.Context, cmd importvalidate.Command) (importsession.SessionView, error) {
+	if v == nil || v.run == nil {
+		return importsession.SessionView{}, importvalidate.ErrUnavailable
+	}
+	if cmd.OwnerID <= 0 || cmd.MemberRevision <= 0 || cmd.SessionID <= 0 || !validTarget(cmd.Target) {
+		return importsession.SessionView{}, importvalidate.ErrInvalidArgument
+	}
+	if !idempotency.ValidKey(cmd.Key) {
+		return importsession.SessionView{}, importvalidate.ErrInvalidKey
+	}
+	if err := ctx.Err(); err != nil {
+		return importsession.SessionView{}, err
+	}
+
+	ids, err := v.newIDs()
+	if err != nil {
+		return importsession.SessionView{}, importvalidate.ErrUnavailable
+	}
+	fingerprint := normalization.ValidateFingerprint(cmd.SessionID, cmd.Target)
+
+	var view importsession.SessionView
+	err = v.run(ctx, account.OwnerID(cmd.OwnerID), cmd.MemberRevision, func(ctx context.Context, store persistence.ImportValidationStore) error {
+		var err error
+		view, err = v.admit(ctx, store, cmd, fingerprint, ids)
+		return err
+	})
+	if err != nil {
+		return importsession.SessionView{}, err
+	}
+	return view, nil
+}
+
+func validTarget(target string) bool {
+	if target == "" {
+		return true
+	}
+	canonical, err := normalization.CanonicalText(target)
+	return err == nil && canonical == target
+}
+
+func (v *Validator) admit(
+	ctx context.Context, store persistence.ImportValidationStore, cmd importvalidate.Command, fingerprint string, ids ValidationIDs,
+) (importsession.SessionView, error) {
+	owner, sessionID := account.OwnerID(cmd.OwnerID), importing.ID(cmd.SessionID)
+
+	parent, err := store.ValidationBook(ctx, owner, sessionID)
+	if err != nil {
+		return importsession.SessionView{}, err
+	}
+	scope, err := store.LockValidationScope(ctx, owner, parent, sessionID)
+	if err != nil {
+		return importsession.SessionView{}, err
+	}
+	if scope.Owner != owner || scope.ID != sessionID || scope.BookID != parent {
+		return importsession.SessionView{}, importvalidate.ErrIntegrity
+	}
+
+	claim, err := store.ClaimValidationKey(ctx, owner, cmd.Key, fingerprint)
+	if err != nil {
+		return importsession.SessionView{}, err
+	}
+	if !claim.New {
+		return v.replay(ctx, store, scope, claim, fingerprint)
+	}
+
+	if err := checkTarget(cmd.Target, scope); err != nil {
+		return importsession.SessionView{}, err
+	}
+	switch scope.Status {
+	case importing.Received:
+	case importing.Validating:
+		return v.joinActive(ctx, store, scope, cmd.Key)
+	default:
+		return importsession.SessionView{}, importvalidate.ErrStateConflict
+	}
+	if scope.SourceTimezone == "" || scope.ReviewTimezone == "" || scope.BookMode != scope.DeclaredPositionMode {
+		return importsession.SessionView{}, importvalidate.ErrRequestInvalid
+	}
+
+	pins, err := store.LoadValidationPins(ctx, scope)
+	if err != nil {
+		return importsession.SessionView{}, err
+	}
+	if pins.VersionsJSON != scope.VersionSetJSON {
+		return importsession.SessionView{}, importvalidate.ErrIntegrity
+	}
+	if !v.supports(pins.Origin, pins.Policy, pins.VersionsJSON) {
+		return importsession.SessionView{}, importvalidate.ErrVersionUnavailable
+	}
+
+	artifacts, err := store.LockValidationArtifacts(ctx, scope)
+	if err != nil {
+		return importsession.SessionView{}, err
+	}
+	// One clock reading after every lock decides expiry and the Run's creation time.
+	now := v.now().UTC()
+	if now.Before(scope.UpdatedAt) {
+		return importsession.SessionView{}, importvalidate.ErrUnavailable
+	}
+	trade, position, err := requiredArtifacts(artifacts, now)
+	if err != nil {
+		return importsession.SessionView{}, err
+	}
+
+	admission, err := normalization.NewAdmission(normalization.AdmissionInput{
+		Owner: cmd.OwnerID, BookID: int64(scope.BookID), SessionID: int64(scope.ID),
+		Venue: scope.Venue, ProductFamily: scope.ProductFamily, SettlementAsset: scope.SettlementAsset, PositionMode: scope.BookMode,
+		SourceTimezone: scope.SourceTimezone, ReviewTimezone: scope.ReviewTimezone,
+		Trade: trade, Position: position,
+		Versions: pins.Versions, VersionSetJSON: pins.VersionsJSON, InstrumentTermsJSON: pins.InstrumentsJSON,
+		DataPolicyVersion: pins.Policy.DataPolicyVersion, Generation: scope.Generation,
+		Retry: v.retry, Delivery: v.delivery,
+		RunID: ids.RunID, DispatchID: ids.DispatchID, AttemptToken: ids.AttemptToken, Now: now,
+	})
+	switch {
+	case errors.Is(err, normalization.ErrUnsupported):
+		return importsession.SessionView{}, importvalidate.ErrVersionUnavailable
+	case err != nil:
+		return importsession.SessionView{}, importvalidate.ErrIntegrity
+	}
+
+	if err := store.InsertAdmission(ctx, scope, admission); err != nil {
+		return importsession.SessionView{}, err
+	}
+	return v.complete(ctx, store, scope, cmd.Key, now)
+}
+
+// replay returns the original admission's current Session. The pin, the catalog and raw expiry are not checked
+// again, so a version withdrawn later does not block recovering an admission that already committed.
+func (v *Validator) replay(
+	ctx context.Context, store persistence.ImportValidationStore, scope persistence.ValidationScope,
+	claim persistence.ValidationClaim, fingerprint string,
+) (importsession.SessionView, error) {
+	if claim.SessionID <= 0 {
+		return importsession.SessionView{}, importvalidate.ErrIntegrity
+	}
+	if claim.Fingerprint != fingerprint {
+		return importsession.SessionView{}, importvalidate.ErrPayloadConflict
+	}
+	if claim.SessionID != scope.ID {
+		return importsession.SessionView{}, importvalidate.ErrIntegrity
+	}
+	return store.ValidationView(ctx, scope, v.now().UTC())
+}
+
+// joinActive records a new key for a Session whose validation is already running, without a second Run.
+func (v *Validator) joinActive(ctx context.Context, store persistence.ImportValidationStore, scope persistence.ValidationScope, key string) (importsession.SessionView, error) {
+	current, err := store.ActiveRunIsCurrent(ctx, scope)
+	if err != nil {
+		return importsession.SessionView{}, err
+	}
+	if !current {
+		return importsession.SessionView{}, importvalidate.ErrStateConflict
+	}
+	return v.complete(ctx, store, scope, key, v.now().UTC())
+}
+
+func (v *Validator) complete(ctx context.Context, store persistence.ImportValidationStore, scope persistence.ValidationScope, key string, now time.Time) (importsession.SessionView, error) {
+	if err := store.CompleteValidationKey(ctx, scope.Owner, key, scope.ID); err != nil {
+		return importsession.SessionView{}, err
+	}
+	return store.ValidationView(ctx, scope, now)
+}
+
+// checkTarget confirms an explicit target is exactly the Session's stored pin. A Session without a pin
+// cannot be validated and is never filled from the current configuration.
+func checkTarget(target string, scope persistence.ValidationScope) error {
+	if target == "" {
+		return nil
+	}
+	if scope.VersionSetJSON == "" {
+		return importvalidate.ErrVersionUnavailable
+	}
+	pinned, err := normalization.CanonicalText(scope.VersionSetJSON)
+	if err != nil || pinned != target {
+		return importvalidate.ErrVersionUnavailable
+	}
+	return nil
+}
+
+func requiredArtifacts(rows []persistence.ValidationArtifact, now time.Time) (normalization.ArtifactInput, normalization.ArtifactInput, error) {
+	trade, err := requiredArtifact(rows, importing.TradeHistoryRole, now)
+	if err != nil {
+		return normalization.ArtifactInput{}, normalization.ArtifactInput{}, err
+	}
+	position, err := requiredArtifact(rows, importing.PositionHistoryRole, now)
+	if err != nil {
+		return normalization.ArtifactInput{}, normalization.ArtifactInput{}, err
+	}
+	return trade, position, nil
+}
+
+func requiredArtifact(rows []persistence.ValidationArtifact, role string, now time.Time) (normalization.ArtifactInput, error) {
+	var matches []persistence.ValidationArtifact
+	for _, row := range rows {
+		if row.Role == role {
+			matches = append(matches, row)
+		}
+	}
+	switch {
+	case len(matches) == 0:
+		return normalization.ArtifactInput{}, importvalidate.ErrMissingArtifact
+	case len(matches) > 1:
+		return normalization.ArtifactInput{}, importvalidate.ErrRoleConflict
+	}
+
+	artifact := matches[0]
+	if artifact.Retention != "ACTIVE" {
+		return normalization.ArtifactInput{}, importvalidate.ErrArtifactDeleted
+	}
+	if !now.Before(artifact.RawExpiresAt) {
+		return normalization.ArtifactInput{}, importvalidate.ErrArtifactExpired
+	}
+
+	content := importing.ArtifactContent{
+		Role: artifact.Role, ContentType: artifact.ContentType, ByteSize: artifact.ByteSize,
+		SHA256: artifact.SHA256, DialectCandidate: artifact.DialectCandidate,
+	}
+	if artifact.DialectCandidate != "AUTO" && artifact.DialectCandidate != roleDialect(role) {
+		return normalization.ArtifactInput{}, importvalidate.ErrRequestInvalid
+	}
+	// A stored size, hash or descriptor outside the upload contract is a restore fault, not an expired source.
+	if artifact.ID <= 0 || !content.Valid() {
+		return normalization.ArtifactInput{}, importvalidate.ErrIntegrity
+	}
+	return normalization.ArtifactInput{
+		ID: artifact.ID, Role: role, SHA256: artifact.SHA256, ContentLength: artifact.ByteSize,
+		MediaType: artifact.ContentType, Dialect: artifact.DialectCandidate,
+	}, nil
+}
+
+func roleDialect(role string) string {
+	if role == importing.TradeHistoryRole {
+		return "BINANCE_USDS_TRADE_HISTORY_V1"
+	}
+	return "BINANCE_USDS_POSITION_HISTORY_V1"
+}

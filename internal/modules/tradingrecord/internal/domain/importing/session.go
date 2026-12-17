@@ -32,7 +32,13 @@ type ID int64
 
 type Status string
 
-const Received Status = "RECEIVED"
+const (
+	Received         Status = "RECEIVED"
+	Validating       Status = "VALIDATING"
+	Accepted         Status = "ACCEPTED"
+	Rejected         Status = "REJECTED"
+	ProcessingFailed Status = "PROCESSING_FAILED"
+)
 
 var (
 	ErrInvalidInput  = errors.New("invalid new import session")
