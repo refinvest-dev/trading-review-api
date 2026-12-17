@@ -2,6 +2,7 @@ package tradingrecord
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
@@ -17,6 +18,27 @@ func NewRawArtifactDeletion(
 	lockMember func(context.Context, *database.Scope, int64, int64) error,
 ) (artifactdelete.Execute, error) {
 	return composition.NewRawArtifactDeletion(pool, runner, lockMember)
+}
+
+// LockRawArtifactDeletionMember takes the Auth-owned Member lock for Raw-only
+// DELETE in the supplied Tx. The function is created by Auth, not by this module.
+func (m *Module) LockRawArtifactDeletionMember(ctx context.Context, scope *database.Scope, owner, revision int64) error {
+	return composition.LockRawArtifactDeletionMember(ctx, m.pool, scope, owner, revision)
+}
+
+// NewRawArtifactDeletionAuthorized prepares admission for an HTTP caller whose
+// Member revision is already checked. The request ID comes from nextID, outside
+// the Tx, only when replay and the live target leave a new request to store.
+func NewRawArtifactDeletionAuthorized(
+	pool *pgxpool.Pool, runner *database.Runner, nextID func(context.Context) (int64, error),
+) (artifactdelete.ExecuteAuthorized, error) {
+	return composition.NewRawArtifactDeletionAuthorized(pool, runner, nextID)
+}
+
+// NewRawArtifactDeletionHTTP prepares the isolated Raw-only DELETE handler with
+// the ADR-098 delegation profile. The caller drains requests before close.
+func NewRawArtifactDeletionHTTP(options OwnerQueryAdmissionOptions, execute artifactdelete.ExecuteAuthorized) (http.Handler, func(), error) {
+	return composition.NewRawArtifactDeletionHTTP(ownerAdmissionOptions(options, nil, nil), execute)
 }
 
 // NewRawArtifactDeletionExecution prepares the in-process execution steps.

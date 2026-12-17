@@ -37,5 +37,6 @@ Run ID와 정확히 일치하는 업로드 후보의 저장소·locator만 보�
 | 불명 입력과 공유 Run | 불명 Run을 원격 task에 넣지 않고 복구 대상으로 고정. 두 원본의 요청 세대가 달라도 같은 Run의 source generation은 유지 |
 | 커밋 응답 유실 | COMMIT 완료 응답을 감춘 경우 원 요청 재호출. COMMIT이 전송되지 않은 경우 같은 키의 재접수. 둘 다 결과 미확정 오류 확인 |
 
-실제 Core 중계·Member 권위 DB 권한, Go HTTP/Main 등록, Worker claim과 사본·키·Compute의 실제 부재, 기존 상태 GET과
+[내부 HTTP와 Main 선택](RAW_ARTIFACT_DELETION_HTTP_VERIFICATION.md)은 후속 기록에서 연결했다.
+실제 Core 중계·Member 권위 DB 권한, Worker claim과 사본·키·Compute의 실제 부재, 기존 상태 GET과
 E2E 수용, 상위 Worker의 Raw-only 부재 증거 소비는 후속이다. Core·Go Writer의 운영 인계도 별도 범위다.

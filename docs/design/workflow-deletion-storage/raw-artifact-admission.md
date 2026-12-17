@@ -5,7 +5,8 @@
 [Context #107](https://github.com/refinvest-dev/context/pull/107)에서 반영됐다. 이 문서는 TradingRecord 접수 설계이며
 [Worker 실행 및 겹치는 삭제](raw-artifact-execution.md)와 함께 읽는다.
 [접수 Store의 격리 PostgreSQL 검증](../../../engineering/RAW_ARTIFACT_DELETION_ADMISSION_VERIFICATION.md)에서
-구현과 남은 Runtime 수용 범위를 확인한다.
+구현과 남은 Runtime 수용 범위를 확인한다. 내부 DELETE HTTP와 Main 선택은
+[별도 검증 기록](../../../engineering/RAW_ARTIFACT_DELETION_HTTP_VERIFICATION.md)을 따른다.
 
 ## 현재 구현에서 재사용할 경계
 

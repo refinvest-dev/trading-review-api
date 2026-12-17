@@ -18,6 +18,7 @@ func TestTLSAuthorityBindsTheValidatedOperationProfile(t *testing.T) {
 		authority.MetadataProfile, authority.AccountListProfile, authority.BookListProfile,
 		authority.AccountCreateProfile, authority.BookCreateProfile, authority.BookDeleteProfile, authority.AccountDeleteProfile, authority.ImportCreateProfile,
 		authority.ImportSessionGetProfile, authority.ImportSessionListProfile, authority.ImportArtifactUploadProfile,
+		authority.ImportArtifactDeleteProfile,
 	}
 	for _, profile := range profiles {
 		t.Run(profile.Scope(), func(t *testing.T) {

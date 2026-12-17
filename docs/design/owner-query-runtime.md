@@ -80,3 +80,12 @@ Main은 저장소의 UUID와 사전 준비 상태, 관련 DB 테이블의 가시
 listener 공개 전에 확인한다. 기존 `maxInFlight`는 업로드와 다른 내부 요청이 공유한다. 종료는 HTTP
 drain/join 후 authority client와 업로드 root를 닫고 pool을 닫는다.
 [Go 검증 기록](../../engineering/IMPORT_ARTIFACT_UPLOAD_HTTP_VERIFICATION.md#main의-활성화와-종료)
+
+## Raw-only 삭제 선택
+
+ADR-098 내부 `DELETE /internal/trading-review/v1/source-artifacts/{artifactId}`는 같은 listener와 admission gate를 쓴다.
+보호된 owner 구성에서 `importArtifactDeleteEnabled`를 `true`로 지정하고 `callers[]`의 `deleteArtifactAllowed`를
+`core-api`에만 명시적으로 부여한다. 활성화 시 `snowflakeNode`와 `snowflakeTimeout`이 필요하며 업로드·생성 설정은
+필요 없다. 이 permission은 다른 operation을 열지 않고, 다른 permission이 이 operation을 열지도 않는다. 기본값은 비활성이며
+Auth의 Member 잠금 함수가 확정되기 전에는 운영 활성화를 하지 않는다.
+[Go 검증 기록](../../engineering/RAW_ARTIFACT_DELETION_HTTP_VERIFICATION.md)

@@ -15,6 +15,12 @@ type Command struct {
 	Key        string
 }
 
+// Input is the decoded internal request. The owner comes from the verified delegation.
+type Input struct {
+	ArtifactID int64
+	Key        string
+}
+
 type Receipt struct {
 	ID                 int64
 	ArtifactID         int64
@@ -44,6 +50,10 @@ type AffectedResources struct {
 // allocated request ID. Pass zero only when resolving a stored receipt.
 type Execute func(ctx context.Context, cmd Command, revision, requestID int64) (Receipt, error)
 
+// ExecuteAuthorized takes a Member revision already checked by the authority.
+// It prepares the request ID itself, after replay and the live target are checked.
+type ExecuteAuthorized func(ctx context.Context, cmd Command, revision int64) (Receipt, error)
+
 func (c Command) Validate() error {
 	if c.OwnerID <= 0 || c.ArtifactID <= 0 {
 		return ErrInvalidArgument
@@ -58,6 +68,7 @@ func (c Command) Validate() error {
 var (
 	ErrInvalidArgument      = errors.New("invalid raw artifact deletion input")
 	ErrInvalidKey           = errors.New("invalid raw artifact deletion key")
+	ErrIDRequired           = errors.New("raw artifact deletion needs a request ID")
 	ErrNotFound             = errors.New("raw artifact not found")
 	ErrDeleted              = errors.New("raw artifact deletion target blocked")
 	ErrConflict             = errors.New("raw artifact deletion key payload conflict")

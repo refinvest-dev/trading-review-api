@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
@@ -31,6 +32,7 @@ type OwnerQueryCaller struct {
 	CreateBookAllowed         bool
 	DeleteBookAllowed         bool
 	DeleteAccountAllowed      bool
+	DeleteArtifactAllowed     bool
 	CreateImportAllowed       bool
 	GetImportSessionAllowed   bool
 	ListImportSessionsAllowed bool
@@ -101,6 +103,7 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 			CreateBookAllowed:         caller.CreateBookAllowed,
 			DeleteBookAllowed:         caller.DeleteBookAllowed,
 			DeleteAccountAllowed:      caller.DeleteAccountAllowed,
+			DeleteArtifactAllowed:     caller.DeleteArtifactAllowed,
 			CreateImportAllowed:       caller.CreateImportAllowed,
 			GetImportSessionAllowed:   caller.GetImportSessionAllowed,
 			ListImportSessionsAllowed: caller.ListImportSessionsAllowed,
@@ -145,7 +148,7 @@ func (m *Module) NewOwnerReadHTTP(runner *database.Runner, options OwnerQueryAdm
 	if m == nil {
 		return nil, nil, owneradmission.ErrConfig
 	}
-	return m.NewOwnerRuntimeHTTP(runner, options, account, book, lists, nil, nil, false, nil, nil, nil, nil)
+	return m.NewOwnerRuntimeHTTP(runner, options, account, book, lists, nil, nil, false, nil, nil, nil, nil, nil)
 }
 
 // NewOwnerRuntimeHTTP combines the selected operations in one admission gate.
@@ -157,6 +160,7 @@ func (m *Module) NewOwnerRuntimeHTTP(
 	lists OwnerListSelection, nextAccountID, nextBookID func(context.Context) (int64, error),
 	importSessionGet bool, importCreation *ImportAdmissionOptions, upload importartifact.UploadSession,
 	deleteBook bookdelete.Execute, deleteAccount accountdelete.ExecuteAuthorized,
+	deleteArtifact artifactdelete.ExecuteAuthorized,
 ) (http.Handler, func(), error) {
 	if m == nil {
 		return nil, nil, owneradmission.ErrConfig
@@ -165,6 +169,7 @@ func (m *Module) NewOwnerRuntimeHTTP(
 	admission.UploadArtifact = upload
 	admission.DeleteBook = deleteBook
 	admission.DeleteAccount = deleteAccount
+	admission.DeleteArtifact = deleteArtifact
 	if lists.ImportSessionsResponseBytes != 0 {
 		if err := m.bindImportSessionList(runner, &admission, lists.ImportSessionsResponseBytes); err != nil {
 			return nil, nil, err
