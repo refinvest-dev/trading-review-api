@@ -37,13 +37,12 @@
 | Use Case 단위 테스트(target 정규화 포함) | 통과 |
 | owner runtime selector 테스트(설정 누락·타입·순서·caller 허용 격리) | 통과 |
 | `go build ./...`, `go vet ./...`, `internal/architecture`, `go test ./...` | 통과 |
-| PostgreSQL HTTP 통합 테스트(`import_validate_http_test.go`) | **미실행**. `TRADING_REVIEW_TEST_DATABASE_URL`이 없는 로컬에서 컴파일·vet만 확인했다. 첫 실제 실행은 CI다 |
+| PostgreSQL HTTP 통합 테스트(`import_validate_http_test.go`) | 로컬은 컴파일·vet만 했다. **CI 통과(Linux, `-race`, 필수 PostgreSQL)**: PR #234. 첫 실행은 caller fixture에 선택하지 않은 Create 권한이 남아 설정 오류로 실패했고(테스트 설정 문제) 고친 뒤 통과했다 |
 
 ## 남은 일
 
-- 위 통합 테스트의 실제 실행(CI)
 - Core의 Member Authority가 `validateOwnerTradingImportSession` 호출을 허용하고 Auth가 Member 잠금 함수를 정의하는 일
 - RetryPolicy·전달 정책 설정 key를 context에서 확정하는 일, grant 갱신 기한 해석 확인
 - 실제 승인 catalog로 Main을 기동해 route를 확인하는 일(이번에는 selector 해석과 gate/handler만 확인했다)
-- Raw-only 삭제와 Go가 접수한 Run의 `OBSOLETE` 전이 두 commit 순서, Core의 Run 복원 규칙 확인
+- Core의 Run 복원 규칙 확인. Raw-only 삭제와의 두 commit 순서는 [접수 검증 기록](IMPORT_VALIDATE_ADMISSION_VERIFICATION.md#raw-only-삭제와의-commit-순서)에서 CI로 확인했다
 - Normalization Worker·결과 발행·Retry·Core 중계

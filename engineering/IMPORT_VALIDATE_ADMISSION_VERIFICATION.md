@@ -33,13 +33,13 @@ Runner 조립까지 격리 구현했다. route·위임 ingress·Main 선택·Nor
 | `application/importing` Use Case 단위 테스트(fake Store) | 통과 |
 | `importpins` `DecodeStoredTerms`·`Provider.Supports` 단위 테스트 | 통과 |
 | `go build ./...`, `go vet` | 통과 |
-| PostgreSQL 통합 테스트(`tests/integration/importcreate/import_validate_test.go`) | **미실행**. `TRADING_REVIEW_TEST_DATABASE_URL`이 없는 로컬에서 컴파일·vet만 확인했다. 첫 실제 실행은 CI다 |
+| PostgreSQL 통합 테스트(`tests/integration/importcreate/import_validate_test.go`) | 로컬은 `TRADING_REVIEW_TEST_DATABASE_URL`이 없어 컴파일·vet만 했다. **CI 통과(Linux, `-race`, 필수 PostgreSQL)**: PR #233의 병합 CI. 한 번은 Member 철회 대기의 기대값(`ErrAuthorityDenied`)이 틀려 실패했고 고친 뒤 통과했다. 이 CI는 Core의 실제 migration으로 만든 DB가 아니다 |
 
 단위 테스트가 고정하는 것: 처리 순서와 호출 순서, replay가 pin·catalog·Artifact·Insert를 호출하지 않음, 같은 key·다른 target 충돌,
 target 일치/불일치/무pin, 상태 분기(`VALIDATING` 합류·active 아님·종료 상태), Session·Book 불일치, catalog 미지원, Artifact 부재·중복·삭제·만료(경계 포함)·dialect·저장값 이상,
 시계 역전, 각 Store 단계의 오류 비은폐, 잘못된 command와 취소된 context.
 
-PostgreSQL 통합 테스트가 확인하려는 것(미실행): 한 Tx 안의 Run·Attempt·Dispatch·audit·Session 전이와 mapping, replay의 Run 불변,
+PostgreSQL 통합 테스트가 확인하는 것(위 CI에서 통과): 한 Tx 안의 Run·Attempt·Dispatch·audit·Session 전이와 mapping, replay의 Run 불변,
 거절 시 claim rollback, 전환 pause의 replay 포함 거절, Member 잠금 대기와 revision 변경, 삭제 pending·부재 Session.
 fixture의 Run 표는 Core의 Flyway 표 중 Go가 쓰는 열만 옮긴 것이며 Core의 실제 migration으로 만든 DB가 아니다.
 
@@ -55,12 +55,12 @@ fixture의 Run 표는 Core의 Flyway 표 중 Go가 쓰는 열만 옮긴 것이�
 
 이 두 순서를 같은 DB에서 이어서 실행하는 테스트는 `tests/integration/importcreate/import_validate_raw_delete_test.go`다.
 접수 쪽 fixture에 삭제 쪽 task 표를 더했고, Run·attempt·Dispatch 표는 접수 fixture의 것을 그대로 쓴다. 삭제 fixture의 축약된 Run 표를
-쓰지 않았다. 이 파일은 로컬에서 컴파일·vet만 했고 **PostgreSQL에서는 실행하지 않았다**.
+쓰지 않았다. 이 파일은 PR #235의 CI에서 실행되어 **통과했다**(Linux, `-race`, 필수 PostgreSQL이라 skip되지 않는다). 위 코드 읽기의 세 점과 같은 결과다. 이 CI는 Core의 실제 migration으로 만든 DB가 아니며, 접수 fixture의 Core 모양 표에 삭제 task 표를 더한 것이다.
 
 ## 남은 일
 
-- 위 PostgreSQL 통합 테스트의 실제 실행(CI)과 Core의 실제 schema에서의 확인
-- 위 두 commit 순서 테스트의 실제 실행(CI), Core의 Run 복원 규칙이 저장 row를 읽는지
+- Core의 실제 schema(Flyway migration으로 만든 DB)에서의 확인
+- Core의 Run 복원 규칙이 저장 row를 읽는지
 - Auth의 Validate용 Member 잠금 함수(후보 이름 `lock_trading_import_validate_member`만 fixture에 있다)
 - RetryPolicy·전달 정책의 배포 설정 key, grant 갱신 기한 해석의 context 확인
 - 구현 순서 3: 내부 HTTP·위임·명시 Main 선택(기본 off), 그리고 `Provider.Supports`를 root 옵션의 `Supports`에 연결하는 조립
