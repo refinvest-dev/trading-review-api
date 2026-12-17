@@ -42,6 +42,7 @@ type deletionAuthority struct {
 	options    tradingrecord.OwnerQueryAdmissionOptions
 	signer     *rsa.PrivateKey
 	now        time.Time
+	audience   string
 }
 
 func newDeletionAuthority(t *testing.T) *deletionAuthority {
@@ -51,11 +52,17 @@ func newDeletionAuthority(t *testing.T) *deletionAuthority {
 
 func newDeletionAuthorityFor(t *testing.T, expectedScope string) *deletionAuthority {
 	t.Helper()
+	return newDeletionAuthorityIn(t, expectedScope, deleteAudience)
+}
+
+// newDeletionAuthorityIn serves one delegation profile: its audience and exact scope.
+func newDeletionAuthorityIn(t *testing.T, expectedScope, audience string) *deletionAuthority {
+	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
 	}
-	identity := &deletionAuthority{signer: key, now: time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)}
+	identity := &deletionAuthority{signer: key, now: time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC), audience: audience}
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		identity.calls.Add(1)
 		identity.lastTrace.Store(r.Header.Get("Traceparent"))
@@ -73,7 +80,7 @@ func newDeletionAuthorityFor(t *testing.T, expectedScope string) *deletionAuthor
 			return
 		}
 		claims := token.Claims.(jwt.MapClaims)
-		if claims["scope"] != expectedScope || claims["aud"] != deleteAudience {
+		if claims["scope"] != expectedScope || claims["aud"] != audience {
 			t.Error("wrong operation reached deletion authority")
 			w.WriteHeader(http.StatusBadRequest)
 			return
@@ -105,6 +112,7 @@ func newDeletionAuthorityFor(t *testing.T, expectedScope string) *deletionAuthor
 		Callers: []tradingrecord.OwnerQueryCaller{{
 			ID: "core-api", Credentials: []string{deleteServiceCredential},
 			DeleteBookAllowed: expectedScope == deleteScope, DeleteAccountAllowed: expectedScope == deleteAccountScope,
+				DeleteArtifactAllowed: expectedScope == rawDeleteScope,
 		}},
 		Now: func() time.Time { return identity.now }, RequestTimeout: 5 * time.Second, MaxInFlight: 2,
 		AuthorityEndpoint: server.URL + "/internal/trading-review/v1/delegations/check", AuthorityRootCAs: trust,
@@ -119,7 +127,7 @@ func (a *deletionAuthority) request(t *testing.T, scope string) owneradmission.R
 
 	now := a.now.Unix()
 	token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
-		"iss": deleteIssuer, "sub": ownerID, "aud": deleteAudience, "scope": scope,
+		"iss": deleteIssuer, "sub": ownerID, "aud": a.audience, "scope": scope,
 		"act": map[string]string{"sub": "core-api"}, "jti": "book-delete-fixture", "iat": now, "nbf": now, "exp": now + 30,
 	})
 	token.Header["kid"], token.Header["typ"] = "book-delete", "refinvest-user-delegation+jwt"
