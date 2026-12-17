@@ -2,7 +2,8 @@
 
 상태: **설계**(2026-12-17). 구현 순서 1의 순수 계산(`domain/normalization`)은 [구현·검증](../../engineering/IMPORT_VALIDATE_NORMALIZATION_DOMAIN_VERIFICATION.md)했다.
 구현 순서 2의 Use Case·접수 Store·조립은 [구현·검증](../../engineering/IMPORT_VALIDATE_ADMISSION_VERIFICATION.md)했다(PostgreSQL 통합 테스트는 미실행).
-route·위임 ingress·Main 선택은 없다. 아래 SQL 표현은 PostgreSQL에서 실행해 확인하지 않았다.
+내부 HTTP·위임·명시 Main 선택(기본 off)은 [구현·검증](../../engineering/IMPORT_VALIDATE_HTTP_VERIFICATION.md)했다(PostgreSQL HTTP 통합 테스트는 미실행).
+아래 SQL 표현은 PostgreSQL에서 실행해 확인하지 않았다.
 
 제품 정책 정본은 [ADR-099 검증 접수 위임과 재호출 정책](https://github.com/refinvest-dev/context/blob/3bb3665/docs/TRADING_REVIEW_IMPORT_VALIDATE_POLICY.md)이다.
 이 문서는 Go에서의 책임 배치·Tx·저장 형식만 정한다. 응답·오류·버전 선택 규칙은 정본을 따르고 여기서 바꾸지 않는다.
@@ -209,14 +210,14 @@ commit 결과를 모르면 `VALIDATE_IMPORT_SESSION_OUTCOME_UNKNOWN`만 반환�
 | Validate용 Member 공유 잠금 함수(Auth 소유, Upload의 `lock_trading_import_upload_member`에 대응) | 없음. 테스트는 fixture |
 | `logical_key`·`compute_key`·public fingerprint 고정 vector | 완료. Core의 컴파일된 계산기를 실행한 출력으로 고정했다 |
 | grant 갱신 기한 해석의 context 확인 | 미확인 |
-| RetryPolicy·전달 정책의 배포 설정 key와 값 | 미정. Core와 같은 의미 |
+| RetryPolicy·전달 정책의 배포 설정 key와 값 | Go 쪽 임시 key(`importValidateSettings`)로 구현했다. context 확정 전 |
 | 저장 pin의 catalog 지원 확인 method | 완료. `Provider.Supports`. root 옵션과의 연결은 순서 3 |
 
 ## 구현 순서
 
 1. `domain/normalization`: identity·hash·key와 고정 vector. **구현·검증 완료**.
 2. 접수 Use Case·Store, PostgreSQL 통합 테스트. **구현 완료, PostgreSQL 통합 테스트 미실행**.
-3. 내부 HTTP·위임·명시 Main 선택. 기본 off.
+3. 내부 HTTP·위임·명시 Main 선택. 기본 off. **구현 완료, PostgreSQL HTTP 통합 테스트 미실행**.
 
 ## 수용 기준
 

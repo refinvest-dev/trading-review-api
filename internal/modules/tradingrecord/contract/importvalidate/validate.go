@@ -17,8 +17,9 @@ type Execute func(context.Context, Command) (importsession.SessionView, error)
 type Command struct {
 	OwnerID, MemberRevision, SessionID int64
 	Key                                string
-	// Target is the canonical text of an explicit targetVersionSet. It is empty when the request omitted the
-	// field or sent null; an omitted target and an explicit one never share a fingerprint.
+	// Target is the JSON text of an explicit targetVersionSet object exactly as received. It is empty when the
+	// request omitted the field or sent null. The Use Case canonicalizes it; an omitted target and an explicit
+	// one never share a fingerprint.
 	Target string
 }
 

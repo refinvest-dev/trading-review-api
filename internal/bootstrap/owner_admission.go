@@ -11,6 +11,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
@@ -64,8 +65,15 @@ func newOwnerRuntimeHTTP(
 	var deleteBook bookdelete.Execute
 	var deleteAccount accountdelete.ExecuteAuthorized
 	var deleteArtifact artifactdelete.ExecuteAuthorized
+	var validateImport importvalidate.Execute
 	var importAdmission *tradingrecord.ImportAdmissionOptions
 	var upload importartifact.UploadCapabilities
+	if selection.importValidateEnabled {
+		validateImport, err = prepareImportValidateRuntime(startup, records, runner, selection, pins)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
 	if selection.allocatesID() {
 		allocator, err := identity.NewSnowflake(pool, runner, selection.snowflakeNode, selection.snowflakeTimeout)
 		if err != nil {
@@ -114,7 +122,7 @@ func newOwnerRuntimeHTTP(
 		Accounts:                    selection.accountListEnabled,
 		Books:                       selection.bookListEnabled,
 		ImportSessionsResponseBytes: selection.importSessionListBytes,
-	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission, upload.UploadSession, deleteBook, deleteAccount, deleteArtifact)
+	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission, upload.UploadSession, deleteBook, deleteAccount, deleteArtifact, validateImport)
 	closeUpload := func() {
 		if upload.Close != nil {
 			if err := upload.Close(); err != nil {

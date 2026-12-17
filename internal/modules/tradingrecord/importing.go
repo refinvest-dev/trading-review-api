@@ -90,3 +90,12 @@ func NewInstalledImportPinResolver(ctx context.Context, options ImportPinInstall
 	return composition.NewInstalledImportPinResolver(ctx, options.ArtifactDirectory, options.ApprovalFile,
 		options.ReleaseSHA256, options.ActualBuilds)
 }
+
+// ImportPinCatalog pairs the resolver with the exact-support check over the same loaded release.
+type ImportPinCatalog = composition.ImportPinCatalog
+
+// NewInstalledImportPinCatalog reads and closes one immutable local supply, like NewInstalledImportPinResolver.
+func NewInstalledImportPinCatalog(ctx context.Context, options ImportPinInstallationOptions) (ImportPinCatalog, error) {
+	return composition.NewInstalledImportPinCatalog(ctx, options.ArtifactDirectory, options.ApprovalFile,
+		options.ReleaseSHA256, options.ActualBuilds)
+}

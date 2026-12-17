@@ -10,7 +10,6 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 )
 
 // Disposable admission-only tables. Column names and constraints mirror Core's Flyway tables the Go side
@@ -145,9 +144,8 @@ VALUES($1,$2,$3,NULL,'text/csv',$4,$5,$6,'ACTIVE',$7,$8,$9,'\x010203','k1')`,
 				p.DeletionPolicyVersion == stored.DeletionPolicyVersion && p.VersionSetJSON == stored.VersionSetJSON &&
 				p.Origin == stored.Origin
 		},
-		Retry: normalization.RetryPolicy{Version: "TRADING_NORMALIZATION_RETRY_V1", MaxAttempts: 5, MaxElapsed: 30 * time.Minute,
-			InitialDelay: 2 * time.Second, MaxDelay: time.Minute, Jitter: "FULL_JITTER"},
-		Delivery: normalization.DeliveryPolicy{MaxAcceptedPayloadBytes: 52428800},
+		RetryPolicyVersion: "TRADING_NORMALIZATION_RETRY_V1", MaxAttempts: 5, MaxElapsed: 30 * time.Minute,
+		InitialDelay: 2 * time.Second, MaxDelay: time.Minute, Jitter: "FULL_JITTER", MaxAcceptedPayloadBytes: 52428800,
 	})
 	if err != nil {
 		t.Fatal(err)

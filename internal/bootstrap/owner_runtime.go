@@ -29,11 +29,13 @@ type ownerRuntime struct {
 	bookDeleteEnabled       bool
 	accountDeleteEnabled    bool
 	importCreateEnabled     bool
+	importValidateEnabled   bool
 	importUploadEnabled     bool
 	artifactDeleteEnabled   bool
 	importSessionGetEnabled bool
 	importSessionListBytes  int
 	importCreate            importCreateRuntime
+	importValidate          importValidateRuntime
 	importUpload            importUploadRuntime
 	snowflakeNode           int64
 	snowflakeTimeout        time.Duration
@@ -45,7 +47,7 @@ type ownerRuntime struct {
 func (s ownerRuntime) hasRoute() bool {
 	return s.metadataEnabled || s.accountListEnabled || s.bookListEnabled ||
 		s.accountCreateEnabled || s.bookCreateEnabled || s.bookDeleteEnabled || s.accountDeleteEnabled || s.importCreateEnabled || s.importSessionGetEnabled ||
-		s.importUploadEnabled || s.artifactDeleteEnabled || s.importSessionListBytes > 0
+		s.importValidateEnabled || s.importUploadEnabled || s.artifactDeleteEnabled || s.importSessionListBytes > 0
 }
 
 func (s ownerRuntime) allocatesID() bool {
@@ -99,6 +101,7 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		"accountCreateEnabled", "bookCreateEnabled", "bookDeleteEnabled", "accountDeleteEnabled", "importCreateEnabled",
 		"importCreateSettings", "snowflakeNode", "snowflakeTimeout",
 		"importArtifactUploadEnabled", "importArtifactUploadSettings", "importArtifactDeleteEnabled",
+		"importValidateEnabled", "importValidateSettings",
 	}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
 		"authorityEndpoint", "authorityRootCAs", "authorityCredential", "requestTimeout", "authorityTimeout",
 		"maxInFlight", "authorityConnections", "maxConnections")
@@ -115,6 +118,7 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		"bookDeleteEnabled":           &result.bookDeleteEnabled,
 		"accountDeleteEnabled":        &result.accountDeleteEnabled,
 		"importCreateEnabled":         &result.importCreateEnabled,
+		"importValidateEnabled":       &result.importValidateEnabled,
 		"importSessionGetEnabled":     &result.importSessionGetEnabled,
 		"importSessionListEnabled":    &importSessionListEnabled,
 		"importArtifactUploadEnabled": &result.importUploadEnabled,
@@ -198,6 +202,16 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 			return result, err
 		}
 	}
+	validateSettings, hasValidateSettings := fields["importValidateSettings"]
+	if hasValidateSettings != result.importValidateEnabled {
+		return result, errOwnerRuntime
+	}
+	if hasValidateSettings {
+		result.importValidate, err = decodeImportValidateRuntime(validateSettings)
+		if err != nil {
+			return result, err
+		}
+	}
 	uploadSettings, hasUploadSettings := fields["importArtifactUploadSettings"]
 	if hasUploadSettings != result.importUploadEnabled {
 		return result, errOwnerRuntime
@@ -240,6 +254,9 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 			return result, errOwnerRuntime
 		}
 		if caller.CreateImportAllowed && (!result.importCreateEnabled || caller.ID != "core-api") {
+			return result, errOwnerRuntime
+		}
+		if caller.ValidateImportAllowed && (!result.importValidateEnabled || caller.ID != "core-api") {
 			return result, errOwnerRuntime
 		}
 		if caller.GetImportSessionAllowed && (!result.importSessionGetEnabled || caller.ID != "core-api") {
@@ -341,7 +358,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 		fields, err := optionalOwnerObject(entry, []string{
 			"listAccountsAllowed", "listBooksAllowed", "createAccountAllowed", "createBookAllowed",
 			"deleteBookAllowed", "deleteAccountAllowed", "deleteArtifactAllowed",
-			"createImportAllowed", "getImportSessionAllowed", "listImportSessionsAllowed", "uploadArtifactAllowed",
+			"validateImportAllowed", "createImportAllowed", "getImportSessionAllowed", "listImportSessionsAllowed", "uploadArtifactAllowed",
 		}, "id", "credentials", "readAllowed")
 		if err != nil {
 			return nil, err
@@ -360,6 +377,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			"deleteAccountAllowed":      &caller.DeleteAccountAllowed,
 			"deleteArtifactAllowed":     &caller.DeleteArtifactAllowed,
 			"createImportAllowed":       &caller.CreateImportAllowed,
+			"validateImportAllowed":     &caller.ValidateImportAllowed,
 			"getImportSessionAllowed":   &caller.GetImportSessionAllowed,
 			"listImportSessionsAllowed": &caller.ListImportSessionsAllowed,
 			"uploadArtifactAllowed":     &caller.UploadArtifactAllowed,

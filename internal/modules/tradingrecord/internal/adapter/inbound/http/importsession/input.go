@@ -32,6 +32,11 @@ func canonicalID(value string) bool {
 	return err == nil && n > 0 && strconv.FormatInt(n, 10) == value
 }
 
+func parseSessionID(value string) (int64, bool) {
+	n, err := strconv.ParseInt(value, 10, 64)
+	return n, err == nil && n > 0 && strconv.FormatInt(n, 10) == value
+}
+
 func readCommand(ctx context.Context, w http.ResponseWriter, r *http.Request, book string) (command.Command, error) {
 	if !canonicalID(book) || r.URL.EscapedPath() != r.URL.Path ||
 		r.URL.RawQuery != "" || r.URL.ForceQuery || r.URL.Fragment != "" {

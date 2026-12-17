@@ -138,6 +138,22 @@ func (p *Provider) Resolve(ctx context.Context, policy *string) (command.PinProf
 	}, nil
 }
 
+// SupportsProfile asks the same question for a profile value: the policy, origin references and version
+// document must equal the release's own selection. The archive bodies are not part of the question.
+func (p *Provider) SupportsProfile(profile command.PinProfile) bool {
+	return p.Supports(
+		pinport.NativeOrigin{
+			HashRule: profile.Origin.HashRule, ManifestSHA256: profile.Origin.ManifestSHA256, ProfileID: profile.Origin.ProfileID,
+			EvidenceSHA256: profile.Origin.EvidenceSHA256, TermsID: profile.Origin.TermsID, TermsSHA256: profile.Origin.TermsSHA256,
+		},
+		importing.Policy{
+			DataPolicyVersion: profile.DataPolicyVersion, RetentionPolicy: profile.RetentionPolicy,
+			MaskingPolicyVersion: profile.MaskingPolicyVersion, EvidenceRetention: profile.EvidenceRetention,
+			DeletionPolicyVersion: profile.DeletionPolicyVersion,
+		},
+		profile.VersionSetJSON)
+}
+
 // Supports reports whether this release holds exactly the stored pin: the same profile, origin references
 // (manifest, approval evidence and terms digests), policy and version document. It answers from the
 // release already loaded and never substitutes a nearby or current profile.

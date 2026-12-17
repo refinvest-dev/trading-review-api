@@ -17,6 +17,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
@@ -47,6 +48,7 @@ type OwnerAdmissionCaller struct {
 	DeleteAccountAllowed      bool
 	DeleteArtifactAllowed     bool
 	CreateImportAllowed       bool
+	ValidateImportAllowed     bool
 	GetImportSessionAllowed   bool
 	ListImportSessionsAllowed bool
 	UploadArtifactAllowed     bool
@@ -73,6 +75,7 @@ type OwnerAdmissionOptions struct {
 	DeleteAccount                  accountdelete.ExecuteAuthorized
 	DeleteArtifact                 artifactdelete.ExecuteAuthorized
 	CreateImport                   importcreate.Admit
+	ValidateImport                 importvalidate.Execute
 	GetImportSession               importsession.Get
 	ListImportSessions             importsession.List
 	UploadArtifact                 importartifact.UploadSession
@@ -92,7 +95,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	var createAccount, createBook, createImport, getImportSession, listImportSessions, uploadArtifact, fallback http.Handler
+	var createAccount, createBook, createImport, validateImport, getImportSession, listImportSessions, uploadArtifact, fallback http.Handler
 	var deleteBook, deleteAccount, deleteArtifact http.Handler
 	if o.CreateAccount != nil {
 		createAccount = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
@@ -141,6 +144,13 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		createImport = importhttp.NewCreate(gate.CreateImportInput, o.RequestTimeout)
 		if fallback == nil {
 			fallback = createImport
+		}
+	}
+
+	if o.ValidateImport != nil {
+		validateImport = importhttp.NewValidate(gate.ValidateImportInput, o.RequestTimeout)
+		if fallback == nil {
+			fallback = validateImport
 		}
 	}
 
@@ -204,6 +214,8 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			deleteArtifact.ServeHTTP(w, r)
 		case createImport != nil && importhttp.MatchesCreate(r):
 			createImport.ServeHTTP(w, r)
+		case validateImport != nil && importhttp.MatchesValidate(r):
+			validateImport.ServeHTTP(w, r)
 		case getImportSession != nil && importhttp.MatchesGet(r):
 			getImportSession.ServeHTTP(w, r)
 		case listImportSessions != nil && importhttp.MatchesList(r):
@@ -222,7 +234,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	}
 	options := delegation.Options{
 		Now: o.Now, Timeout: o.RequestTimeout, MaxInFlight: o.MaxInFlight,
-		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks, CreateAccount: o.CreateAccount, CreateBook: o.CreateBook, CreateImport: o.CreateImport, GetImportSession: o.GetImportSession,
+		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks, CreateAccount: o.CreateAccount, CreateBook: o.CreateBook, CreateImport: o.CreateImport, ValidateImport: o.ValidateImport, GetImportSession: o.GetImportSession,
 		ListImportSessions: o.ListImportSessions,
 		UploadArtifact:     o.UploadArtifact,
 		DeleteBook:         o.DeleteBook,
@@ -245,6 +257,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 			DeleteAccountAllowed:      caller.DeleteAccountAllowed,
 			DeleteArtifactAllowed:     caller.DeleteArtifactAllowed,
 			CreateImportAllowed:       caller.CreateImportAllowed,
+			ValidateImportAllowed:     caller.ValidateImportAllowed,
 			GetImportSessionAllowed:   caller.GetImportSessionAllowed,
 			ListImportSessionsAllowed: caller.ListImportSessionsAllowed,
 			UploadArtifactAllowed:     caller.UploadArtifactAllowed,

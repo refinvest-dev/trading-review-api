@@ -23,18 +23,8 @@ func decodeImportCreateRuntime(raw []byte, requestTimeout time.Duration) (import
 	if err != nil {
 		return result, err
 	}
-
-	for _, field := range []struct {
-		name  string
-		value *string
-	}{
-		{"producerArtifactSha256", &result.builds.ProducerSHA256},
-		{"readerArtifactSha256", &result.builds.ReaderSHA256},
-		{"computeArtifactSha256", &result.builds.ComputeSHA256},
-	} {
-		if json.Unmarshal(fields[field.name], field.value) != nil || !isBuildSHA256(*field.value) {
-			return importCreateRuntime{}, errOwnerRuntime
-		}
+	if result.builds, err = decodeBuildBindings(fields); err != nil {
+		return importCreateRuntime{}, err
 	}
 
 	var budget string
@@ -46,6 +36,24 @@ func decodeImportCreateRuntime(raw []byte, requestTimeout time.Duration) (import
 		return importCreateRuntime{}, errOwnerRuntime
 	}
 	return result, nil
+}
+
+// decodeBuildBindings reads the independently measured build identities every pin-supply consumer needs.
+func decodeBuildBindings(fields map[string]json.RawMessage) (tradingrecord.ImportPinBuildBindings, error) {
+	var builds tradingrecord.ImportPinBuildBindings
+	for _, field := range []struct {
+		name  string
+		value *string
+	}{
+		{"producerArtifactSha256", &builds.ProducerSHA256},
+		{"readerArtifactSha256", &builds.ReaderSHA256},
+		{"computeArtifactSha256", &builds.ComputeSHA256},
+	} {
+		if json.Unmarshal(fields[field.name], field.value) != nil || !isBuildSHA256(*field.value) {
+			return tradingrecord.ImportPinBuildBindings{}, errOwnerRuntime
+		}
+	}
+	return builds, nil
 }
 
 func isBuildSHA256(value string) bool {

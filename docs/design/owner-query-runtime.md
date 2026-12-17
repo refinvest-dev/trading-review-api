@@ -89,3 +89,14 @@ ADR-098 내부 `DELETE /internal/trading-review/v1/source-artifacts/{artifactId}
 필요 없다. 이 permission은 다른 operation을 열지 않고, 다른 permission이 이 operation을 열지도 않는다. 기본값은 비활성이며
 Auth의 Member 잠금 함수가 확정되기 전에는 운영 활성화를 하지 않는다.
 [Go 검증 기록](../../engineering/RAW_ARTIFACT_DELETION_HTTP_VERIFICATION.md)
+
+## Import 검증 접수 선택
+
+ADR-099 내부 `POST /internal/trading-review/v1/import-sessions/{sessionId}/validation`은 같은 listener와 admission gate를 쓴다.
+보호된 owner 구성에서 `importValidateEnabled`를 `true`로 지정하고 `callers[]`의 `validateImportAllowed`를 `core-api`에만
+명시적으로 부여한다. 활성화 시 `importValidateSettings`가 필요하다. 승인된 pin catalog를 읽기 위한 세 build SHA-256과
+RetryPolicy(`retryPolicyVersion`, `maxAttempts`, `maxElapsedSeconds`, `initialDelaySeconds`, `maxDelaySeconds`, `jitter`),
+결과 전달 정책(`maxAcceptedPayloadBytes`)이다. 기본값이 없어 하나라도 빠지면 시작하지 않는다. ID를 발급하지 않으므로
+`snowflakeNode`는 받지 않는다. 이 permission은 다른 operation을 열지 않고 다른 permission이 이 operation을 열지도 않는다.
+기본값은 비활성이며 Auth의 Member 잠금 함수가 확정되기 전에는 운영 활성화를 하지 않는다.
+[Go 검증 기록](../../engineering/IMPORT_VALIDATE_HTTP_VERIFICATION.md)
