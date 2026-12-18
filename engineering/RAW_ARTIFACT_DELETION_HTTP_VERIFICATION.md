@@ -31,11 +31,13 @@
 
 ## Auth 선행 조건
 
-Context에는 이 operation의 Member 잠금 함수의 이름과 정의가 없다. Account는 `lock_trading_account_delete_member`처럼
-Auth가 소유한다. Go는 후보 이름 `lock_trading_source_artifact_delete_member(bigint, bigint) → boolean`
-(true 허용, false 거절, NULL revision 변경)에 의존하고, 테스트 fixture
+Member 잠금 함수는 Account의 `lock_trading_account_delete_member`처럼 Auth가 소유한다. Go는
+`lock_trading_source_artifact_delete_member(bigint, bigint) → boolean`(true 허용, false 거절, NULL revision 변경)에 의존하고, 테스트 fixture
 ([후보 SQL](../internal/modules/tradingrecord/tests/integration/bookdeletion/testdata/raw-artifact-delete-authority-candidate.sql))는
-Account 후보를 그대로 따랐다. **Auth가 이름·권한·caller 컬럼을 확정하기 전에는 운영 DDL로 간주하지 않는다.** Go는 운영 DDL을 적용하지 않는다.
+Account 후보를 따랐다. 이 이름과 caller 권한 컬럼 `artifact_delete_allowed`는 Context의
+[리뷰 후보](https://github.com/refinvest-dev/context/blob/7b76edadf09e0459a8212a7f6fbcca4c37b5ffae/docs/TRADING_REVIEW_RAW_DELETION_WIRE_DRAFT.md)로 기록됐고
+Core Auth([PR #200](https://github.com/refinvest-dev/core-api/blob/364f5ce256a42e43f3a5a7ff1d90d66290e543ec/engineering/RAW_DELETE_MEMBER_AUTHORITY.md))가 같은 이름으로 SQL 후보를 만들었다.
+**후보는 Context가 채택한 정본이 아니다. 운영 DDL로 간주하지 않으며 Go는 운영 DDL을 적용하지 않는다.**
 
 ## 검증 범위
 
@@ -58,5 +60,6 @@ e1c915c가 통과했고, 이것이 위 테스트들의 첫 실제 실행이다. 
 
 ## 남은 조건
 
-Core의 공개 DELETE 중계와 기존 상태 GET, 실제 서비스 E2E, Auth의 Member 잠금 함수 확정, 운영 Snowflake node seed,
-Worker와의 단일 writer·운영 인계는 별도다. 이 기록은 Go 격리 HTTP·Main 선택만 다루며 운영 활성화나 서비스 수용이 아니다.
+Core의 공개 DELETE 중계([PR #201](https://github.com/refinvest-dev/core-api/blob/af51891a5351261d889887c3d62624380ff0ee69/engineering/RAW_DELETE_RELAY.md))와 서비스 E2E([PR #91](https://github.com/refinvest-dev/integration/blob/db189e74135185308f594e2bf087f3fc0cdc2849/docs/raw-artifact-deletion-main-e2e.md), 로컬 Windows)는 해당 저장소에서 연결했다. 이 기록은 Go 격리
+HTTP·Main 선택만 다루며 그 결과를 Go 테스트의 증거로 읽지 않는다. 후보 이름의 Context 채택, Auth DDL의 운영 적용·Go role 부여,
+운영 Snowflake node seed, Core 삭제 Worker 중단과 단일 writer 전환(ADR-097), 운영 인계는 별도이며 운영 활성화나 서비스 수용이 아니다.
