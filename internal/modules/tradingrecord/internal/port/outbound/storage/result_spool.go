@@ -21,3 +21,9 @@ type ResultSpool interface {
 type ResultSpools interface {
 	Create(ctx context.Context, runID string) (ResultSpool, error)
 }
+
+// SpoolSweeper removes copies left by a process that stopped before it closed them.
+type SpoolSweeper interface {
+	// Sweep leaves a copy that a live receiver still holds and reports how many it removed.
+	Sweep(ctx context.Context) (int, error)
+}

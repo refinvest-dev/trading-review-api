@@ -125,6 +125,8 @@ func (s *resultSpool) Close() error {
 		if removeErr := s.workspaces.root.Remove(s.name); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
 			err = errors.Join(err, removeErr)
 		}
+		// Fails harmlessly while another copy of the Run is open.
+		_ = s.workspaces.root.Remove(filepath.Dir(s.name))
 	}
 	s.unlock()
 	err = errors.Join(err, s.control.Close())
