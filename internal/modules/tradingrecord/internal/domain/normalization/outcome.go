@@ -1,6 +1,8 @@
 package normalization
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"reflect"
 	"time"
@@ -19,6 +21,21 @@ const (
 
 // RejectedRawRetention is how long the raw files of a rejected import stay, counted from the rejection.
 const RejectedRawRetention = 24 * time.Hour
+
+// AcceptedRawRetention is how long the raw files of an accepted import stay, counted from the publication.
+const AcceptedRawRetention = 7 * 24 * time.Hour
+
+// What an acknowledgement tells Compute about its payload.
+const (
+	Persisted      = "PERSISTED"
+	DiscardedStale = "DISCARDED_STALE"
+)
+
+// AcknowledgementKey is stable for one payload and disposition, so a repeated delivery is one request.
+func AcknowledgementKey(runID, jobID, payloadID, disposition string) string {
+	sum := sha256.Sum256([]byte(runID + ":" + jobID + ":" + payloadID + ":" + disposition))
+	return hex.EncodeToString(sum[:])
+}
 
 type JobFailureKind int
 
