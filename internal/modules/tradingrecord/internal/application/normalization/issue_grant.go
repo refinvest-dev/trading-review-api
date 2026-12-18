@@ -11,8 +11,9 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
 )
 
-// grantLifetime is the Context maximum for one single-read grant.
-const grantLifetime = 5 * time.Minute
+// grantLifetime stays below the five minute Context maximum. Compute rejects a grant that expires more than five
+// minutes after its own database clock, so the margin absorbs a Go clock that runs ahead.
+const grantLifetime = 4*time.Minute + 30*time.Second
 
 type GrantTokens interface {
 	Issue() (hash, accessURI string, err error)

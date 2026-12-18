@@ -98,7 +98,7 @@ func TestSubmitClassifiesEveryReply(t *testing.T) {
 	}
 	capacity := `{"code":"TRADING_REVIEW_CAPACITY_EXCEEDED"}`
 	for name, tc := range map[string]reply{
-		"capacity":           {503, capacity, "7", compute.SubmitNoCapacity, "", 7 * time.Second},
+		"capacity":           {503, capacity, "7", compute.SubmitNotStored, "", 7 * time.Second},
 		"capacity no header": {503, capacity, "", compute.SubmitUnknown, "", 0},
 		"other 503":          {503, `{"code":"OTHER"}`, "7", compute.SubmitUnknown, "", 0},
 		"rate limited":       {429, capacity, "7", compute.SubmitUnknown, "", 0},
@@ -110,6 +110,7 @@ func TestSubmitClassifiesEveryReply(t *testing.T) {
 		"run deleted":        {409, `{"code":"RUN_DELETED"}`, "", compute.SubmitRejected, "RUN_DELETED", 0},
 		"other conflict":     {409, `{"code":"x"}`, "", compute.SubmitRejected, "IDEMPOTENCY_PAYLOAD_CONFLICT", 0},
 		"unauthorized":       {401, `{}`, "", compute.SubmitRejected, "INTERNAL_AUTHENTICATION_FAILED", 0},
+		"stale grant":        {422, `{"code":"ARTIFACT_REFERENCE_EXPIRED"}`, "", compute.SubmitNotStored, "", 0},
 		"invalid":            {422, `{}`, "", compute.SubmitRejected, "INTERNAL_REQUEST_CONTRACT_INVALID", 0},
 		"redirect not taken": {307, `{}`, "", compute.SubmitRejected, "INTERNAL_REQUEST_CONTRACT_INVALID", 0},
 	} {

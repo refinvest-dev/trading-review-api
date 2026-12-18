@@ -27,8 +27,8 @@ const (
 	// SubmitUnknown means Compute may or may not hold the job.
 	SubmitUnknown SubmitOutcome = iota
 	SubmitAccepted
-	// SubmitNoCapacity means Compute answered that it stored no job or idempotency record.
-	SubmitNoCapacity
+	// SubmitNotStored means Compute answered that it stored no job or idempotency record.
+	SubmitNotStored
 	// SubmitNotSent means this process never sent the request.
 	SubmitNotSent
 	// SubmitRejected means Compute or the reply checks refused this exact request.

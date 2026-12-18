@@ -85,10 +85,10 @@ func issue(t *testing.T, grants *fakeGrants, objects fakeObjects, input artifact
 	return issuer.Execute(t.Context(), input)
 }
 
-func TestIssueRecordsAFiveMinuteGrantCappedByRawExpiry(t *testing.T) {
+func TestIssueRecordsAShortGrantCappedByRawExpiry(t *testing.T) {
 	grants := liveGrants()
 	got, err := issue(t, grants, fakeObjects{exists: true}, command())
-	if err != nil || got.AccessURI != "https://host/token" || !got.ExpiresAt.Equal(now.Add(5*time.Minute)) {
+	if err != nil || got.AccessURI != "https://host/token" || !got.ExpiresAt.Equal(now.Add(4*time.Minute+30*time.Second)) {
 		t.Fatal(got.ExpiresAt, err)
 	}
 	if len(grants.recorded) != 1 || grants.recorded[0].TokenHash != "hash" || !grants.recorded[0].ExpiresAt.Equal(got.ExpiresAt) {
