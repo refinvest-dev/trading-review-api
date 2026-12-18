@@ -31,6 +31,7 @@ type runtime struct {
 	ownerClose     func()
 	rawRecovery    *rawRecoveryWorker
 	deletion       *deletionLoop
+	normalization  *normalizationWorker
 	tlsConfig      *tls.Config
 	maxConnections int
 	draining       atomic.Bool
@@ -70,18 +71,24 @@ func (r *runtime) healthHandler() http.Handler {
 
 func (r *runtime) workerReady() bool {
 	return (r.rawRecovery != nil && r.rawRecovery.ready.Load()) ||
-		(r.deletion != nil && r.deletion.ready.Load())
+		(r.deletion != nil && r.deletion.ready.Load()) ||
+		(r.normalization != nil && r.normalization.ready())
 }
 
 func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 	var workerDone <-chan struct{}
 	stopWorker := func() {}
 	unjoined := "raw_recovery_not_joined"
-	if r.rawRecovery != nil || r.deletion != nil {
+	joinTimeout := r.cfg.ForceJoinTimeout
+	if r.rawRecovery != nil || r.deletion != nil || r.normalization != nil {
 		var workerCtx context.Context
 		workerCtx, stopWorker = context.WithCancel(ctx)
 		defer stopWorker()
-		if r.deletion != nil {
+		if r.normalization != nil {
+			// This Worker finishes its running ticks within the drain budget before it cancels them.
+			unjoined, joinTimeout = "normalization_not_joined", r.cfg.DrainTimeout+r.cfg.ForceJoinTimeout
+			workerDone = r.normalization.start(workerCtx, r.logger)
+		} else if r.deletion != nil {
 			unjoined = r.deletion.name + "_not_joined"
 			workerDone = r.deletion.start(workerCtx, r.logger)
 		} else {
@@ -108,7 +115,7 @@ func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 		},
 	})
 	stopWorker()
-	workerErr := joinWorker(workerDone, r.cfg.ForceJoinTimeout)
+	workerErr := joinWorker(workerDone, joinTimeout)
 	if workerErr != nil {
 		r.logger.Error("shutdown_failed", "code", unjoined)
 		return errors.Join(err, workerErr)
@@ -125,6 +132,10 @@ func (r *runtime) serve(ctx context.Context, listener net.Listener) error {
 }
 
 func (r *runtime) closeResources() {
+	if r.normalization != nil {
+		r.normalization.close()
+		r.normalization = nil
+	}
 	if r.deletion != nil {
 		r.deletion.close()
 		r.deletion = nil

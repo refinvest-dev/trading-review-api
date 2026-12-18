@@ -23,34 +23,13 @@ type importUploadKey struct {
 
 func readImportUploadKey(path, version string) (importUploadKey, error) {
 	var key importUploadKey
-	root, err := os.OpenRoot(filepath.Dir(path))
+	raw, err := readSecretFile(path)
 	if err != nil {
-		return key, errOwnerRuntime
+		return key, err
 	}
-	defer root.Close()
+	defer clear(raw)
 
-	name := filepath.Base(path)
-	before, err := root.Lstat(name)
-	if err != nil || !validImportUploadKeyFile(before) {
-		return key, errOwnerRuntime
-	}
-	file, err := root.Open(name)
-	if err != nil {
-		return key, errOwnerRuntime
-	}
-	defer file.Close()
-
-	opened, err := file.Stat()
-	if err != nil || !validImportUploadKeyFile(opened) || !os.SameFile(before, opened) {
-		return key, errOwnerRuntime
-	}
-	var raw [uploadKeyBytes + 1]byte
-	defer clear(raw[:])
-	if n, err := io.ReadFull(file, raw[:]); n != uploadKeyBytes || err != io.ErrUnexpectedEOF {
-		return key, errOwnerRuntime
-	}
-
-	block, err := aes.NewCipher(raw[:uploadKeyBytes])
+	block, err := aes.NewCipher(raw)
 	if err != nil {
 		return key, errOwnerRuntime
 	}
@@ -59,6 +38,38 @@ func readImportUploadKey(path, version string) (importUploadKey, error) {
 		return key, errOwnerRuntime
 	}
 	return importUploadKey{version: version, aead: aead}, nil
+}
+
+// readSecretFile returns the 32 bytes of a private regular file. The caller clears them.
+func readSecretFile(path string) ([]byte, error) {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return nil, errOwnerRuntime
+	}
+	defer root.Close()
+
+	name := filepath.Base(path)
+	before, err := root.Lstat(name)
+	if err != nil || !validImportUploadKeyFile(before) {
+		return nil, errOwnerRuntime
+	}
+	file, err := root.Open(name)
+	if err != nil {
+		return nil, errOwnerRuntime
+	}
+	defer file.Close()
+
+	opened, err := file.Stat()
+	if err != nil || !validImportUploadKeyFile(opened) || !os.SameFile(before, opened) {
+		return nil, errOwnerRuntime
+	}
+	var raw [uploadKeyBytes + 1]byte
+	defer clear(raw[:])
+	if n, err := io.ReadFull(file, raw[:]); n != uploadKeyBytes || err != io.ErrUnexpectedEOF {
+		return nil, errOwnerRuntime
+	}
+
+	return append([]byte(nil), raw[:uploadKeyBytes]...), nil
 }
 
 func validImportUploadKeyFile(info fs.FileInfo) bool {

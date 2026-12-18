@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"syscall"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -149,6 +150,14 @@ func openWithSettings(startup context.Context, cfg config.Config, logger *slog.L
 		}
 		r.deletion = loop
 	}
+	if cfg.Normalization != nil {
+		worker, err := prepareNormalizationWorker(startup, pool, runner, *cfg.Normalization, cfg.DrainTimeout)
+		if err != nil {
+			r.closeResources()
+			return nil, err
+		}
+		r.normalization = worker
+	}
 	r.handler = r.healthHandler()
 	if cfg.APIMode == config.OwnerQuery {
 		handler, close, err := newOwnerRuntimeHTTP(startup, pool, runner, owner, pins, logger)
@@ -160,6 +169,26 @@ func openWithSettings(startup context.Context, cfg config.Config, logger *slog.L
 			return nil, errOwnerRuntime
 		}
 		r.ownerClose = close
+		if owner.artifactGrantsEnabled {
+			records, err := tradingrecord.New(pool)
+			if err == nil {
+				var closeGrants func() error
+				handler, closeGrants, err = prepareArtifactGrantRoute(startup, records, runner, owner.artifactGrants, handler)
+				if err == nil {
+					r.ownerClose = func() {
+						_ = closeGrants()
+						close()
+					}
+				}
+			}
+			if err != nil {
+				r.closeResources()
+				if cause := startup.Err(); cause != nil {
+					return nil, cause
+				}
+				return nil, errOwnerRuntime
+			}
+		}
 		r.tlsConfig = owner.tls
 		r.maxConnections = owner.maxConnections
 		health := r.handler

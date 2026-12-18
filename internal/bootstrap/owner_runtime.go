@@ -34,6 +34,8 @@ type ownerRuntime struct {
 	artifactDeleteEnabled   bool
 	importSessionGetEnabled bool
 	importSessionListBytes  int
+	artifactGrantsEnabled   bool
+	artifactGrants          artifactGrantRuntime
 	importCreate            importCreateRuntime
 	importValidate          importValidateRuntime
 	importUpload            importUploadRuntime
@@ -102,6 +104,7 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		"importCreateSettings", "snowflakeNode", "snowflakeTimeout",
 		"importArtifactUploadEnabled", "importArtifactUploadSettings", "importArtifactDeleteEnabled",
 		"importValidateEnabled", "importValidateSettings",
+		"normalizationArtifactGrantsEnabled", "normalizationArtifactGrantSettings",
 	}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
 		"authorityEndpoint", "authorityRootCAs", "authorityCredential", "requestTimeout", "authorityTimeout",
 		"maxInFlight", "authorityConnections", "maxConnections")
@@ -112,17 +115,18 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 	var importSessionListEnabled bool
 	for name, target := range map[string]*bool{
 		"metadataEnabled": &result.metadataEnabled, "accountListEnabled": &result.accountListEnabled,
-		"bookListEnabled":             &result.bookListEnabled,
-		"accountCreateEnabled":        &result.accountCreateEnabled,
-		"bookCreateEnabled":           &result.bookCreateEnabled,
-		"bookDeleteEnabled":           &result.bookDeleteEnabled,
-		"accountDeleteEnabled":        &result.accountDeleteEnabled,
-		"importCreateEnabled":         &result.importCreateEnabled,
-		"importValidateEnabled":       &result.importValidateEnabled,
-		"importSessionGetEnabled":     &result.importSessionGetEnabled,
-		"importSessionListEnabled":    &importSessionListEnabled,
-		"importArtifactUploadEnabled": &result.importUploadEnabled,
-		"importArtifactDeleteEnabled": &result.artifactDeleteEnabled,
+		"bookListEnabled":                    &result.bookListEnabled,
+		"accountCreateEnabled":               &result.accountCreateEnabled,
+		"bookCreateEnabled":                  &result.bookCreateEnabled,
+		"bookDeleteEnabled":                  &result.bookDeleteEnabled,
+		"accountDeleteEnabled":               &result.accountDeleteEnabled,
+		"importCreateEnabled":                &result.importCreateEnabled,
+		"importValidateEnabled":              &result.importValidateEnabled,
+		"importSessionGetEnabled":            &result.importSessionGetEnabled,
+		"importSessionListEnabled":           &importSessionListEnabled,
+		"importArtifactUploadEnabled":        &result.importUploadEnabled,
+		"importArtifactDeleteEnabled":        &result.artifactDeleteEnabled,
+		"normalizationArtifactGrantsEnabled": &result.artifactGrantsEnabled,
 	} {
 		if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
 			return result, errOwnerRuntime
@@ -218,6 +222,16 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 	}
 	if hasUploadSettings {
 		result.importUpload, err = decodeImportUploadRuntime(uploadSettings, result.admission.RequestTimeout)
+		if err != nil {
+			return result, err
+		}
+	}
+	grantSettings, hasGrantSettings := fields["normalizationArtifactGrantSettings"]
+	if hasGrantSettings != result.artifactGrantsEnabled {
+		return result, errOwnerRuntime
+	}
+	if hasGrantSettings {
+		result.artifactGrants, err = decodeArtifactGrantRuntime(grantSettings)
 		if err != nil {
 			return result, err
 		}
