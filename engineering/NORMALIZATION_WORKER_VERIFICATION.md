@@ -3,7 +3,7 @@
 [Go Normalization Worker 인수 설계](../docs/design/normalization-worker/go-takeover-plan.md)의 S6 중 이 저장소 범위다.
 [S1](NORMALIZATION_READ_GRANT_VERIFICATION.md)~[S5](NORMALIZATION_PUBLICATION_VERIFICATION.md)의 tick을 기본 off인
 Worker 모드로 묶고, API process에 원본 다운로드 경로를 선택적으로 붙인다.
-**서비스 E2E는 하지 않았고 실제 Compute를 호출한 적이 없다.**
+아래 [서비스 E2E](#서비스-e2e)가 로컬 Windows에서 성공 경로를 실제 Compute로 확인했다. **운영 활성화는 하지 않았다.**
 
 대조 기준: Context `0054ec2`, Core `fca3440`, Compute `a1c3e52`.
 
@@ -79,10 +79,28 @@ Core는 삭제가 접수된 `RESULT_READY` Run의 stage도 지운다. Go는 수�
   통과했다. 이 변경의 새 test는 전체 실행에서 통과했다.
 - `-race`는 로컬에서 test binary가 시작하지 못해(`0xc0000139`) **미실행**이다. CI 결과로 확인한다.
 
+## 서비스 E2E
+
+[integration#93](https://github.com/refinvest-dev/integration/pull/93)의 `normalization-worker` 모드([설계·범위](https://github.com/refinvest-dev/integration/blob/2c6a75cb35441887b171ea8fa434e0e5d87ad9d2/docs/normalization-worker-main-e2e.md),
+[실행 증적](https://github.com/refinvest-dev/integration/blob/2c6a75cb35441887b171ea8fa434e0e5d87ad9d2/evidence/normalization-worker-main/2026-12-19-service-e2e.json))다. Core Main 중계 → Go API → Go Worker → 실제 Compute(fixture CA의 TLS)를 띄웠고,
+Go `46b44ec`, Context `0054ec2`, Compute `a1c3e52`를 썼다. 2026-12-19 로컬 Windows에서 시나리오 5개가 통과했다.
+
+- Go Worker가 없으면 접수한 Run은 `PENDING`으로 남는다.
+- Worker 시작 전과 실행 중에 접수한 Run이 각각 `ACCEPTED`·`PUBLISHED`, LedgerRevision 1개, ACK `ACKNOWLEDGED`까지 갔다.
+  Compute는 원본 두 개를 Go API의 grant로 각각 한 번 내려받았다.
+- 발행한 Run의 staging 행과 spool 파일이 지워졌고 `/readyz`는 `200`이었다.
+
+Core의 정규화 scheduler는 core-api#206의 설정으로 끈 구성(`1aef762`, 병합 `449db38`과 같은 tree)과 설정 추가 전
+Core(`fca3440`, `refinvest.compute.enabled=false`)를 모두 확인했다. Core와 Go의 Raw 저장소·키는 분리했다.
+integration의 CI는 이 E2E를 실행하지 않으므로 증적은 로컬 실행뿐이다.
+
 ## 확인하지 않은 것
 
-- 서비스 E2E(Core·Compute·Go를 함께 띄운 흐름). `integration` 저장소의 후속 작업이다.
-- 실제 Compute의 artifact host 허용 목록과 TLS 신뢰.
+- 서비스 흐름의 종료 drain, 재시작, lease 만료·재시도, Compute 실패·grant 갱신, 삭제와의 겹침, 중복 Worker. Windows의
+  강제 종료는 graceful drain 증거가 아니다.
+- Core scheduler와 Go Worker를 함께 켠 구성의 경합, 진행 중 Core Run의 인계.
+- 발행한 Ledger 값의 정확성(record 생성만 확인), ACK 뒤 Compute의 payload purge.
+- 승인된 release·pin catalog(합성 catalog를 썼다), 운영 TLS·secret 배포와 artifact host 설정, Linux CI의 서비스 E2E.
 - NWR-A25의 runtime 삭제는 기존 삭제 Worker 구현이며 이번에 다시 확인하지 않았다.
 - NWR-A26의 upload·독립 copy 정리는 기존 업로드 복구 Worker 범위다. 여기서는 수신 spool만 다룬다.
 - NWR-A27의 join 실패와 단계별 중단 주입. 실행 중 tick의 drain·취소만 확인했다.
