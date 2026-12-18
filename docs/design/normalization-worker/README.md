@@ -17,6 +17,7 @@
 | [결과·발행](results-and-publication.md) | W05~W07, spool/transport·staging·검증·원자 공개 |
 | [ACK·삭제·종료](ack-cleanup-and-lifecycle.md) | W08~W10, ACK·실제 부재·drain/관측 |
 | [source 리뷰·수용 계획](review-and-acceptance.md) | NWR-R01~R10, NWR-A01~A28 미실행 |
+| [Go 인수 설계](go-takeover-plan.md) | 2026-12-18 결정 반영, source 대조, 구현 순서 S0~S6와 전환 조건 |
 
 TradingRecord application이 Session 소속 Run·dispatch·정규화 ACK의 업무 판단을 소유한다.
 inbound Worker adapter는 tick/중단·동시 실행 상한만 변환한다. platform은 HTTP/DB/설정/관측의 기술 능력만 제공한다.
