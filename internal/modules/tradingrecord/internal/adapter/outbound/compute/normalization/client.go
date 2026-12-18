@@ -2,7 +2,6 @@
 package normalization
 
 import (
-	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -17,8 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/compute"
-	"github.com/refinvest-dev/trading-review-api/internal/platform/tracecontext"
 )
 
 var _ compute.NormalizationSubmitter = (*Client)(nil)
@@ -120,26 +119,10 @@ func (c *Client) Submit(ctx context.Context, create compute.NormalizationCreate)
 }
 
 func (c *Client) request(ctx context.Context, create compute.NormalizationCreate) (*http.Request, bool) {
-	if ctx.Err() != nil {
-		return nil, false
-	}
-	key, err := c.credential(ctx)
-	if err != nil || key == "" || len(key) > 512 || strings.ContainsAny(key, "\r\n") {
-		return nil, false
-	}
-
-	grants := make([]grantBody, 0, len(create.Grants))
-	for _, grant := range create.Grants {
-		grants = append(grants, grantBody{
-			CoreArtifactID: strconv.FormatInt(grant.Artifact.ID, 10), Role: grant.Artifact.Role,
-			RawSHA256: grant.Artifact.SHA256, ByteSize: grant.Artifact.ByteSize, ContentType: grant.Artifact.ContentType,
-			AccessURI: grant.AccessURI, ExpiresAt: grant.ExpiresAt.UTC(),
-		})
-	}
 	body, err := json.Marshal(createBody{
 		CoreLogicalJobID: create.DispatchID, CoreNormalizationRunID: create.RunID,
 		CoreImportSessionID: strconv.FormatInt(create.SessionID, 10), InputIdentity: create.Identity,
-		ArtifactAccessGrants: grants, PinnedInstrumentTerms: create.InstrumentTerms,
+		ArtifactAccessGrants: grantBodies(create.Grants), PinnedInstrumentTerms: create.InstrumentTerms,
 		ExpectedInputSetHash: create.InputFingerprint, ResultDeliveryPolicy: create.DeliveryPolicy,
 		ResultSchemaVersion: create.ResultSchemaVersion, ResultHashVersion: create.ResultHashSpecification,
 		RetryPolicyVersion: create.RetryPolicyVersion, DeletionGeneration: create.DeletionGeneration,
@@ -148,22 +131,36 @@ func (c *Client) request(ctx context.Context, create compute.NormalizationCreate
 	if err != nil {
 		return nil, false
 	}
-
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		c.origin+"/trading-review/normalization-jobs", bytes.NewReader(body))
-	if err != nil {
+	request, ok := c.authorized(ctx, http.MethodPost, "/trading-review/normalization-jobs", body)
+	if !ok {
 		return nil, false
 	}
-	// The transport would otherwise resend an Idempotency-Key request on a broken reused connection.
-	request.GetBody = nil
-	request.Header.Set("X-Internal-Api-Key", key)
 	request.Header.Set("Idempotency-Key", create.ComputeKey)
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Accept", "application/json")
-	if tracecontext.Inject(ctx, request.Header) != nil {
-		return nil, false
-	}
 	return request, true
+}
+
+// key reads the internal credential and refuses values that cannot be a header.
+func (c *Client) key(ctx context.Context) (string, bool) {
+	if ctx.Err() != nil {
+		return "", false
+	}
+	key, err := c.credential(ctx)
+	if err != nil || key == "" || len(key) > 512 || strings.ContainsAny(key, "\r\n") {
+		return "", false
+	}
+	return key, true
+}
+
+func grantBodies(grants []artifactgrant.Grant) []grantBody {
+	bodies := make([]grantBody, 0, len(grants))
+	for _, grant := range grants {
+		bodies = append(bodies, grantBody{
+			CoreArtifactID: strconv.FormatInt(grant.Artifact.ID, 10), Role: grant.Artifact.Role,
+			RawSHA256: grant.Artifact.SHA256, ByteSize: grant.Artifact.ByteSize, ContentType: grant.Artifact.ContentType,
+			AccessURI: grant.AccessURI, ExpiresAt: grant.ExpiresAt.UTC(),
+		})
+	}
+	return bodies
 }
 
 func classify(response *http.Response, create compute.NormalizationCreate) compute.Submission {
@@ -246,12 +243,16 @@ func conflictCode(response *http.Response) string {
 }
 
 func decodeReply(response *http.Response, into any) bool {
+	return decodeLimited(response, maxReplyBytes, into)
+}
+
+func decodeLimited(response *http.Response, limit int64, into any) bool {
 	mediaType, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
 	if err != nil || mediaType != "application/json" || response.Header.Get("Content-Encoding") != "" {
 		return false
 	}
-	raw, err := io.ReadAll(io.LimitReader(response.Body, maxReplyBytes+1))
-	return err == nil && len(raw) <= maxReplyBytes && json.Unmarshal(raw, into) == nil
+	raw, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	return err == nil && int64(len(raw)) <= limit && json.Unmarshal(raw, into) == nil
 }
 
 func rejected(code string) compute.Submission {

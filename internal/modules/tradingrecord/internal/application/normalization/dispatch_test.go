@@ -127,21 +127,21 @@ func TestDispatchRecordsEachOutcome(t *testing.T) {
 		"scope lost":                {result: result(compute.SubmitAccepted, ""), attempts: 1, stale: true, call: "obsolete"},
 		"lost reply":                {result: result(compute.SubmitUnknown, ""), attempts: 1, call: "hold", code: persistence.CreateOutcomeUnknown},
 		"lost reply out of budget":  {result: result(compute.SubmitUnknown, ""), attempts: 3, call: "hold", code: persistence.CreateOutcomeHeld},
-		"capacity":                  {result: result(compute.SubmitNotStored, ""), attempts: 1, call: "retry", code: temporaryFailure},
-		"capacity resolves unknown": {result: result(compute.SubmitNotStored, ""), unresolved: true, attempts: 2, call: "retry", code: temporaryFailure},
+		"capacity":                  {result: result(compute.SubmitNotStored, ""), attempts: 1, call: "retry", code: domain.TemporaryFailure},
+		"capacity resolves unknown": {result: result(compute.SubmitNotStored, ""), unresolved: true, attempts: 2, call: "retry", code: domain.TemporaryFailure},
 		"capacity out of budget": {result: result(compute.SubmitNotStored, ""), attempts: 3, call: "failed",
-			code: temporaryFailure, action: "RETRY", retryable: true},
+			code: domain.TemporaryFailure, action: "RETRY", retryable: true},
 		"out of budget without raw": {result: result(compute.SubmitNotStored, ""), attempts: 3, unavailable: true, call: "failed",
-			code: sourceExpired, action: "REUPLOAD_REQUIRED"},
+			code: domain.SourceExpired, action: "REUPLOAD_REQUIRED"},
 		"rejected": {result: result(compute.SubmitRejected, "INTERNAL_AUTHENTICATION_FAILED"), attempts: 1, call: "failed",
-			code: internalError, action: "WAIT_FOR_RECOVERY"},
-		"identity conflict": {result: result(compute.SubmitRejected, identityConflict), attempts: 1, call: "failed",
-			code: identityConflict, action: "WAIT_FOR_RECOVERY"},
+			code: domain.InternalError, action: "WAIT_FOR_RECOVERY"},
+		"identity conflict": {result: result(compute.SubmitRejected, domain.IdentityConflict), attempts: 1, call: "failed",
+			code: domain.IdentityConflict, action: "WAIT_FOR_RECOVERY"},
 		"rejected replay stays held": {result: result(compute.SubmitRejected, "RUN_DELETED"), unresolved: true, attempts: 2,
 			call: "hold", code: persistence.CreateOutcomeUnknown},
 		"unsent replay stays held": {result: result(compute.SubmitNotSent, ""), unresolved: true, attempts: 2,
 			call: "hold", code: persistence.CreateOutcomeUnknown},
-		"unsent": {result: result(compute.SubmitNotSent, ""), attempts: 1, call: "retry", code: temporaryFailure},
+		"unsent": {result: result(compute.SubmitNotSent, ""), attempts: 1, call: "retry", code: domain.TemporaryFailure},
 		"missing object": {result: result(compute.SubmitNotSent, persistence.SourceArtifactMissing), attempts: 1,
 			call: "retry", code: persistence.SourceArtifactMissing},
 		"missing object is never expiry": {result: result(compute.SubmitNotSent, persistence.SourceArtifactMissing), attempts: 3,
@@ -178,7 +178,7 @@ func TestDispatchSendsNothingWhenPausedOrWhenTheStoredInputDoesNotVerify(t *test
 		if paused && len(store.calls) != 0 {
 			t.Fatal("a paused Worker stored", store.calls)
 		}
-		if !paused && (len(store.calls) != 1 || store.calls[0] != "failed" || store.code != internalError) {
+		if !paused && (len(store.calls) != 1 || store.calls[0] != "failed" || store.code != domain.InternalError) {
 			t.Fatal(store.calls, store.code)
 		}
 	}

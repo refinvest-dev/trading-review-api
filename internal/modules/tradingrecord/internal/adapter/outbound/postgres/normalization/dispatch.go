@@ -126,14 +126,23 @@ SET lease_owner=$2::uuid,lease_expires_at=$3,attempt_count=d.attempt_count+1,upd
 	return c, true, nil
 }
 
-// DispatchStore is bound to one transaction of the Runner.
+// stage names the dispatch status a claim holds and the Run statuses that go with it.
+type stage struct{ dispatch, runs string }
+
+var (
+	submitting = stage{dispatch: "PENDING", runs: `'DISPATCH_PENDING','RETRY_WAIT'`}
+	polling    = stage{dispatch: "SUBMITTED", runs: `'SUBMITTED','RUNNING'`}
+)
+
+// DispatchStore is bound to one transaction of the Runner and to the stage of its claim.
 type DispatchStore struct {
 	pool  *pgxpool.Pool
 	scope *database.Scope
+	stage stage
 }
 
 func NewDispatchStore(pool *pgxpool.Pool, scope *database.Scope) *DispatchStore {
-	return &DispatchStore{pool: pool, scope: scope}
+	return &DispatchStore{pool: pool, scope: scope, stage: submitting}
 }
 
 func (s *DispatchStore) LockDispatchScope(ctx context.Context, c persistence.ClaimedDispatch) (bool, error) {
@@ -183,7 +192,7 @@ FROM trading_import_sessions WHERE id=$1 AND trading_book_id=$2 AND owner_member
 
 	// The Session lock is held, so this later statement sees every committed change of its Run.
 	err = s.scope.Scan(ctx, s.pool, `
-SELECT attempt_token=$2::uuid AND deletion_generation=$3 AND status IN ('DISPATCH_PENDING','RETRY_WAIT')
+SELECT attempt_token=$2::uuid AND deletion_generation=$3 AND status IN (`+s.stage.runs+`)
 FROM trading_normalization_runs WHERE id=$1::uuid`,
 		[]any{c.RunID, c.AttemptToken, c.Generation}, &current)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -210,13 +219,13 @@ SELECT EXISTS (SELECT 1 FROM trading_source_artifacts WHERE id=$1 AND import_ses
 	return true, nil
 }
 
-// changeDispatch applies set only while this claim still owns the PENDING dispatch. set may use $4 and later.
+// changeDispatch applies set only while this claim still owns the dispatch in its stage. set may use $4 and later.
 func (s *DispatchStore) changeDispatch(ctx context.Context, c persistence.ClaimedDispatch, now time.Time,
 	set string, args ...any,
 ) (bool, error) {
 	rows, err := s.scope.Exec(ctx, s.pool, `UPDATE trading_normalization_dispatches
 SET lease_owner=NULL,lease_expires_at=NULL,updated_at=$3,`+set+`
-WHERE id=$1::uuid AND lease_owner=$2::uuid AND lease_expires_at>$3 AND status='PENDING'`,
+WHERE id=$1::uuid AND lease_owner=$2::uuid AND lease_expires_at>$3 AND status='`+s.stage.dispatch+`'`,
 		append([]any{c.DispatchID, c.LeaseOwner, now}, args...)...)
 	return rows == 1, err
 }
@@ -292,7 +301,7 @@ func (s *DispatchStore) finish(ctx context.Context, c persistence.ClaimedDispatc
 	}
 	rows, err := s.scope.Exec(ctx, s.pool, `UPDATE trading_normalization_runs SET status=$2,last_failure_code=$3,
 completed_at=$4,updated_at=$4,version=version+1
-WHERE id=$1::uuid AND status IN ('DISPATCH_PENDING','RETRY_WAIT')`, c.RunID, state, code, now)
+WHERE id=$1::uuid AND status IN (`+s.stage.runs+`)`, c.RunID, state, code, now)
 	if err != nil {
 		return false, err
 	}

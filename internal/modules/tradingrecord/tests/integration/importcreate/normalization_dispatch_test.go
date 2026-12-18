@@ -37,11 +37,17 @@ type sentCreate struct {
 type fakeCompute struct {
 	mu   sync.Mutex
 	sent []sentCreate
+	// jobs serves the status and grant update calls of accepted jobs.
+	jobs http.Handler
 	// reply may answer instead of the default acceptance by returning true.
 	reply func(http.ResponseWriter, sentCreate) bool
 }
 
 func (f *fakeCompute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if f.jobs != nil && r.URL.Path != "/trading-review/normalization-jobs" {
+		f.jobs.ServeHTTP(w, r)
+		return
+	}
 	raw, _ := io.ReadAll(r.Body)
 	create := sentCreate{key: r.Header.Get("Idempotency-Key")}
 	_ = json.Unmarshal(raw, &create.body)
