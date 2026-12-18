@@ -88,44 +88,84 @@ JOIN trading_normalization_dispatches d ON d.run_id=n.id WHERE s.id=$1`, session
 	return o
 }
 
+// mustKeepItsOwnRecords checks that the rows a Revision names belong to its Session and still hash to its ledger.
+func (r resultRig) mustKeepItsOwnRecords(t *testing.T, session int64, document object) {
+	t.Helper()
+	rows, err := r.pool.Query(r.ctx, `SELECT c.record_json::text,e.import_session_id,v.ledger_content_hash
+FROM trading_ledger_revisions v JOIN trading_ledger_revision_records m ON m.revision_id=v.id
+JOIN trading_records c ON c.trading_book_id=m.trading_book_id AND c.record_id=m.record_id
+  AND c.source_evidence_snapshot_id=m.source_evidence_snapshot_id
+JOIN trading_source_evidence_snapshots e ON e.trading_book_id=c.trading_book_id
+  AND e.snapshot_id=c.source_evidence_snapshot_id
+WHERE v.import_session_id=$1`, session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+
+	var records []object
+	var announced string
+	for rows.Next() {
+		var stored string
+		var owner int64
+		if err := rows.Scan(&stored, &owner, &announced); err != nil {
+			t.Fatal(err)
+		}
+		if owner != session {
+			t.Fatalf("the Revision of %d names evidence of %d", session, owner)
+		}
+		record, err := domain.DecodeStored(stored)
+		if err != nil {
+			t.Fatal(err)
+		}
+		records = append(records, record.(object))
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if want := len(items(document["canonicalRecords"])); len(records) != want || want == 0 {
+		t.Fatalf("records %d, want %d", len(records), want)
+	}
+	sum := sectionHash(t, domain.CanonicalRecords, "recordId", "recordHash", records)
+	if sum != announced || sum != document["ledgerContentHash"] {
+		t.Fatal("ledger content hash", sum, announced, document["ledgerContentHash"])
+	}
+}
+
 // TR-ACC-IMPORT-018 requires the overlapping Session to be ACCEPTED with its own Revision, and TR-ACC-IMPORT-020 the
-// same for a trade whose content changed. Both cases record that publication refuses them today: an unchanged
-// record has the same recordId in both Sessions, while its sourceEvidenceSnapshotId is derived from the artifact of
-// each Session. Change the expectations with the fix.
+// same for a trade whose content changed. An unchanged record has the same recordId in both Sessions, while its
+// sourceEvidenceSnapshotId is derived from the artifact of each Session, so each Session stores its own row (ADR-101).
 func TestPublicationOfASecondSessionInTheSameBook(t *testing.T) {
-	for name, tc := range map[string]struct {
-		document  string
-		want      sessionOutcome
-		revisions int
-	}{
-		"separate trades":    {"separate", sessionOutcome{"ACCEPTED", "", "PUBLISHED"}, 2},
-		"overlapping trades": {"overlapping", sessionOutcome{"PROCESSING_FAILED", "RESULT_ITEM_CONFLICT", "TERMINAL_FAILURE"}, 1},
-		"changed fees":       {"changedFees", sessionOutcome{"PROCESSING_FAILED", "RESULT_ITEM_CONFLICT", "TERMINAL_FAILURE"}, 1},
+	accepted := sessionOutcome{"ACCEPTED", "", "PUBLISHED"}
+	for name, document := range map[string]string{
+		"separate trades": "separate", "overlapping trades": "overlapping", "changed fees": "changedFees",
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newResultRig(t)
 			r.serve(t, overlapDocument(t, "first"), r.compute.requests()[0], r.current(t).job)
 			r.mustReceive(t, true)
-			if got := r.outcome(t, r.session); got != (sessionOutcome{"ACCEPTED", "", "PUBLISHED"}) {
+			if got := r.outcome(t, r.session); got != accepted {
 				t.Fatalf("first Session %+v", got)
 			}
 
-			second := r.secondSession(t, overlapDocument(t, tc.document))
+			second := r.secondSession(t, overlapDocument(t, document))
 			r.mustReceive(t, true)
-			if got := r.outcome(t, second); got != tc.want {
-				t.Fatalf("second Session %+v, want %+v", got, tc.want)
+			if got := r.outcome(t, second); got != accepted {
+				t.Fatalf("second Session %+v", got)
 			}
-			if n := r.count(t, `SELECT count(*) FROM trading_ledger_revisions`); n != tc.revisions {
+			if n := r.count(t, `SELECT count(*) FROM trading_ledger_revisions`); n != 2 {
 				t.Fatal("revisions", n)
 			}
 			if got := r.outcome(t, r.session); got.session != "ACCEPTED" {
 				t.Fatalf("the first Session changed: %+v", got)
 			}
+			r.mustKeepItsOwnRecords(t, r.session, overlapDocument(t, "first"))
+			r.mustKeepItsOwnRecords(t, second, overlapDocument(t, document))
 		})
 	}
 }
 
-// The overlapping records differ only in the evidence reference, so nothing else explains the refusal.
+// The overlapping records differ only in the evidence reference, so only the evidence can tell their rows apart.
 func TestOverlappingRecordsDifferOnlyInTheirEvidence(t *testing.T) {
 	first := map[string]object{}
 	for _, record := range items(overlapDocument(t, "first")["canonicalRecords"]) {

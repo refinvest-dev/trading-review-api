@@ -10,7 +10,7 @@ import (
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 )
 
-// The ledger, immutability triggers and ACK outbox Core V5 and V9 add. The admission fixture's stand-in for the
+// The ledger, immutability triggers and ACK outbox Core V5, V9 and V22 add. The admission fixture's stand-in for the
 // revision table is replaced.
 const publicationSchema = `
 ALTER TABLE trading_import_sessions ADD COLUMN IF NOT EXISTS accepted_at timestamptz;
@@ -41,15 +41,16 @@ CREATE TABLE trading_source_evidence_snapshots (
 CREATE TABLE trading_records (
     trading_book_id bigint NOT NULL REFERENCES trading_books(id), record_id text NOT NULL,
     source_evidence_snapshot_id text NOT NULL, record_hash char(64) NOT NULL, record_json jsonb NOT NULL,
-    PRIMARY KEY (trading_book_id, record_id),
+    PRIMARY KEY (trading_book_id, record_id, source_evidence_snapshot_id),
     UNIQUE (trading_book_id, source_evidence_snapshot_id, record_hash),
     FOREIGN KEY (trading_book_id, source_evidence_snapshot_id)
         REFERENCES trading_source_evidence_snapshots(trading_book_id, snapshot_id));
 CREATE TABLE trading_ledger_revision_records (
     revision_id uuid NOT NULL, trading_book_id bigint NOT NULL, record_id text NOT NULL,
-    semantic_order_key text NOT NULL, PRIMARY KEY (revision_id, record_id),
+    semantic_order_key text NOT NULL, source_evidence_snapshot_id text NOT NULL, PRIMARY KEY (revision_id, record_id),
     FOREIGN KEY (revision_id, trading_book_id) REFERENCES trading_ledger_revisions(id, trading_book_id),
-    FOREIGN KEY (trading_book_id, record_id) REFERENCES trading_records(trading_book_id, record_id));
+    FOREIGN KEY (trading_book_id, record_id, source_evidence_snapshot_id)
+        REFERENCES trading_records(trading_book_id, record_id, source_evidence_snapshot_id));
 CREATE TABLE trading_ledger_review_units (
     revision_id uuid NOT NULL REFERENCES trading_ledger_revisions(id) ON DELETE CASCADE,
     review_unit_id text NOT NULL, unit_json jsonb NOT NULL, PRIMARY KEY (revision_id, review_unit_id));
@@ -232,6 +233,34 @@ func TestPublicationRefusesAnIdentityWithOtherContent(t *testing.T) {
 SELECT s.trading_book_id,s.id,$1,a.id,999999,'EVIDENCE_V1','MASKING_V1','{}'
 FROM trading_import_sessions s JOIN trading_source_artifacts a ON a.import_session_id=s.id
 ORDER BY a.id LIMIT 1`, snapshot["snapshotId"]); err != nil {
+		t.Fatal(err)
+	}
+	r.mustReceive(t, true)
+	r.mustFail(t, "RESULT_ITEM_CONFLICT")
+	if n := r.count(t, `SELECT (SELECT count(*) FROM trading_ledger_revisions)
++(SELECT count(*) FROM trading_normalization_ack_dispatches)`); n != 0 {
+		t.Fatal("published despite the conflict")
+	}
+}
+
+func TestPublicationRefusesARecordRowWithOtherContent(t *testing.T) {
+	r := newResultRig(t)
+	record := items(r.results.document["canonicalRecords"])[0]
+	evidence := record["sourceEvidenceSnapshotId"]
+	for _, snapshot := range items(r.results.document["sourceEvidenceSnapshots"]) {
+		if snapshot["snapshotId"] != evidence {
+			continue
+		}
+		// The evidence is the very row publication would write, so only the record can be refused.
+		if _, err := r.pool.Exec(r.ctx, `INSERT INTO trading_source_evidence_snapshots
+SELECT s.trading_book_id,s.id,$1,($2::jsonb->>'coreArtifactId')::bigint,($2::jsonb->>'sourceRowNumber')::bigint,
+  'EVIDENCE_V1','MASKING_V1',$2::jsonb FROM trading_import_sessions s`, evidence, string(encode(t, snapshot))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := r.pool.Exec(r.ctx, `INSERT INTO trading_records
+SELECT trading_book_id,$1,snapshot_id,repeat('0',64),'{}' FROM trading_source_evidence_snapshots`,
+		record["recordId"]); err != nil {
 		t.Fatal(err)
 	}
 	r.mustReceive(t, true)
