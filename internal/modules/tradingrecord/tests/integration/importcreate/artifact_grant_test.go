@@ -110,6 +110,21 @@ func newGrantRig(t *testing.T) grantRig {
 	r.exec(t, `UPDATE trading_source_artifacts SET object_key=$2,wrapped_dek=$3,key_version=$4,byte_size=$5,content_sha256=$6 WHERE id=$1`,
 		tradeArtifactID, object.Key, object.WrappedDEK, object.KeyVersion, content.ByteSize, content.SHA256)
 
+	// The second role gets its own ciphertext so a Worker can obtain both grants of a dispatch.
+	position := content
+	position.Role = importing.PositionHistoryRole
+	second, err := writer.Reserve(r.ctx, session, position.Role, func(context.Context, string) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := writer.Prepare(r.ctx, storage.RawCandidate{ObjectKey: second, SessionID: session, ArtifactID: tradeArtifactID + 1,
+		Content: position}, bytes.NewReader(r.payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.exec(t, `UPDATE trading_source_artifacts SET object_key=$2,wrapped_dek=$3,key_version=$4,byte_size=$5,content_sha256=$6 WHERE id=$1`,
+		tradeArtifactID+1, other.Key, other.WrappedDEK, other.KeyVersion, position.ByteSize, position.SHA256)
+
 	if _, err := r.validate(r.ctx, r.validateRig.command("validate-grant")); err != nil {
 		t.Fatal(err)
 	}
