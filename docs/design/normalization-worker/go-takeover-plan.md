@@ -135,7 +135,7 @@ S2가 Compute에 보낼 grant를 만들고 Compute가 원본을 한 번 가져�
 | 진행 중 Core Run의 drain·인계, 접수만 막는 수단 | Context·Core·운영 | 전환(S6) |
 | Core 원본·키 인계 여부, Go의 원본·Session 만료 처리, 운영 키 보관·교체 | Context(PR #113) | 전환, 만료는 S6 |
 | Validate의 grant 갱신 기한 해석, RetryPolicy 운영 값 | Context | S3 |
-| Compute의 artifact host 목록에 Go API 추가, TLS 신뢰 | 운영·Compute | S6 E2E |
+| Compute의 artifact host 목록에 Go API 추가, TLS 신뢰 | 운영·Compute | 전환(E2E는 fixture CA로 확인) |
 | grant HMAC secret·base URL 설정 key | Go, 필요 시 Context | S1 활성화 |
 
 S1·S2의 격리 구현은 위 질문 없이 시작할 수 있다. 시작하려면 구현 범위를 따로 정한다.
