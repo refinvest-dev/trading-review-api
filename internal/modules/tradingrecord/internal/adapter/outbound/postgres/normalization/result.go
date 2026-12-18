@@ -45,7 +45,8 @@ WITH due AS (
   JOIN trading_normalization_runs r ON r.id=d.run_id
   LEFT JOIN trading_normalization_result_staging s ON s.run_id=d.run_id
   WHERE d.status='RESULT_READY' AND d.next_attempt_at<=$1 AND (d.lease_expires_at IS NULL OR d.lease_expires_at<=$1)
-    AND r.result_schema_version=$4 AND COALESCE(s.state,'')<>'VALIDATED'
+    AND r.result_schema_version=$4 AND (COALESCE(s.state,'')<>'VALIDATED'
+      OR NOT EXISTS (SELECT 1 FROM trading_normalization_transition WHERE singleton AND paused))
   ORDER BY d.next_attempt_at,d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED)
 UPDATE trading_normalization_dispatches d
 SET lease_owner=$2::uuid,lease_expires_at=$3,result_attempt_count=d.result_attempt_count+1,updated_at=$1
@@ -332,15 +333,6 @@ WHERE run_id=$1::uuid`, []any{runID, base}, &same); err != nil {
 func (s *DispatchStore) DiscardStage(ctx context.Context, runID string) error {
 	_, err := s.scope.Exec(ctx, s.pool, `DELETE FROM trading_normalization_result_staging WHERE run_id=$1::uuid`, runID)
 	return err
-}
-
-func (s *DispatchStore) KeepValidated(ctx context.Context, c persistence.ClaimedDispatch, now time.Time) (bool, error) {
-	changed, err := s.changeDispatch(ctx, c, now, `last_failure_code=NULL`)
-	if err != nil || !changed {
-		return false, err
-	}
-	return true, s.exactlyOne(ctx, `UPDATE trading_normalization_result_staging SET state='VALIDATED',validated_at=$2,
-updated_at=$2 WHERE run_id=$1::uuid AND state IN ('RECEIVING','VALIDATED')`, c.RunID, now)
 }
 
 func (s *DispatchStore) RetryResult(ctx context.Context, c persistence.ClaimedDispatch, code string,

@@ -29,7 +29,7 @@ type NormalizationResultOptions struct {
 	WorkspaceRoot  string
 }
 
-// NewNormalizationReceiver binds one receipt tick. It starts no Worker; close releases the workspace and idle
+// NewNormalizationReceiver binds one tick that receives, verifies and publishes. It starts no Worker; close releases the workspace and idle
 // connections.
 func NewNormalizationReceiver(pool *pgxpool.Pool, runner *database.Runner, options NormalizationResultOptions) (
 	normalizationresult.Tick, func(), error,

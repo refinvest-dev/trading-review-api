@@ -56,7 +56,7 @@ func NewReceiver(deps ReceiverDependencies) (*Receiver, error) {
 	return &Receiver{deps: deps}, nil
 }
 
-// Execute receives and verifies at most one completed result and reports whether it claimed one.
+// Execute receives, verifies and publishes at most one completed result and reports whether it claimed one.
 func (r *Receiver) Execute(ctx context.Context) (bool, error) {
 	handled, err := r.receiveOne(ctx)
 	if errors.Is(err, errLeaseLost) {
@@ -73,6 +73,8 @@ func (r *Receiver) Execute(ctx context.Context) (bool, error) {
 
 // receipt is one claim with the verified input of its Run.
 type receipt struct {
+	// header is the descriptor this receipt is bound to, once one is known.
+	header    *persistence.StageHeader
 	claim     persistence.ClaimedResult
 	artifacts []domain.ArtifactInput
 	versions  domain.VersionSet
@@ -103,20 +105,24 @@ func (r *Receiver) receiveOne(ctx context.Context) (bool, error) {
 	if claim.DispatchPin != claim.RunPin {
 		return true, r.finish(ctx, run, domain.PinMismatch)
 	}
+	staged, found, err := r.deps.Stages.Load(ctx, claim.RunID)
+	if err != nil {
+		return true, err
+	}
+	if found {
+		run.header = &staged.Header
+	}
 	// Nothing is downloaded for a Run whose Session or Book moved on.
 	current, err := r.record(ctx, run, func(context.Context, persistence.ResultStore, time.Time) error { return nil })
 	if err != nil || !current {
 		return true, err
 	}
-	return true, r.receive(ctx, run)
+	return true, r.receive(ctx, run, staged, found)
 }
 
-// receive settles one claim: it reuses a complete stage or downloads, stages and verifies the payload.
-func (r *Receiver) receive(ctx context.Context, run receipt) error {
-	stored, found, err := r.deps.Stages.Load(ctx, run.claim.RunID)
-	if err != nil {
-		return err
-	}
+// receive settles one claim: it reuses a complete stage or downloads and stages the payload, then verifies and
+// publishes it.
+func (r *Receiver) receive(ctx context.Context, run receipt, stored persistence.Stored, found bool) error {
 	complete := found && stored.Base != ""
 
 	header := stored.Header
@@ -140,6 +146,7 @@ func (r *Receiver) receive(ctx context.Context, run receipt) error {
 	if code := r.checkDescriptor(run, identity, complete); code != "" {
 		return r.finish(ctx, run, code)
 	}
+	run.header = &header
 
 	if !complete {
 		code, err := r.download(ctx, &run, header)
@@ -157,21 +164,19 @@ func (r *Receiver) receive(ctx context.Context, run receipt) error {
 		}
 	}
 
-	err = r.verifyStage(ctx, run, header)
-	if code, safe := domain.ResultCode(err); safe {
+	verified, err := r.verifyStage(ctx, run, header)
+	if err == nil {
+		err = r.publish(ctx, run, header, verified)
+	}
+	code, safe := domain.ResultCode(err)
+	switch {
+	case safe:
 		return r.finish(ctx, run, code)
-	}
-	if err != nil {
-		if ctx.Err() != nil {
-			return err
-		}
-		return r.retry(ctx, run, domain.TemporaryFailure)
-	}
-	_, err = r.record(ctx, run, func(ctx context.Context, store persistence.ResultStore, now time.Time) error {
-		_, err := store.KeepValidated(ctx, run.claim.ClaimedDispatch, now)
+	case err == nil || errors.Is(err, errLeaseLost) || ctx.Err() != nil:
 		return err
-	})
-	return err
+	}
+	// A commit whose outcome is unknown ends here too: a published dispatch no longer accepts the retry.
+	return r.retry(ctx, run, domain.TemporaryFailure)
 }
 
 // storedDescriptor rebuilds the descriptor of a complete stage, which outlives the payload at Compute.
@@ -429,21 +434,24 @@ func declaredLimits(header persistence.StageHeader) (map[string]int64, error) {
 }
 
 // verifyStage recomputes the result from the stored rows, independently of what was parsed.
-func (r *Receiver) verifyStage(ctx context.Context, run receipt, header persistence.StageHeader) error {
+func (r *Receiver) verifyStage(ctx context.Context, run receipt, header persistence.StageHeader) (
+	domain.VerifiedResult, error,
+) {
+	none := domain.VerifiedResult{}
 	stored, found, err := r.deps.Stages.Load(ctx, run.claim.RunID)
 	if err != nil {
-		return err
+		return none, err
 	}
 	if !found || stored.Base == "" {
-		return errLeaseLost
+		return none, errLeaseLost
 	}
 	decoded, err := domain.DecodeStored(stored.Base)
 	if err != nil {
-		return err
+		return none, err
 	}
 	base, ok := decoded.(map[string]any)
 	if !ok {
-		return domain.ResultError{Code: domain.SchemaUnsupported}
+		return none, domain.ResultError{Code: domain.SchemaUnsupported}
 	}
 	verified, err := domain.VerifyStaged(base, r.deps.Stages.Stage(ctx, run.claim.RunID), domain.ResultExpectation{
 		RunID: run.claim.RunID, JobID: run.claim.JobID, LogicalJobID: run.claim.DispatchID,
@@ -452,16 +460,16 @@ func (r *Receiver) verifyStage(ctx context.Context, run receipt, header persiste
 		Pin: run.claim.RunPin, Artifacts: run.artifacts,
 	})
 	if err != nil {
-		return err
+		return none, err
 	}
 	invalid, err := r.deps.Stages.InvalidEvidence(ctx, run.claim.RunID, run.artifacts)
 	if err != nil {
-		return err
+		return none, err
 	}
 	if invalid {
-		return domain.ResultError{Code: domain.EvidenceInvalid}
+		return none, domain.ResultError{Code: domain.EvidenceInvalid}
 	}
-	return matchHeader(verified, header)
+	return verified, matchHeader(verified, header)
 }
 
 // matchHeader compares the recomputed values with what the descriptor announced.
@@ -489,31 +497,6 @@ func sameJSON(verified any, declared json.RawMessage) bool {
 	return errLeft == nil && errRight == nil && string(left) == string(right)
 }
 
-// record checks the current scope and applies one decision. A closed scope makes the dispatch obsolete and
-// reports false.
-func (r *Receiver) record(ctx context.Context, run receipt,
-	decision func(context.Context, persistence.ResultStore, time.Time) error,
-) (bool, error) {
-	current := false
-	err := r.deps.Record(ctx, func(ctx context.Context, store persistence.ResultStore) error {
-		ok, err := store.LockDispatchScope(ctx, run.claim.ClaimedDispatch)
-		if err != nil {
-			return err
-		}
-		current = ok
-		now := r.deps.Now()
-		if !ok {
-			changed, err := store.MarkObsolete(ctx, run.claim.ClaimedDispatch, now)
-			if err != nil || !changed {
-				return err
-			}
-			return store.DiscardStage(ctx, run.claim.RunID)
-		}
-		return decision(ctx, store, now)
-	})
-	return current && err == nil, err
-}
-
 // finish ends the Run as failed and drops its stage.
 func (r *Receiver) finish(ctx context.Context, run receipt, code string) error {
 	_, err := r.record(ctx, run, func(ctx context.Context, store persistence.ResultStore, now time.Time) error {
@@ -533,15 +516,19 @@ func failReceipt(ctx context.Context, store persistence.ResultStore, claim persi
 	return store.DiscardStage(ctx, claim.RunID)
 }
 
+// nextAttempt applies the policy pinned on the Run; an unreadable policy has no budget.
+func (r *Receiver) nextAttempt(run receipt, now time.Time) (time.Time, bool) {
+	policy, err := domain.ParseRetryPolicy(run.claim.RetryPolicyJSON)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return policy.NextAttempt(run.claim.AttemptCount, run.claim.RunCreatedAt, now, 0, r.deps.Jitter())
+}
+
 // retry waits for the next claim while the Run's budget lasts.
 func (r *Receiver) retry(ctx context.Context, run receipt, code string) error {
 	_, err := r.record(ctx, run, func(ctx context.Context, store persistence.ResultStore, now time.Time) error {
-		policy, err := domain.ParseRetryPolicy(run.claim.RetryPolicyJSON)
-		var next time.Time
-		ok := false
-		if err == nil {
-			next, ok = policy.NextAttempt(run.claim.AttemptCount, run.claim.RunCreatedAt, now, 0, r.deps.Jitter())
-		}
+		next, ok := r.nextAttempt(run, now)
 		if !ok {
 			return failReceipt(ctx, store, run.claim.ClaimedDispatch, code, now)
 		}
@@ -550,7 +537,7 @@ func (r *Receiver) retry(ctx context.Context, run receipt, code string) error {
 		if run.mismatch != "" {
 			kept = run.mismatch
 		}
-		_, err = store.RetryResult(ctx, run.claim.ClaimedDispatch, kept, next, now)
+		_, err := store.RetryResult(ctx, run.claim.ClaimedDispatch, kept, next, now)
 		return err
 	})
 	return err

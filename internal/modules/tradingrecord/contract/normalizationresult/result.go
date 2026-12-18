@@ -12,5 +12,6 @@ var (
 	ErrUnavailable = errors.New("normalization result receipt is unavailable")
 )
 
-// Tick receives and verifies at most one completed result and reports whether it claimed one. It publishes nothing.
+// Tick receives, verifies and publishes at most one completed result and reports whether it claimed one. The
+// acknowledgement it leaves is delivered by normalizationack.
 type Tick func(context.Context) (bool, error)

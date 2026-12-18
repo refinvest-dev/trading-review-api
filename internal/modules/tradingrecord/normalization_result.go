@@ -9,7 +9,7 @@ import (
 // NormalizationResultOptions configure the receipt of completed Normalization results.
 type NormalizationResultOptions = composition.NormalizationResultOptions
 
-// NormalizationReceiver is one receipt tick. A scheduler owns when to call it.
+// NormalizationReceiver is one tick that receives, verifies and publishes a result. A scheduler owns when to call it.
 type NormalizationReceiver struct {
 	Tick  normalizationresult.Tick
 	Close func()

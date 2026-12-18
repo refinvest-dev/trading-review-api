@@ -5,6 +5,9 @@
 저장한 행에서 count와 hash를 다시 계산한다. 검증을 통과한 stage를 `VALIDATED`로 남기며 **발행과 ACK는 하지 않는다.**
 **Worker Main 모드와 설정 key는 없고 실제 Compute를 호출한 적이 없다.**
 
+아래는 S4 시점의 기록이다. 이후 [S5](NORMALIZATION_PUBLICATION_VERIFICATION.md)에서 같은 tick이 검증에 이어 발행까지
+하며, `VALIDATED` 보관은 발행을 보류할 때만 남는다.
+
 대조 기준: Context `0054ec2`, Core `fca3440`, Compute `a1c3e52`.
 
 ## 구현
@@ -88,4 +91,4 @@ vector는 Compute의 synthetic `result-integrity-v1.json`을 그대로 복사한
 - lease는 갱신하지 않는다. 한 Run의 수신·저장·검증이 lease보다 길면 다음 claim이 처음부터 다시 하며, lease 상실은
   retry 예산에 세지 않는다. 운영 lease 값은 결과 크기를 측정해 정한다.
 - Core scheduler와 같은 DB에서의 동작. Core 정규화 scheduler를 끄기 전에는 켜지 않는다(S6 조건).
-- 발행·ACK(S5), 실패·폐기한 결과의 ACK(S5), Main 모드·drain(S6).
+- 발행·ACK(S5), 삭제로 폐기한 결과의 ACK(S5), Main 모드·drain(S6).

@@ -146,6 +146,11 @@ func NewDispatchStore(pool *pgxpool.Pool, scope *database.Scope) *DispatchStore 
 }
 
 func (s *DispatchStore) LockDispatchScope(ctx context.Context, c persistence.ClaimedDispatch) (bool, error) {
+	return s.lockScope(ctx, c, "FOR SHARE")
+}
+
+// lockScope locks Account, Book and Session in that order and checks that the claim is still current.
+func (s *DispatchStore) lockScope(ctx context.Context, c persistence.ClaimedDispatch, bookLock string) (bool, error) {
 	var accountID int64
 	err := s.scope.Scan(ctx, s.pool, `SELECT account_id FROM trading_books WHERE id=$1 AND owner_member_id=$2`,
 		[]any{c.BookID, c.OwnerID}, &accountID)
@@ -163,7 +168,7 @@ func (s *DispatchStore) LockDispatchScope(ctx context.Context, c persistence.Cla
 		status *string
 	}{
 		{`SELECT status FROM trading_accounts WHERE id=$1 AND owner_member_id=$2 FOR SHARE`, accountID, &accountStatus},
-		{`SELECT status FROM trading_books WHERE id=$1 AND owner_member_id=$2 FOR SHARE`, c.BookID, &bookStatus},
+		{`SELECT status FROM trading_books WHERE id=$1 AND owner_member_id=$2 ` + bookLock, c.BookID, &bookStatus},
 	} {
 		err := s.scope.Scan(ctx, s.pool, lock.query, []any{lock.id, c.OwnerID}, lock.status)
 		if errors.Is(err, pgx.ErrNoRows) {
