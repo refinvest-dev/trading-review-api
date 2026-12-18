@@ -468,6 +468,16 @@ func TestPollSendsNoUpdateAfterTheDeadlineOrBudget(t *testing.T) {
 	if got := r.current(t); got.failure != "TEMPORARY_DEPENDENCY_FAILURE" || len(r.jobs.sentUpdates()) != 0 {
 		t.Fatalf("%+v", got)
 	}
+
+	// Past the Run's time budget, queued grants are not replaced either.
+	old := newPollRig(t)
+	old.exec(t, `UPDATE trading_normalization_runs SET created_at=created_at-interval '30 days'`)
+	queued := old.jobs.job(old.current(t).job)
+	queued.status, queued.action, queued.deadline = "PENDING", "REPLACE_QUEUED_GRANTS", time.Now().Add(time.Minute)
+	old.next(t)
+	if got := old.current(t); got.failure != "TEMPORARY_DEPENDENCY_FAILURE" || len(old.jobs.sentUpdates()) != 0 {
+		t.Fatalf("%+v", got)
+	}
 }
 
 func TestPollSeparatesAnExpiredSourceFromAMissingObjectOnUpdate(t *testing.T) {

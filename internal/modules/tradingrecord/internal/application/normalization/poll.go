@@ -211,13 +211,17 @@ func (p *Poller) prepareAttempt(ctx context.Context, run *polled, job compute.Jo
 		if !job.GrantDeadline.IsZero() && !now.Before(job.GrantDeadline) {
 			return p.keepPolling(*run)(ctx, store, now)
 		}
+		// The Run's time budget fixes how long its grants may be renewed.
+		policy, err := domain.ParseRetryPolicy(run.claim.RetryPolicyJSON)
+		if err != nil || now.Sub(run.claim.RunCreatedAt) >= policy.MaxElapsed {
+			return p.fail(*run, domain.TemporaryFailure)(ctx, store, now)
+		}
 		// An equal token means this retry attempt was not stored yet.
 		if job.GrantAction != compute.StartRetryAttempt || job.AttemptToken != run.claim.AttemptToken {
 			ready = true
 			return nil
 		}
-		policy, err := domain.ParseRetryPolicy(run.claim.RetryPolicyJSON)
-		if err != nil || run.claim.CurrentAttempt >= policy.MaxAttempts {
+		if run.claim.CurrentAttempt >= policy.MaxAttempts {
 			return p.fail(*run, domain.TemporaryFailure)(ctx, store, now)
 		}
 		if next, err = p.deps.NewID(); err != nil {

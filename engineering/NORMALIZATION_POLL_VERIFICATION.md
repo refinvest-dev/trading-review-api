@@ -1,6 +1,6 @@
 # Normalization status poll·grant 갱신·재시도 격리 구현 검증
 
-[Go Normalization Worker 인수 설계](https://github.com/refinvest-dev/trading-review-api/pull/239)의 S3다.
+[Go Normalization Worker 인수 설계](../docs/design/normalization-worker/go-takeover-plan.md)의 S3다.
 [S2](NORMALIZATION_DISPATCH_VERIFICATION.md)가 `SUBMITTED`로 남긴 dispatch의 job 상태를 읽고, 필요하면 grant를
 갱신하며, job의 종료를 Run과 Session에 반영한다. **Worker Main 모드와 설정 key는 없으며 실제 Compute를 호출한 적이
 없다.**
@@ -45,6 +45,7 @@ PAUSE는 새 생성만 막는다. poll과 grant 갱신은 전환 잠금을 확�
 | 항목 | 이 구현 | 이유와 남은 것 |
 |---|---|---|
 | grant 갱신 재전송 | 보낼 때마다 새 grant와 새 `Idempotency-Key`. 저장한 token과 현재 status로 수렴 | Core와 같다. 검토안 W03과 NWR-A10의 **원 update key/body 보존은 하지 않았다** |
+| Run 시간 예산 뒤의 갱신 | `created_at + maxElapsedTime`이 지나면 갱신하지 않고 `TEMPORARY_DEPENDENCY_FAILURE` | [접수 설계](../docs/design/import-validate-admission.md#grant-갱신-기한)의 해석이다. Core는 확인하지 않는다. Context 확인은 남아 있다 |
 | 갱신 기한이 지난 job | Go 시계로 지났으면 갱신을 보내지 않고 대기 | Core는 바로 실패시킨다. 기한은 Compute가 판정하고, 그 종료 code는 job 재시도 대상이다 |
 | 이전 attempt token으로 끝난 job | 그 job의 종료로 처리 | 갱신이 Compute에 닿지 않은 경우다. `COMPLETED`는 이전 token이면 받지 않는다 |
 | 원본 일부가 이미 만료된 거절 | Session을 `REJECTED`로 두고 남은 원본만 기한을 재설정 | Core는 Session을 바꾸지 않는다. 만료된 원본은 되살리지 않는다 |
@@ -63,13 +64,14 @@ PAUSE는 새 생성만 막는다. poll과 grant 갱신은 전환 잠금을 확�
 - 이전 token으로 끝난 job의 새 dispatch 생성과 S2 tick의 재제출, 재시도 예산 소진.
 - 원본 거절의 `REJECTED`와 raw 기한, 운영 실패·알 수 없는 code와 state.
 - identity·pin 불일치, 다른 token의 결과, 조회 실패 누적과 초기화.
-- 기한·attempt 예산 뒤 갱신 미전송, 객체 부재와 원본 만료, lease·scope를 잃은 claim.
+- 갱신 기한·attempt 예산·Run 시간 예산 뒤 갱신 미전송, 객체 부재와 원본 만료, lease·scope를 잃은 claim.
 
 2026-12-18 로컬 Windows(Go 1.27.4, 임시 PostgreSQL 17) 결과:
 
 - gofmt와 `go vet ./...` 통과. 전체 `go test -count=1`은 package 묶음으로 나눠 병렬 실행했다.
 - 전체 실행에서 3건이 실패했다: `importcreate`의 Main 실행 test 1건(listen 전 종료, 알려진 Windows 현상),
   `receiptstorage`와 `bookdeletion` 각 1건(DB identity 확인 실패). 각 test를 다시 실행해 통과했다.
+- 전체 실행 뒤 Run 시간 예산 확인을 추가했고, normalization 단위 test·poll 통합 test·`go vet`을 다시 실행해 통과했다.
 - `-race`는 로컬에서 test binary가 시작하지 못해(`0xc0000139`) **미실행**이다. CI 결과로 확인한다.
 
 ## 확인하지 않은 것
