@@ -50,6 +50,7 @@ Account 목록의 [ADR-087 HTTP/위임 적용](../docs/design/account-list-http-
 | Normalization 원본 읽기 grant(S1) | [격리 구현·PostgreSQL 검증](NORMALIZATION_READ_GRANT_VERIFICATION.md) | Main mount와 설정 key 이름, 실제 Compute fetch, 최대 크기·동시성 측정, drain·access log 확인 |
 | Normalization dispatch 제출(S2) | [격리 구현·PostgreSQL 검증](NORMALIZATION_DISPATCH_VERIFICATION.md) | 실제 Compute 수용, 보류(HELD) 운영 해제 절차 검증, Retry 예산 운영 값, Core 정규화 scheduler 분리 뒤 활성화 |
 | Normalization poll·grant 갱신·재시도(S3) | [격리 구현·PostgreSQL 검증](NORMALIZATION_POLL_VERIFICATION.md) | 실제 Compute 수용, grant 갱신의 원 key/body 보존 여부(NWR-A10) 결정, Retry 예산 운영 값, Core 정규화 scheduler 분리 뒤 활성화 |
+| Normalization 결과 수신·독립 검증(S4) | [격리 구현·PostgreSQL 검증](NORMALIZATION_RESULT_VERIFICATION.md) | 실제 Compute 수용, 최대 크기·동시 수신의 heap/disk 측정(NWR-A17), lease 값과 갱신 필요 여부, V2 결과의 처리 주체, Core 정규화 scheduler 분리 뒤 활성화 |
 | Ledger | 불변 Revision/Manifest·모듈 계약·Use Case8개/API/발행 능력·LP 후보 리뷰 작성 | ADR-077/LP01~05의 ID/createdAt/lineage·완전 read/evidence·실제 저장/발행 FK/SQL |
 | Analysis | Domain·Use Case/API·HTTP 후보·저장/Tx·Worker·Port/SQL·통합 리뷰 작성 | ADR-078/AP01~06의 admission/logical key·취소/public projection·정확 입력·private/실제 부재 |
 | Workflow | 삭제/재처리 Domain·WUC-01~12·저장/실행·Port/SQL·HTTP/DTO/consumer·WF/WR 수용 계획 작성 | ADR-080/081 범위는 채택. ADR-079 전체/child/private 수명·latest·권위/삭제 control 등은 미결 |

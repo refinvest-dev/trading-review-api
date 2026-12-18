@@ -25,3 +25,19 @@ func tryExclusiveLock(file *os.File) (func(), error) {
 		_ = unix.FcntlFlock(file.Fd(), unix.F_OFD_SETLK, &lock)
 	}, nil
 }
+
+// trySharedLock returns nil without an error while another holder owns the exclusive lock.
+func trySharedLock(file *os.File) (func(), error) {
+	lock := unix.Flock_t{Type: unix.F_RDLCK, Whence: io.SeekStart}
+	if err := unix.FcntlFlock(file.Fd(), unix.F_OFD_SETLK, &lock); err != nil {
+		if errors.Is(err, unix.EAGAIN) || errors.Is(err, unix.EACCES) {
+			return nil, nil
+		}
+		return nil, err
+	}
+
+	return func() {
+		lock.Type = unix.F_UNLCK
+		_ = unix.FcntlFlock(file.Fd(), unix.F_OFD_SETLK, &lock)
+	}, nil
+}

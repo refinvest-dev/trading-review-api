@@ -13,3 +13,7 @@ const compatibleLocks = false
 func tryExclusiveLock(*os.File) (func(), error) {
 	return nil, bookdelete.ErrRunWorkspaceUnavailable
 }
+
+func trySharedLock(*os.File) (func(), error) {
+	return nil, bookdelete.ErrRunWorkspaceUnavailable
+}
