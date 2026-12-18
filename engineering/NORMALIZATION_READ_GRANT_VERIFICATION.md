@@ -25,7 +25,8 @@
   `ErrSourceExpired`, 만료 전 객체 부재 `ErrSourceMissing`(만료로 기록하지 않음), 그 외 `ErrUnavailable`.
 - 기록 Tx는 Account → Book → Session을 `FOR SHARE`로 잠근 뒤 같은 조건의 `INSERT ... SELECT`를 실행한다.
   부모를 먼저 잡은 삭제 접수가 있으면 그 commit을 기다리고 발급하지 않는다.
-- 유효 시간은 5분이며 원본 만료 시각을 넘지 않는다.
+- 유효 시간은 4분 30초이며 원본 만료 시각을 넘지 않는다. Context 상한은 5분인데 Compute가 자기 DB 시각 + 5분을 넘는
+  grant를 거절하므로, Go 시계가 앞서는 오차를 30초까지 흡수한다(S3에서 조정).
 - redemption은 한 문장으로 모든 현재 조건을 다시 확인하고 `consumed_at`을 먼저 commit한다. 부모 잠금은 잡지 않으므로
   아직 commit되지 않은 삭제보다 먼저 실행된 소비는 유효하다. 이후 읽기 실패에도 grant를 되살리지 않는다.
 - 위조·만료·사용됨·부적격은 구분하지 않고 404, 소비 뒤 읽기 실패는 503이다. 응답은 `no-store`이며

@@ -35,6 +35,7 @@
 | 일치하는 `202` | dispatch·Run `SUBMITTED`, job ID, attempt binding, audit |
 | 용량 초과 `503`(정해진 code와 양의 `Retry-After`) | 저장 없음이 확인된 것이므로 `RETRY_WAIT`. 예산 소진 시 Session 실패 |
 | 응답 유실·해석 불가 `202`·429·그 외 5xx | `CREATE_OUTCOME_UNKNOWN`. 생성 표시를 유지하고 backoff 뒤 재전송 |
+| `422 ARTIFACT_REFERENCE_EXPIRED` | Compute가 저장 전에 grant를 만료로 본 것이므로 용량 초과처럼 `RETRY_WAIT` |
 | 보내기 전 일시 실패 | 처음 생성이면 `RETRY_WAIT`, 복구 중이면 UNKNOWN 유지 |
 | 처음 생성의 거절(400/401/403/409/422, 응답 identity·pin 불일치) | Run·dispatch `TERMINAL_FAILURE`, Session `PROCESSING_FAILED` |
 | 복구 중의 거절 | 원 요청의 접수 여부를 확정하지 않으므로 UNKNOWN 유지 |

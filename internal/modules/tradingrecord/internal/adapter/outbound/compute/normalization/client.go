@@ -31,6 +31,7 @@ const (
 	maxJobIDLength   = 160
 	maxRetryAfter    = 24 * 60 * 60
 	capacityExceeded = "TRADING_REVIEW_CAPACITY_EXCEEDED"
+	staleGrant       = "ARTIFACT_REFERENCE_EXPIRED"
 )
 
 type Options struct {
@@ -177,6 +178,8 @@ func classify(response *http.Response, create compute.NormalizationCreate) compu
 		return rejected(conflictCode(response))
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		return rejected("INTERNAL_AUTHENTICATION_FAILED")
+	case status == http.StatusUnprocessableEntity:
+		return unprocessable(response)
 	default:
 		return rejected("INTERNAL_REQUEST_CONTRACT_INVALID")
 	}
@@ -213,8 +216,20 @@ func unavailable(response *http.Response) compute.Submission {
 	if err != nil || seconds <= 0 || !decodeReply(response, &reply) || reply.Code != capacityExceeded {
 		return compute.Submission{Outcome: compute.SubmitUnknown}
 	}
-	return compute.Submission{Outcome: compute.SubmitNoCapacity,
+	return compute.Submission{Outcome: compute.SubmitNotStored,
 		RetryAfter: time.Duration(min(seconds, maxRetryAfter)) * time.Second}
+}
+
+// unprocessable separates grants Compute saw as expired, which it refuses before storing anything, from a
+// request that can never be accepted.
+func unprocessable(response *http.Response) compute.Submission {
+	var reply struct {
+		Code string `json:"code"`
+	}
+	if decodeReply(response, &reply) && reply.Code == staleGrant {
+		return compute.Submission{Outcome: compute.SubmitNotStored}
+	}
+	return rejected("INTERNAL_REQUEST_CONTRACT_INVALID")
 }
 
 func conflictCode(response *http.Response) string {

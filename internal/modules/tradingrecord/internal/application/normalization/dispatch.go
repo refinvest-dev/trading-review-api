@@ -180,7 +180,7 @@ func (d *Dispatcher) record(ctx context.Context, store persistence.DispatchStore
 	case compute.SubmitAccepted:
 		_, err = store.MarkSubmitted(ctx, a.claim, a.result.JobID, now)
 		return err
-	case compute.SubmitNoCapacity:
+	case compute.SubmitNotStored:
 		return d.retry(ctx, store, a, temporaryFailure, a.result.RetryAfter, now)
 	}
 
