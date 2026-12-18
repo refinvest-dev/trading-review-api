@@ -196,17 +196,34 @@ type fakeResults struct {
 	payload  []byte
 	lookups  int
 	fetches  int
-	// describe edits the descriptor; transfer may answer a payload request itself by returning true.
-	describe func(object)
-	transfer func(fetch int, w http.ResponseWriter) bool
+	acks     []sentAck
+	// describe edits the descriptor; transfer may answer a payload request itself by returning true; lookup and
+	// acknowledge answer with the returned status instead of the default when it is not zero.
+	lookup      int
+	acknowledge func(delivery int) int
+	describe    func(object)
+	transfer    func(fetch int, w http.ResponseWriter) bool
 }
 
 func (f *fakeResults) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch {
+	case strings.HasSuffix(r.URL.Path, "/acknowledgement"):
+		ack := sentAck{path: r.URL.Path, key: r.Header.Get("Idempotency-Key")}
+		_ = json.NewDecoder(r.Body).Decode(&ack.body)
+		f.acks = append(f.acks, ack)
+		status := http.StatusNoContent
+		if f.acknowledge != nil {
+			status = f.acknowledge(len(f.acks))
+		}
+		w.WriteHeader(status)
 	case strings.HasSuffix(r.URL.Path, "/result"):
 		f.lookups++
+		if f.lookup != 0 {
+			w.WriteHeader(f.lookup)
+			return
+		}
 		d := f.document
 		sum := sha256.Sum256(f.payload)
 		descriptor := object{"transportMode": "SINGLE_RESOURCE",
@@ -237,18 +254,24 @@ func (f *fakeResults) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+type sentAck struct {
+	path, key string
+	body      object
+}
+
 type resultRig struct {
 	pollRig
 	results   *fakeResults
 	workspace string
 	receive   func(context.Context) (bool, error)
+	deliver   func(context.Context) (bool, error)
 }
 
 // newResultRig drives the submitted job to RESULT_READY and prepares its terminal payload.
 func newResultRig(t *testing.T) resultRig {
 	t.Helper()
 	r := resultRig{pollRig: newPollRig(t), workspace: t.TempDir()}
-	if _, err := r.pool.Exec(r.ctx, resultSchema); err != nil {
+	if _, err := r.pool.Exec(r.ctx, resultSchema+publicationSchema); err != nil {
 		t.Fatal("prepare isolated result schema:", err)
 	}
 	for _, name := range []string{"control", "data"} {
@@ -280,6 +303,16 @@ func newResultRig(t *testing.T) resultRig {
 	}
 	t.Cleanup(receiver.Close)
 	r.receive = receiver.Tick
+	acknowledger, err := module.NewNormalizationAcknowledger(tradingrecord.NormalizationAckOptions{
+		ComputeOrigin: r.server.URL, ComputeRootCAs: roots,
+		Credential:     func(context.Context) (string, error) { return "test-internal-key", nil },
+		RequestTimeout: 5 * time.Second, Lease: time.Minute,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(acknowledger.Close)
+	r.deliver = acknowledger.Tick
 	r.due(t)
 	return r
 }
@@ -340,38 +373,28 @@ func (r resultRig) mustFail(t *testing.T, code string) {
 	r.mustHaveNoSpool(t)
 }
 
-func TestResultIsStagedAndVerifiedWithoutBeingPublished(t *testing.T) {
+func TestResultCompleteStageIsVerifiedAgainBeforePublication(t *testing.T) {
 	r := newResultRig(t)
+	r.pause(t, true)
 	r.mustReceive(t, true)
-
-	got := r.received(t)
-	if got.staging != "VALIDATED" || got.dispatch != "RESULT_READY" || got.session != "VALIDATING" || got.leased ||
-		got.items == 0 || r.results.fetches != 1 {
-		t.Fatalf("%+v fetches=%d", got, r.results.fetches)
-	}
-	r.mustHaveNoSpool(t)
-	r.due(t)
-	r.mustReceive(t, false)
-}
-
-func TestResultCompleteStageIsReusedAfterThePayloadExpired(t *testing.T) {
-	r := newResultRig(t)
-	r.mustReceive(t, true)
-	r.exec(t, `UPDATE trading_normalization_result_staging SET state='RECEIVING',validated_at=NULL,
-payload_expires_at=now()-interval '1 hour'`)
+	r.exec(t, `UPDATE trading_normalization_result_staging SET payload_expires_at=now()-interval '1 hour'`)
+	r.pause(t, false)
 	r.due(t)
 	r.mustReceive(t, true)
-	if got := r.received(t); got.staging != "VALIDATED" || r.results.lookups != 1 || r.results.fetches != 1 {
+	if got := r.received(t); got.dispatch != "PUBLISHED" || r.results.lookups != 1 || r.results.fetches != 1 {
 		t.Fatalf("%+v", got)
 	}
 
 	// A changed row is noticed when the stage is verified again.
-	r.exec(t, `UPDATE trading_normalization_result_staging SET state='RECEIVING',validated_at=NULL`)
-	r.exec(t, `UPDATE trading_normalization_staged_items SET item_json=jsonb_set(item_json,'{instrumentId}','"other"')
+	changed := newResultRig(t)
+	changed.pause(t, true)
+	changed.mustReceive(t, true)
+	changed.exec(t, `UPDATE trading_normalization_staged_items SET item_json=jsonb_set(item_json,'{instrumentId}','"other"')
 WHERE section_type='CANONICAL_RECORDS'`)
-	r.due(t)
-	r.mustReceive(t, true)
-	r.mustFail(t, "RESULT_ITEM_CONFLICT")
+	changed.pause(t, false)
+	changed.due(t)
+	changed.mustReceive(t, true)
+	changed.mustFail(t, "RESULT_ITEM_CONFLICT")
 }
 
 func TestResultDescriptorIsRefusedBeforeAnyDownload(t *testing.T) {
@@ -423,7 +446,7 @@ func TestResultTransportFaultAllowsOneMoreRead(t *testing.T) {
 	bad := corrupt(&r.results.payload)
 	r.results.transfer = func(fetch int, w http.ResponseWriter) bool { return fetch == 1 && bad(fetch, w) }
 	r.mustReceive(t, true)
-	if got := r.received(t); got.staging != "VALIDATED" || r.results.fetches != 2 {
+	if got := r.received(t); got.dispatch != "PUBLISHED" || r.results.fetches != 2 {
 		t.Fatalf("%+v fetches=%d", got, r.results.fetches)
 	}
 
@@ -519,6 +542,7 @@ func TestResultOfAnotherSchemaVersionIsNotClaimed(t *testing.T) {
 
 func TestResultIncompleteOrOlderStageIsReceivedAgain(t *testing.T) {
 	r := newResultRig(t)
+	r.pause(t, true)
 	r.mustReceive(t, true)
 	complete := r.received(t).items
 	rewind := func(base string) {
