@@ -23,7 +23,7 @@ Go에 아직 없는 능력, 구현 순서, 전환 조건을 더한다. 검토안
 | 항목 | 사실 | 설계에 미치는 영향 |
 |---|---|---|
 | dispatch claim | `status`·`next_attempt_at`·lease를 `FOR UPDATE SKIP LOCKED`로 고른다. `PENDING`은 `create_started_at IS NULL`만 대상이고 claim이 이 값을 쓴다. Run의 접수 주체를 구분하는 column은 없다 | 같은 DB에서 Core scheduler와 Go Worker가 함께 돌면 서로의 Run을 가져간다 |
-| Core scheduler 설정 | `refinvest.compute.enabled` 하나가 Backtest `ComputeDispatchScheduler`와 `TradingNormalizationDispatchScheduler`를 함께 켠다 | 이 설정을 끄면 Backtest도 멈춘다. **Core에 정규화만 끄는 설정이 필요하다** |
+| Core scheduler 설정 | `refinvest.compute.enabled` 하나가 Backtest `ComputeDispatchScheduler`와 `TradingNormalizationDispatchScheduler`를 함께 켠다 | 이 설정을 끄면 Backtest도 멈춘다. 이후 [core-api#206](https://github.com/refinvest-dev/core-api/pull/206)이 정규화만 끄는 `refinvest.trading-review.normalization.scheduler-enabled`를 추가했다 |
 | Core 실행 주기 | dispatch·poll·결과 수신·ACK는 5초, staging 정리는 1분 주기이고 한 번에 최대 20건이다 | Go 값으로 그대로 채택하지 않는다 |
 | 읽기 grant | 32 byte 난수와 HMAC으로 만든 token의 hash만 `trading_artifact_read_grants`에 저장한다. 만료 5분, 1회 소비다. URL은 `{grant base}/internal/trading-review/artifact-grants/{token}`이다 | Go가 자기 발급기와 redemption 경로를 가져야 한다 |
 | Compute의 원본 다운로드 | `accessUri`의 host가 `trading_review_artifact_hosts` 목록에 있어야 한다. 목록은 여러 값을 받는다. redirect는 거절하고 media type은 CSV 계열 둘이다 | Go API host를 Compute 설정에 추가해야 한다 |
@@ -68,7 +68,11 @@ Run·Dispatch·attempt token은 UUID를 유지한다. Ledger 계열 식별자는
 
 Go Worker를 Core가 함께 쓰는 DB에서 켜려면 다음이 먼저다.
 
-1. Core의 정규화 scheduler만 끄는 설정(Core 변경). Go는 Core의 설정을 확인할 수 없으므로 운영 검사 항목이 된다.
+1. Core의 정규화 scheduler 끄기. [core-api#206](https://github.com/refinvest-dev/core-api/pull/206)의 `refinvest.trading-review.normalization.scheduler-enabled=false`
+   (`REFINVEST_TRADING_NORMALIZATION_SCHEDULER_ENABLED`, 기본 `true`, 재기동해야 적용)를 같은 DB를 쓰는 **모든** Core
+   instance에 적용하고 이전 process의 종료를 확인한다. 한 대라도 남으면 서로의 Run을 가져간다. Go는 Core의 설정을 확인할 수
+   없으므로 운영 검사 항목이다. 이 설정은 접수를 막지 않고 PAUSE·drain 수단이 아니다
+   ([Core 전환 절차](https://github.com/refinvest-dev/core-api/blob/449db38846d070db99b8bb6a8a78a8f9dbd5d2d3/operations/NORMALIZATION_CUTOVER.md#core-scheduler-switch)).
 2. 전환 전에 Core가 접수한 진행 중 Run의 처리 방법. drain(새 접수만 막고 완료를 기다림)을 권장하되, 위 PAUSE
    의미 때문에 접수만 막는 수단을 따로 정해야 한다. Go가 넘겨받는 방식은 Core의 원본·grant를 읽어야 한다.
 3. Core 저장소에 올라간 원본을 가진 `RECEIVED` Session의 처리. 키 인계와 TTL 만료 후 시작 중 선택이
@@ -82,7 +86,7 @@ Go Worker를 Core가 함께 쓰는 DB에서 켜려면 다음이 먼저다.
 
 | 단계 | 내용 | 주 수용 |
 |---|---|---|
-| S0 | 전환 선행: Core 정규화 scheduler 분리 설정과 전환 조건의 결정. S1~S5의 격리 구현은 막지 않고 S6 전에 필요하다 | — |
+| S0 | 전환 선행: Core 정규화 scheduler 분리 설정(core-api#206으로 추가)과 전환 조건의 결정. S1~S5의 격리 구현은 막지 않고 S6 전에 필요하다 | — |
 | S1 | 원본 복호화 읽기, grant 발급 저장, redemption HTTP | NWR-A03·A04 |
 | S2 | dispatch claim, Compute 제출, UNKNOWN 보류·복구 | NWR-A01·A02·A05·A06 |
 | S3 | 상태 poll, grant 갱신, 재시도·terminal | NWR-A08~A14 |
@@ -128,7 +132,6 @@ S2가 Compute에 보낼 grant를 만들고 Compute가 원본을 한 번 가져�
 
 | 질문 | 소유 | 막는 단계 |
 |---|---|---|
-| Core 정규화 scheduler를 끄는 설정과 이름 | Core | 전환(S6) |
 | 진행 중 Core Run의 drain·인계, 접수만 막는 수단 | Context·Core·운영 | 전환(S6) |
 | Core 원본·키 인계 여부, Go의 원본·Session 만료 처리, 운영 키 보관·교체 | Context(PR #113) | 전환, 만료는 S6 |
 | Validate의 grant 갱신 기한 해석, RetryPolicy 운영 값 | Context | S3 |
