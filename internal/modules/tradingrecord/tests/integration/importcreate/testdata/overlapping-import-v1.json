@@ -1,0 +1,3362 @@
+{
+ "first": {
+  "jobId": "job",
+  "coreLogicalJobId": "logical",
+  "coreNormalizationRunId": "run",
+  "coreImportSessionId": "session",
+  "attemptToken": "attempt",
+  "deletionGeneration": 0,
+  "status": "COMPLETED",
+  "targetVersionSet": {
+   "normalizer": {
+    "sourceDialectVersionsByArtifactRole": {
+     "POSITION_HISTORY": "BINANCE_USDS_POSITION_HISTORY_V1",
+     "TRADE_HISTORY": "BINANCE_USDS_TRADE_HISTORY_V1"
+    },
+    "adapterVersion": "BINANCE_USDS_CSV_ADAPTER_V1",
+    "normalizerVersion": "BINANCE_USDS_TRADING_NORMALIZER_V1",
+    "canonicalSchemaVersion": "CANONICAL_TRADING_RECORD_V1",
+    "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+    "versionSetHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "reconstruction": {
+    "instrumentTermsVersionByInstrument": {
+     "BINANCE:USDS_FUTURES:SYNTHUSDT": "SYNTHUSDT_TERMS_V1"
+    },
+    "reconstructionPolicyVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+    "reconciliationVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+    "reviewUnitSchemaVersion": "FUTURES_POSITION_EPISODE_V1",
+    "evidenceSchemaVersion": "TRADING_REVIEW_EVIDENCE_V1",
+    "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+    "versionSetHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "versionSetHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "inputSetHash": "96c0aea061189a7f5d1dff81c91ea9ed63f5e0bc95b62a8443ae294bd4f7f370",
+  "hashSpecificationVersion": "TRADING_INPUT_SET_HASH_V1",
+  "resultSchemaVersion": "TRADING_NORMALIZATION_RESULT_V1",
+  "resultHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+  "artifactCoverages": [
+   {
+    "artifactRole": "POSITION_HISTORY",
+    "earliestObservedAt": "2026-01-02T10:00:01Z",
+    "latestObservedAt": "2026-01-02T10:05:01Z",
+    "rowCount": 1,
+    "sourceTimezone": "UTC",
+    "timestampPrecision": "SECOND",
+    "coverageCompleteness": "NOT_PROVEN"
+   },
+   {
+    "artifactRole": "TRADE_HISTORY",
+    "earliestObservedAt": "2026-01-02T10:00:01Z",
+    "latestObservedAt": "2026-01-02T10:05:01Z",
+    "rowCount": 2,
+    "sourceTimezone": "UTC",
+    "timestampPrecision": "SECOND",
+    "coverageCompleteness": "NOT_PROVEN"
+   }
+  ],
+  "canonicalRecords": [
+   {
+    "recordId": "execution_1c33a57ef51638530242530070c23560cb595d6dd2fad4b3bad673673205b58d",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_43f005f01b5b99cab8971158688d9c578b99c50949edc5ee7b4f26159fea9f57",
+    "recordHash": "63662321ae26b2cfe19cec9120574d8ba8bf3899e2cf2af51729916bfe2bc0ca",
+    "recordType": "EXECUTION",
+    "sourceExecutionKey": "sek_45e9a1d3359318dcea336e0ca82e05040853da15377bd1508384e058902f386c",
+    "occurredAt": "2026-01-02T10:00:01Z",
+    "side": "BUY",
+    "price": {
+     "value": "10",
+     "sourceScale": 2
+    },
+    "quantity": {
+     "value": "2",
+     "sourceScale": 0
+    },
+    "executionOrigin": "UNKNOWN"
+   },
+   {
+    "recordId": "execution_7da4aeaeff5683176c095f35d534a398749a85844a8afaba49c6817517f5f335",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_59cd3d67b7c076c6a6c7215dccce84903c01a83c651c2d07198062b355cae5ae",
+    "recordHash": "25f5156ecc9cc663547c8b70f3e6f3c245f6d1fae6ccacf8c6127cc6831e70c1",
+    "recordType": "EXECUTION",
+    "sourceExecutionKey": "sek_c7bfb36b666c86f4cb43a3ec1225822c9efc0a4cd33ba6edbb0884974df772e0",
+    "occurredAt": "2026-01-02T10:05:01Z",
+    "side": "SELL",
+    "price": {
+     "value": "11",
+     "sourceScale": 2
+    },
+    "quantity": {
+     "value": "2",
+     "sourceScale": 0
+    },
+    "executionOrigin": "UNKNOWN"
+   },
+   {
+    "recordId": "fee_817f960d36d0123f38b8b312320f71279d9cf85982a97fff7ba643c9f7eee18c",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_59cd3d67b7c076c6a6c7215dccce84903c01a83c651c2d07198062b355cae5ae",
+    "recordHash": "517e38b6d9a0556d7ea047957f4657843d3db25ed389e20cfe6142a3e0ed1caf",
+    "recordType": "FEE",
+    "sourceExecutionKey": "sek_c7bfb36b666c86f4cb43a3ec1225822c9efc0a4cd33ba6edbb0884974df772e0",
+    "occurredAt": "2026-01-02T10:05:01Z",
+    "sourceAmount": {
+     "amount": "0",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "feeKind": "ZERO"
+   },
+   {
+    "recordId": "fee_be88963949622d4cdb9794f4da59bbc0fad99d0166eac4d2e10d86f097302e19",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_43f005f01b5b99cab8971158688d9c578b99c50949edc5ee7b4f26159fea9f57",
+    "recordHash": "d8eb17c6502e6dbd3a3d597a4e81af8095c6d7a6742bf4b2fe2918819b18a344",
+    "recordType": "FEE",
+    "sourceExecutionKey": "sek_45e9a1d3359318dcea336e0ca82e05040853da15377bd1508384e058902f386c",
+    "occurredAt": "2026-01-02T10:00:01Z",
+    "sourceAmount": {
+     "amount": "0",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "feeKind": "ZERO"
+   },
+   {
+    "recordId": "pnl_4ea183e5ffce5d995ffb80696e11b79cb033b2ed11847011b62fed58a905af7d",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_59cd3d67b7c076c6a6c7215dccce84903c01a83c651c2d07198062b355cae5ae",
+    "recordHash": "d18486125fd1c1f42802f687b1f72b1c757e8f8081d5b4f9d5b99cbd71e37b63",
+    "recordType": "VENUE_REPORTED_PNL",
+    "sourceExecutionKey": "sek_c7bfb36b666c86f4cb43a3ec1225822c9efc0a4cd33ba6edbb0884974df772e0",
+    "occurredAt": "2026-01-02T10:05:01Z",
+    "realizedPnl": {
+     "amount": "2",
+     "currency": "USDT",
+     "sourceScale": 2
+    }
+   },
+   {
+    "recordId": "pnl_54bde94d6bc94f11f81ec959ff5756869d410aef705b3e7e536ea71ccd786605",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_43f005f01b5b99cab8971158688d9c578b99c50949edc5ee7b4f26159fea9f57",
+    "recordHash": "ab2fb1c67e0be1e8e141c91a745186c36b18c3e98d565facb96b829f1570fc48",
+    "recordType": "VENUE_REPORTED_PNL",
+    "sourceExecutionKey": "sek_45e9a1d3359318dcea336e0ca82e05040853da15377bd1508384e058902f386c",
+    "occurredAt": "2026-01-02T10:00:01Z",
+    "realizedPnl": {
+     "amount": "0",
+     "currency": "USDT",
+     "sourceScale": 0
+    }
+   },
+   {
+    "recordId": "position_summary_e4f0a894574cc42aa9217edef4412c7392970134fa10b3c5ea22d73209d9ce75",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_c627aee35c98b8e5f87c6fea1c1e019eccde35a1786eb5603b20f969c9a68a89",
+    "recordHash": "081eac9f5639849f58146f2406539373daa7feda3c6b19c814c8463da2a820e3",
+    "recordType": "VENUE_POSITION_SUMMARY",
+    "openedAt": "2026-01-02T10:00:01Z",
+    "closedAt": "2026-01-02T10:05:01Z",
+    "direction": "LONG",
+    "marginMode": "ISOLATED",
+    "entryPrice": {
+     "value": "10",
+     "sourceScale": 2
+    },
+    "averageClosePrice": {
+     "value": "11",
+     "sourceScale": 2
+    },
+    "maxOpenInterest": {
+     "value": "2",
+     "sourceScale": 0
+    },
+    "closedVolume": {
+     "value": "2",
+     "sourceScale": 0
+    },
+    "closingPnl": {
+     "amount": "2",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "sourceStatus": "CLOSED"
+   }
+  ],
+  "sourceEvidenceSnapshots": [
+   {
+    "snapshotId": "source_evidence_43f005f01b5b99cab8971158688d9c578b99c50949edc5ee7b4f26159fea9f57",
+    "coreArtifactId": "800",
+    "artifactRole": "TRADE_HISTORY",
+    "sourceRowNumber": 1,
+    "sourceRowHash": "09f1551217f85b2d285bd3ebffd3459b7f8b3812ceb1bdcc88c435e61089684f",
+    "dialect": "BINANCE_USDS_TRADE_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Amount",
+      "value": "20.00"
+     },
+     {
+      "name": "Buyer",
+      "value": "true"
+     },
+     {
+      "name": "Fee",
+      "value": "0.00USDT"
+     },
+     {
+      "name": "Maker",
+      "value": "false"
+     },
+     {
+      "name": "Price",
+      "value": "10.00"
+     },
+     {
+      "name": "Quantity",
+      "value": "2"
+     },
+     {
+      "name": "Realized Profit",
+      "value": "0"
+     },
+     {
+      "name": "Side",
+      "value": "BUY"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     },
+     {
+      "name": "Time",
+      "value": "2026-01-02 10:00:01"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z",
+    "maskedTradeId": "tra_b0dadd0ce5ad971db8f201e8",
+    "maskedOrderId": "ord_d8cfcdc622e9656316c3e54c"
+   },
+   {
+    "snapshotId": "source_evidence_59cd3d67b7c076c6a6c7215dccce84903c01a83c651c2d07198062b355cae5ae",
+    "coreArtifactId": "800",
+    "artifactRole": "TRADE_HISTORY",
+    "sourceRowNumber": 2,
+    "sourceRowHash": "00d8eea8d2a394c45f565538616877fd21818aa6b1525c9c8b26c0d5f515a98e",
+    "dialect": "BINANCE_USDS_TRADE_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Amount",
+      "value": "22.00"
+     },
+     {
+      "name": "Buyer",
+      "value": "false"
+     },
+     {
+      "name": "Fee",
+      "value": "0.00USDT"
+     },
+     {
+      "name": "Maker",
+      "value": "false"
+     },
+     {
+      "name": "Price",
+      "value": "11.00"
+     },
+     {
+      "name": "Quantity",
+      "value": "2"
+     },
+     {
+      "name": "Realized Profit",
+      "value": "2.00"
+     },
+     {
+      "name": "Side",
+      "value": "SELL"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     },
+     {
+      "name": "Time",
+      "value": "2026-01-02 10:05:01"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z",
+    "maskedTradeId": "tra_d13e3b21fb5d3ead499e36cc",
+    "maskedOrderId": "ord_e4ce2132bad535fd9e2a9e8b"
+   },
+   {
+    "snapshotId": "source_evidence_c627aee35c98b8e5f87c6fea1c1e019eccde35a1786eb5603b20f969c9a68a89",
+    "coreArtifactId": "801",
+    "artifactRole": "POSITION_HISTORY",
+    "sourceRowNumber": 1,
+    "sourceRowHash": "d4455b1a477f1b2d029daa72fa03bb67a23b2e1eeb2a8859343cfb95f04d3870",
+    "dialect": "BINANCE_USDS_POSITION_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Avg. Close Price",
+      "value": "11.00"
+     },
+     {
+      "name": "Closed",
+      "value": "2026-01-02 10:05:01"
+     },
+     {
+      "name": "Closed Vol.",
+      "value": "2"
+     },
+     {
+      "name": "Closing PNL",
+      "value": "2.00"
+     },
+     {
+      "name": "Entry Price",
+      "value": "10.00"
+     },
+     {
+      "name": "Margin Mode",
+      "value": "Isolated"
+     },
+     {
+      "name": "Max Open Interest",
+      "value": "2"
+     },
+     {
+      "name": "Opened",
+      "value": "2026-01-02 10:00:01"
+     },
+     {
+      "name": "Position Side",
+      "value": "Long"
+     },
+     {
+      "name": "Status",
+      "value": "Closed"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z"
+   }
+  ],
+  "reconciliationManifest": {
+   "manifestVersion": "TRADING_RECONCILIATION_MANIFEST_V1",
+   "inputSetHash": "96c0aea061189a7f5d1dff81c91ea9ed63f5e0bc95b62a8443ae294bd4f7f370",
+   "executionInputHash": "ea02c7240389bbfb5ac1f7d0a51966fbc864efcefe7072a8d5a49180c7e84799",
+   "instrumentTermsHash": "485172afbd602fc24b9723987daab1607624534ae9153a3513cfff04d0627e5b",
+   "versionSetHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "sourceArtifactHashesByRole": {
+    "TRADE_HISTORY": "3275c78affcefcebb6bfe74528239537a23b2cc65f456994103d26f3774b5681",
+    "POSITION_HISTORY": "6e65fcba48feaa9d211a520afe367f362ac226ff3e83d14d5c75abbd6f455aa7"
+   },
+   "reconstructionPolicyVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+   "reconciliationVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+   "artifactCoverages": [
+    {
+     "artifactRole": "POSITION_HISTORY",
+     "earliestObservedAt": "2026-01-02T10:00:01Z",
+     "latestObservedAt": "2026-01-02T10:05:01Z",
+     "rowCount": 1,
+     "sourceTimezone": "UTC",
+     "timestampPrecision": "SECOND",
+     "coverageCompleteness": "NOT_PROVEN"
+    },
+    {
+     "artifactRole": "TRADE_HISTORY",
+     "earliestObservedAt": "2026-01-02T10:00:01Z",
+     "latestObservedAt": "2026-01-02T10:05:01Z",
+     "rowCount": 2,
+     "sourceTimezone": "UTC",
+     "timestampPrecision": "SECOND",
+     "coverageCompleteness": "NOT_PROVEN"
+    }
+   ],
+   "reviewUnits": [
+    {
+     "reviewUnitId": "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582",
+     "type": "FUTURES_POSITION_EPISODE",
+     "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+     "direction": "LONG",
+     "openedAt": "2026-01-02T10:00:01Z",
+     "closedAt": "2026-01-02T10:05:01Z",
+     "initialQuantity": {
+      "value": "2",
+      "sourceScale": 0
+     },
+     "initialNotional": {
+      "amount": "20",
+      "currency": "USDT",
+      "sourceScale": 2
+     },
+     "outcomeClassification": "WIN",
+     "netTradingPnl": {
+      "amount": "2",
+      "currency": "USDT",
+      "sourceScale": 2
+     },
+     "reconstructionStatus": "COMPLETE",
+     "reconciliationStatus": "EXACT",
+     "allocations": [
+      {
+       "allocationId": "allocation_39a4c22e7d43b7bd84ac6df622e2c8a0e6e69bd3f3d3828834bb9fadb19f5e37",
+       "recordId": "execution_7da4aeaeff5683176c095f35d534a398749a85844a8afaba49c6817517f5f335",
+       "reviewUnitId": "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582",
+       "action": "CLOSE",
+       "allocatedQuantity": {
+        "value": "2",
+        "sourceScale": 0
+       },
+       "allocatedFee": {
+        "amount": "0",
+        "currency": "USDT",
+        "sourceScale": 2
+       },
+       "allocatedReportedPnl": {
+        "amount": "2",
+        "currency": "USDT",
+        "sourceScale": 2
+       }
+      },
+      {
+       "allocationId": "allocation_621a41ec5c6ecbfa982505cd95de915d85d7ee0af20e0d753eba3b745ec7fae4",
+       "recordId": "execution_1c33a57ef51638530242530070c23560cb595d6dd2fad4b3bad673673205b58d",
+       "reviewUnitId": "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582",
+       "action": "OPEN",
+       "allocatedQuantity": {
+        "value": "2",
+        "sourceScale": 0
+       },
+       "allocatedFee": {
+        "amount": "0",
+        "currency": "USDT",
+        "sourceScale": 2
+       },
+       "allocatedReportedPnl": {
+        "amount": "0",
+        "currency": "USDT",
+        "sourceScale": 0
+       }
+      }
+     ],
+     "capability": [
+      "CLOSED_OUTCOME",
+      "FEES",
+      "INITIAL_EXPOSURE",
+      "MAX_EXPOSURE",
+      "POSITION_INCREASES",
+      "POSITION_MODE_OBSERVED_COMPATIBLE",
+      "POSITION_MODE_USER_DECLARED",
+      "STABLE_EPISODE_TIME",
+      "VENUE_POSITION_SUMMARY",
+      "VENUE_REPORTED_PNL"
+     ],
+     "exclusionReasons": []
+    }
+   ],
+   "reconciliationMatches": [
+    {
+     "matchId": "reconciliation_match_f6fa48abb559aa60863d6d9ba18b88fc7dd093ba461cb935697ff05ef640baf8",
+     "summaryRecordId": "position_summary_e4f0a894574cc42aa9217edef4412c7392970134fa10b3c5ea22d73209d9ce75",
+     "reviewUnitId": "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582",
+     "status": "EXACT",
+     "candidateReviewUnitIds": [
+      "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582"
+     ],
+     "deltas": [
+      {
+       "field": "closedVolume",
+       "actual": "2",
+       "expected": "2",
+       "absoluteDelta": "0",
+       "tolerance": "1"
+      },
+      {
+       "field": "closingPnl",
+       "actual": "2",
+       "expected": "2",
+       "absoluteDelta": "0",
+       "tolerance": "0.01"
+      },
+      {
+       "field": "maxOpenInterest",
+       "actual": "2",
+       "expected": "2",
+       "absoluteDelta": "0",
+       "tolerance": "1"
+      }
+     ],
+     "evidenceRecordIds": [
+      "position_summary_e4f0a894574cc42aa9217edef4412c7392970134fa10b3c5ea22d73209d9ce75"
+     ]
+    }
+   ],
+   "reconciliationIssues": [],
+   "capability": [
+    "CLOSED_OUTCOME",
+    "FEES",
+    "INITIAL_EXPOSURE",
+    "MAX_EXPOSURE",
+    "POSITION_INCREASES",
+    "POSITION_MODE_OBSERVED_COMPATIBLE",
+    "POSITION_MODE_USER_DECLARED",
+    "STABLE_EPISODE_TIME",
+    "VENUE_POSITION_SUMMARY",
+    "VENUE_REPORTED_PNL"
+   ],
+   "quantityConservationPassed": true,
+   "cashFlowConservationPassed": true,
+   "counts": {
+    "artifactCoverageCount": 2,
+    "canonicalRecordCount": 7,
+    "sourceEvidenceSnapshotCount": 3,
+    "reviewUnitCount": 1,
+    "positionAllocationCount": 2,
+    "excludedReviewUnitCount": 0,
+    "capabilityCount": 10,
+    "validationIssueCount": 0,
+    "reconciliationMatchCount": 1,
+    "reconciliationIssueCount": 0
+   },
+   "canonicalRecordSetHash": "b12218683f2ddc58dbbfb70d40aa9028d3a3727c59ea6d1ad0949f421c2ad73f",
+   "qualityReportHash": "6e9360f339f6a875a8d978bd0696bbf5225d9c3b558cf893c391b622d77f9ace",
+   "manifestHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+   "manifestHash": "8ea33a2037d623f0abd7a5c3941db4e7ec448f6b9f4cd7583788e2392d268548"
+  },
+  "capability": [
+   "CLOSED_OUTCOME",
+   "FEES",
+   "INITIAL_EXPOSURE",
+   "MAX_EXPOSURE",
+   "POSITION_INCREASES",
+   "POSITION_MODE_OBSERVED_COMPATIBLE",
+   "POSITION_MODE_USER_DECLARED",
+   "STABLE_EPISODE_TIME",
+   "VENUE_POSITION_SUMMARY",
+   "VENUE_REPORTED_PNL"
+  ],
+  "qualityReport": {
+   "qualityStatus": "ACCEPTABLE",
+   "rowCountsByArtifactRole": {
+    "POSITION_HISTORY": 1,
+    "TRADE_HISTORY": 2
+   },
+   "ignoredNonTradingRowCounts": {
+    "TRADE_HISTORY": 0,
+    "POSITION_HISTORY": 0
+   },
+   "validationIssues": [],
+   "reconciliationStatusCounts": {
+    "EXACT": 1
+   },
+   "excludedReasonCounts": {}
+  },
+  "createdAt": "2026-01-04T00:00:00.000000Z",
+  "terminalAt": "2026-01-04T00:00:00.000000Z",
+  "counts": {
+   "artifactCoverageCount": 2,
+   "canonicalRecordCount": 7,
+   "sourceEvidenceSnapshotCount": 3,
+   "reviewUnitCount": 1,
+   "positionAllocationCount": 2,
+   "excludedReviewUnitCount": 0,
+   "capabilityCount": 10,
+   "validationIssueCount": 0,
+   "reconciliationMatchCount": 1,
+   "reconciliationIssueCount": 0
+  },
+  "sectionDigests": [
+   {
+    "sectionType": "ARTIFACT_COVERAGES",
+    "itemCount": 2,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "93134d3d6dab0e2641246b891e93a15acaa1cdf8db0d207bae46668bfa2b4bdf"
+   },
+   {
+    "sectionType": "CANONICAL_RECORDS",
+    "itemCount": 7,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "b12218683f2ddc58dbbfb70d40aa9028d3a3727c59ea6d1ad0949f421c2ad73f"
+   },
+   {
+    "sectionType": "CAPABILITIES",
+    "itemCount": 10,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "37b4a44d4b78f99a8f3b07e5e509eccce28dccb224e8c001719995f57a93ab30"
+   },
+   {
+    "sectionType": "QUALITY_REPORT",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "6e9360f339f6a875a8d978bd0696bbf5225d9c3b558cf893c391b622d77f9ace"
+   },
+   {
+    "sectionType": "RECONCILIATION_ISSUES",
+    "itemCount": 0,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   {
+    "sectionType": "RECONCILIATION_MANIFEST",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "8ea33a2037d623f0abd7a5c3941db4e7ec448f6b9f4cd7583788e2392d268548"
+   },
+   {
+    "sectionType": "RECONCILIATION_MATCHES",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "5b396a47a9515acea3fc76319079460fc50f338b7c7a5e630d8423d7dfa23189"
+   },
+   {
+    "sectionType": "REVIEW_UNITS",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "bf8929f70b0320e75f6bfa8578506a8a3b52fc70e6dd6d9aca1ff1fe6b49ebc8"
+   },
+   {
+    "sectionType": "SOURCE_EVIDENCE_SNAPSHOTS",
+    "itemCount": 3,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "96a961755853dcc9ff009ee5fd9c87399f3ee3216bea0dc6004bf4ebe3707a4e"
+   }
+  ],
+  "resultDigestManifest": {
+   "resultHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+   "resultSchemaVersion": "TRADING_NORMALIZATION_RESULT_V1",
+   "inputSetHash": "96c0aea061189a7f5d1dff81c91ea9ed63f5e0bc95b62a8443ae294bd4f7f370",
+   "inputHashSpecificationVersion": "TRADING_INPUT_SET_HASH_V1",
+   "targetVersionSet": {
+    "normalizer": {
+     "sourceDialectVersionsByArtifactRole": {
+      "POSITION_HISTORY": "BINANCE_USDS_POSITION_HISTORY_V1",
+      "TRADE_HISTORY": "BINANCE_USDS_TRADE_HISTORY_V1"
+     },
+     "adapterVersion": "BINANCE_USDS_CSV_ADAPTER_V1",
+     "normalizerVersion": "BINANCE_USDS_TRADING_NORMALIZER_V1",
+     "canonicalSchemaVersion": "CANONICAL_TRADING_RECORD_V1",
+     "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+     "versionSetHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "reconstruction": {
+     "instrumentTermsVersionByInstrument": {
+      "BINANCE:USDS_FUTURES:SYNTHUSDT": "SYNTHUSDT_TERMS_V1"
+     },
+     "reconstructionPolicyVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+     "reconciliationVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+     "reviewUnitSchemaVersion": "FUTURES_POSITION_EPISODE_V1",
+     "evidenceSchemaVersion": "TRADING_REVIEW_EVIDENCE_V1",
+     "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+     "versionSetHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "versionSetHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+   },
+   "counts": {
+    "artifactCoverageCount": 2,
+    "canonicalRecordCount": 7,
+    "sourceEvidenceSnapshotCount": 3,
+    "reviewUnitCount": 1,
+    "positionAllocationCount": 2,
+    "excludedReviewUnitCount": 0,
+    "capabilityCount": 10,
+    "validationIssueCount": 0,
+    "reconciliationMatchCount": 1,
+    "reconciliationIssueCount": 0
+   },
+   "sectionDigests": [
+    {
+     "sectionType": "ARTIFACT_COVERAGES",
+     "itemCount": 2,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "93134d3d6dab0e2641246b891e93a15acaa1cdf8db0d207bae46668bfa2b4bdf"
+    },
+    {
+     "sectionType": "CANONICAL_RECORDS",
+     "itemCount": 7,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "b12218683f2ddc58dbbfb70d40aa9028d3a3727c59ea6d1ad0949f421c2ad73f"
+    },
+    {
+     "sectionType": "CAPABILITIES",
+     "itemCount": 10,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "37b4a44d4b78f99a8f3b07e5e509eccce28dccb224e8c001719995f57a93ab30"
+    },
+    {
+     "sectionType": "QUALITY_REPORT",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "6e9360f339f6a875a8d978bd0696bbf5225d9c3b558cf893c391b622d77f9ace"
+    },
+    {
+     "sectionType": "RECONCILIATION_ISSUES",
+     "itemCount": 0,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+     "sectionType": "RECONCILIATION_MANIFEST",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "8ea33a2037d623f0abd7a5c3941db4e7ec448f6b9f4cd7583788e2392d268548"
+    },
+    {
+     "sectionType": "RECONCILIATION_MATCHES",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "5b396a47a9515acea3fc76319079460fc50f338b7c7a5e630d8423d7dfa23189"
+    },
+    {
+     "sectionType": "REVIEW_UNITS",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "bf8929f70b0320e75f6bfa8578506a8a3b52fc70e6dd6d9aca1ff1fe6b49ebc8"
+    },
+    {
+     "sectionType": "SOURCE_EVIDENCE_SNAPSHOTS",
+     "itemCount": 3,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "96a961755853dcc9ff009ee5fd9c87399f3ee3216bea0dc6004bf4ebe3707a4e"
+    }
+   ],
+   "reconciliationManifestHash": "8ea33a2037d623f0abd7a5c3941db4e7ec448f6b9f4cd7583788e2392d268548"
+  },
+  "ledgerContentHash": "b12218683f2ddc58dbbfb70d40aa9028d3a3727c59ea6d1ad0949f421c2ad73f",
+  "resultHash": "1b1a711c3726fbeec22e11cef552c47773882f38cdff2e289591b3a96be6b8e0"
+ },
+ "overlapping": {
+  "jobId": "job",
+  "coreLogicalJobId": "logical",
+  "coreNormalizationRunId": "run",
+  "coreImportSessionId": "session",
+  "attemptToken": "attempt",
+  "deletionGeneration": 0,
+  "status": "COMPLETED",
+  "targetVersionSet": {
+   "normalizer": {
+    "sourceDialectVersionsByArtifactRole": {
+     "POSITION_HISTORY": "BINANCE_USDS_POSITION_HISTORY_V1",
+     "TRADE_HISTORY": "BINANCE_USDS_TRADE_HISTORY_V1"
+    },
+    "adapterVersion": "BINANCE_USDS_CSV_ADAPTER_V1",
+    "normalizerVersion": "BINANCE_USDS_TRADING_NORMALIZER_V1",
+    "canonicalSchemaVersion": "CANONICAL_TRADING_RECORD_V1",
+    "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+    "versionSetHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "reconstruction": {
+    "instrumentTermsVersionByInstrument": {
+     "BINANCE:USDS_FUTURES:SYNTHUSDT": "SYNTHUSDT_TERMS_V1"
+    },
+    "reconstructionPolicyVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+    "reconciliationVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+    "reviewUnitSchemaVersion": "FUTURES_POSITION_EPISODE_V1",
+    "evidenceSchemaVersion": "TRADING_REVIEW_EVIDENCE_V1",
+    "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+    "versionSetHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "versionSetHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "inputSetHash": "23a96bfeb1ff19b5b4252760a72bbf22d6d43bfbbdc4aa589fa60b316ff219df",
+  "hashSpecificationVersion": "TRADING_INPUT_SET_HASH_V1",
+  "resultSchemaVersion": "TRADING_NORMALIZATION_RESULT_V1",
+  "resultHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+  "artifactCoverages": [
+   {
+    "artifactRole": "POSITION_HISTORY",
+    "earliestObservedAt": "2026-01-02T10:00:01Z",
+    "latestObservedAt": "2026-01-03T10:05:01Z",
+    "rowCount": 2,
+    "sourceTimezone": "UTC",
+    "timestampPrecision": "SECOND",
+    "coverageCompleteness": "NOT_PROVEN"
+   },
+   {
+    "artifactRole": "TRADE_HISTORY",
+    "earliestObservedAt": "2026-01-02T10:00:01Z",
+    "latestObservedAt": "2026-01-03T10:05:01Z",
+    "rowCount": 4,
+    "sourceTimezone": "UTC",
+    "timestampPrecision": "SECOND",
+    "coverageCompleteness": "NOT_PROVEN"
+   }
+  ],
+  "canonicalRecords": [
+   {
+    "recordId": "execution_1c33a57ef51638530242530070c23560cb595d6dd2fad4b3bad673673205b58d",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_bca77eecbe9ee9ebacc49ba05135a96ffb21595ed9bcd9727a8f742f26f5c1be",
+    "recordHash": "63662321ae26b2cfe19cec9120574d8ba8bf3899e2cf2af51729916bfe2bc0ca",
+    "recordType": "EXECUTION",
+    "sourceExecutionKey": "sek_45e9a1d3359318dcea336e0ca82e05040853da15377bd1508384e058902f386c",
+    "occurredAt": "2026-01-02T10:00:01Z",
+    "side": "BUY",
+    "price": {
+     "value": "10",
+     "sourceScale": 2
+    },
+    "quantity": {
+     "value": "2",
+     "sourceScale": 0
+    },
+    "executionOrigin": "UNKNOWN"
+   },
+   {
+    "recordId": "execution_325ca5550eb3bbf31aaca5aabeb7aab9b6214c4e9ddd9e1ad27d339b04472282",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_aa8c4567c3d17833053c58b8f3db15528f38c4518ec3a3fdbbedd3b224864473",
+    "recordHash": "e04245c388a0344eaf35a7b2ce57bd3ac986480abe29fec46a6a1b49e3d78cf0",
+    "recordType": "EXECUTION",
+    "sourceExecutionKey": "sek_ec59c02343dff5b5d5bad4b3a10f5cd7fd7dec170bee102abc640c9f8bee8f4f",
+    "occurredAt": "2026-01-03T10:05:01Z",
+    "side": "SELL",
+    "price": {
+     "value": "13",
+     "sourceScale": 2
+    },
+    "quantity": {
+     "value": "1",
+     "sourceScale": 0
+    },
+    "executionOrigin": "UNKNOWN"
+   },
+   {
+    "recordId": "execution_7da4aeaeff5683176c095f35d534a398749a85844a8afaba49c6817517f5f335",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_03dd0ede9765c5ab578228c09d516b4af9d967f1dd03f2a8d3c1adaade391fd9",
+    "recordHash": "25f5156ecc9cc663547c8b70f3e6f3c245f6d1fae6ccacf8c6127cc6831e70c1",
+    "recordType": "EXECUTION",
+    "sourceExecutionKey": "sek_c7bfb36b666c86f4cb43a3ec1225822c9efc0a4cd33ba6edbb0884974df772e0",
+    "occurredAt": "2026-01-02T10:05:01Z",
+    "side": "SELL",
+    "price": {
+     "value": "11",
+     "sourceScale": 2
+    },
+    "quantity": {
+     "value": "2",
+     "sourceScale": 0
+    },
+    "executionOrigin": "UNKNOWN"
+   },
+   {
+    "recordId": "execution_ee18663374843901d07da72aa906ab5d7a7240655d540615709773be608dcca1",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_e837cf7db64d6779727859e02d41aead9e25c356ac58b45a6a284942d1069788",
+    "recordHash": "3a49381f3967117a7a87b455de9a878933cfbe784d22d77d3f93848a60c8ac9b",
+    "recordType": "EXECUTION",
+    "sourceExecutionKey": "sek_64d5b8f5884d97929f3374167f2513d3eda6ae71a3202192a011731614e98e01",
+    "occurredAt": "2026-01-03T10:00:01Z",
+    "side": "BUY",
+    "price": {
+     "value": "12",
+     "sourceScale": 2
+    },
+    "quantity": {
+     "value": "1",
+     "sourceScale": 0
+    },
+    "executionOrigin": "UNKNOWN"
+   },
+   {
+    "recordId": "fee_185d89327270a5cb1ddac412d0e9a265434c90589cf10f7fcf422aaed8cdef36",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_aa8c4567c3d17833053c58b8f3db15528f38c4518ec3a3fdbbedd3b224864473",
+    "recordHash": "35953e5cd4e1ee458db80849d4c5725829d9ad06a1f3631bc5cb2fd74a54a5e5",
+    "recordType": "FEE",
+    "sourceExecutionKey": "sek_ec59c02343dff5b5d5bad4b3a10f5cd7fd7dec170bee102abc640c9f8bee8f4f",
+    "occurredAt": "2026-01-03T10:05:01Z",
+    "sourceAmount": {
+     "amount": "0",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "feeKind": "ZERO"
+   },
+   {
+    "recordId": "fee_817f960d36d0123f38b8b312320f71279d9cf85982a97fff7ba643c9f7eee18c",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_03dd0ede9765c5ab578228c09d516b4af9d967f1dd03f2a8d3c1adaade391fd9",
+    "recordHash": "517e38b6d9a0556d7ea047957f4657843d3db25ed389e20cfe6142a3e0ed1caf",
+    "recordType": "FEE",
+    "sourceExecutionKey": "sek_c7bfb36b666c86f4cb43a3ec1225822c9efc0a4cd33ba6edbb0884974df772e0",
+    "occurredAt": "2026-01-02T10:05:01Z",
+    "sourceAmount": {
+     "amount": "0",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "feeKind": "ZERO"
+   },
+   {
+    "recordId": "fee_89552cbab7e3492d6f046c237a3a43e5aead29006eb50fd1110fce1f73a6ab1e",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_e837cf7db64d6779727859e02d41aead9e25c356ac58b45a6a284942d1069788",
+    "recordHash": "d65620885f789626679b74471f1aa4deb662a30e281db12cf8fd8aee44c4efdf",
+    "recordType": "FEE",
+    "sourceExecutionKey": "sek_64d5b8f5884d97929f3374167f2513d3eda6ae71a3202192a011731614e98e01",
+    "occurredAt": "2026-01-03T10:00:01Z",
+    "sourceAmount": {
+     "amount": "0",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "feeKind": "ZERO"
+   },
+   {
+    "recordId": "fee_be88963949622d4cdb9794f4da59bbc0fad99d0166eac4d2e10d86f097302e19",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_bca77eecbe9ee9ebacc49ba05135a96ffb21595ed9bcd9727a8f742f26f5c1be",
+    "recordHash": "d8eb17c6502e6dbd3a3d597a4e81af8095c6d7a6742bf4b2fe2918819b18a344",
+    "recordType": "FEE",
+    "sourceExecutionKey": "sek_45e9a1d3359318dcea336e0ca82e05040853da15377bd1508384e058902f386c",
+    "occurredAt": "2026-01-02T10:00:01Z",
+    "sourceAmount": {
+     "amount": "0",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "feeKind": "ZERO"
+   },
+   {
+    "recordId": "pnl_1e2fbdf52a5b6647f3f717da866e99b5b9d152df5b2cb1ec54f5c980d8216eaf",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_e837cf7db64d6779727859e02d41aead9e25c356ac58b45a6a284942d1069788",
+    "recordHash": "7eae7975d5570f0927442e4b2af237813767eac78a9464c3a2dffe9b270d9051",
+    "recordType": "VENUE_REPORTED_PNL",
+    "sourceExecutionKey": "sek_64d5b8f5884d97929f3374167f2513d3eda6ae71a3202192a011731614e98e01",
+    "occurredAt": "2026-01-03T10:00:01Z",
+    "realizedPnl": {
+     "amount": "0",
+     "currency": "USDT",
+     "sourceScale": 0
+    }
+   },
+   {
+    "recordId": "pnl_3137d4984154601392ed54b7bded04e0d342897b58082bd8f468acfa9363cce6",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_aa8c4567c3d17833053c58b8f3db15528f38c4518ec3a3fdbbedd3b224864473",
+    "recordHash": "744f331a9c170f03642731c87ad8b3f3d7db090ba71aeeb50815bf595edc7e63",
+    "recordType": "VENUE_REPORTED_PNL",
+    "sourceExecutionKey": "sek_ec59c02343dff5b5d5bad4b3a10f5cd7fd7dec170bee102abc640c9f8bee8f4f",
+    "occurredAt": "2026-01-03T10:05:01Z",
+    "realizedPnl": {
+     "amount": "1",
+     "currency": "USDT",
+     "sourceScale": 2
+    }
+   },
+   {
+    "recordId": "pnl_4ea183e5ffce5d995ffb80696e11b79cb033b2ed11847011b62fed58a905af7d",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_03dd0ede9765c5ab578228c09d516b4af9d967f1dd03f2a8d3c1adaade391fd9",
+    "recordHash": "d18486125fd1c1f42802f687b1f72b1c757e8f8081d5b4f9d5b99cbd71e37b63",
+    "recordType": "VENUE_REPORTED_PNL",
+    "sourceExecutionKey": "sek_c7bfb36b666c86f4cb43a3ec1225822c9efc0a4cd33ba6edbb0884974df772e0",
+    "occurredAt": "2026-01-02T10:05:01Z",
+    "realizedPnl": {
+     "amount": "2",
+     "currency": "USDT",
+     "sourceScale": 2
+    }
+   },
+   {
+    "recordId": "pnl_54bde94d6bc94f11f81ec959ff5756869d410aef705b3e7e536ea71ccd786605",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_bca77eecbe9ee9ebacc49ba05135a96ffb21595ed9bcd9727a8f742f26f5c1be",
+    "recordHash": "ab2fb1c67e0be1e8e141c91a745186c36b18c3e98d565facb96b829f1570fc48",
+    "recordType": "VENUE_REPORTED_PNL",
+    "sourceExecutionKey": "sek_45e9a1d3359318dcea336e0ca82e05040853da15377bd1508384e058902f386c",
+    "occurredAt": "2026-01-02T10:00:01Z",
+    "realizedPnl": {
+     "amount": "0",
+     "currency": "USDT",
+     "sourceScale": 0
+    }
+   },
+   {
+    "recordId": "position_summary_6170e0e8fbf34355d06817f98b65ba5353c0636a25ea2eb4cd24db638c9f719d",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_76ce9b3756b96ed07ea0a51d25adb748d8ef52f134b9876fa0518fb7b6f4cfb5",
+    "recordHash": "f4ff176295677075d1e36495da498dfff5e09f29c0040845b83db2b8bcf7a584",
+    "recordType": "VENUE_POSITION_SUMMARY",
+    "openedAt": "2026-01-03T10:00:01Z",
+    "closedAt": "2026-01-03T10:05:01Z",
+    "direction": "LONG",
+    "marginMode": "ISOLATED",
+    "entryPrice": {
+     "value": "12",
+     "sourceScale": 2
+    },
+    "averageClosePrice": {
+     "value": "13",
+     "sourceScale": 2
+    },
+    "maxOpenInterest": {
+     "value": "1",
+     "sourceScale": 0
+    },
+    "closedVolume": {
+     "value": "1",
+     "sourceScale": 0
+    },
+    "closingPnl": {
+     "amount": "1",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "sourceStatus": "CLOSED"
+   },
+   {
+    "recordId": "position_summary_b6a37b072f367e0a91caad16b4423c24b19a01798504818e936afa249fad2742",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_8742ab4a88b0c546e44e011d25c0f9d819545c70a06ea2b0e2e41cc981bc89c7",
+    "recordHash": "a4bb52b07cb5a3015ffae03e5ba5282accbf0cdd4a21d84f10d0ae4ff5ab0f26",
+    "recordType": "VENUE_POSITION_SUMMARY",
+    "openedAt": "2026-01-02T10:00:01Z",
+    "closedAt": "2026-01-02T10:05:01Z",
+    "direction": "LONG",
+    "marginMode": "ISOLATED",
+    "entryPrice": {
+     "value": "10",
+     "sourceScale": 2
+    },
+    "averageClosePrice": {
+     "value": "11",
+     "sourceScale": 2
+    },
+    "maxOpenInterest": {
+     "value": "2",
+     "sourceScale": 0
+    },
+    "closedVolume": {
+     "value": "2",
+     "sourceScale": 0
+    },
+    "closingPnl": {
+     "amount": "2",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "sourceStatus": "CLOSED"
+   }
+  ],
+  "sourceEvidenceSnapshots": [
+   {
+    "snapshotId": "source_evidence_03dd0ede9765c5ab578228c09d516b4af9d967f1dd03f2a8d3c1adaade391fd9",
+    "coreArtifactId": "900",
+    "artifactRole": "TRADE_HISTORY",
+    "sourceRowNumber": 2,
+    "sourceRowHash": "00d8eea8d2a394c45f565538616877fd21818aa6b1525c9c8b26c0d5f515a98e",
+    "dialect": "BINANCE_USDS_TRADE_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Amount",
+      "value": "22.00"
+     },
+     {
+      "name": "Buyer",
+      "value": "false"
+     },
+     {
+      "name": "Fee",
+      "value": "0.00USDT"
+     },
+     {
+      "name": "Maker",
+      "value": "false"
+     },
+     {
+      "name": "Price",
+      "value": "11.00"
+     },
+     {
+      "name": "Quantity",
+      "value": "2"
+     },
+     {
+      "name": "Realized Profit",
+      "value": "2.00"
+     },
+     {
+      "name": "Side",
+      "value": "SELL"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     },
+     {
+      "name": "Time",
+      "value": "2026-01-02 10:05:01"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z",
+    "maskedTradeId": "tra_d96e3838c905b62d8b690a4e",
+    "maskedOrderId": "ord_c566562fbc5c10538f5f5cd5"
+   },
+   {
+    "snapshotId": "source_evidence_76ce9b3756b96ed07ea0a51d25adb748d8ef52f134b9876fa0518fb7b6f4cfb5",
+    "coreArtifactId": "901",
+    "artifactRole": "POSITION_HISTORY",
+    "sourceRowNumber": 2,
+    "sourceRowHash": "03a78df50deec5120abb3f7e45b8faaf9ac1ae9a672673c1981bac6cb3c390cb",
+    "dialect": "BINANCE_USDS_POSITION_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Avg. Close Price",
+      "value": "13.00"
+     },
+     {
+      "name": "Closed",
+      "value": "2026-01-03 10:05:01"
+     },
+     {
+      "name": "Closed Vol.",
+      "value": "1"
+     },
+     {
+      "name": "Closing PNL",
+      "value": "1.00"
+     },
+     {
+      "name": "Entry Price",
+      "value": "12.00"
+     },
+     {
+      "name": "Margin Mode",
+      "value": "Isolated"
+     },
+     {
+      "name": "Max Open Interest",
+      "value": "1"
+     },
+     {
+      "name": "Opened",
+      "value": "2026-01-03 10:00:01"
+     },
+     {
+      "name": "Position Side",
+      "value": "Long"
+     },
+     {
+      "name": "Status",
+      "value": "Closed"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z"
+   },
+   {
+    "snapshotId": "source_evidence_8742ab4a88b0c546e44e011d25c0f9d819545c70a06ea2b0e2e41cc981bc89c7",
+    "coreArtifactId": "901",
+    "artifactRole": "POSITION_HISTORY",
+    "sourceRowNumber": 1,
+    "sourceRowHash": "d4455b1a477f1b2d029daa72fa03bb67a23b2e1eeb2a8859343cfb95f04d3870",
+    "dialect": "BINANCE_USDS_POSITION_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Avg. Close Price",
+      "value": "11.00"
+     },
+     {
+      "name": "Closed",
+      "value": "2026-01-02 10:05:01"
+     },
+     {
+      "name": "Closed Vol.",
+      "value": "2"
+     },
+     {
+      "name": "Closing PNL",
+      "value": "2.00"
+     },
+     {
+      "name": "Entry Price",
+      "value": "10.00"
+     },
+     {
+      "name": "Margin Mode",
+      "value": "Isolated"
+     },
+     {
+      "name": "Max Open Interest",
+      "value": "2"
+     },
+     {
+      "name": "Opened",
+      "value": "2026-01-02 10:00:01"
+     },
+     {
+      "name": "Position Side",
+      "value": "Long"
+     },
+     {
+      "name": "Status",
+      "value": "Closed"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z"
+   },
+   {
+    "snapshotId": "source_evidence_aa8c4567c3d17833053c58b8f3db15528f38c4518ec3a3fdbbedd3b224864473",
+    "coreArtifactId": "900",
+    "artifactRole": "TRADE_HISTORY",
+    "sourceRowNumber": 4,
+    "sourceRowHash": "5a8c7d4c7333e9abed07e71a8d3b329bec19ff28a487654f175b69d0c4ee7572",
+    "dialect": "BINANCE_USDS_TRADE_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Amount",
+      "value": "13.00"
+     },
+     {
+      "name": "Buyer",
+      "value": "false"
+     },
+     {
+      "name": "Fee",
+      "value": "0.00USDT"
+     },
+     {
+      "name": "Maker",
+      "value": "false"
+     },
+     {
+      "name": "Price",
+      "value": "13.00"
+     },
+     {
+      "name": "Quantity",
+      "value": "1"
+     },
+     {
+      "name": "Realized Profit",
+      "value": "1.00"
+     },
+     {
+      "name": "Side",
+      "value": "SELL"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     },
+     {
+      "name": "Time",
+      "value": "2026-01-03 10:05:01"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z",
+    "maskedTradeId": "tra_b376c1baba0f3e2c4bc3724c",
+    "maskedOrderId": "ord_ab30b85b422bff3a02b97954"
+   },
+   {
+    "snapshotId": "source_evidence_bca77eecbe9ee9ebacc49ba05135a96ffb21595ed9bcd9727a8f742f26f5c1be",
+    "coreArtifactId": "900",
+    "artifactRole": "TRADE_HISTORY",
+    "sourceRowNumber": 1,
+    "sourceRowHash": "09f1551217f85b2d285bd3ebffd3459b7f8b3812ceb1bdcc88c435e61089684f",
+    "dialect": "BINANCE_USDS_TRADE_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Amount",
+      "value": "20.00"
+     },
+     {
+      "name": "Buyer",
+      "value": "true"
+     },
+     {
+      "name": "Fee",
+      "value": "0.00USDT"
+     },
+     {
+      "name": "Maker",
+      "value": "false"
+     },
+     {
+      "name": "Price",
+      "value": "10.00"
+     },
+     {
+      "name": "Quantity",
+      "value": "2"
+     },
+     {
+      "name": "Realized Profit",
+      "value": "0"
+     },
+     {
+      "name": "Side",
+      "value": "BUY"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     },
+     {
+      "name": "Time",
+      "value": "2026-01-02 10:00:01"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z",
+    "maskedTradeId": "tra_e9846270c4bb2ad19c7cfddc",
+    "maskedOrderId": "ord_142bafad66e532be5d671187"
+   },
+   {
+    "snapshotId": "source_evidence_e837cf7db64d6779727859e02d41aead9e25c356ac58b45a6a284942d1069788",
+    "coreArtifactId": "900",
+    "artifactRole": "TRADE_HISTORY",
+    "sourceRowNumber": 3,
+    "sourceRowHash": "3d2ca9a2161d7b77b934878c62c50e13736b5b624b7224f1b58355c3156b5d31",
+    "dialect": "BINANCE_USDS_TRADE_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Amount",
+      "value": "12.00"
+     },
+     {
+      "name": "Buyer",
+      "value": "true"
+     },
+     {
+      "name": "Fee",
+      "value": "0.00USDT"
+     },
+     {
+      "name": "Maker",
+      "value": "false"
+     },
+     {
+      "name": "Price",
+      "value": "12.00"
+     },
+     {
+      "name": "Quantity",
+      "value": "1"
+     },
+     {
+      "name": "Realized Profit",
+      "value": "0"
+     },
+     {
+      "name": "Side",
+      "value": "BUY"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     },
+     {
+      "name": "Time",
+      "value": "2026-01-03 10:00:01"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z",
+    "maskedTradeId": "tra_53d80d04ed07384fe8037029",
+    "maskedOrderId": "ord_4d675e88a030e03a7af91ce7"
+   }
+  ],
+  "reconciliationManifest": {
+   "manifestVersion": "TRADING_RECONCILIATION_MANIFEST_V1",
+   "inputSetHash": "23a96bfeb1ff19b5b4252760a72bbf22d6d43bfbbdc4aa589fa60b316ff219df",
+   "executionInputHash": "188d949be79840d0c019bc338585a36ff7875d1ed2c5c80e66a2ee15c2753564",
+   "instrumentTermsHash": "485172afbd602fc24b9723987daab1607624534ae9153a3513cfff04d0627e5b",
+   "versionSetHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "sourceArtifactHashesByRole": {
+    "TRADE_HISTORY": "150b06a4225f4e907397fa7d752b705b16dfd99967d210e5e20b2615b2aee87e",
+    "POSITION_HISTORY": "2c3ee71d8dbab716fe07c7e5663c7c40b86d331511559612bce1d29f873b2437"
+   },
+   "reconstructionPolicyVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+   "reconciliationVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+   "artifactCoverages": [
+    {
+     "artifactRole": "POSITION_HISTORY",
+     "earliestObservedAt": "2026-01-02T10:00:01Z",
+     "latestObservedAt": "2026-01-03T10:05:01Z",
+     "rowCount": 2,
+     "sourceTimezone": "UTC",
+     "timestampPrecision": "SECOND",
+     "coverageCompleteness": "NOT_PROVEN"
+    },
+    {
+     "artifactRole": "TRADE_HISTORY",
+     "earliestObservedAt": "2026-01-02T10:00:01Z",
+     "latestObservedAt": "2026-01-03T10:05:01Z",
+     "rowCount": 4,
+     "sourceTimezone": "UTC",
+     "timestampPrecision": "SECOND",
+     "coverageCompleteness": "NOT_PROVEN"
+    }
+   ],
+   "reviewUnits": [
+    {
+     "reviewUnitId": "episode_4fc9379965ac7853dbb6fb4b494b4f29903934ca9af09e23e9c4a0fc8f2cf667",
+     "type": "FUTURES_POSITION_EPISODE",
+     "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+     "direction": "LONG",
+     "openedAt": "2026-01-03T10:00:01Z",
+     "closedAt": "2026-01-03T10:05:01Z",
+     "initialQuantity": {
+      "value": "1",
+      "sourceScale": 0
+     },
+     "initialNotional": {
+      "amount": "12",
+      "currency": "USDT",
+      "sourceScale": 2
+     },
+     "outcomeClassification": "WIN",
+     "netTradingPnl": {
+      "amount": "1",
+      "currency": "USDT",
+      "sourceScale": 2
+     },
+     "reconstructionStatus": "COMPLETE",
+     "reconciliationStatus": "EXACT",
+     "allocations": [
+      {
+       "allocationId": "allocation_79ead36aec1c20bda0aa0c7536c98f5c9b331bf67921a047f9c08d8ef2efb561",
+       "recordId": "execution_ee18663374843901d07da72aa906ab5d7a7240655d540615709773be608dcca1",
+       "reviewUnitId": "episode_4fc9379965ac7853dbb6fb4b494b4f29903934ca9af09e23e9c4a0fc8f2cf667",
+       "action": "OPEN",
+       "allocatedQuantity": {
+        "value": "1",
+        "sourceScale": 0
+       },
+       "allocatedFee": {
+        "amount": "0",
+        "currency": "USDT",
+        "sourceScale": 2
+       },
+       "allocatedReportedPnl": {
+        "amount": "0",
+        "currency": "USDT",
+        "sourceScale": 0
+       }
+      },
+      {
+       "allocationId": "allocation_966773fd394c5b71941cc9a8cdacd2fda1d1ae0692f8ad371508358e81c2aed8",
+       "recordId": "execution_325ca5550eb3bbf31aaca5aabeb7aab9b6214c4e9ddd9e1ad27d339b04472282",
+       "reviewUnitId": "episode_4fc9379965ac7853dbb6fb4b494b4f29903934ca9af09e23e9c4a0fc8f2cf667",
+       "action": "CLOSE",
+       "allocatedQuantity": {
+        "value": "1",
+        "sourceScale": 0
+       },
+       "allocatedFee": {
+        "amount": "0",
+        "currency": "USDT",
+        "sourceScale": 2
+       },
+       "allocatedReportedPnl": {
+        "amount": "1",
+        "currency": "USDT",
+        "sourceScale": 2
+       }
+      }
+     ],
+     "capability": [
+      "CLOSED_OUTCOME",
+      "FEES",
+      "INITIAL_EXPOSURE",
+      "MAX_EXPOSURE",
+      "POSITION_INCREASES",
+      "POSITION_MODE_OBSERVED_COMPATIBLE",
+      "POSITION_MODE_USER_DECLARED",
+      "STABLE_EPISODE_TIME",
+      "VENUE_POSITION_SUMMARY",
+      "VENUE_REPORTED_PNL"
+     ],
+     "exclusionReasons": []
+    },
+    {
+     "reviewUnitId": "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582",
+     "type": "FUTURES_POSITION_EPISODE",
+     "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+     "direction": "LONG",
+     "openedAt": "2026-01-02T10:00:01Z",
+     "closedAt": "2026-01-02T10:05:01Z",
+     "initialQuantity": {
+      "value": "2",
+      "sourceScale": 0
+     },
+     "initialNotional": {
+      "amount": "20",
+      "currency": "USDT",
+      "sourceScale": 2
+     },
+     "outcomeClassification": "WIN",
+     "netTradingPnl": {
+      "amount": "2",
+      "currency": "USDT",
+      "sourceScale": 2
+     },
+     "reconstructionStatus": "COMPLETE",
+     "reconciliationStatus": "EXACT",
+     "allocations": [
+      {
+       "allocationId": "allocation_39a4c22e7d43b7bd84ac6df622e2c8a0e6e69bd3f3d3828834bb9fadb19f5e37",
+       "recordId": "execution_7da4aeaeff5683176c095f35d534a398749a85844a8afaba49c6817517f5f335",
+       "reviewUnitId": "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582",
+       "action": "CLOSE",
+       "allocatedQuantity": {
+        "value": "2",
+        "sourceScale": 0
+       },
+       "allocatedFee": {
+        "amount": "0",
+        "currency": "USDT",
+        "sourceScale": 2
+       },
+       "allocatedReportedPnl": {
+        "amount": "2",
+        "currency": "USDT",
+        "sourceScale": 2
+       }
+      },
+      {
+       "allocationId": "allocation_621a41ec5c6ecbfa982505cd95de915d85d7ee0af20e0d753eba3b745ec7fae4",
+       "recordId": "execution_1c33a57ef51638530242530070c23560cb595d6dd2fad4b3bad673673205b58d",
+       "reviewUnitId": "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582",
+       "action": "OPEN",
+       "allocatedQuantity": {
+        "value": "2",
+        "sourceScale": 0
+       },
+       "allocatedFee": {
+        "amount": "0",
+        "currency": "USDT",
+        "sourceScale": 2
+       },
+       "allocatedReportedPnl": {
+        "amount": "0",
+        "currency": "USDT",
+        "sourceScale": 0
+       }
+      }
+     ],
+     "capability": [
+      "CLOSED_OUTCOME",
+      "FEES",
+      "INITIAL_EXPOSURE",
+      "MAX_EXPOSURE",
+      "POSITION_INCREASES",
+      "POSITION_MODE_OBSERVED_COMPATIBLE",
+      "POSITION_MODE_USER_DECLARED",
+      "STABLE_EPISODE_TIME",
+      "VENUE_POSITION_SUMMARY",
+      "VENUE_REPORTED_PNL"
+     ],
+     "exclusionReasons": []
+    }
+   ],
+   "reconciliationMatches": [
+    {
+     "matchId": "reconciliation_match_8891b36a712a0c0f916ae993b24592495d2de641889bb96f9f39753009652928",
+     "summaryRecordId": "position_summary_b6a37b072f367e0a91caad16b4423c24b19a01798504818e936afa249fad2742",
+     "reviewUnitId": "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582",
+     "status": "EXACT",
+     "candidateReviewUnitIds": [
+      "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582"
+     ],
+     "deltas": [
+      {
+       "field": "closedVolume",
+       "actual": "2",
+       "expected": "2",
+       "absoluteDelta": "0",
+       "tolerance": "1"
+      },
+      {
+       "field": "closingPnl",
+       "actual": "2",
+       "expected": "2",
+       "absoluteDelta": "0",
+       "tolerance": "0.01"
+      },
+      {
+       "field": "maxOpenInterest",
+       "actual": "2",
+       "expected": "2",
+       "absoluteDelta": "0",
+       "tolerance": "1"
+      }
+     ],
+     "evidenceRecordIds": [
+      "position_summary_b6a37b072f367e0a91caad16b4423c24b19a01798504818e936afa249fad2742"
+     ]
+    },
+    {
+     "matchId": "reconciliation_match_b5f237d0d32fb4f0ffbab9523a3d637a6b80feb795dc902b18b9c2f7c927d2bf",
+     "summaryRecordId": "position_summary_6170e0e8fbf34355d06817f98b65ba5353c0636a25ea2eb4cd24db638c9f719d",
+     "reviewUnitId": "episode_4fc9379965ac7853dbb6fb4b494b4f29903934ca9af09e23e9c4a0fc8f2cf667",
+     "status": "EXACT",
+     "candidateReviewUnitIds": [
+      "episode_4fc9379965ac7853dbb6fb4b494b4f29903934ca9af09e23e9c4a0fc8f2cf667"
+     ],
+     "deltas": [
+      {
+       "field": "closedVolume",
+       "actual": "1",
+       "expected": "1",
+       "absoluteDelta": "0",
+       "tolerance": "1"
+      },
+      {
+       "field": "closingPnl",
+       "actual": "1",
+       "expected": "1",
+       "absoluteDelta": "0",
+       "tolerance": "0.01"
+      },
+      {
+       "field": "maxOpenInterest",
+       "actual": "1",
+       "expected": "1",
+       "absoluteDelta": "0",
+       "tolerance": "1"
+      }
+     ],
+     "evidenceRecordIds": [
+      "position_summary_6170e0e8fbf34355d06817f98b65ba5353c0636a25ea2eb4cd24db638c9f719d"
+     ]
+    }
+   ],
+   "reconciliationIssues": [],
+   "capability": [
+    "CLOSED_OUTCOME",
+    "FEES",
+    "INITIAL_EXPOSURE",
+    "MAX_EXPOSURE",
+    "POSITION_INCREASES",
+    "POSITION_MODE_OBSERVED_COMPATIBLE",
+    "POSITION_MODE_USER_DECLARED",
+    "STABLE_EPISODE_TIME",
+    "VENUE_POSITION_SUMMARY",
+    "VENUE_REPORTED_PNL"
+   ],
+   "quantityConservationPassed": true,
+   "cashFlowConservationPassed": true,
+   "counts": {
+    "artifactCoverageCount": 2,
+    "canonicalRecordCount": 14,
+    "sourceEvidenceSnapshotCount": 6,
+    "reviewUnitCount": 2,
+    "positionAllocationCount": 4,
+    "excludedReviewUnitCount": 0,
+    "capabilityCount": 10,
+    "validationIssueCount": 0,
+    "reconciliationMatchCount": 2,
+    "reconciliationIssueCount": 0
+   },
+   "canonicalRecordSetHash": "e22ba7ac25d495d156207b05779dcacdc266534c07c62c793e706cd5728d539a",
+   "qualityReportHash": "9778a8d4813891aa098e51c55974a27afde45ed887990b6165fd3b04ce983c95",
+   "manifestHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+   "manifestHash": "6272e0c12992a56b32d6732d5500e6a3217bfc08270767cd7742cbe9af6797a7"
+  },
+  "capability": [
+   "CLOSED_OUTCOME",
+   "FEES",
+   "INITIAL_EXPOSURE",
+   "MAX_EXPOSURE",
+   "POSITION_INCREASES",
+   "POSITION_MODE_OBSERVED_COMPATIBLE",
+   "POSITION_MODE_USER_DECLARED",
+   "STABLE_EPISODE_TIME",
+   "VENUE_POSITION_SUMMARY",
+   "VENUE_REPORTED_PNL"
+  ],
+  "qualityReport": {
+   "qualityStatus": "ACCEPTABLE",
+   "rowCountsByArtifactRole": {
+    "POSITION_HISTORY": 2,
+    "TRADE_HISTORY": 4
+   },
+   "ignoredNonTradingRowCounts": {
+    "TRADE_HISTORY": 0,
+    "POSITION_HISTORY": 0
+   },
+   "validationIssues": [],
+   "reconciliationStatusCounts": {
+    "EXACT": 2
+   },
+   "excludedReasonCounts": {}
+  },
+  "createdAt": "2026-01-04T00:00:00.000000Z",
+  "terminalAt": "2026-01-04T00:00:00.000000Z",
+  "counts": {
+   "artifactCoverageCount": 2,
+   "canonicalRecordCount": 14,
+   "sourceEvidenceSnapshotCount": 6,
+   "reviewUnitCount": 2,
+   "positionAllocationCount": 4,
+   "excludedReviewUnitCount": 0,
+   "capabilityCount": 10,
+   "validationIssueCount": 0,
+   "reconciliationMatchCount": 2,
+   "reconciliationIssueCount": 0
+  },
+  "sectionDigests": [
+   {
+    "sectionType": "ARTIFACT_COVERAGES",
+    "itemCount": 2,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "56fcd2b5066150627e83302fd3d57d4f3556e449281ab2bd7258c7b38dbb3ed5"
+   },
+   {
+    "sectionType": "CANONICAL_RECORDS",
+    "itemCount": 14,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "e22ba7ac25d495d156207b05779dcacdc266534c07c62c793e706cd5728d539a"
+   },
+   {
+    "sectionType": "CAPABILITIES",
+    "itemCount": 10,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "37b4a44d4b78f99a8f3b07e5e509eccce28dccb224e8c001719995f57a93ab30"
+   },
+   {
+    "sectionType": "QUALITY_REPORT",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "9778a8d4813891aa098e51c55974a27afde45ed887990b6165fd3b04ce983c95"
+   },
+   {
+    "sectionType": "RECONCILIATION_ISSUES",
+    "itemCount": 0,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   {
+    "sectionType": "RECONCILIATION_MANIFEST",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "6272e0c12992a56b32d6732d5500e6a3217bfc08270767cd7742cbe9af6797a7"
+   },
+   {
+    "sectionType": "RECONCILIATION_MATCHES",
+    "itemCount": 2,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "1092eb7b06c008e48d39c599bdbd441936a4d55474df7ecea74453538f8f8dee"
+   },
+   {
+    "sectionType": "REVIEW_UNITS",
+    "itemCount": 2,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "0e420aa54b1ff7c5bf996e82a4e18aee2c6499fa97a0f405bcb36fc93d3432fc"
+   },
+   {
+    "sectionType": "SOURCE_EVIDENCE_SNAPSHOTS",
+    "itemCount": 6,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "ae7f596df6cd36cca51ef1615b17d794a6a4c1685532d99af80c6c41d86f228e"
+   }
+  ],
+  "resultDigestManifest": {
+   "resultHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+   "resultSchemaVersion": "TRADING_NORMALIZATION_RESULT_V1",
+   "inputSetHash": "23a96bfeb1ff19b5b4252760a72bbf22d6d43bfbbdc4aa589fa60b316ff219df",
+   "inputHashSpecificationVersion": "TRADING_INPUT_SET_HASH_V1",
+   "targetVersionSet": {
+    "normalizer": {
+     "sourceDialectVersionsByArtifactRole": {
+      "POSITION_HISTORY": "BINANCE_USDS_POSITION_HISTORY_V1",
+      "TRADE_HISTORY": "BINANCE_USDS_TRADE_HISTORY_V1"
+     },
+     "adapterVersion": "BINANCE_USDS_CSV_ADAPTER_V1",
+     "normalizerVersion": "BINANCE_USDS_TRADING_NORMALIZER_V1",
+     "canonicalSchemaVersion": "CANONICAL_TRADING_RECORD_V1",
+     "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+     "versionSetHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "reconstruction": {
+     "instrumentTermsVersionByInstrument": {
+      "BINANCE:USDS_FUTURES:SYNTHUSDT": "SYNTHUSDT_TERMS_V1"
+     },
+     "reconstructionPolicyVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+     "reconciliationVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+     "reviewUnitSchemaVersion": "FUTURES_POSITION_EPISODE_V1",
+     "evidenceSchemaVersion": "TRADING_REVIEW_EVIDENCE_V1",
+     "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+     "versionSetHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "versionSetHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+   },
+   "counts": {
+    "artifactCoverageCount": 2,
+    "canonicalRecordCount": 14,
+    "sourceEvidenceSnapshotCount": 6,
+    "reviewUnitCount": 2,
+    "positionAllocationCount": 4,
+    "excludedReviewUnitCount": 0,
+    "capabilityCount": 10,
+    "validationIssueCount": 0,
+    "reconciliationMatchCount": 2,
+    "reconciliationIssueCount": 0
+   },
+   "sectionDigests": [
+    {
+     "sectionType": "ARTIFACT_COVERAGES",
+     "itemCount": 2,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "56fcd2b5066150627e83302fd3d57d4f3556e449281ab2bd7258c7b38dbb3ed5"
+    },
+    {
+     "sectionType": "CANONICAL_RECORDS",
+     "itemCount": 14,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "e22ba7ac25d495d156207b05779dcacdc266534c07c62c793e706cd5728d539a"
+    },
+    {
+     "sectionType": "CAPABILITIES",
+     "itemCount": 10,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "37b4a44d4b78f99a8f3b07e5e509eccce28dccb224e8c001719995f57a93ab30"
+    },
+    {
+     "sectionType": "QUALITY_REPORT",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "9778a8d4813891aa098e51c55974a27afde45ed887990b6165fd3b04ce983c95"
+    },
+    {
+     "sectionType": "RECONCILIATION_ISSUES",
+     "itemCount": 0,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+     "sectionType": "RECONCILIATION_MANIFEST",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "6272e0c12992a56b32d6732d5500e6a3217bfc08270767cd7742cbe9af6797a7"
+    },
+    {
+     "sectionType": "RECONCILIATION_MATCHES",
+     "itemCount": 2,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "1092eb7b06c008e48d39c599bdbd441936a4d55474df7ecea74453538f8f8dee"
+    },
+    {
+     "sectionType": "REVIEW_UNITS",
+     "itemCount": 2,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "0e420aa54b1ff7c5bf996e82a4e18aee2c6499fa97a0f405bcb36fc93d3432fc"
+    },
+    {
+     "sectionType": "SOURCE_EVIDENCE_SNAPSHOTS",
+     "itemCount": 6,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "ae7f596df6cd36cca51ef1615b17d794a6a4c1685532d99af80c6c41d86f228e"
+    }
+   ],
+   "reconciliationManifestHash": "6272e0c12992a56b32d6732d5500e6a3217bfc08270767cd7742cbe9af6797a7"
+  },
+  "ledgerContentHash": "e22ba7ac25d495d156207b05779dcacdc266534c07c62c793e706cd5728d539a",
+  "resultHash": "b8207e055d79e27877827b4741a36ac580e768be2bb7f67a2e1552c327773ddc"
+ },
+ "changedFees": {
+  "jobId": "job",
+  "coreLogicalJobId": "logical",
+  "coreNormalizationRunId": "run",
+  "coreImportSessionId": "session",
+  "attemptToken": "attempt",
+  "deletionGeneration": 0,
+  "status": "COMPLETED",
+  "targetVersionSet": {
+   "normalizer": {
+    "sourceDialectVersionsByArtifactRole": {
+     "POSITION_HISTORY": "BINANCE_USDS_POSITION_HISTORY_V1",
+     "TRADE_HISTORY": "BINANCE_USDS_TRADE_HISTORY_V1"
+    },
+    "adapterVersion": "BINANCE_USDS_CSV_ADAPTER_V1",
+    "normalizerVersion": "BINANCE_USDS_TRADING_NORMALIZER_V1",
+    "canonicalSchemaVersion": "CANONICAL_TRADING_RECORD_V1",
+    "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+    "versionSetHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "reconstruction": {
+    "instrumentTermsVersionByInstrument": {
+     "BINANCE:USDS_FUTURES:SYNTHUSDT": "SYNTHUSDT_TERMS_V1"
+    },
+    "reconstructionPolicyVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+    "reconciliationVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+    "reviewUnitSchemaVersion": "FUTURES_POSITION_EPISODE_V1",
+    "evidenceSchemaVersion": "TRADING_REVIEW_EVIDENCE_V1",
+    "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+    "versionSetHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "versionSetHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "inputSetHash": "b8a8f22b9fa61f86e651e1c8fc00fc34b97e4ff076bcc683b9517db2c4d71536",
+  "hashSpecificationVersion": "TRADING_INPUT_SET_HASH_V1",
+  "resultSchemaVersion": "TRADING_NORMALIZATION_RESULT_V1",
+  "resultHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+  "artifactCoverages": [
+   {
+    "artifactRole": "POSITION_HISTORY",
+    "earliestObservedAt": "2026-01-02T10:00:01Z",
+    "latestObservedAt": "2026-01-02T10:05:01Z",
+    "rowCount": 1,
+    "sourceTimezone": "UTC",
+    "timestampPrecision": "SECOND",
+    "coverageCompleteness": "NOT_PROVEN"
+   },
+   {
+    "artifactRole": "TRADE_HISTORY",
+    "earliestObservedAt": "2026-01-02T10:00:01Z",
+    "latestObservedAt": "2026-01-02T10:05:01Z",
+    "rowCount": 2,
+    "sourceTimezone": "UTC",
+    "timestampPrecision": "SECOND",
+    "coverageCompleteness": "NOT_PROVEN"
+   }
+  ],
+  "canonicalRecords": [
+   {
+    "recordId": "execution_1c33a57ef51638530242530070c23560cb595d6dd2fad4b3bad673673205b58d",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_bca77eecbe9ee9ebacc49ba05135a96ffb21595ed9bcd9727a8f742f26f5c1be",
+    "recordHash": "63662321ae26b2cfe19cec9120574d8ba8bf3899e2cf2af51729916bfe2bc0ca",
+    "recordType": "EXECUTION",
+    "sourceExecutionKey": "sek_45e9a1d3359318dcea336e0ca82e05040853da15377bd1508384e058902f386c",
+    "occurredAt": "2026-01-02T10:00:01Z",
+    "side": "BUY",
+    "price": {
+     "value": "10",
+     "sourceScale": 2
+    },
+    "quantity": {
+     "value": "2",
+     "sourceScale": 0
+    },
+    "executionOrigin": "UNKNOWN"
+   },
+   {
+    "recordId": "execution_7da4aeaeff5683176c095f35d534a398749a85844a8afaba49c6817517f5f335",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_03dd0ede9765c5ab578228c09d516b4af9d967f1dd03f2a8d3c1adaade391fd9",
+    "recordHash": "25f5156ecc9cc663547c8b70f3e6f3c245f6d1fae6ccacf8c6127cc6831e70c1",
+    "recordType": "EXECUTION",
+    "sourceExecutionKey": "sek_c7bfb36b666c86f4cb43a3ec1225822c9efc0a4cd33ba6edbb0884974df772e0",
+    "occurredAt": "2026-01-02T10:05:01Z",
+    "side": "SELL",
+    "price": {
+     "value": "11",
+     "sourceScale": 2
+    },
+    "quantity": {
+     "value": "2",
+     "sourceScale": 0
+    },
+    "executionOrigin": "UNKNOWN"
+   },
+   {
+    "recordId": "fee_2d9f1bc6994711c7ecd1bee78ed9fa1656c67271dd843f7fbcf9d09eef151808",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_bca77eecbe9ee9ebacc49ba05135a96ffb21595ed9bcd9727a8f742f26f5c1be",
+    "recordHash": "54588f5790d3d3ec20b980e9e13b07ee80e2584b5ac8b1556b2d3b8471789ce0",
+    "recordType": "FEE",
+    "sourceExecutionKey": "sek_45e9a1d3359318dcea336e0ca82e05040853da15377bd1508384e058902f386c",
+    "occurredAt": "2026-01-02T10:00:01Z",
+    "sourceAmount": {
+     "amount": "0.01",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "feeKind": "COST"
+   },
+   {
+    "recordId": "fee_5a321bcff21f1c9552d5f1fe70697023921a45776009939194e7d0581947cd70",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_03dd0ede9765c5ab578228c09d516b4af9d967f1dd03f2a8d3c1adaade391fd9",
+    "recordHash": "986d38c5b8f4908b6c295a3e5ed55adea07bd112b6dd817471a51f21ddd4c88e",
+    "recordType": "FEE",
+    "sourceExecutionKey": "sek_c7bfb36b666c86f4cb43a3ec1225822c9efc0a4cd33ba6edbb0884974df772e0",
+    "occurredAt": "2026-01-02T10:05:01Z",
+    "sourceAmount": {
+     "amount": "0.01",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "feeKind": "COST"
+   },
+   {
+    "recordId": "pnl_4ea183e5ffce5d995ffb80696e11b79cb033b2ed11847011b62fed58a905af7d",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_03dd0ede9765c5ab578228c09d516b4af9d967f1dd03f2a8d3c1adaade391fd9",
+    "recordHash": "d18486125fd1c1f42802f687b1f72b1c757e8f8081d5b4f9d5b99cbd71e37b63",
+    "recordType": "VENUE_REPORTED_PNL",
+    "sourceExecutionKey": "sek_c7bfb36b666c86f4cb43a3ec1225822c9efc0a4cd33ba6edbb0884974df772e0",
+    "occurredAt": "2026-01-02T10:05:01Z",
+    "realizedPnl": {
+     "amount": "2",
+     "currency": "USDT",
+     "sourceScale": 2
+    }
+   },
+   {
+    "recordId": "pnl_54bde94d6bc94f11f81ec959ff5756869d410aef705b3e7e536ea71ccd786605",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_bca77eecbe9ee9ebacc49ba05135a96ffb21595ed9bcd9727a8f742f26f5c1be",
+    "recordHash": "ab2fb1c67e0be1e8e141c91a745186c36b18c3e98d565facb96b829f1570fc48",
+    "recordType": "VENUE_REPORTED_PNL",
+    "sourceExecutionKey": "sek_45e9a1d3359318dcea336e0ca82e05040853da15377bd1508384e058902f386c",
+    "occurredAt": "2026-01-02T10:00:01Z",
+    "realizedPnl": {
+     "amount": "0",
+     "currency": "USDT",
+     "sourceScale": 0
+    }
+   },
+   {
+    "recordId": "position_summary_e4f0a894574cc42aa9217edef4412c7392970134fa10b3c5ea22d73209d9ce75",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_8742ab4a88b0c546e44e011d25c0f9d819545c70a06ea2b0e2e41cc981bc89c7",
+    "recordHash": "081eac9f5639849f58146f2406539373daa7feda3c6b19c814c8463da2a820e3",
+    "recordType": "VENUE_POSITION_SUMMARY",
+    "openedAt": "2026-01-02T10:00:01Z",
+    "closedAt": "2026-01-02T10:05:01Z",
+    "direction": "LONG",
+    "marginMode": "ISOLATED",
+    "entryPrice": {
+     "value": "10",
+     "sourceScale": 2
+    },
+    "averageClosePrice": {
+     "value": "11",
+     "sourceScale": 2
+    },
+    "maxOpenInterest": {
+     "value": "2",
+     "sourceScale": 0
+    },
+    "closedVolume": {
+     "value": "2",
+     "sourceScale": 0
+    },
+    "closingPnl": {
+     "amount": "2",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "sourceStatus": "CLOSED"
+   }
+  ],
+  "sourceEvidenceSnapshots": [
+   {
+    "snapshotId": "source_evidence_03dd0ede9765c5ab578228c09d516b4af9d967f1dd03f2a8d3c1adaade391fd9",
+    "coreArtifactId": "900",
+    "artifactRole": "TRADE_HISTORY",
+    "sourceRowNumber": 2,
+    "sourceRowHash": "9f29c62ae4f8d694ba686fa881e478fcab63ccd32e8dac108d05d5a9b255832c",
+    "dialect": "BINANCE_USDS_TRADE_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Amount",
+      "value": "22.00"
+     },
+     {
+      "name": "Buyer",
+      "value": "false"
+     },
+     {
+      "name": "Fee",
+      "value": "0.01USDT"
+     },
+     {
+      "name": "Maker",
+      "value": "false"
+     },
+     {
+      "name": "Price",
+      "value": "11.00"
+     },
+     {
+      "name": "Quantity",
+      "value": "2"
+     },
+     {
+      "name": "Realized Profit",
+      "value": "2.00"
+     },
+     {
+      "name": "Side",
+      "value": "SELL"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     },
+     {
+      "name": "Time",
+      "value": "2026-01-02 10:05:01"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z",
+    "maskedTradeId": "tra_d96e3838c905b62d8b690a4e",
+    "maskedOrderId": "ord_c566562fbc5c10538f5f5cd5"
+   },
+   {
+    "snapshotId": "source_evidence_8742ab4a88b0c546e44e011d25c0f9d819545c70a06ea2b0e2e41cc981bc89c7",
+    "coreArtifactId": "901",
+    "artifactRole": "POSITION_HISTORY",
+    "sourceRowNumber": 1,
+    "sourceRowHash": "d4455b1a477f1b2d029daa72fa03bb67a23b2e1eeb2a8859343cfb95f04d3870",
+    "dialect": "BINANCE_USDS_POSITION_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Avg. Close Price",
+      "value": "11.00"
+     },
+     {
+      "name": "Closed",
+      "value": "2026-01-02 10:05:01"
+     },
+     {
+      "name": "Closed Vol.",
+      "value": "2"
+     },
+     {
+      "name": "Closing PNL",
+      "value": "2.00"
+     },
+     {
+      "name": "Entry Price",
+      "value": "10.00"
+     },
+     {
+      "name": "Margin Mode",
+      "value": "Isolated"
+     },
+     {
+      "name": "Max Open Interest",
+      "value": "2"
+     },
+     {
+      "name": "Opened",
+      "value": "2026-01-02 10:00:01"
+     },
+     {
+      "name": "Position Side",
+      "value": "Long"
+     },
+     {
+      "name": "Status",
+      "value": "Closed"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z"
+   },
+   {
+    "snapshotId": "source_evidence_bca77eecbe9ee9ebacc49ba05135a96ffb21595ed9bcd9727a8f742f26f5c1be",
+    "coreArtifactId": "900",
+    "artifactRole": "TRADE_HISTORY",
+    "sourceRowNumber": 1,
+    "sourceRowHash": "000691d773fe143af3f70cf6799b0289109649a3f82a1e9cbac4ec995451fbdf",
+    "dialect": "BINANCE_USDS_TRADE_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Amount",
+      "value": "20.00"
+     },
+     {
+      "name": "Buyer",
+      "value": "true"
+     },
+     {
+      "name": "Fee",
+      "value": "0.01USDT"
+     },
+     {
+      "name": "Maker",
+      "value": "false"
+     },
+     {
+      "name": "Price",
+      "value": "10.00"
+     },
+     {
+      "name": "Quantity",
+      "value": "2"
+     },
+     {
+      "name": "Realized Profit",
+      "value": "0"
+     },
+     {
+      "name": "Side",
+      "value": "BUY"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     },
+     {
+      "name": "Time",
+      "value": "2026-01-02 10:00:01"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z",
+    "maskedTradeId": "tra_e9846270c4bb2ad19c7cfddc",
+    "maskedOrderId": "ord_142bafad66e532be5d671187"
+   }
+  ],
+  "reconciliationManifest": {
+   "manifestVersion": "TRADING_RECONCILIATION_MANIFEST_V1",
+   "inputSetHash": "b8a8f22b9fa61f86e651e1c8fc00fc34b97e4ff076bcc683b9517db2c4d71536",
+   "executionInputHash": "2d33b516c17cda633585082f278233d8502083d6c39e766a48f7dc96bc84f6ee",
+   "instrumentTermsHash": "485172afbd602fc24b9723987daab1607624534ae9153a3513cfff04d0627e5b",
+   "versionSetHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "sourceArtifactHashesByRole": {
+    "TRADE_HISTORY": "338fa83cdc1540873c02c637df12fea1fe7f91981c519f6f8da3b328b5be99d9",
+    "POSITION_HISTORY": "6e65fcba48feaa9d211a520afe367f362ac226ff3e83d14d5c75abbd6f455aa7"
+   },
+   "reconstructionPolicyVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+   "reconciliationVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+   "artifactCoverages": [
+    {
+     "artifactRole": "POSITION_HISTORY",
+     "earliestObservedAt": "2026-01-02T10:00:01Z",
+     "latestObservedAt": "2026-01-02T10:05:01Z",
+     "rowCount": 1,
+     "sourceTimezone": "UTC",
+     "timestampPrecision": "SECOND",
+     "coverageCompleteness": "NOT_PROVEN"
+    },
+    {
+     "artifactRole": "TRADE_HISTORY",
+     "earliestObservedAt": "2026-01-02T10:00:01Z",
+     "latestObservedAt": "2026-01-02T10:05:01Z",
+     "rowCount": 2,
+     "sourceTimezone": "UTC",
+     "timestampPrecision": "SECOND",
+     "coverageCompleteness": "NOT_PROVEN"
+    }
+   ],
+   "reviewUnits": [
+    {
+     "reviewUnitId": "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582",
+     "type": "FUTURES_POSITION_EPISODE",
+     "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+     "direction": "LONG",
+     "openedAt": "2026-01-02T10:00:01Z",
+     "closedAt": "2026-01-02T10:05:01Z",
+     "initialQuantity": {
+      "value": "2",
+      "sourceScale": 0
+     },
+     "initialNotional": {
+      "amount": "20",
+      "currency": "USDT",
+      "sourceScale": 2
+     },
+     "outcomeClassification": "WIN",
+     "netTradingPnl": {
+      "amount": "1.98",
+      "currency": "USDT",
+      "sourceScale": 2
+     },
+     "reconstructionStatus": "COMPLETE",
+     "reconciliationStatus": "EXACT",
+     "allocations": [
+      {
+       "allocationId": "allocation_39a4c22e7d43b7bd84ac6df622e2c8a0e6e69bd3f3d3828834bb9fadb19f5e37",
+       "recordId": "execution_7da4aeaeff5683176c095f35d534a398749a85844a8afaba49c6817517f5f335",
+       "reviewUnitId": "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582",
+       "action": "CLOSE",
+       "allocatedQuantity": {
+        "value": "2",
+        "sourceScale": 0
+       },
+       "allocatedFee": {
+        "amount": "0.01",
+        "currency": "USDT",
+        "sourceScale": 2
+       },
+       "allocatedReportedPnl": {
+        "amount": "2",
+        "currency": "USDT",
+        "sourceScale": 2
+       }
+      },
+      {
+       "allocationId": "allocation_621a41ec5c6ecbfa982505cd95de915d85d7ee0af20e0d753eba3b745ec7fae4",
+       "recordId": "execution_1c33a57ef51638530242530070c23560cb595d6dd2fad4b3bad673673205b58d",
+       "reviewUnitId": "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582",
+       "action": "OPEN",
+       "allocatedQuantity": {
+        "value": "2",
+        "sourceScale": 0
+       },
+       "allocatedFee": {
+        "amount": "0.01",
+        "currency": "USDT",
+        "sourceScale": 2
+       },
+       "allocatedReportedPnl": {
+        "amount": "0",
+        "currency": "USDT",
+        "sourceScale": 0
+       }
+      }
+     ],
+     "capability": [
+      "CLOSED_OUTCOME",
+      "FEES",
+      "INITIAL_EXPOSURE",
+      "MAX_EXPOSURE",
+      "POSITION_INCREASES",
+      "POSITION_MODE_OBSERVED_COMPATIBLE",
+      "POSITION_MODE_USER_DECLARED",
+      "STABLE_EPISODE_TIME",
+      "VENUE_POSITION_SUMMARY",
+      "VENUE_REPORTED_PNL"
+     ],
+     "exclusionReasons": []
+    }
+   ],
+   "reconciliationMatches": [
+    {
+     "matchId": "reconciliation_match_f6fa48abb559aa60863d6d9ba18b88fc7dd093ba461cb935697ff05ef640baf8",
+     "summaryRecordId": "position_summary_e4f0a894574cc42aa9217edef4412c7392970134fa10b3c5ea22d73209d9ce75",
+     "reviewUnitId": "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582",
+     "status": "EXACT",
+     "candidateReviewUnitIds": [
+      "episode_aed7b6fdc50889b3bb1463080d27f36799a3abcea10769aa59d98aac97704582"
+     ],
+     "deltas": [
+      {
+       "field": "closedVolume",
+       "actual": "2",
+       "expected": "2",
+       "absoluteDelta": "0",
+       "tolerance": "1"
+      },
+      {
+       "field": "closingPnl",
+       "actual": "2",
+       "expected": "2",
+       "absoluteDelta": "0",
+       "tolerance": "0.01"
+      },
+      {
+       "field": "maxOpenInterest",
+       "actual": "2",
+       "expected": "2",
+       "absoluteDelta": "0",
+       "tolerance": "1"
+      }
+     ],
+     "evidenceRecordIds": [
+      "position_summary_e4f0a894574cc42aa9217edef4412c7392970134fa10b3c5ea22d73209d9ce75"
+     ]
+    }
+   ],
+   "reconciliationIssues": [],
+   "capability": [
+    "CLOSED_OUTCOME",
+    "FEES",
+    "INITIAL_EXPOSURE",
+    "MAX_EXPOSURE",
+    "POSITION_INCREASES",
+    "POSITION_MODE_OBSERVED_COMPATIBLE",
+    "POSITION_MODE_USER_DECLARED",
+    "STABLE_EPISODE_TIME",
+    "VENUE_POSITION_SUMMARY",
+    "VENUE_REPORTED_PNL"
+   ],
+   "quantityConservationPassed": true,
+   "cashFlowConservationPassed": true,
+   "counts": {
+    "artifactCoverageCount": 2,
+    "canonicalRecordCount": 7,
+    "sourceEvidenceSnapshotCount": 3,
+    "reviewUnitCount": 1,
+    "positionAllocationCount": 2,
+    "excludedReviewUnitCount": 0,
+    "capabilityCount": 10,
+    "validationIssueCount": 0,
+    "reconciliationMatchCount": 1,
+    "reconciliationIssueCount": 0
+   },
+   "canonicalRecordSetHash": "00f075fbd11abb38dd1d5fcf886330969d04064ac923267ef3b67f4cee3b173b",
+   "qualityReportHash": "6e9360f339f6a875a8d978bd0696bbf5225d9c3b558cf893c391b622d77f9ace",
+   "manifestHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+   "manifestHash": "d6efd3ffa93226978e012c7771f460e521cae58864effd232299161d009a4dcc"
+  },
+  "capability": [
+   "CLOSED_OUTCOME",
+   "FEES",
+   "INITIAL_EXPOSURE",
+   "MAX_EXPOSURE",
+   "POSITION_INCREASES",
+   "POSITION_MODE_OBSERVED_COMPATIBLE",
+   "POSITION_MODE_USER_DECLARED",
+   "STABLE_EPISODE_TIME",
+   "VENUE_POSITION_SUMMARY",
+   "VENUE_REPORTED_PNL"
+  ],
+  "qualityReport": {
+   "qualityStatus": "ACCEPTABLE",
+   "rowCountsByArtifactRole": {
+    "POSITION_HISTORY": 1,
+    "TRADE_HISTORY": 2
+   },
+   "ignoredNonTradingRowCounts": {
+    "TRADE_HISTORY": 0,
+    "POSITION_HISTORY": 0
+   },
+   "validationIssues": [],
+   "reconciliationStatusCounts": {
+    "EXACT": 1
+   },
+   "excludedReasonCounts": {}
+  },
+  "createdAt": "2026-01-04T00:00:00.000000Z",
+  "terminalAt": "2026-01-04T00:00:00.000000Z",
+  "counts": {
+   "artifactCoverageCount": 2,
+   "canonicalRecordCount": 7,
+   "sourceEvidenceSnapshotCount": 3,
+   "reviewUnitCount": 1,
+   "positionAllocationCount": 2,
+   "excludedReviewUnitCount": 0,
+   "capabilityCount": 10,
+   "validationIssueCount": 0,
+   "reconciliationMatchCount": 1,
+   "reconciliationIssueCount": 0
+  },
+  "sectionDigests": [
+   {
+    "sectionType": "ARTIFACT_COVERAGES",
+    "itemCount": 2,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "93134d3d6dab0e2641246b891e93a15acaa1cdf8db0d207bae46668bfa2b4bdf"
+   },
+   {
+    "sectionType": "CANONICAL_RECORDS",
+    "itemCount": 7,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "00f075fbd11abb38dd1d5fcf886330969d04064ac923267ef3b67f4cee3b173b"
+   },
+   {
+    "sectionType": "CAPABILITIES",
+    "itemCount": 10,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "37b4a44d4b78f99a8f3b07e5e509eccce28dccb224e8c001719995f57a93ab30"
+   },
+   {
+    "sectionType": "QUALITY_REPORT",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "6e9360f339f6a875a8d978bd0696bbf5225d9c3b558cf893c391b622d77f9ace"
+   },
+   {
+    "sectionType": "RECONCILIATION_ISSUES",
+    "itemCount": 0,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   {
+    "sectionType": "RECONCILIATION_MANIFEST",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "d6efd3ffa93226978e012c7771f460e521cae58864effd232299161d009a4dcc"
+   },
+   {
+    "sectionType": "RECONCILIATION_MATCHES",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "5b396a47a9515acea3fc76319079460fc50f338b7c7a5e630d8423d7dfa23189"
+   },
+   {
+    "sectionType": "REVIEW_UNITS",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "220ad0a101e88764bf35e4050b81fe85797e0b096cb8f8c89b401ba379ff43b4"
+   },
+   {
+    "sectionType": "SOURCE_EVIDENCE_SNAPSHOTS",
+    "itemCount": 3,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "3314d04a45add463e2ca261c4eb6e4bb8d530e5b61b8a21a2b817413d9ce629e"
+   }
+  ],
+  "resultDigestManifest": {
+   "resultHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+   "resultSchemaVersion": "TRADING_NORMALIZATION_RESULT_V1",
+   "inputSetHash": "b8a8f22b9fa61f86e651e1c8fc00fc34b97e4ff076bcc683b9517db2c4d71536",
+   "inputHashSpecificationVersion": "TRADING_INPUT_SET_HASH_V1",
+   "targetVersionSet": {
+    "normalizer": {
+     "sourceDialectVersionsByArtifactRole": {
+      "POSITION_HISTORY": "BINANCE_USDS_POSITION_HISTORY_V1",
+      "TRADE_HISTORY": "BINANCE_USDS_TRADE_HISTORY_V1"
+     },
+     "adapterVersion": "BINANCE_USDS_CSV_ADAPTER_V1",
+     "normalizerVersion": "BINANCE_USDS_TRADING_NORMALIZER_V1",
+     "canonicalSchemaVersion": "CANONICAL_TRADING_RECORD_V1",
+     "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+     "versionSetHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "reconstruction": {
+     "instrumentTermsVersionByInstrument": {
+      "BINANCE:USDS_FUTURES:SYNTHUSDT": "SYNTHUSDT_TERMS_V1"
+     },
+     "reconstructionPolicyVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+     "reconciliationVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+     "reviewUnitSchemaVersion": "FUTURES_POSITION_EPISODE_V1",
+     "evidenceSchemaVersion": "TRADING_REVIEW_EVIDENCE_V1",
+     "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+     "versionSetHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "versionSetHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+   },
+   "counts": {
+    "artifactCoverageCount": 2,
+    "canonicalRecordCount": 7,
+    "sourceEvidenceSnapshotCount": 3,
+    "reviewUnitCount": 1,
+    "positionAllocationCount": 2,
+    "excludedReviewUnitCount": 0,
+    "capabilityCount": 10,
+    "validationIssueCount": 0,
+    "reconciliationMatchCount": 1,
+    "reconciliationIssueCount": 0
+   },
+   "sectionDigests": [
+    {
+     "sectionType": "ARTIFACT_COVERAGES",
+     "itemCount": 2,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "93134d3d6dab0e2641246b891e93a15acaa1cdf8db0d207bae46668bfa2b4bdf"
+    },
+    {
+     "sectionType": "CANONICAL_RECORDS",
+     "itemCount": 7,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "00f075fbd11abb38dd1d5fcf886330969d04064ac923267ef3b67f4cee3b173b"
+    },
+    {
+     "sectionType": "CAPABILITIES",
+     "itemCount": 10,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "37b4a44d4b78f99a8f3b07e5e509eccce28dccb224e8c001719995f57a93ab30"
+    },
+    {
+     "sectionType": "QUALITY_REPORT",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "6e9360f339f6a875a8d978bd0696bbf5225d9c3b558cf893c391b622d77f9ace"
+    },
+    {
+     "sectionType": "RECONCILIATION_ISSUES",
+     "itemCount": 0,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+     "sectionType": "RECONCILIATION_MANIFEST",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "d6efd3ffa93226978e012c7771f460e521cae58864effd232299161d009a4dcc"
+    },
+    {
+     "sectionType": "RECONCILIATION_MATCHES",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "5b396a47a9515acea3fc76319079460fc50f338b7c7a5e630d8423d7dfa23189"
+    },
+    {
+     "sectionType": "REVIEW_UNITS",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "220ad0a101e88764bf35e4050b81fe85797e0b096cb8f8c89b401ba379ff43b4"
+    },
+    {
+     "sectionType": "SOURCE_EVIDENCE_SNAPSHOTS",
+     "itemCount": 3,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "3314d04a45add463e2ca261c4eb6e4bb8d530e5b61b8a21a2b817413d9ce629e"
+    }
+   ],
+   "reconciliationManifestHash": "d6efd3ffa93226978e012c7771f460e521cae58864effd232299161d009a4dcc"
+  },
+  "ledgerContentHash": "00f075fbd11abb38dd1d5fcf886330969d04064ac923267ef3b67f4cee3b173b",
+  "resultHash": "76d56b3fa41b5daa2984b606f0ba92923029f75e17114eb74209547fd63a1565"
+ },
+ "separate": {
+  "jobId": "job",
+  "coreLogicalJobId": "logical",
+  "coreNormalizationRunId": "run",
+  "coreImportSessionId": "session",
+  "attemptToken": "attempt",
+  "deletionGeneration": 0,
+  "status": "COMPLETED",
+  "targetVersionSet": {
+   "normalizer": {
+    "sourceDialectVersionsByArtifactRole": {
+     "POSITION_HISTORY": "BINANCE_USDS_POSITION_HISTORY_V1",
+     "TRADE_HISTORY": "BINANCE_USDS_TRADE_HISTORY_V1"
+    },
+    "adapterVersion": "BINANCE_USDS_CSV_ADAPTER_V1",
+    "normalizerVersion": "BINANCE_USDS_TRADING_NORMALIZER_V1",
+    "canonicalSchemaVersion": "CANONICAL_TRADING_RECORD_V1",
+    "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+    "versionSetHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "reconstruction": {
+    "instrumentTermsVersionByInstrument": {
+     "BINANCE:USDS_FUTURES:SYNTHUSDT": "SYNTHUSDT_TERMS_V1"
+    },
+    "reconstructionPolicyVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+    "reconciliationVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+    "reviewUnitSchemaVersion": "FUTURES_POSITION_EPISODE_V1",
+    "evidenceSchemaVersion": "TRADING_REVIEW_EVIDENCE_V1",
+    "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+    "versionSetHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "versionSetHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "inputSetHash": "7c78f12c88707a8b0029a23f4a9d5b73bb56f5344c08da4312b4ed936fbc273e",
+  "hashSpecificationVersion": "TRADING_INPUT_SET_HASH_V1",
+  "resultSchemaVersion": "TRADING_NORMALIZATION_RESULT_V1",
+  "resultHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+  "artifactCoverages": [
+   {
+    "artifactRole": "POSITION_HISTORY",
+    "earliestObservedAt": "2026-01-03T10:00:01Z",
+    "latestObservedAt": "2026-01-03T10:05:01Z",
+    "rowCount": 1,
+    "sourceTimezone": "UTC",
+    "timestampPrecision": "SECOND",
+    "coverageCompleteness": "NOT_PROVEN"
+   },
+   {
+    "artifactRole": "TRADE_HISTORY",
+    "earliestObservedAt": "2026-01-03T10:00:01Z",
+    "latestObservedAt": "2026-01-03T10:05:01Z",
+    "rowCount": 2,
+    "sourceTimezone": "UTC",
+    "timestampPrecision": "SECOND",
+    "coverageCompleteness": "NOT_PROVEN"
+   }
+  ],
+  "canonicalRecords": [
+   {
+    "recordId": "execution_325ca5550eb3bbf31aaca5aabeb7aab9b6214c4e9ddd9e1ad27d339b04472282",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_03dd0ede9765c5ab578228c09d516b4af9d967f1dd03f2a8d3c1adaade391fd9",
+    "recordHash": "e04245c388a0344eaf35a7b2ce57bd3ac986480abe29fec46a6a1b49e3d78cf0",
+    "recordType": "EXECUTION",
+    "sourceExecutionKey": "sek_ec59c02343dff5b5d5bad4b3a10f5cd7fd7dec170bee102abc640c9f8bee8f4f",
+    "occurredAt": "2026-01-03T10:05:01Z",
+    "side": "SELL",
+    "price": {
+     "value": "13",
+     "sourceScale": 2
+    },
+    "quantity": {
+     "value": "1",
+     "sourceScale": 0
+    },
+    "executionOrigin": "UNKNOWN"
+   },
+   {
+    "recordId": "execution_ee18663374843901d07da72aa906ab5d7a7240655d540615709773be608dcca1",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_bca77eecbe9ee9ebacc49ba05135a96ffb21595ed9bcd9727a8f742f26f5c1be",
+    "recordHash": "3a49381f3967117a7a87b455de9a878933cfbe784d22d77d3f93848a60c8ac9b",
+    "recordType": "EXECUTION",
+    "sourceExecutionKey": "sek_64d5b8f5884d97929f3374167f2513d3eda6ae71a3202192a011731614e98e01",
+    "occurredAt": "2026-01-03T10:00:01Z",
+    "side": "BUY",
+    "price": {
+     "value": "12",
+     "sourceScale": 2
+    },
+    "quantity": {
+     "value": "1",
+     "sourceScale": 0
+    },
+    "executionOrigin": "UNKNOWN"
+   },
+   {
+    "recordId": "fee_185d89327270a5cb1ddac412d0e9a265434c90589cf10f7fcf422aaed8cdef36",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_03dd0ede9765c5ab578228c09d516b4af9d967f1dd03f2a8d3c1adaade391fd9",
+    "recordHash": "35953e5cd4e1ee458db80849d4c5725829d9ad06a1f3631bc5cb2fd74a54a5e5",
+    "recordType": "FEE",
+    "sourceExecutionKey": "sek_ec59c02343dff5b5d5bad4b3a10f5cd7fd7dec170bee102abc640c9f8bee8f4f",
+    "occurredAt": "2026-01-03T10:05:01Z",
+    "sourceAmount": {
+     "amount": "0",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "feeKind": "ZERO"
+   },
+   {
+    "recordId": "fee_89552cbab7e3492d6f046c237a3a43e5aead29006eb50fd1110fce1f73a6ab1e",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_bca77eecbe9ee9ebacc49ba05135a96ffb21595ed9bcd9727a8f742f26f5c1be",
+    "recordHash": "d65620885f789626679b74471f1aa4deb662a30e281db12cf8fd8aee44c4efdf",
+    "recordType": "FEE",
+    "sourceExecutionKey": "sek_64d5b8f5884d97929f3374167f2513d3eda6ae71a3202192a011731614e98e01",
+    "occurredAt": "2026-01-03T10:00:01Z",
+    "sourceAmount": {
+     "amount": "0",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "feeKind": "ZERO"
+   },
+   {
+    "recordId": "pnl_1e2fbdf52a5b6647f3f717da866e99b5b9d152df5b2cb1ec54f5c980d8216eaf",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_bca77eecbe9ee9ebacc49ba05135a96ffb21595ed9bcd9727a8f742f26f5c1be",
+    "recordHash": "7eae7975d5570f0927442e4b2af237813767eac78a9464c3a2dffe9b270d9051",
+    "recordType": "VENUE_REPORTED_PNL",
+    "sourceExecutionKey": "sek_64d5b8f5884d97929f3374167f2513d3eda6ae71a3202192a011731614e98e01",
+    "occurredAt": "2026-01-03T10:00:01Z",
+    "realizedPnl": {
+     "amount": "0",
+     "currency": "USDT",
+     "sourceScale": 0
+    }
+   },
+   {
+    "recordId": "pnl_3137d4984154601392ed54b7bded04e0d342897b58082bd8f468acfa9363cce6",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_03dd0ede9765c5ab578228c09d516b4af9d967f1dd03f2a8d3c1adaade391fd9",
+    "recordHash": "744f331a9c170f03642731c87ad8b3f3d7db090ba71aeeb50815bf595edc7e63",
+    "recordType": "VENUE_REPORTED_PNL",
+    "sourceExecutionKey": "sek_ec59c02343dff5b5d5bad4b3a10f5cd7fd7dec170bee102abc640c9f8bee8f4f",
+    "occurredAt": "2026-01-03T10:05:01Z",
+    "realizedPnl": {
+     "amount": "1",
+     "currency": "USDT",
+     "sourceScale": 2
+    }
+   },
+   {
+    "recordId": "position_summary_a2cc905fba9754702e31ffad667804083800da5ab64497f28fec1007d85e5016",
+    "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+    "sourceEvidenceSnapshotId": "source_evidence_8742ab4a88b0c546e44e011d25c0f9d819545c70a06ea2b0e2e41cc981bc89c7",
+    "recordHash": "5043873c2af72ae2eec0f41ae07a886b95ad061f0bf600e0b096b38d7f5227c6",
+    "recordType": "VENUE_POSITION_SUMMARY",
+    "openedAt": "2026-01-03T10:00:01Z",
+    "closedAt": "2026-01-03T10:05:01Z",
+    "direction": "LONG",
+    "marginMode": "ISOLATED",
+    "entryPrice": {
+     "value": "12",
+     "sourceScale": 2
+    },
+    "averageClosePrice": {
+     "value": "13",
+     "sourceScale": 2
+    },
+    "maxOpenInterest": {
+     "value": "1",
+     "sourceScale": 0
+    },
+    "closedVolume": {
+     "value": "1",
+     "sourceScale": 0
+    },
+    "closingPnl": {
+     "amount": "1",
+     "currency": "USDT",
+     "sourceScale": 2
+    },
+    "sourceStatus": "CLOSED"
+   }
+  ],
+  "sourceEvidenceSnapshots": [
+   {
+    "snapshotId": "source_evidence_03dd0ede9765c5ab578228c09d516b4af9d967f1dd03f2a8d3c1adaade391fd9",
+    "coreArtifactId": "900",
+    "artifactRole": "TRADE_HISTORY",
+    "sourceRowNumber": 2,
+    "sourceRowHash": "5a8c7d4c7333e9abed07e71a8d3b329bec19ff28a487654f175b69d0c4ee7572",
+    "dialect": "BINANCE_USDS_TRADE_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Amount",
+      "value": "13.00"
+     },
+     {
+      "name": "Buyer",
+      "value": "false"
+     },
+     {
+      "name": "Fee",
+      "value": "0.00USDT"
+     },
+     {
+      "name": "Maker",
+      "value": "false"
+     },
+     {
+      "name": "Price",
+      "value": "13.00"
+     },
+     {
+      "name": "Quantity",
+      "value": "1"
+     },
+     {
+      "name": "Realized Profit",
+      "value": "1.00"
+     },
+     {
+      "name": "Side",
+      "value": "SELL"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     },
+     {
+      "name": "Time",
+      "value": "2026-01-03 10:05:01"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z",
+    "maskedTradeId": "tra_b376c1baba0f3e2c4bc3724c",
+    "maskedOrderId": "ord_ab30b85b422bff3a02b97954"
+   },
+   {
+    "snapshotId": "source_evidence_8742ab4a88b0c546e44e011d25c0f9d819545c70a06ea2b0e2e41cc981bc89c7",
+    "coreArtifactId": "901",
+    "artifactRole": "POSITION_HISTORY",
+    "sourceRowNumber": 1,
+    "sourceRowHash": "03a78df50deec5120abb3f7e45b8faaf9ac1ae9a672673c1981bac6cb3c390cb",
+    "dialect": "BINANCE_USDS_POSITION_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Avg. Close Price",
+      "value": "13.00"
+     },
+     {
+      "name": "Closed",
+      "value": "2026-01-03 10:05:01"
+     },
+     {
+      "name": "Closed Vol.",
+      "value": "1"
+     },
+     {
+      "name": "Closing PNL",
+      "value": "1.00"
+     },
+     {
+      "name": "Entry Price",
+      "value": "12.00"
+     },
+     {
+      "name": "Margin Mode",
+      "value": "Isolated"
+     },
+     {
+      "name": "Max Open Interest",
+      "value": "1"
+     },
+     {
+      "name": "Opened",
+      "value": "2026-01-03 10:00:01"
+     },
+     {
+      "name": "Position Side",
+      "value": "Long"
+     },
+     {
+      "name": "Status",
+      "value": "Closed"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z"
+   },
+   {
+    "snapshotId": "source_evidence_bca77eecbe9ee9ebacc49ba05135a96ffb21595ed9bcd9727a8f742f26f5c1be",
+    "coreArtifactId": "900",
+    "artifactRole": "TRADE_HISTORY",
+    "sourceRowNumber": 1,
+    "sourceRowHash": "3d2ca9a2161d7b77b934878c62c50e13736b5b624b7224f1b58355c3156b5d31",
+    "dialect": "BINANCE_USDS_TRADE_HISTORY_V1",
+    "maskingPolicyVersion": "SOURCE_EVIDENCE_MASK_V1",
+    "allowlistedFields": [
+     {
+      "name": "Amount",
+      "value": "12.00"
+     },
+     {
+      "name": "Buyer",
+      "value": "true"
+     },
+     {
+      "name": "Fee",
+      "value": "0.00USDT"
+     },
+     {
+      "name": "Maker",
+      "value": "false"
+     },
+     {
+      "name": "Price",
+      "value": "12.00"
+     },
+     {
+      "name": "Quantity",
+      "value": "1"
+     },
+     {
+      "name": "Realized Profit",
+      "value": "0"
+     },
+     {
+      "name": "Side",
+      "value": "BUY"
+     },
+     {
+      "name": "Symbol",
+      "value": "SYNTHUSDT"
+     },
+     {
+      "name": "Time",
+      "value": "2026-01-03 10:00:01"
+     }
+    ],
+    "capturedAt": "2026-01-04T00:00:00.000000Z",
+    "maskedTradeId": "tra_53d80d04ed07384fe8037029",
+    "maskedOrderId": "ord_4d675e88a030e03a7af91ce7"
+   }
+  ],
+  "reconciliationManifest": {
+   "manifestVersion": "TRADING_RECONCILIATION_MANIFEST_V1",
+   "inputSetHash": "7c78f12c88707a8b0029a23f4a9d5b73bb56f5344c08da4312b4ed936fbc273e",
+   "executionInputHash": "6b6edd6095917aac304bb5f1f4c9b46b8dcbdfeff716a1d730dbd6866e995109",
+   "instrumentTermsHash": "485172afbd602fc24b9723987daab1607624534ae9153a3513cfff04d0627e5b",
+   "versionSetHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "sourceArtifactHashesByRole": {
+    "TRADE_HISTORY": "021f8f8e2550442ec57cad82a0e515b8d3f76d610794d6edf799648566c425fe",
+    "POSITION_HISTORY": "dcc2acd351f3dd1f292241a2f6e2cf0c021583ded69df3323c8037826129b819"
+   },
+   "reconstructionPolicyVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+   "reconciliationVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+   "artifactCoverages": [
+    {
+     "artifactRole": "POSITION_HISTORY",
+     "earliestObservedAt": "2026-01-03T10:00:01Z",
+     "latestObservedAt": "2026-01-03T10:05:01Z",
+     "rowCount": 1,
+     "sourceTimezone": "UTC",
+     "timestampPrecision": "SECOND",
+     "coverageCompleteness": "NOT_PROVEN"
+    },
+    {
+     "artifactRole": "TRADE_HISTORY",
+     "earliestObservedAt": "2026-01-03T10:00:01Z",
+     "latestObservedAt": "2026-01-03T10:05:01Z",
+     "rowCount": 2,
+     "sourceTimezone": "UTC",
+     "timestampPrecision": "SECOND",
+     "coverageCompleteness": "NOT_PROVEN"
+    }
+   ],
+   "reviewUnits": [
+    {
+     "reviewUnitId": "episode_4fc9379965ac7853dbb6fb4b494b4f29903934ca9af09e23e9c4a0fc8f2cf667",
+     "type": "FUTURES_POSITION_EPISODE",
+     "instrumentId": "BINANCE:USDS_FUTURES:SYNTHUSDT",
+     "direction": "LONG",
+     "openedAt": "2026-01-03T10:00:01Z",
+     "closedAt": "2026-01-03T10:05:01Z",
+     "initialQuantity": {
+      "value": "1",
+      "sourceScale": 0
+     },
+     "initialNotional": {
+      "amount": "12",
+      "currency": "USDT",
+      "sourceScale": 2
+     },
+     "outcomeClassification": "WIN",
+     "netTradingPnl": {
+      "amount": "1",
+      "currency": "USDT",
+      "sourceScale": 2
+     },
+     "reconstructionStatus": "COMPLETE",
+     "reconciliationStatus": "EXACT",
+     "allocations": [
+      {
+       "allocationId": "allocation_79ead36aec1c20bda0aa0c7536c98f5c9b331bf67921a047f9c08d8ef2efb561",
+       "recordId": "execution_ee18663374843901d07da72aa906ab5d7a7240655d540615709773be608dcca1",
+       "reviewUnitId": "episode_4fc9379965ac7853dbb6fb4b494b4f29903934ca9af09e23e9c4a0fc8f2cf667",
+       "action": "OPEN",
+       "allocatedQuantity": {
+        "value": "1",
+        "sourceScale": 0
+       },
+       "allocatedFee": {
+        "amount": "0",
+        "currency": "USDT",
+        "sourceScale": 2
+       },
+       "allocatedReportedPnl": {
+        "amount": "0",
+        "currency": "USDT",
+        "sourceScale": 0
+       }
+      },
+      {
+       "allocationId": "allocation_966773fd394c5b71941cc9a8cdacd2fda1d1ae0692f8ad371508358e81c2aed8",
+       "recordId": "execution_325ca5550eb3bbf31aaca5aabeb7aab9b6214c4e9ddd9e1ad27d339b04472282",
+       "reviewUnitId": "episode_4fc9379965ac7853dbb6fb4b494b4f29903934ca9af09e23e9c4a0fc8f2cf667",
+       "action": "CLOSE",
+       "allocatedQuantity": {
+        "value": "1",
+        "sourceScale": 0
+       },
+       "allocatedFee": {
+        "amount": "0",
+        "currency": "USDT",
+        "sourceScale": 2
+       },
+       "allocatedReportedPnl": {
+        "amount": "1",
+        "currency": "USDT",
+        "sourceScale": 2
+       }
+      }
+     ],
+     "capability": [
+      "CLOSED_OUTCOME",
+      "FEES",
+      "INITIAL_EXPOSURE",
+      "MAX_EXPOSURE",
+      "POSITION_INCREASES",
+      "POSITION_MODE_OBSERVED_COMPATIBLE",
+      "POSITION_MODE_USER_DECLARED",
+      "STABLE_EPISODE_TIME",
+      "VENUE_POSITION_SUMMARY",
+      "VENUE_REPORTED_PNL"
+     ],
+     "exclusionReasons": []
+    }
+   ],
+   "reconciliationMatches": [
+    {
+     "matchId": "reconciliation_match_aca5bd955c7f62686fa9dc2e0e8a38623d7300c5cae8f086b07d2e078aeeda7b",
+     "summaryRecordId": "position_summary_a2cc905fba9754702e31ffad667804083800da5ab64497f28fec1007d85e5016",
+     "reviewUnitId": "episode_4fc9379965ac7853dbb6fb4b494b4f29903934ca9af09e23e9c4a0fc8f2cf667",
+     "status": "EXACT",
+     "candidateReviewUnitIds": [
+      "episode_4fc9379965ac7853dbb6fb4b494b4f29903934ca9af09e23e9c4a0fc8f2cf667"
+     ],
+     "deltas": [
+      {
+       "field": "closedVolume",
+       "actual": "1",
+       "expected": "1",
+       "absoluteDelta": "0",
+       "tolerance": "1"
+      },
+      {
+       "field": "closingPnl",
+       "actual": "1",
+       "expected": "1",
+       "absoluteDelta": "0",
+       "tolerance": "0.01"
+      },
+      {
+       "field": "maxOpenInterest",
+       "actual": "1",
+       "expected": "1",
+       "absoluteDelta": "0",
+       "tolerance": "1"
+      }
+     ],
+     "evidenceRecordIds": [
+      "position_summary_a2cc905fba9754702e31ffad667804083800da5ab64497f28fec1007d85e5016"
+     ]
+    }
+   ],
+   "reconciliationIssues": [],
+   "capability": [
+    "CLOSED_OUTCOME",
+    "FEES",
+    "INITIAL_EXPOSURE",
+    "MAX_EXPOSURE",
+    "POSITION_INCREASES",
+    "POSITION_MODE_OBSERVED_COMPATIBLE",
+    "POSITION_MODE_USER_DECLARED",
+    "STABLE_EPISODE_TIME",
+    "VENUE_POSITION_SUMMARY",
+    "VENUE_REPORTED_PNL"
+   ],
+   "quantityConservationPassed": true,
+   "cashFlowConservationPassed": true,
+   "counts": {
+    "artifactCoverageCount": 2,
+    "canonicalRecordCount": 7,
+    "sourceEvidenceSnapshotCount": 3,
+    "reviewUnitCount": 1,
+    "positionAllocationCount": 2,
+    "excludedReviewUnitCount": 0,
+    "capabilityCount": 10,
+    "validationIssueCount": 0,
+    "reconciliationMatchCount": 1,
+    "reconciliationIssueCount": 0
+   },
+   "canonicalRecordSetHash": "652ebcac48018739f429a09655963589fa8a751d7a9bf0c0b44cce83ad5abe04",
+   "qualityReportHash": "6e9360f339f6a875a8d978bd0696bbf5225d9c3b558cf893c391b622d77f9ace",
+   "manifestHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+   "manifestHash": "005f339af7c366f65ef173f4659e3d2766cd4ab91a7a972171b58467557f5876"
+  },
+  "capability": [
+   "CLOSED_OUTCOME",
+   "FEES",
+   "INITIAL_EXPOSURE",
+   "MAX_EXPOSURE",
+   "POSITION_INCREASES",
+   "POSITION_MODE_OBSERVED_COMPATIBLE",
+   "POSITION_MODE_USER_DECLARED",
+   "STABLE_EPISODE_TIME",
+   "VENUE_POSITION_SUMMARY",
+   "VENUE_REPORTED_PNL"
+  ],
+  "qualityReport": {
+   "qualityStatus": "ACCEPTABLE",
+   "rowCountsByArtifactRole": {
+    "POSITION_HISTORY": 1,
+    "TRADE_HISTORY": 2
+   },
+   "ignoredNonTradingRowCounts": {
+    "TRADE_HISTORY": 0,
+    "POSITION_HISTORY": 0
+   },
+   "validationIssues": [],
+   "reconciliationStatusCounts": {
+    "EXACT": 1
+   },
+   "excludedReasonCounts": {}
+  },
+  "createdAt": "2026-01-04T00:00:00.000000Z",
+  "terminalAt": "2026-01-04T00:00:00.000000Z",
+  "counts": {
+   "artifactCoverageCount": 2,
+   "canonicalRecordCount": 7,
+   "sourceEvidenceSnapshotCount": 3,
+   "reviewUnitCount": 1,
+   "positionAllocationCount": 2,
+   "excludedReviewUnitCount": 0,
+   "capabilityCount": 10,
+   "validationIssueCount": 0,
+   "reconciliationMatchCount": 1,
+   "reconciliationIssueCount": 0
+  },
+  "sectionDigests": [
+   {
+    "sectionType": "ARTIFACT_COVERAGES",
+    "itemCount": 2,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "4d21de17553d08b976083f72e05bb69ddee7ca2b740bc2be658c89f829a26d47"
+   },
+   {
+    "sectionType": "CANONICAL_RECORDS",
+    "itemCount": 7,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "652ebcac48018739f429a09655963589fa8a751d7a9bf0c0b44cce83ad5abe04"
+   },
+   {
+    "sectionType": "CAPABILITIES",
+    "itemCount": 10,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "37b4a44d4b78f99a8f3b07e5e509eccce28dccb224e8c001719995f57a93ab30"
+   },
+   {
+    "sectionType": "QUALITY_REPORT",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "6e9360f339f6a875a8d978bd0696bbf5225d9c3b558cf893c391b622d77f9ace"
+   },
+   {
+    "sectionType": "RECONCILIATION_ISSUES",
+    "itemCount": 0,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+   },
+   {
+    "sectionType": "RECONCILIATION_MANIFEST",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "005f339af7c366f65ef173f4659e3d2766cd4ab91a7a972171b58467557f5876"
+   },
+   {
+    "sectionType": "RECONCILIATION_MATCHES",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "e9d60d6b0a778f279c134b095bdcb39e4e7d3a51777db0501942faf2f50d9cbb"
+   },
+   {
+    "sectionType": "REVIEW_UNITS",
+    "itemCount": 1,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "b34a988838574a36ea023f01bffe0f3c60b207de2d77e93678e4a7ba2a85a155"
+   },
+   {
+    "sectionType": "SOURCE_EVIDENCE_SNAPSHOTS",
+    "itemCount": 3,
+    "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+    "sectionHash": "7cfe4533c08193cd8e7261f6e2306932704d91c013138642d1eceaf6a25dc0b5"
+   }
+  ],
+  "resultDigestManifest": {
+   "resultHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+   "resultSchemaVersion": "TRADING_NORMALIZATION_RESULT_V1",
+   "inputSetHash": "7c78f12c88707a8b0029a23f4a9d5b73bb56f5344c08da4312b4ed936fbc273e",
+   "inputHashSpecificationVersion": "TRADING_INPUT_SET_HASH_V1",
+   "targetVersionSet": {
+    "normalizer": {
+     "sourceDialectVersionsByArtifactRole": {
+      "POSITION_HISTORY": "BINANCE_USDS_POSITION_HISTORY_V1",
+      "TRADE_HISTORY": "BINANCE_USDS_TRADE_HISTORY_V1"
+     },
+     "adapterVersion": "BINANCE_USDS_CSV_ADAPTER_V1",
+     "normalizerVersion": "BINANCE_USDS_TRADING_NORMALIZER_V1",
+     "canonicalSchemaVersion": "CANONICAL_TRADING_RECORD_V1",
+     "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+     "versionSetHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "reconstruction": {
+     "instrumentTermsVersionByInstrument": {
+      "BINANCE:USDS_FUTURES:SYNTHUSDT": "SYNTHUSDT_TERMS_V1"
+     },
+     "reconstructionPolicyVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+     "reconciliationVersion": "BINANCE_USDS_LINEAR_PERPETUAL_ONE_WAY_V1",
+     "reviewUnitSchemaVersion": "FUTURES_POSITION_EPISODE_V1",
+     "evidenceSchemaVersion": "TRADING_REVIEW_EVIDENCE_V1",
+     "implementationDigest": "sha256:7bf0a1e5e954c98e437f072c650beca8d48b56464d13a05cf4c6039c041d6e88",
+     "versionSetHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "versionSetHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+   },
+   "counts": {
+    "artifactCoverageCount": 2,
+    "canonicalRecordCount": 7,
+    "sourceEvidenceSnapshotCount": 3,
+    "reviewUnitCount": 1,
+    "positionAllocationCount": 2,
+    "excludedReviewUnitCount": 0,
+    "capabilityCount": 10,
+    "validationIssueCount": 0,
+    "reconciliationMatchCount": 1,
+    "reconciliationIssueCount": 0
+   },
+   "sectionDigests": [
+    {
+     "sectionType": "ARTIFACT_COVERAGES",
+     "itemCount": 2,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "4d21de17553d08b976083f72e05bb69ddee7ca2b740bc2be658c89f829a26d47"
+    },
+    {
+     "sectionType": "CANONICAL_RECORDS",
+     "itemCount": 7,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "652ebcac48018739f429a09655963589fa8a751d7a9bf0c0b44cce83ad5abe04"
+    },
+    {
+     "sectionType": "CAPABILITIES",
+     "itemCount": 10,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "37b4a44d4b78f99a8f3b07e5e509eccce28dccb224e8c001719995f57a93ab30"
+    },
+    {
+     "sectionType": "QUALITY_REPORT",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "6e9360f339f6a875a8d978bd0696bbf5225d9c3b558cf893c391b622d77f9ace"
+    },
+    {
+     "sectionType": "RECONCILIATION_ISSUES",
+     "itemCount": 0,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+     "sectionType": "RECONCILIATION_MANIFEST",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "005f339af7c366f65ef173f4659e3d2766cd4ab91a7a972171b58467557f5876"
+    },
+    {
+     "sectionType": "RECONCILIATION_MATCHES",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "e9d60d6b0a778f279c134b095bdcb39e4e7d3a51777db0501942faf2f50d9cbb"
+    },
+    {
+     "sectionType": "REVIEW_UNITS",
+     "itemCount": 1,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "b34a988838574a36ea023f01bffe0f3c60b207de2d77e93678e4a7ba2a85a155"
+    },
+    {
+     "sectionType": "SOURCE_EVIDENCE_SNAPSHOTS",
+     "itemCount": 3,
+     "hashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1",
+     "sectionHash": "7cfe4533c08193cd8e7261f6e2306932704d91c013138642d1eceaf6a25dc0b5"
+    }
+   ],
+   "reconciliationManifestHash": "005f339af7c366f65ef173f4659e3d2766cd4ab91a7a972171b58467557f5876"
+  },
+  "ledgerContentHash": "652ebcac48018739f429a09655963589fa8a751d7a9bf0c0b44cce83ad5abe04",
+  "resultHash": "b9b9a22b79c62617a0150d059397ed81073044487fe6e006f0ec050e0093686f"
+ }
+}
