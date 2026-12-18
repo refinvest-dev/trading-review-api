@@ -26,7 +26,7 @@ ALTER TABLE trading_deleted_resources ADD FOREIGN KEY (deletion_request_id) REFE
 CREATE UNIQUE INDEX trading_deletion_original_scope_uq ON trading_deletion_requests(owner_member_id,target_type,target_id);
 ALTER TABLE trading_source_artifacts ADD COLUMN version bigint NOT NULL DEFAULT 0;
 ALTER TABLE trading_normalization_attempts ADD COLUMN compute_job_id varchar(160);
-CREATE TABLE trading_artifact_read_grants (
+CREATE TABLE IF NOT EXISTS trading_artifact_read_grants (
     token_hash char(64) PRIMARY KEY,
     artifact_id bigint NOT NULL REFERENCES trading_source_artifacts(id),
     logical_job_id uuid NOT NULL,
