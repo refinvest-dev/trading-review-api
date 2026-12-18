@@ -15,7 +15,10 @@
 | [ACK use case](../internal/modules/tradingrecord/internal/application/normalization/acknowledge.go)·[client](../internal/modules/tradingrecord/internal/adapter/outbound/compute/normalization/ack.go) | 선점 → Tx 밖 전달 → lease 조건부 기록 |
 | [`NewNormalizationAcknowledger`](../internal/modules/tradingrecord/normalization_ack.go) | ACK tick 하나를 조립하는 공개 API |
 
-새 table이나 column은 없다. Core의 Ledger table, `trading_normalization_ack_dispatches`, 전환 잠금을 쓴다.
+Go가 추가하는 table이나 column은 없다. Core의 Ledger table, `trading_normalization_ack_dispatches`, 전환 잠금을 쓴다.
+record 행은 [ADR-101](https://github.com/refinvest-dev/context/blob/1d8b8d7ea38422a643e088dd65a8f45d78e5622e/docs/DECISIONS.md#adr-101--canonical-record-rows-per-source-evidence)에 따라 evidence별로 저장하므로 **Core V22가 먼저 적용돼 있어야 한다.**
+V22가 없으면 membership의 `source_evidence_snapshot_id` 열이 없어 발행이 실패하고, V22가 적용된 DB에서는 이 변경 전의 Go가
+발행하지 못한다. 전환은 Core의 PAUSE 안에서 Core와 함께 한다.
 
 ## 발행 transaction
 
@@ -27,8 +30,8 @@
 6. Session `ACCEPTED`, 원본 보존 7일, Book 최신 pointer, Run·attempt·dispatch `PUBLISHED`, ACK `PENDING`, audit를 쓰고
    stage를 지운다.
 
-어느 단계가 실패해도 전부 rollback된다. 같은 Book의 근거·record 식별자가 다른 내용을 가지면
-`RESULT_ITEM_CONFLICT`로 Session을 실패시킨다. commit 결과를 알 수 없으면 다음 claim이 판단한다. 발행된 dispatch는
+어느 단계가 실패해도 전부 rollback된다. 같은 Book의 같은 근거, 또는 같은 근거에 묶인 같은 record 식별자가 다른 내용을
+가지면 `RESULT_ITEM_CONFLICT`로 Session을 실패시킨다. 다른 Session의 같은 거래는 근거가 달라 별도 행이다. commit 결과를 알 수 없으면 다음 claim이 판단한다. 발행된 dispatch는
 다시 선점되지 않는다.
 
 | 상황 | 저장 |
@@ -58,10 +61,13 @@
 ## 증적
 
 [PostgreSQL 통합 test](../internal/modules/tradingrecord/tests/integration/importcreate/normalization_publish_test.go)
-(test용 TLS Compute, Core V5·V9의 Ledger·ACK table):
+(test용 TLS Compute, Core V5·V9·V22의 Ledger·ACK table):
 
 - 전체 Revision의 발행, 저장한 manifest의 hash 재계산, pointer·상태·원본 보존 기한, 재선점 없음.
-- allocation insert를 실패시킨 rollback과 재시도, 기존 근거와의 충돌.
+- allocation insert를 실패시킨 rollback과 재시도, 기존 근거와의 충돌, 같은 근거에 묶인 record 행과의 충돌.
+- 같은 Book의 [두 번째 Session](../internal/modules/tradingrecord/tests/integration/importcreate/normalization_overlap_test.go):
+  겹치지 않는 거래, 겹치는 거래, 수수료만 다른 거래 모두 `ACCEPTED`와 Revision 2개. 각 Revision은 자기 Session의 근거만
+  가리키고 저장 행으로 `ledgerContentHash`가 다시 계산된다. payload는 Compute serializer의 출력이다.
 - PAUSE 보류와 해제 뒤 발행, 원본 만료 보류.
 - download 전·검증 후 삭제의 `DISCARDED_STALE`, descriptor 조회 실패의 재시도와 ACK 없는 종료.
 - ACK 재전송의 같은 key·body, 거절·예산 소진에서 Revision 유지.
@@ -74,6 +80,12 @@
 - 실패한 test를 다시 실행했다. `TestRawArtifactWorkerMainCompletesAndResumes`는 한 번 더 listener 오류
   (`10014`)로 실패한 뒤 다음 실행에서 통과했고, 나머지는 첫 재실행에서 통과했다.
 - `-race`는 로컬에서 test binary가 시작하지 못해(`0xc0000139`) **미실행**이다. CI 결과로 확인한다.
+
+2026-12-19 ADR-101 적용 뒤 로컬 Windows(Go 1.27.4, 임시 PostgreSQL 17) 결과:
+
+- gofmt(LF 기준), `go vet ./...`, import boundary test, 문서 링크 검사 통과.
+- 전체 `go test -count=1`에서 `TestBookDeletionWorkerMainCompletesAndResumes` 한 건이 Worker listener 오류(`10014`)로
+  실패했고, 같은 test를 세 번 반복해 모두 통과했다. 나머지는 통과했다. `-race`는 **미실행**이다.
 
 ## 확인하지 않은 것
 

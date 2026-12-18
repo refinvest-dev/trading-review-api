@@ -96,8 +96,9 @@ SELECT $1::uuid,$2::uuid,$3::bigint,$4::bigint,
   $10::jsonb,$11::jsonb,$12
 FROM trading_normalization_runs r WHERE r.id=$2::uuid`
 
-// Evidence and records are shared by the Revisions of a Book. An identity that already holds other content is
-// a conflict. $1 is the Book, $2 the Session, $3 the Run and $4 the evidence schema version.
+// A record row belongs to one source evidence, so Sessions that hold the same trade keep their own rows (ADR-101).
+// The same record ID under other evidence is another row; the same row with other content is a conflict.
+// $1 is the Book, $2 the Session, $3 the Run and $4 the evidence schema version.
 const (
 	insertEvidence = `
 INSERT INTO trading_source_evidence_snapshots
@@ -120,14 +121,17 @@ ON CONFLICT DO NOTHING`
 	recordConflict = `
 SELECT EXISTS (SELECT 1 FROM trading_normalization_staged_items i
 LEFT JOIN trading_records r ON r.trading_book_id=$1 AND r.record_id=i.item_identity
+  AND r.source_evidence_snapshot_id=i.item_json->>'sourceEvidenceSnapshotId'
 WHERE i.run_id=$2::uuid AND i.section_type='CANONICAL_RECORDS'
   AND (r.record_id IS NULL OR r.record_json<>i.item_json))`
 )
 
 // The members of the new Revision. Records take the Book, the rest only $1 the Revision and $2 the Run.
 const insertRevisionRecords = `
-INSERT INTO trading_ledger_revision_records (revision_id,trading_book_id,record_id,semantic_order_key)
-SELECT $1::uuid,$2::bigint,item_identity,item_identity FROM trading_normalization_staged_items
+INSERT INTO trading_ledger_revision_records
+ (revision_id,trading_book_id,record_id,source_evidence_snapshot_id,semantic_order_key)
+SELECT $1::uuid,$2::bigint,item_identity,item_json->>'sourceEvidenceSnapshotId',item_identity
+FROM trading_normalization_staged_items
 WHERE run_id=$3::uuid AND section_type='CANONICAL_RECORDS'`
 
 var insertReviewUnits = []string{

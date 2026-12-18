@@ -1,4 +1,4 @@
--- Projection of the Core V3/V5/V8 purge dependencies. Data is synthetic.
+-- Projection of the Core V3/V5/V8/V22 purge dependencies. Data is synthetic.
 ALTER TABLE trading_books ADD FOREIGN KEY (latest_ledger_revision_id) REFERENCES trading_ledger_revisions(id);
 ALTER TABLE trading_import_sessions ADD COLUMN created_ledger_revision_id uuid REFERENCES trading_ledger_revisions(id),
     ADD COLUMN IF NOT EXISTS active_normalization_run_id uuid;
@@ -13,15 +13,16 @@ CREATE TABLE trading_source_evidence_snapshots (
 );
 CREATE TABLE trading_records (
     trading_book_id bigint NOT NULL REFERENCES trading_books(id), record_id text NOT NULL,
-    source_evidence_snapshot_id text NOT NULL, PRIMARY KEY (trading_book_id,record_id),
+    source_evidence_snapshot_id text NOT NULL, PRIMARY KEY (trading_book_id,record_id,source_evidence_snapshot_id),
     FOREIGN KEY (trading_book_id,source_evidence_snapshot_id)
         REFERENCES trading_source_evidence_snapshots(trading_book_id,snapshot_id)
 );
 CREATE TABLE trading_ledger_revision_records (
     revision_id uuid NOT NULL, trading_book_id bigint NOT NULL, record_id text NOT NULL,
-    PRIMARY KEY (revision_id,record_id),
+    source_evidence_snapshot_id text NOT NULL, PRIMARY KEY (revision_id,record_id),
     FOREIGN KEY (revision_id,trading_book_id) REFERENCES trading_ledger_revisions(id,trading_book_id),
-    FOREIGN KEY (trading_book_id,record_id) REFERENCES trading_records(trading_book_id,record_id)
+    FOREIGN KEY (trading_book_id,record_id,source_evidence_snapshot_id)
+        REFERENCES trading_records(trading_book_id,record_id,source_evidence_snapshot_id)
 );
 CREATE TABLE trading_ledger_review_units (
     revision_id uuid NOT NULL REFERENCES trading_ledger_revisions(id) ON DELETE CASCADE,
@@ -61,7 +62,7 @@ INSERT INTO trading_source_evidence_snapshots
 SELECT DISTINCT ON (s.id) s.trading_book_id,'source',s.id,a.id FROM trading_import_sessions s JOIN trading_source_artifacts a ON a.import_session_id=s.id
 ORDER BY s.id,a.id;
 INSERT INTO trading_records SELECT trading_book_id,'record',snapshot_id FROM trading_source_evidence_snapshots;
-INSERT INTO trading_ledger_revision_records SELECT id,trading_book_id,'record' FROM trading_ledger_revisions;
+INSERT INTO trading_ledger_revision_records SELECT id,trading_book_id,'record','source' FROM trading_ledger_revisions;
 INSERT INTO trading_ledger_review_units SELECT id,'unit' FROM trading_ledger_revisions;
 INSERT INTO trading_ledger_allocations SELECT id,'record','unit' FROM trading_ledger_revisions;
 INSERT INTO trading_ledger_analytics_supplement SELECT id,'unit' FROM trading_ledger_revisions;

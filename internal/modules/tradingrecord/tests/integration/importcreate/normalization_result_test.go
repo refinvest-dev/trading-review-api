@@ -72,7 +72,7 @@ func sectionHash(t *testing.T, section, identity, omit string, members []object)
 	return sum
 }
 
-// resultFor rebinds the Compute oracle to the submitted job and recomputes the hashes the rebinding changes.
+// resultFor rebinds the Compute oracle to the submitted job.
 func resultFor(t *testing.T, create sentCreate, jobID, token string) object {
 	t.Helper()
 	raw, err := os.ReadFile(vectorPath)
@@ -89,8 +89,12 @@ func resultFor(t *testing.T, create sentCreate, jobID, token string) object {
 	if err != nil {
 		t.Fatal(err)
 	}
-	document := decoded.(object)
+	return rebind(t, decoded.(object), create, jobID, token)
+}
 
+// rebind binds a terminal payload to the submitted job and recomputes the hashes that binding changes.
+func rebind(t *testing.T, document object, create sentCreate, jobID, token string) object {
+	t.Helper()
 	identity := create.body["inputIdentity"].(object)
 	target := identity["targetVersionSet"].(object)
 	for name, value := range map[string]any{

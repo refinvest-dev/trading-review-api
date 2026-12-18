@@ -17,7 +17,7 @@ LedgerRevision -- LedgerRevisionRecord(recordId, semanticOrderKey) --> canonical
 | 관계 | 불변식 |
 |---|---|
 | Revision→membership | `(revisionId,recordId)` unique·같은 owner/Book·고정 집합/순서. 새 Import는 자기 Session 입력만 포함 |
-| record 재사용 | 같은 Book에서 정본이 허용한 source execution identity/content가 같을 때만 재사용·필요 provenance 추가 |
+| record 행 | `(bookId,recordId,sourceEvidenceSnapshotId)` unique([ADR-101](https://github.com/refinvest-dev/context/blob/1d8b8d7ea38422a643e088dd65a8f45d78e5622e/docs/DECISIONS.md#adr-101--canonical-record-rows-per-source-evidence)). 내용이 같아도 다른 Session은 별도 행이고 membership이 evidence ID까지 고정 |
 | 같은 Session identity/다른 내용 | RECORD_CONFLICT. 기존 accepted record를 update하거나 한 행을 골라 성공시키지 않음 |
 | 다른 Session identity/다른 내용 | 별도 record/Revision으로 보존. 전체 Book 재import 병합/기존 record 덮기/새 Import 일괄 거절 금지 |
 | Position History row | `(artifactId,sourceRowNumber)` identity. 값이 같은 두 row를 value dedup하지 않음 |
@@ -25,8 +25,8 @@ LedgerRevision -- LedgerRevisionRecord(recordId, semanticOrderKey) --> canonical
 | 공유 범위 | owner/Book 격리. raw hash가 같아도 cross-owner record/object/DEK·evidence 공유 금지 |
 
 하나의 Trade row는 Execution/Fee/VenueReportedPnl 등 여러 record의 근거가 될 수 있다. snapshot을 각 record에 inline 복제하지 않는다.
-Core V5 record는 단일 sourceEvidenceSnapshotId FK와 JSON을 저장하고 publication은 conflict 뒤 exact JSON도 비교한다.
-논리적 여러 provenance relation·다른 Session 재사용을 이 schema만으로 완전히 지원한다고 하지 않는다.
+Core record는 단일 sourceEvidenceSnapshotId FK와 JSON을 저장하고(V5, key는 V22) publication은 conflict 뒤 exact JSON도 비교한다.
+논리적 여러 provenance relation을 이 schema만으로 완전히 지원한다고 하지 않는다. Session 사이 record 행 재사용은 없다.
 public record/snapshot ID·hash/provenance가 달라지는 재사용을 값만 같은 record로 임의 합치지 않는다.
 
 semanticOrderKey는 Revision membership의 정본 순서를 나타내며 원 CSV row·DB insertion order·임의 timestamp 정렬과 다르다.
