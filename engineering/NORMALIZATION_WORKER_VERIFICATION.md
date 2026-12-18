@@ -9,10 +9,12 @@ Worker 모드로 묶고, API process에 원본 다운로드 경로를 선택적�
 
 ## 켜기 전 조건
 
-Core가 함께 쓰는 DB에서는 **Core의 정규화 scheduler를 먼저 꺼야 한다.** 현재 Core `fca3440`의
-`refinvest.compute.enabled`는 Backtest scheduler도 함께 끄며, 정규화만 끄는 설정은 없다. Go는 Core의 설정을 확인할 수
-없으므로 이 모드는 두 writer를 스스로 막지 못한다. 진행 중 Core Run의 처리와 원본·키 인계도 남아 있다
-([전환 조건](../docs/design/normalization-worker/go-takeover-plan.md#전환-조건)).
+Core가 함께 쓰는 DB에서는 **Core의 정규화 scheduler를 먼저 꺼야 한다.** 같은 DB를 쓰는 모든 Core instance에
+`refinvest.trading-review.normalization.scheduler-enabled=false`(`REFINVEST_TRADING_NORMALIZATION_SCHEDULER_ENABLED`)를 적용하고 재기동한다.
+이 설정은 위 대조 기준 이후 [core-api#206](https://github.com/refinvest-dev/core-api/pull/206)(`449db38`)에서 추가됐다. Backtest dispatch는 계속 동작한다. Go는 Core의
+설정을 확인할 수 없으므로 이 모드는 두 writer를 스스로 막지 못한다. 설정은 접수를 막지 않으며 진행 중 Core Run의 처리와
+원본·키 인계도 남아 있다([전환 조건](../docs/design/normalization-worker/go-takeover-plan.md#전환-조건),
+[Core 전환 절차](https://github.com/refinvest-dev/core-api/blob/449db38846d070db99b8bb6a8a78a8f9dbd5d2d3/operations/NORMALIZATION_CUTOVER.md#core-scheduler-switch)).
 
 ## Worker 모드
 

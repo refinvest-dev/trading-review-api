@@ -177,7 +177,7 @@ Main 시작, 주기적 복구, 저장소 격리, 읽기 전용 DB 거절, 배치
 `TRADING_REVIEW_WORKER_MODE=normalization`은 submit·poll·결과 발행·ACK·정리를 job별 loop로 실행한다. 삭제 loop와 달리
 종료 신호 뒤에도 진행 중인 tick을 `DRAIN_TIMEOUT` 동안 끝낼 수 있게 하고 그 뒤 취소한다. 설정, API의 grant 경로,
 켜기 전 조건은 [S6 검증 기록](../../engineering/NORMALIZATION_WORKER_VERIFICATION.md)에 있다. Core의 정규화
-scheduler가 같은 DB에서 돌고 있으면 켜지 않는다.
+scheduler가 같은 DB에서 돌고 있으면 켜지 않는다. Core는 `REFINVEST_TRADING_NORMALIZATION_SCHEDULER_ENABLED=false`로 끈다.
 
 ## Startup 실패 진단
 
