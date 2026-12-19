@@ -61,9 +61,15 @@ TTL 정리가 끝난 원본은 `object_key`·`wrapped_dek`·`key_version`이 nul
 | 접수 시점의 원본 | 저장 |
 |---|---|
 | 위치가 있음 | 위치를 저장하고 Worker가 부재를 확인한다. |
-| `DELETED`, 세 값이 null, 유효한 `deleted_at` | 작업의 `verified_at`을 접수 시각으로 저장한다. 원본을 지운 Writer가 실제 부재를 확인한 뒤에만 이 상태를 쓴다. |
+| `DELETED`, 세 값이 null, 유효한 `deleted_at` | 작업의 `verified_at`을 접수 시각으로 저장한다. 실제 부재는 아래 slot 검사까지 통과해야 인정한다. |
 | Raw-only가 정리함 | 위와 같다. 단, 그 요청이 미완료이면 Session도 기다린다. |
 | 그 밖의 null 위치 | 확인하지 않은 채 남긴다. 완료하지 않는다. |
+
+`DELETED`만으로 원본의 부재를 증명하지 않는다. Core 보존 Worker는 자기 root만 확인하므로, Go 원본이 다른 root에 있으면
+파일이 남은 채 `DELETED`가 될 수 있다([Context 2.3](https://github.com/refinvest-dev/context/blob/020f6d609050cb08eba2939c10f35c8b2db9955d/docs/TRADING_REVIEW_RAW_STORAGE_SHARING_DRAFT.md)).
+그래서 `TEMPORARY_COPIES` 단계에서 Session·역할로 계산한 slot을 Core·Go root 모두에서 검사한다. 위치 없이도 남은 파일을 찾으며,
+파일이 있으면 다음 단계로 가지 않는다. Worker가 그 파일을 지우지는 않으므로 별도로 정리하지 않으면 기한이 지나 `FAILED`가 된다.
+이 내용은 코드로 확인했고 Session 삭제로 실행한 결과가 아니다.
 
 **현재 Book·Account 삭제에는 이 규칙이 없다.** null 위치를 완료된 Raw-only 요청으로만 인정하므로, TTL로 정리된 원본이 있는
 Book은 `RAW_OBJECTS`를 기록하지 못하고 24시간 뒤 `FAILED`가 된다. 같은 규칙을 공용 작업 집합에 적용하는 수정이 별도로 필요하다.
@@ -151,7 +157,7 @@ Book 삭제도 같은 영향을 받는다. Session 하나, record 20,000건인 B
 | Raw-only 먼저 | 진행 중·완료·`FAILED`·remediation에서 각각 대기·진행·대기·진행한다. |
 | 상위 나중 | Book, 내부 Book의 Account, 독립 Book의 Account가 위임한 Session의 전·후 완료에서 `COMPLETED`가 된다. |
 | 위임 실패 | Session 요청이 `FAILED`이면 상위가 완료되지 않는다. |
-| 원본 | TTL로 정리됨, 하나만 있음, 없음, 위치를 모르는 경우 |
+| 원본 | TTL로 정리됨, 하나만 있음, 없음, 위치를 모르는 경우. `DELETED`인데 Core 또는 Go root에 파일이 남아 있으면 완료되지 않는다. |
 | 재시작 | 각 단계의 lease 상실, 저장 응답 유실, 24시간 초과 |
 | 규모 | 지원 최대 원본으로 만든 record 수에서 정리 Tx가 tick 안에 끝난다. |
 
