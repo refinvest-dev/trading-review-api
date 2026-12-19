@@ -1,6 +1,6 @@
 # ImportSession 삭제 실행과 겹치는 삭제
 
-상태: **[구현 순서](#구현-순서)의 1~5 반영**([접수 검증](../../../engineering/IMPORT_SESSION_DELETION_ADMISSION_VERIFICATION.md)·[상위 실행 대조](../../../engineering/IMPORT_SESSION_DELETION_PARENT_VERIFICATION.md)·[Worker 검증](../../../engineering/IMPORT_SESSION_DELETION_WORKER_VERIFICATION.md)). 6 중 [HTTP·Main 접수](../../../engineering/IMPORT_SESSION_DELETION_HTTP_VERIFICATION.md)는 격리 구현했고 Core 중계·서비스 E2E는 구현 전이다.
+상태: **[구현 순서](#구현-순서)의 1~5 반영**([접수 검증](../../../engineering/IMPORT_SESSION_DELETION_ADMISSION_VERIFICATION.md)·[상위 실행 대조](../../../engineering/IMPORT_SESSION_DELETION_PARENT_VERIFICATION.md)·[Worker 검증](../../../engineering/IMPORT_SESSION_DELETION_WORKER_VERIFICATION.md)). 6 중 [HTTP·Main 접수](../../../engineering/IMPORT_SESSION_DELETION_HTTP_VERIFICATION.md)·[Core 중계](https://github.com/refinvest-dev/core-api/blob/939b8bafdf9aaa994dc493770b17f567aeaa02bc/engineering/IMPORT_SESSION_DELETE_RELAY.md)·[서비스 E2E](https://github.com/refinvest-dev/integration/blob/96720829e100274d6db1ba0e48d3e50168b700d6/docs/import-session-deletion-main-e2e.md)를 연결했다. 운영 인계는 남아 있다.
 [접수 설계](import-session-admission.md)가 고정한 범위를 정리한다.
 여섯 항목과 겹침의 의미는 [ADR-100 정책](https://github.com/refinvest-dev/context/blob/020f6d609050cb08eba2939c10f35c8b2db9955d/docs/TRADING_REVIEW_DELETE_IMPORT_SESSION_POLICY.md#worker-완료와-겹치는-삭제)이
 정본이다. lease·계획·I/O·저장의 분리는 [공통 실행 규칙](execution-and-checkpoints.md)을 따른다.
@@ -147,7 +147,7 @@ Book 삭제도 같은 영향을 받는다. Session 하나, record 20,000건인 B
 | 3 | 접수 Store·Workflow, inventory, 위임 테이블과 상위 접수(반영) | 위임 없이 Session 요청을 만들지 않는다. |
 | 4 | 상위 실행의 위임 대조(반영) | Session 완료 뒤 상위가 진행하는지 확인한다. |
 | 5 | Session Worker(반영) | 접수와 별도로 켠다. |
-| 6 | HTTP·Main(반영), Core 중계, 서비스 E2E | ADR-100의 순서 |
+| 6 | HTTP·Main(반영), Core 중계(반영), 서비스 E2E(반영) | ADR-100의 순서 |
 
 ## 수용 조건
 

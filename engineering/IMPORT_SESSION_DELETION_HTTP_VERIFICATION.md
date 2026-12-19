@@ -60,5 +60,6 @@ main의 최근 CI에서 `bookdeletion` package는 104~176초였고 `go test`의 
 
 ## 남은 조건
 
-Core의 공개 DELETE 중계와 서비스 E2E는 구현 전이다. Context의 함수·컬럼 이름 기록, Auth DDL의 운영 적용·Go role 부여,
+Core의 공개 DELETE [중계](https://github.com/refinvest-dev/core-api/blob/939b8bafdf9aaa994dc493770b17f567aeaa02bc/engineering/IMPORT_SESSION_DELETE_RELAY.md)([core-api#212](https://github.com/refinvest-dev/core-api/pull/212))와 [서비스 E2E](https://github.com/refinvest-dev/integration/blob/96720829e100274d6db1ba0e48d3e50168b700d6/docs/import-session-deletion-main-e2e.md)([integration#94](https://github.com/refinvest-dev/integration/pull/94))는 이 기록 뒤에 연결했다.
+E2E가 확인하지 않은 범위는 [증적](https://github.com/refinvest-dev/integration/blob/96720829e100274d6db1ba0e48d3e50168b700d6/evidence/import-session-deletion-main/2026-12-20-service-e2e.json)의 `notVerified`를 따른다. Context의 함수·컬럼 이름 기록, Auth DDL의 운영 적용·Go role 부여,
 운영 Snowflake node seed, Core 삭제 Worker 중단과 단일 writer 전환(ADR-097), 운영 인계는 별도이며 운영 활성화나 서비스 수용이 아니다.
