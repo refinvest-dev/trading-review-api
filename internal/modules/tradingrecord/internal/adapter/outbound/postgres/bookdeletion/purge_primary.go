@@ -28,16 +28,14 @@ func (s *Store) PurgePrimary(ctx context.Context, lease bookdelete.Lease) (bookd
 
 	// Inspect presence under the shared control. Fresh removals then lock the
 	// Account and Book. Replays can continue with the retained rows alone.
-	var bookPresent bool
-	err := s.scope.Scan(ctx, s.pool, `SELECT EXISTS (SELECT 1 FROM trading_books WHERE id=$1)`,
-		[]any{lease.BookID}, &bookPresent)
+	rootPresent, err := s.rootPresent(ctx, lease)
 	if err != nil {
-		return unconfirmed, unavailable(err)
+		return unconfirmed, err
 	}
 
 	var parentID account.ID
-	if bookPresent {
-		parentID, err = s.lockLiveExecutionScope(ctx, lease)
+	if rootPresent {
+		parentID, err = s.kind.lockLive(ctx, s, lease)
 		if err != nil {
 			return unconfirmed, err
 		}
@@ -51,11 +49,11 @@ func (s *Store) PurgePrimary(ctx context.Context, lease bookdelete.Lease) (bookd
 		return unconfirmed, err
 	}
 	// The root's absence and the checkpoint must have committed together.
-	if recorded == bookPresent {
+	if recorded == rootPresent {
 		return unconfirmed, bookdelete.ErrIntegrity
 	}
 
-	if bookPresent {
+	if rootPresent {
 		if err := s.requirePrimaryPurgeEvidence(ctx, lease, parentID); err != nil {
 			return unconfirmed, err
 		}
@@ -76,7 +74,7 @@ func (s *Store) PurgePrimary(ctx context.Context, lease bookdelete.Lease) (bookd
 
 func (s *Store) checkPrimaryPurge(ctx context.Context, lease bookdelete.Lease) (bool, error) {
 	var beforeDeadline, valid, recorded bool
-	err := s.scope.Scan(ctx, s.pool, checkPrimaryPurge, bookLeaseArguments(lease),
+	err := s.scope.Scan(ctx, s.pool, s.kind.checkPrimaryPurge, bookLeaseArguments(lease),
 		&beforeDeadline, &valid, &recorded)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, bookdelete.ErrLeaseLost
@@ -98,7 +96,7 @@ func (s *Store) checkPrimaryPurge(ctx context.Context, lease bookdelete.Lease) (
 // The two existing checks bind all live Session, Artifact, Revision, Run,
 // attempt, dispatch, and temporary-copy identities to the frozen workset.
 func (s *Store) requirePrimaryPurgeEvidence(ctx context.Context, lease bookdelete.Lease, parentID account.ID) error {
-	for _, query := range []string{computeRuntimeEvidence, temporaryCopiesEvidence} {
+	for _, query := range []string{s.kind.computeRuntime, s.kind.temporaryCopies} {
 		var valid, ready bool
 		var lastProof time.Time
 		var checkpoint *time.Time
@@ -117,7 +115,7 @@ func (s *Store) requirePrimaryPurgeEvidence(ctx context.Context, lease bookdelet
 
 func (s *Store) recordPrimaryPurge(ctx context.Context, lease bookdelete.Lease) error {
 	var checkedAt time.Time
-	err := s.scope.Scan(ctx, s.pool, finishPrimaryPurge, bookLeaseArguments(lease), &checkedAt)
+	err := s.scope.Scan(ctx, s.pool, s.kind.finishPrimaryPurge, bookLeaseArguments(lease), &checkedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if _, err := s.checkPrimaryPurge(ctx, lease); err != nil {
 			return err
@@ -141,25 +139,14 @@ VALUES ($1,'PRIMARY_DATA',$2)`, lease.RequestID, checkedAt)
 	return nil
 }
 
-const checkPrimaryPurge = executionDecisionTime + `
-SELECT ` + beforeExecutionDeadline + `,
-       isfinite(r.requested_at) AND isfinite(r.updated_at)
-        AND evidence.ready AND evidence.valid
-        AND (p.request_id IS NULL OR (isfinite(p.verified_at)
-             AND p.verified_at BETWEEN evidence.latest AND LEAST(r.updated_at,decision.at))),
-       p.request_id IS NOT NULL
-FROM trading_deletion_requests r CROSS JOIN decision
-` + primaryPurgePrerequisites + `
-LEFT JOIN trading_deletion_checkpoints p ON p.request_id=r.id AND p.component='PRIMARY_DATA'
-WHERE ` + bookLeaseIdentity + ` AND r.state='PURGING_PRIMARY' AND r.completed_at IS NULL
-  AND r.execution_lease_expires_at>decision.at AND ` + bookExecutionCarrier
+// rootPresent reports whether the deleted root row is still there. The primary
+// removal and its checkpoint commit together.
+func (s *Store) rootPresent(ctx context.Context, lease bookdelete.Lease) (bool, error) {
+	var present bool
+	err := s.scope.Scan(ctx, s.pool, s.kind.rootPresent, []any{lease.RequestID}, &present)
+	if err != nil {
+		return false, unavailable(err)
+	}
 
-const finishPrimaryPurge = executionDecisionTime + `
-UPDATE trading_deletion_requests r
-SET version=r.version+1,updated_at=GREATEST(r.updated_at,decision.at),
-    execution_lease_token=NULL,execution_lease_expires_at=NULL
-FROM decision
-WHERE ` + bookLeaseIdentity + ` AND r.state='PURGING_PRIMARY' AND r.completed_at IS NULL
-  AND r.execution_lease_expires_at>decision.at AND ` + beforeExecutionDeadline + `
-  AND ` + bookExecutionCarrier + `
-RETURNING decision.at`
+	return present, nil
+}

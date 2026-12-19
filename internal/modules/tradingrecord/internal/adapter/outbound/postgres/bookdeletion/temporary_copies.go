@@ -7,7 +7,7 @@ import (
 )
 
 func (s *Store) VerifyTemporaryCopies(ctx context.Context, lease bookdelete.Lease) (bookdelete.TemporaryCopiesResult, error) {
-	evidence, err := s.loadCancellationEvidence(ctx, lease, temporaryCopiesEvidence)
+	evidence, err := s.loadCancellationEvidence(ctx, lease, s.kind.temporaryCopies)
 	if err != nil {
 		return bookdelete.TemporaryCopiesPending, err
 	}

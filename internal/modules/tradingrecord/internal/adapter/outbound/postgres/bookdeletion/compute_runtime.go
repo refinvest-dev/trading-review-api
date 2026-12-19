@@ -7,7 +7,7 @@ import (
 )
 
 func (s *Store) VerifyComputeRuntime(ctx context.Context, lease bookdelete.Lease) (bookdelete.ComputeRuntimeResult, error) {
-	evidence, err := s.loadCancellationEvidence(ctx, lease, computeRuntimeEvidence)
+	evidence, err := s.loadCancellationEvidence(ctx, lease, s.kind.computeRuntime)
 	if err != nil {
 		return bookdelete.ComputeRuntimePending, err
 	}

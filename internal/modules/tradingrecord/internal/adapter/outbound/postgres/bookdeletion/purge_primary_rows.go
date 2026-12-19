@@ -9,10 +9,16 @@ import (
 
 const purgeSessionIDs = deletionworkset.CapturedSessionIDs
 
-func (s *Store) primaryPurgeRelations(ctx context.Context) (deletionworkset.BookPrimaryRows, error) {
-	rows, err := deletionworkset.BookPrimary(ctx, s.pool, s.scope)
+// primaryRows removes and then proves the absence of one scope's Record rows.
+type primaryRows interface {
+	Delete(context.Context, int64) error
+	Absent(context.Context, int64) (bool, error)
+}
+
+func (s *Store) primaryPurgeRelations(ctx context.Context) (primaryRows, error) {
+	rows, err := s.kind.primaryRows(ctx, s)
 	if err != nil {
-		return deletionworkset.BookPrimaryRows{}, unavailable(err)
+		return nil, unavailable(err)
 	}
 	return rows, nil
 }
@@ -23,14 +29,15 @@ func (s *Store) purgePrimaryRows(ctx context.Context, requestID int64, recorded 
 		return err
 	}
 	if !recorded {
-		if err := rows.Delete(ctx, requestID); err != nil {
+		err := rows.Delete(ctx, requestID)
+		if err != nil {
 			return unavailable(err)
 		}
 	}
 	return s.verifyPrimaryMaterialAbsent(ctx, requestID, rows)
 }
 
-func (s *Store) verifyPrimaryMaterialAbsent(ctx context.Context, requestID int64, rows deletionworkset.BookPrimaryRows) error {
+func (s *Store) verifyPrimaryMaterialAbsent(ctx context.Context, requestID int64, rows primaryRows) error {
 	absent, err := rows.Absent(ctx, requestID)
 	if err != nil {
 		return unavailable(err)

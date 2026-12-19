@@ -51,7 +51,7 @@ SELECT EXISTS(
         AND EXISTS (SELECT 1 FROM trading_book_deletion_parents b
             WHERE b.request_id=r.id AND b.owner_member_id=$2 AND b.account_id=$4
               AND b.book_id=$3 AND b.deletion_generation=$5)
-        AND (` + validRetainedPrimaryCheckpoint + `)
+        AND (` + retainedBookCheckpoint + `)
         AND d.verified_at BETWEEN p.verified_at AND r.completed_at
         AND (SELECT count(*)=6 AND bool_and(isfinite(c.verified_at)
                 AND c.verified_at BETWEEN r.requested_at AND r.completed_at

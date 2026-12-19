@@ -62,7 +62,7 @@ WHERE request_id=$1 AND run_id=$2::text::uuid AND session_id=$3 AND deletion_gen
 func (s *Store) finishCancellationLease(ctx context.Context, lease bookdelete.Lease, delay time.Duration) (time.Time, error) {
 	var checkedAt time.Time
 	args := append(bookLeaseArguments(lease), int64(delay/time.Second))
-	err := s.scope.Scan(ctx, s.pool, finishCancellationLease, args, &checkedAt)
+	err := s.scope.Scan(ctx, s.pool, s.kind.finishCancellation, args, &checkedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if _, err := s.cancellationExecutionWindow(ctx, lease); err != nil {
 			return time.Time{}, err
@@ -74,15 +74,3 @@ func (s *Store) finishCancellationLease(ctx context.Context, lease bookdelete.Le
 	}
 	return checkedAt, nil
 }
-
-const finishCancellationLease = executionDecisionTime + `
-UPDATE trading_deletion_requests r
-SET version=r.version+1,updated_at=GREATEST(r.updated_at,decision.at),
-    execution_lease_token=NULL,execution_lease_expires_at=NULL,
-    next_attempt_at=CASE WHEN $9::bigint>0 THEN LEAST(` + executionDeadline + `,decision.at + $9 * interval '1 second')
-        ELSE r.next_attempt_at END
-FROM decision
-WHERE ` + bookLeaseIdentity + ` AND r.state='CANCELLING_JOBS'
-  AND r.execution_lease_expires_at>decision.at AND ` + beforeExecutionDeadline + `
-  AND ` + bookExecutionCarrier + `
-RETURNING decision.at`

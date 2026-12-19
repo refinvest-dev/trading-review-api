@@ -4,8 +4,14 @@ import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingreco
 
 // Verify the fixed workset against the rows that still exist under Book Guard.
 // Compute receipts are scoped to the Run and cover every captured attempt.
-const computeRuntimeEvidence = `
-WITH ` + bookLiveSessions + `, ` + bookNormalizationAttempts + `,
+var computeRuntimeEvidence = computeRuntimeQuery(bookLiveSessions, unresolvedBookChildren,
+	`(n.trading_book_id=$3 OR n.import_session_id IN (SELECT id FROM live_sessions))`)
+
+// computeRuntimeQuery takes the live Sessions of the scope, its unfinished
+// child requests and the predicate that finds the scope's Runs.
+func computeRuntimeQuery(liveSessions, unresolvedChildren, runScope string) string {
+	return `
+WITH ` + liveSessions + `, ` + bookNormalizationAttempts + `,
 live_dispatches AS (
     SELECT d.id, d.run_id, d.compute_key
     FROM trading_normalization_dispatches d JOIN live_runs n ON n.id=d.run_id
@@ -15,7 +21,7 @@ live_dispatches AS (
     SELECT count(*) FILTER (WHERE t.verified_at IS NULL)=0 AS all_verified,
            max(t.verified_at) FILTER (WHERE isfinite(t.verified_at)) AS latest
     FROM trading_deletion_runtime_tasks t WHERE t.request_id=$1
-), ` + unresolvedBookChildren + `
+), ` + unresolvedChildren + `
 SELECT (isfinite(w.captured_at) AND w.captured_at=r.requested_at
         AND r.analysis_run_count>=0 AND r.reprocessing_run_count>=0
         AND r.import_session_count=(SELECT count(*) FROM live_sessions)+` + deletionworkset.DelegatedSessions + `
@@ -25,7 +31,7 @@ SELECT (isfinite(w.captured_at) AND w.captured_at=r.requested_at
             LEFT JOIN live_sessions s ON s.id=t.session_id WHERE t.request_id=$1
                 AND (s.id IS NULL OR t.account_id<>$2 OR t.book_id<>$3))
         AND NOT EXISTS (SELECT 1 FROM trading_normalization_runs n
-            WHERE (n.trading_book_id=$3 OR n.import_session_id IN (SELECT id FROM live_sessions))
+            WHERE ` + runScope + `
                 AND n.import_session_id NOT IN ` + deletionworkset.DelegatedSessionIDs + `
                 AND NOT EXISTS (SELECT 1 FROM live_runs l WHERE l.id=n.id))
         AND NOT EXISTS (SELECT * FROM live_attempts EXCEPT SELECT * FROM captured_attempts)
@@ -48,3 +54,4 @@ JOIN trading_deletion_worksets w ON w.request_id=r.id
 LEFT JOIN trading_deletion_checkpoints c ON c.request_id=r.id AND c.component='COMPUTE_RUNTIME'
 CROSS JOIN proof_summary proofs
 WHERE r.id=$1`
+}

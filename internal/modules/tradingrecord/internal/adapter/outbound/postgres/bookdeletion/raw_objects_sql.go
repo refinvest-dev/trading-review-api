@@ -2,19 +2,11 @@ package bookdeletion
 
 import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
 
-const rawStorageWindow = executionDecisionTime + `
-SELECT LEAST(r.execution_lease_expires_at,` + executionDeadline + `),
-       (` + validRetainedPrimaryCheckpoint + `)
-           AND d.request_id IS NOT NULL AND isfinite(d.verified_at)
-           AND d.verified_at BETWEEN p.verified_at AND LEAST(r.updated_at,decision.at),
-       ` + beforeExecutionDeadline + `
-FROM trading_deletion_requests r CROSS JOIN decision
-` + primaryPurgePrerequisites + joinPrimaryCheckpoint + `
-LEFT JOIN trading_deletion_checkpoints d ON d.request_id=r.id AND d.component='DERIVED_RESULTS'
-WHERE ` + bookLeaseIdentity + ` AND r.state='PURGING_OBJECTS' AND r.completed_at IS NULL
-    AND r.execution_lease_expires_at>decision.at AND ` + bookExecutionCarrier
+var rawStorageEvidence = rawEvidenceQuery(`c.trading_book_id=r.target_id OR c.import_session_id IN ` + purgeSessionIDs)
 
-const rawStorageEvidence = `
+// rawEvidenceQuery takes the predicate that finds the scope's upload candidates.
+func rawEvidenceQuery(candidateScope string) string {
+	return `
 WITH tasks AS (SELECT * FROM trading_deletion_object_tasks WHERE request_id=$1),
 summary AS (
     SELECT count(*) AS count,
@@ -34,7 +26,7 @@ SELECT r.artifact_count=summary.count+` + deletionworkset.DelegatedArtifacts + `
        AND NOT EXISTS (SELECT 1 FROM trading_artifact_read_grants g
            WHERE g.artifact_id IN (SELECT artifact_id FROM tasks) OR g.session_id IN ` + purgeSessionIDs + `)
        AND NOT EXISTS (SELECT 1 FROM trading_raw_upload_candidates c
-           WHERE c.trading_book_id=r.target_id OR c.import_session_id IN ` + purgeSessionIDs + `
+           WHERE ` + candidateScope + `
               OR EXISTS (SELECT 1 FROM tasks t WHERE lower(t.object_key)=lower(c.object_key))),
        GREATEST(d.verified_at,summary.latest),
        CASE WHEN isfinite(o.verified_at) THEN o.verified_at END,
@@ -44,15 +36,4 @@ JOIN trading_deletion_checkpoints d ON d.request_id=r.id AND d.component='DERIVE
 LEFT JOIN trading_deletion_checkpoints o ON o.request_id=r.id AND o.component='RAW_OBJECTS'
 LEFT JOIN trading_deletion_checkpoints k ON k.request_id=r.id AND k.component='RAW_KEYS'
 WHERE r.id=$1`
-
-const finishRawStorageLease = executionDecisionTime + `
-UPDATE trading_deletion_requests r
-SET version=r.version+1,updated_at=GREATEST(r.updated_at,decision.at),
-    execution_lease_token=NULL,execution_lease_expires_at=NULL,
-    next_attempt_at=CASE WHEN $9::bigint>0 THEN LEAST(` + executionDeadline + `,decision.at + $9 * interval '1 second')
-        ELSE r.next_attempt_at END
-FROM decision
-WHERE ` + bookLeaseIdentity + ` AND r.state='PURGING_OBJECTS' AND r.completed_at IS NULL
-    AND r.execution_lease_expires_at>decision.at AND ` + beforeExecutionDeadline + `
-    AND ` + bookExecutionCarrier + `
-RETURNING decision.at`
+}
