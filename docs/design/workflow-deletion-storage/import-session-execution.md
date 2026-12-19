@@ -1,6 +1,6 @@
 # ImportSession 삭제 실행과 겹치는 삭제
 
-상태: **설계안. [구현 순서](#구현-순서)의 1·2만 반영**했고 Session 삭제의 접수·Worker는 구현 전이다.
+상태: **[구현 순서](#구현-순서)의 1~3 반영**([접수 검증](../../../engineering/IMPORT_SESSION_DELETION_ADMISSION_VERIFICATION.md)). 상위 실행의 위임 대조와 Session Worker는 구현 전이다.
 [접수 설계](import-session-admission.md)가 고정한 범위를 정리한다.
 여섯 항목과 겹침의 의미는 [ADR-100 정책](https://github.com/refinvest-dev/context/blob/020f6d609050cb08eba2939c10f35c8b2db9955d/docs/TRADING_REVIEW_DELETE_IMPORT_SESSION_POLICY.md#worker-완료와-겹치는-삭제)이
 정본이다. lease·계획·I/O·저장의 분리는 [공통 실행 규칙](execution-and-checkpoints.md)을 따른다.
@@ -144,7 +144,7 @@ Book 삭제도 같은 영향을 받는다. Session 하나, record 20,000건인 B
 |---|---|---|
 | 1 | Core index migration(병합) | 독립적이며 기존 Book·Account 삭제에도 필요하다. |
 | 2 | Raw-only 객체 SQL의 상위 scope, 업로드 후보 복구, TTL 원본 규칙(반영) | 기존 동작을 좁게 고치며 Session 접수 전에 검증할 수 있다. |
-| 3 | 접수 Store·Workflow, inventory, 위임 테이블과 상위 접수 | 위임 없이 Session 요청을 만들지 않는다. |
+| 3 | 접수 Store·Workflow, inventory, 위임 테이블과 상위 접수(반영) | 위임 없이 Session 요청을 만들지 않는다. |
 | 4 | 상위 실행의 위임 대조 | Session 완료 뒤 상위가 진행하는지 확인한다. |
 | 5 | Session Worker | 접수와 별도로 켠다. |
 | 6 | HTTP·Main, Core 중계, 서비스 E2E | ADR-100의 순서 |
@@ -167,5 +167,4 @@ Book 삭제도 같은 영향을 받는다. Session 하나, record 20,000건인 B
 - **Revision 번호 재사용:** 발행은 남은 Revision의 최대 번호에 1을 더한다. 최신 Revision을 지우면 다음 발행이 같은 번호를 받는다.
   ID는 다르고 제약도 어기지 않는다. 현재 방식을 유지하고 "번호는 살아 있는 Revision 사이에서만 유일하다"고 Context에 명시하는 안을 권한다.
   번호를 영구히 유일하게 하려면 Book에 별도 카운터가 필요하다.
-- **위임 테이블의 반영 시점:** 접수 Store를 구현하는 Go migration에서 정한다.
 - 운영 활성화는 [ADR-097 인계 순서](https://github.com/refinvest-dev/context/blob/020f6d609050cb08eba2939c10f35c8b2db9955d/docs/TRADING_REVIEW_DELETION_HANDOFF_POLICY.md#운영-인계-순서)를 따른다.
