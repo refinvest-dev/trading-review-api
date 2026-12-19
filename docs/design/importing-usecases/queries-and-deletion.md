@@ -96,6 +96,8 @@ DB 실패 전체 rollback·Object/키 일부 실패·worker 재시작·형식상
 범위는 Session raw/source/evidence/record와 해당 membership을 포함한 immutable Revision·종속 Analysis/result다.
 다른 Session의 같은 거래는 별도 record 행이므로(ADR-101) `recordId`만으로 정리 대상을 찾지 않는다.
 다른 Session과 겹치는 Revision/Lineage가 있으면 요청 scope의 정본 closure를 inventory/checklist로 확정한다.
+실제 closure·잠금·저장은 [접수 설계](../workflow-deletion-storage/import-session-admission.md)와
+[실행 설계](../workflow-deletion-storage/import-session-execution.md)에서 구체화했다.
 단순 Session row DELETE·raw-only·Book 전체 삭제로 치환하거나 immutable Revision의 일부 membership만 제거하지 않는다.
 
 Workflow가 하나의 실제 Tx를 소유하고 TradingRecord Guard/Generation/Tombstone·DeletionRequest/count/checklist와

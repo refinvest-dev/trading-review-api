@@ -45,7 +45,7 @@
 |---|---|
 | Book 삭제 | 그 Book에 속한 모든 Raw-only 요청. |
 | Account 삭제 | 내부 Book(`live_at_admission`이고 `independent_request_id IS NULL`)에 속한 요청. 독립 Book 요청이 있는 Book은 그 Book 요청이 책임지고, Account는 기존처럼 그 Book의 `COMPLETED` 증거만 소비한다. 같은 Raw-only를 두 요청이 책임지지 않는다. |
-| Session 삭제 | 미구현이므로 이번 범위가 아니다. |
+| Session 삭제 | 구현 전이다. [실행 설계](import-session-execution.md#먼저-접수된-raw-only)에서 정한다. |
 
 ### D3. 게이트 위치
 
