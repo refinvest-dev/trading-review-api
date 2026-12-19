@@ -90,6 +90,15 @@ ADR-098 내부 `DELETE /internal/trading-review/v1/source-artifacts/{artifactId}
 Auth의 Member 잠금 함수가 확정되기 전에는 운영 활성화를 하지 않는다.
 [Go 검증 기록](../../engineering/RAW_ARTIFACT_DELETION_HTTP_VERIFICATION.md)
 
+## ImportSession 삭제 선택
+
+ADR-100 내부 `DELETE /internal/trading-review/v1/import-sessions/{sessionId}`는 같은 listener와 admission gate를 쓴다.
+보호된 owner 구성에서 `importSessionDeleteEnabled`를 `true`로 지정하고 `callers[]`의 `deleteImportSessionAllowed`를
+`core-api`에만 명시적으로 부여한다. 활성화 시 `snowflakeNode`와 `snowflakeTimeout`이 필요하다. 이 permission은 다른 operation을
+열지 않는다. 기본값은 비활성이며 요청 진행에는 `import-session-deletion` Worker가 따로 필요하다. Auth의 Member 잠금 함수를
+운영에 설치하기 전에는 운영 활성화를 하지 않는다.
+[Go 검증 기록](../../engineering/IMPORT_SESSION_DELETION_HTTP_VERIFICATION.md)
+
 ## Import 검증 접수 선택
 
 ADR-099 내부 `POST /internal/trading-review/v1/import-sessions/{sessionId}/validation`은 같은 listener와 admission gate를 쓴다.
