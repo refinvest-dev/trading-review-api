@@ -18,17 +18,9 @@ WITH ` + bookLiveSessions + `, live_inventory AS (
     FROM trading_deletion_session_tasks WHERE request_id=$1
     UNION ALL
     SELECT 'ARTIFACT', t.artifact_id::text, t.session_id, t.artifact_role,
-           CASE WHEN t.object_key IS NOT NULL AND EXISTS (
-                    SELECT 1 FROM trading_source_artifacts a
-                    WHERE a.id=t.artifact_id AND a.retention_status='DELETED' AND a.object_key IS NULL)
-                AND EXISTS (
-                    SELECT 1 FROM trading_deletion_object_tasks o
-                    JOIN trading_deletion_requests q ON q.id=o.request_id AND q.requested_scope='RAW_ONLY'
-                        AND q.target_type='TRADING_SOURCE_ARTIFACT'
-                    JOIN trading_deletion_checkpoints k ON k.request_id=q.id AND k.component='RAW_KEYS'
-                    WHERE o.artifact_id=t.artifact_id AND o.request_id<>t.request_id AND o.object_key=t.object_key)
-                THEN NULL ELSE t.object_key END
-    FROM trading_deletion_object_tasks t WHERE t.request_id=$1
+           CASE WHEN ` + deletionworkset.LocatorClearedAfterAdmission + ` THEN NULL ELSE t.object_key END
+    FROM trading_deletion_object_tasks t LEFT JOIN trading_source_artifacts a ON a.id=t.artifact_id
+    WHERE t.request_id=$1
     UNION ALL
     SELECT 'REVISION', revision_id::text, r.import_session_id, '', NULL::text
     FROM trading_deletion_revision_tasks t LEFT JOIN trading_ledger_revisions r ON r.id=t.revision_id WHERE t.request_id=$1
