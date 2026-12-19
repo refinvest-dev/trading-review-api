@@ -219,22 +219,60 @@ func TestOwnerRuntimeSelectsRawArtifactDeletionWithItsOwnCallerPermission(t *tes
 	}
 }
 
+func TestOwnerRuntimeSelectsImportSessionDeletionWithItsOwnCallerPermission(t *testing.T) {
+	material := ownerMaterial(t)
+	material["metadataEnabled"], material["importSessionDeleteEnabled"] = false, true
+	material["snowflakeNode"], material["snowflakeTimeout"] = 25, "1s"
+	caller := material["callers"].([]any)[0].(map[string]any)
+	caller["readAllowed"], caller["deleteImportSessionAllowed"] = false, true
+
+	decode := func() (ownerRuntime, error) {
+		raw, err := json.Marshal(material)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return decodeOwnerRuntime(raw, 10*time.Second)
+	}
+	selected, err := decode()
+	if err != nil || selected.metadataEnabled || !selected.allocatesID() || !selected.sessionDeleteEnabled ||
+		selected.artifactDeleteEnabled || selected.accountDeleteEnabled || selected.bookDeleteEnabled || selected.importUploadEnabled {
+		t.Fatalf("standalone ImportSession deletion selector: %v", err)
+	}
+	permission := selected.admission.Callers[0]
+	if !permission.DeleteImportSessionAllowed || permission.DeleteArtifactAllowed || permission.UploadArtifactAllowed || permission.DeleteAccountAllowed || permission.DeleteBookAllowed {
+		t.Fatal("ImportSession deletion permission must not widen another operation")
+	}
+
+	caller["id"] = "gateway"
+	if _, err := decode(); err == nil {
+		t.Fatal("ImportSession deletion permission accepted an unsupported caller")
+	}
+	caller["id"] = "core-api"
+	material["metadataEnabled"], material["importSessionDeleteEnabled"] = true, false
+	delete(material, "snowflakeNode")
+	delete(material, "snowflakeTimeout")
+	if _, err := decode(); err == nil {
+		t.Fatal("ImportSession deletion caller permission bypassed the selector")
+	}
+}
+
 func TestOwnerRuntimeMountsTLSAndDrainsBeforeResourceClose(t *testing.T) {
 	for _, selected := range []struct {
-		name            string
-		account, rawDel bool
+		name                     string
+		account, rawDel, session bool
 	}{
-		{"account_delete_off", false, false},
-		{"account_delete_on", true, false},
-		{"raw_artifact_delete_on", false, true},
+		{"account_delete_off", false, false, false},
+		{"account_delete_on", true, false, false},
+		{"raw_artifact_delete_on", false, true, false},
+		{"import_session_delete_on", false, false, true},
 	} {
 		t.Run(selected.name, func(t *testing.T) {
-			checkOwnerRuntimeTLS(t, selected.account, selected.rawDel)
+			checkOwnerRuntimeTLS(t, selected.account, selected.rawDel, selected.session)
 		})
 	}
 }
 
-func checkOwnerRuntimeTLS(t *testing.T, accountDeleteEnabled, rawArtifactDeleteEnabled bool) {
+func checkOwnerRuntimeTLS(t *testing.T, accountDeleteEnabled, rawArtifactDeleteEnabled, sessionDeleteEnabled bool) {
 	t.Helper()
 	cfg := runtimeConfig(t, config.API)
 	cfg.Address = "127.0.0.1:0"
@@ -249,6 +287,11 @@ func checkOwnerRuntimeTLS(t *testing.T, accountDeleteEnabled, rawArtifactDeleteE
 		material["importArtifactDeleteEnabled"] = true
 		material["snowflakeNode"], material["snowflakeTimeout"] = 25, "1s"
 		material["callers"].([]any)[0].(map[string]any)["deleteArtifactAllowed"] = true
+	}
+	if sessionDeleteEnabled {
+		material["importSessionDeleteEnabled"] = true
+		material["snowflakeNode"], material["snowflakeTimeout"] = 25, "1s"
+		material["callers"].([]any)[0].(map[string]any)["deleteImportSessionAllowed"] = true
 	}
 	cfg.OwnerQueryFile = ownerFile(t, material)
 	logger := logging.New(io.Discard, slog.LevelInfo, cfg.Role)
@@ -283,6 +326,10 @@ func checkOwnerRuntimeTLS(t *testing.T, accountDeleteEnabled, rawArtifactDeleteE
 	if rawArtifactDeleteEnabled {
 		artifactStatus = http.StatusUnauthorized
 	}
+	sessionStatus := http.StatusNotFound
+	if sessionDeleteEnabled {
+		sessionStatus = http.StatusUnauthorized
+	}
 	for _, tc := range []struct {
 		method string
 		path   string
@@ -296,6 +343,7 @@ func checkOwnerRuntimeTLS(t *testing.T, accountDeleteEnabled, rawArtifactDeleteE
 		{http.MethodDelete, "/internal/trading-review/v1/accounts/1", accountStatus},
 		{http.MethodDelete, "/internal/trading-review/v1/books/1", 404},
 		{http.MethodDelete, "/internal/trading-review/v1/source-artifacts/1", artifactStatus},
+		{http.MethodDelete, "/internal/trading-review/v1/import-sessions/1", sessionStatus},
 	} {
 		request, err := http.NewRequestWithContext(ctx, tc.method, "https://"+listener.Addr().String()+tc.path, nil)
 		if err != nil {

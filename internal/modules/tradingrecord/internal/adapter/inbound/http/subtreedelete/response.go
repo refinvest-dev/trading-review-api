@@ -10,7 +10,7 @@ import (
 
 type receiptData struct {
 	id, targetID                int64
-	state                       string
+	requestedScope, state       string
 	affected                    affectedResources
 	requestedAt, revokedAt      time.Time
 	updatedAt, backupPurgeDueAt time.Time
@@ -77,10 +77,17 @@ func marshalReceipt(target subtree, id string, receipt receiptData) ([]byte, err
 	default:
 		return nil, errReceiptIntegrity
 	}
+	scope := target.scope
+	if target.legacyScope != "" {
+		if receipt.requestedScope != target.scope && receipt.requestedScope != target.legacyScope {
+			return nil, errReceiptIntegrity
+		}
+		scope = receipt.requestedScope
+	}
 	retryable := receipt.state != "COMPLETED" && receipt.state != "FAILED"
 	body := receiptResponse{
 		ID: strconv.FormatInt(receipt.id, 10), TargetType: target.targetType, TargetID: id,
-		RequestedScope: target.scope, State: receipt.state, AffectedResources: resources,
+		RequestedScope: scope, State: receipt.state, AffectedResources: resources,
 		RevokedAt:                 receipt.revokedAt.UTC(),
 		PrimaryPurgeStatus:        componentProgress(receipt, true, "PRIMARY_DATA", "DERIVED_RESULTS"),
 		ObjectPurgeStatus:         componentProgress(receipt, false, "RAW_OBJECTS", "RAW_KEYS", "TEMPORARY_COPIES"),

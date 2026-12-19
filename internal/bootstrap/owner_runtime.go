@@ -32,6 +32,7 @@ type ownerRuntime struct {
 	importValidateEnabled   bool
 	importUploadEnabled     bool
 	artifactDeleteEnabled   bool
+	sessionDeleteEnabled    bool
 	importSessionGetEnabled bool
 	importSessionListBytes  int
 	artifactGrantsEnabled   bool
@@ -49,12 +50,13 @@ type ownerRuntime struct {
 func (s ownerRuntime) hasRoute() bool {
 	return s.metadataEnabled || s.accountListEnabled || s.bookListEnabled ||
 		s.accountCreateEnabled || s.bookCreateEnabled || s.bookDeleteEnabled || s.accountDeleteEnabled || s.importCreateEnabled || s.importSessionGetEnabled ||
-		s.importValidateEnabled || s.importUploadEnabled || s.artifactDeleteEnabled || s.importSessionListBytes > 0
+		s.importValidateEnabled || s.importUploadEnabled || s.artifactDeleteEnabled || s.sessionDeleteEnabled ||
+		s.importSessionListBytes > 0
 }
 
 func (s ownerRuntime) allocatesID() bool {
 	return s.accountCreateEnabled || s.bookCreateEnabled || s.bookDeleteEnabled || s.accountDeleteEnabled || s.importCreateEnabled || s.importUploadEnabled ||
-		s.artifactDeleteEnabled
+		s.artifactDeleteEnabled || s.sessionDeleteEnabled
 }
 
 func readOwnerRuntime(ctx context.Context, path string, writeTimeout time.Duration) (ownerRuntime, error) {
@@ -103,6 +105,7 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		"accountCreateEnabled", "bookCreateEnabled", "bookDeleteEnabled", "accountDeleteEnabled", "importCreateEnabled",
 		"importCreateSettings", "snowflakeNode", "snowflakeTimeout",
 		"importArtifactUploadEnabled", "importArtifactUploadSettings", "importArtifactDeleteEnabled",
+		"importSessionDeleteEnabled",
 		"importValidateEnabled", "importValidateSettings",
 		"normalizationArtifactGrantsEnabled", "normalizationArtifactGrantSettings",
 	}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
@@ -126,6 +129,7 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		"importSessionListEnabled":           &importSessionListEnabled,
 		"importArtifactUploadEnabled":        &result.importUploadEnabled,
 		"importArtifactDeleteEnabled":        &result.artifactDeleteEnabled,
+		"importSessionDeleteEnabled":         &result.sessionDeleteEnabled,
 		"normalizationArtifactGrantsEnabled": &result.artifactGrantsEnabled,
 	} {
 		if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
@@ -264,6 +268,9 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		if caller.DeleteArtifactAllowed && (!result.artifactDeleteEnabled || caller.ID != "core-api") {
 			return result, errOwnerRuntime
 		}
+		if caller.DeleteImportSessionAllowed && (!result.sessionDeleteEnabled || caller.ID != "core-api") {
+			return result, errOwnerRuntime
+		}
 		if caller.UploadArtifactAllowed && (!result.importUploadEnabled || caller.ID != "core-api") {
 			return result, errOwnerRuntime
 		}
@@ -371,7 +378,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 	for _, entry := range entries {
 		fields, err := optionalOwnerObject(entry, []string{
 			"listAccountsAllowed", "listBooksAllowed", "createAccountAllowed", "createBookAllowed",
-			"deleteBookAllowed", "deleteAccountAllowed", "deleteArtifactAllowed",
+			"deleteBookAllowed", "deleteAccountAllowed", "deleteArtifactAllowed", "deleteImportSessionAllowed",
 			"validateImportAllowed", "createImportAllowed", "getImportSessionAllowed", "listImportSessionsAllowed", "uploadArtifactAllowed",
 		}, "id", "credentials", "readAllowed")
 		if err != nil {
@@ -383,18 +390,19 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			return nil, errOwnerRuntime
 		}
 		for name, target := range map[string]*bool{
-			"listAccountsAllowed":       &caller.ListAccountsAllowed,
-			"listBooksAllowed":          &caller.ListBooksAllowed,
-			"createAccountAllowed":      &caller.CreateAccountAllowed,
-			"createBookAllowed":         &caller.CreateBookAllowed,
-			"deleteBookAllowed":         &caller.DeleteBookAllowed,
-			"deleteAccountAllowed":      &caller.DeleteAccountAllowed,
-			"deleteArtifactAllowed":     &caller.DeleteArtifactAllowed,
-			"createImportAllowed":       &caller.CreateImportAllowed,
-			"validateImportAllowed":     &caller.ValidateImportAllowed,
-			"getImportSessionAllowed":   &caller.GetImportSessionAllowed,
-			"listImportSessionsAllowed": &caller.ListImportSessionsAllowed,
-			"uploadArtifactAllowed":     &caller.UploadArtifactAllowed,
+			"listAccountsAllowed":        &caller.ListAccountsAllowed,
+			"listBooksAllowed":           &caller.ListBooksAllowed,
+			"createAccountAllowed":       &caller.CreateAccountAllowed,
+			"createBookAllowed":          &caller.CreateBookAllowed,
+			"deleteBookAllowed":          &caller.DeleteBookAllowed,
+			"deleteAccountAllowed":       &caller.DeleteAccountAllowed,
+			"deleteArtifactAllowed":      &caller.DeleteArtifactAllowed,
+			"deleteImportSessionAllowed": &caller.DeleteImportSessionAllowed,
+			"createImportAllowed":        &caller.CreateImportAllowed,
+			"validateImportAllowed":      &caller.ValidateImportAllowed,
+			"getImportSessionAllowed":    &caller.GetImportSessionAllowed,
+			"listImportSessionsAllowed":  &caller.ListImportSessionsAllowed,
+			"uploadArtifactAllowed":      &caller.UploadArtifactAllowed,
 		} {
 			if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
 				return nil, errOwnerRuntime

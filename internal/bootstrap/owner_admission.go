@@ -14,6 +14,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
@@ -65,6 +66,7 @@ func newOwnerRuntimeHTTP(
 	var deleteBook bookdelete.Execute
 	var deleteAccount accountdelete.ExecuteAuthorized
 	var deleteArtifact artifactdelete.ExecuteAuthorized
+	var deleteSession sessiondelete.ExecuteAuthorized
 	var validateImport importvalidate.Execute
 	var importAdmission *tradingrecord.ImportAdmissionOptions
 	var upload importartifact.UploadCapabilities
@@ -103,6 +105,12 @@ func newOwnerRuntimeHTTP(
 				return nil, nil, err
 			}
 		}
+		if selection.sessionDeleteEnabled {
+			deleteSession, err = newSessionDeletionExecute(pool, runner, allocator.Next)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
 		if selection.importCreateEnabled {
 			importAdmission, err = prepareImportCreateRuntime(startup, selection, pins, allocator.Next)
 			if err != nil {
@@ -122,7 +130,7 @@ func newOwnerRuntimeHTTP(
 		Accounts:                    selection.accountListEnabled,
 		Books:                       selection.bookListEnabled,
 		ImportSessionsResponseBytes: selection.importSessionListBytes,
-	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission, upload.UploadSession, deleteBook, deleteAccount, deleteArtifact, validateImport)
+	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission, upload.UploadSession, deleteBook, deleteAccount, deleteArtifact, validateImport, deleteSession)
 	closeUpload := func() {
 		if upload.Close != nil {
 			if err := upload.Close(); err != nil {

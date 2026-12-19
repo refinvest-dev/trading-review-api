@@ -20,6 +20,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
 	createhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/accountcreate"
 	bookhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate"
@@ -37,21 +38,22 @@ type OwnerAdmissionKey struct {
 }
 
 type OwnerAdmissionCaller struct {
-	ID                        string
-	Credentials               []string
-	ReadAllowed               bool
-	ListAccountsAllowed       bool
-	ListBooksAllowed          bool
-	CreateAccountAllowed      bool
-	CreateBookAllowed         bool
-	DeleteBookAllowed         bool
-	DeleteAccountAllowed      bool
-	DeleteArtifactAllowed     bool
-	CreateImportAllowed       bool
-	ValidateImportAllowed     bool
-	GetImportSessionAllowed   bool
-	ListImportSessionsAllowed bool
-	UploadArtifactAllowed     bool
+	ID                         string
+	Credentials                []string
+	ReadAllowed                bool
+	ListAccountsAllowed        bool
+	ListBooksAllowed           bool
+	CreateAccountAllowed       bool
+	CreateBookAllowed          bool
+	DeleteBookAllowed          bool
+	DeleteAccountAllowed       bool
+	DeleteArtifactAllowed      bool
+	DeleteImportSessionAllowed bool
+	CreateImportAllowed        bool
+	ValidateImportAllowed      bool
+	GetImportSessionAllowed    bool
+	ListImportSessionsAllowed  bool
+	UploadArtifactAllowed      bool
 }
 
 type OwnerAdmissionOptions struct {
@@ -74,6 +76,7 @@ type OwnerAdmissionOptions struct {
 	DeleteBook                     bookdelete.Execute
 	DeleteAccount                  accountdelete.ExecuteAuthorized
 	DeleteArtifact                 artifactdelete.ExecuteAuthorized
+	DeleteImportSession            sessiondelete.ExecuteAuthorized
 	CreateImport                   importcreate.Admit
 	ValidateImport                 importvalidate.Execute
 	GetImportSession               importsession.Get
@@ -96,7 +99,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		return nil, nil, err
 	}
 	var createAccount, createBook, createImport, validateImport, getImportSession, listImportSessions, uploadArtifact, fallback http.Handler
-	var deleteBook, deleteAccount, deleteArtifact http.Handler
+	var deleteBook, deleteAccount, deleteArtifact, deleteSession http.Handler
 	if o.CreateAccount != nil {
 		createAccount = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
 		fallback = createAccount
@@ -137,6 +140,17 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		}
 		if fallback == nil {
 			fallback = deleteArtifact
+		}
+	}
+
+	if o.DeleteImportSession != nil {
+		deleteSession, err = deletehttp.NewImportSession(gate.DeleteImportSessionInput, o.RequestTimeout)
+		if err != nil {
+			close()
+			return nil, nil, err
+		}
+		if fallback == nil {
+			fallback = deleteSession
 		}
 	}
 
@@ -212,6 +226,8 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			deleteAccount.ServeHTTP(w, r)
 		case deleteArtifact != nil && rawdeletehttp.Matches(r):
 			deleteArtifact.ServeHTTP(w, r)
+		case deleteSession != nil && deletehttp.MatchesImportSession(r):
+			deleteSession.ServeHTTP(w, r)
 		case createImport != nil && importhttp.MatchesCreate(r):
 			createImport.ServeHTTP(w, r)
 		case validateImport != nil && importhttp.MatchesValidate(r):
@@ -235,11 +251,12 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	options := delegation.Options{
 		Now: o.Now, Timeout: o.RequestTimeout, MaxInFlight: o.MaxInFlight,
 		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks, CreateAccount: o.CreateAccount, CreateBook: o.CreateBook, CreateImport: o.CreateImport, ValidateImport: o.ValidateImport, GetImportSession: o.GetImportSession,
-		ListImportSessions: o.ListImportSessions,
-		UploadArtifact:     o.UploadArtifact,
-		DeleteBook:         o.DeleteBook,
-		DeleteAccount:      o.DeleteAccount,
-		DeleteArtifact:     o.DeleteArtifact,
+		ListImportSessions:  o.ListImportSessions,
+		UploadArtifact:      o.UploadArtifact,
+		DeleteBook:          o.DeleteBook,
+		DeleteAccount:       o.DeleteAccount,
+		DeleteArtifact:      o.DeleteArtifact,
+		DeleteImportSession: o.DeleteImportSession,
 	}
 	var forbidden []string
 	for _, key := range o.Keys {
@@ -248,19 +265,20 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	for _, caller := range o.Callers {
 		options.Callers = append(options.Callers, delegation.Caller{
 			ID: caller.ID, Credentials: caller.Credentials,
-			ReadAllowed:               caller.ReadAllowed,
-			ListAccountsAllowed:       caller.ListAccountsAllowed,
-			ListBooksAllowed:          caller.ListBooksAllowed,
-			CreateAccountAllowed:      caller.CreateAccountAllowed,
-			CreateBookAllowed:         caller.CreateBookAllowed,
-			DeleteBookAllowed:         caller.DeleteBookAllowed,
-			DeleteAccountAllowed:      caller.DeleteAccountAllowed,
-			DeleteArtifactAllowed:     caller.DeleteArtifactAllowed,
-			CreateImportAllowed:       caller.CreateImportAllowed,
-			ValidateImportAllowed:     caller.ValidateImportAllowed,
-			GetImportSessionAllowed:   caller.GetImportSessionAllowed,
-			ListImportSessionsAllowed: caller.ListImportSessionsAllowed,
-			UploadArtifactAllowed:     caller.UploadArtifactAllowed,
+			ReadAllowed:                caller.ReadAllowed,
+			ListAccountsAllowed:        caller.ListAccountsAllowed,
+			ListBooksAllowed:           caller.ListBooksAllowed,
+			CreateAccountAllowed:       caller.CreateAccountAllowed,
+			CreateBookAllowed:          caller.CreateBookAllowed,
+			DeleteBookAllowed:          caller.DeleteBookAllowed,
+			DeleteAccountAllowed:       caller.DeleteAccountAllowed,
+			DeleteArtifactAllowed:      caller.DeleteArtifactAllowed,
+			DeleteImportSessionAllowed: caller.DeleteImportSessionAllowed,
+			CreateImportAllowed:        caller.CreateImportAllowed,
+			ValidateImportAllowed:      caller.ValidateImportAllowed,
+			GetImportSessionAllowed:    caller.GetImportSessionAllowed,
+			ListImportSessionsAllowed:  caller.ListImportSessionsAllowed,
+			UploadArtifactAllowed:      caller.UploadArtifactAllowed,
 		})
 		forbidden = append(forbidden, caller.Credentials...)
 	}

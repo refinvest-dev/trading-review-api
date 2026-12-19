@@ -1,6 +1,8 @@
 package composition
 
 import (
+	"context"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
@@ -12,6 +14,11 @@ import (
 
 func BindSessionDeletion(pool *pgxpool.Pool, scope *database.Scope) sessiondelete.Admission {
 	return sessiondeletion.Bind(store.New(pool, scope))
+}
+
+// LockSessionDeletionMember takes the Auth-owned Member lock in the admission Tx.
+func LockSessionDeletionMember(ctx context.Context, pool *pgxpool.Pool, scope *database.Scope, owner, revision int64) error {
+	return store.LockMember(ctx, pool, scope, owner, revision)
 }
 
 func BindReprocessingSessionInventory(pool *pgxpool.Pool, scope *database.Scope) sessiondelete.CaptureInventory {

@@ -1,4 +1,4 @@
-// Package subtreedelete serves authenticated internal Account and Book DELETEs.
+// Package subtreedelete serves authenticated internal Account, Book and ImportSession DELETEs.
 package subtreedelete
 
 import (
@@ -12,15 +12,19 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownertransport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/tracecontext"
 )
 
 const bookPrefix = "/internal/trading-review/v1/books/"
 const accountPrefix = "/internal/trading-review/v1/accounts/"
+const sessionPrefix = "/internal/trading-review/v1/import-sessions/"
 
 type subtree struct {
 	prefix, targetType, scope string
+	// legacyScope is a stored spelling that a replayed request keeps.
+	legacyScope string
 }
 
 type admitDelete func(context.Context, owneradmission.Request, func() (deleteInput, error)) (receiptData, error)
@@ -67,6 +71,30 @@ func NewAccount(admit owneradmission.DeleteAccount, timeout time.Duration) (*Han
 			failureCode: receipt.FailureCode, components: receipt.VerifiedComponents,
 		}, err
 	}}, nil
+}
+
+func NewImportSession(admit owneradmission.DeleteImportSession, timeout time.Duration) (*Handler, error) {
+	if admit == nil || timeout <= 0 {
+		return nil, owneradmission.ErrConfig
+	}
+	target := subtree{prefix: sessionPrefix, targetType: "TRADING_IMPORT_SESSION", scope: "IMPORT_SESSION_SUBTREE", legacyScope: "IMPORT_SUBTREE"}
+	return &Handler{target: target, timeout: timeout, admit: func(ctx context.Context, request owneradmission.Request, decode func() (deleteInput, error)) (receiptData, error) {
+		receipt, err := admit(ctx, request, func() (sessiondelete.Input, error) {
+			input, err := decode()
+			return sessiondelete.Input{SessionID: input.id, Key: input.key}, err
+		})
+		return receiptData{
+			id: receipt.ID, targetID: receipt.SessionID, requestedScope: receipt.RequestedScope,
+			state: receipt.State, affected: affectedResources(receipt.Affected),
+			requestedAt: receipt.RequestedAt, revokedAt: receipt.RevokedAt, updatedAt: receipt.UpdatedAt,
+			backupPurgeDueAt: receipt.BackupPurgeDueAt, completedAt: receipt.CompletedAt,
+			failureCode: receipt.FailureCode, components: receipt.VerifiedComponents,
+		}, err
+	}}, nil
+}
+
+func MatchesImportSession(r *http.Request) bool {
+	return matches(r, sessionPrefix)
 }
 
 func MatchesBook(r *http.Request) bool {
