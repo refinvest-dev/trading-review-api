@@ -45,7 +45,7 @@
 |---|---|
 | Book 삭제 | 그 Book에 속한 모든 Raw-only 요청. |
 | Account 삭제 | 내부 Book(`live_at_admission`이고 `independent_request_id IS NULL`)에 속한 요청. 독립 Book 요청이 있는 Book은 그 Book 요청이 책임지고, Account는 기존처럼 그 Book의 `COMPLETED` 증거만 소비한다. 같은 Raw-only를 두 요청이 책임지지 않는다. |
-| Session 삭제 | 구현 전이다. [실행 설계](import-session-execution.md#먼저-접수된-raw-only)에서 정한다. |
+| Session 삭제 | 대기는 구현 전이다. [실행 설계](import-session-execution.md#먼저-접수된-raw-only)에서 정한다. Raw-only 객체 SQL의 제외 범위에는 이미 포함한다. |
 
 ### D3. 게이트 위치
 
@@ -140,6 +140,8 @@ Raw-only가 진행하지 못하고, 그것을 기다리는 상위도 기한에 `
   Raw-only 객체 SQL을 좁게 고쳤다. 다른 Artifact가 같은 locator를 쓰거나 다른 종류의 요청이 잡은 경우는 기존대로 대기한다.
   원본·키 정리 권한은 Raw-only가 갖고, 상위는 이후 부재만 확인한다는 D3의 단일 권한 규칙과 일치한다.
 - 상위가 같은 locator를 먼저 정리하는 경로는 이번에 막지 않았다. 그것은 게이트(다음 단계)가 맡는다.
+- 이후 제외 범위에 `IMPORT_SESSION_SUBTREE`·`IMPORT_SUBTREE`를 더했다. Session 차단 뒤에도 Raw-only가 완료까지 가는 것을
+  `raw_session_overlap_test.go`가 합성 Session 요청으로 확인한다. 그 요청의 실행과 대기는 검증하지 않았다.
 
 | 검증 | 통과 조건 |
 |---|---|

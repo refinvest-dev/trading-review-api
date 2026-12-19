@@ -8,8 +8,8 @@ RETURNING r.version,r.state`
 
 // Waits when another claim on the locator exists; a different Artifact row,
 // candidate or task sharing it (including case aliases) is not resolved here.
-// A Book or Account deletion that captured this same Artifact does not compete:
-// it waits for this request and only verifies the absence afterwards.
+// An ImportSession, Book or Account deletion that captured this same Artifact does
+// not compete: it waits for this request and only verifies the absence afterwards.
 const nextRawObject = `
 WITH item AS (
     SELECT * FROM trading_deletion_object_tasks
@@ -30,6 +30,6 @@ SELECT t.artifact_id,t.session_id,t.artifact_role,t.object_key,
              AND (other.request_id<>t.request_id OR other.artifact_id<>t.artifact_id)
              AND NOT (other.artifact_id=t.artifact_id AND other.session_id IS NOT DISTINCT FROM t.session_id
                       AND other.artifact_role IS NOT DISTINCT FROM t.artifact_role
-                      AND parent.requested_scope IN ('BOOK_SUBTREE','ACCOUNT_SUBTREE')
+                      AND parent.requested_scope IN ('IMPORT_SESSION_SUBTREE','IMPORT_SUBTREE','BOOK_SUBTREE','ACCOUNT_SUBTREE')
                       AND parent.owner_member_id=(SELECT owner_member_id FROM trading_deletion_requests WHERE id=t.request_id)))
 FROM item t`

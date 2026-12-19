@@ -67,7 +67,7 @@ func (j RawCandidateJournal) ListDue(ctx context.Context, after persistence.DueR
 		return journalError(scope.Scan(ctx, j.pool, `
 WITH due AS (
     SELECT object_key, expires_at FROM trading_raw_upload_candidates c
-    WHERE storage_id=$1 AND (expires_at<=statement_timestamp() OR `+candidateBookDeleted+`)
+    WHERE storage_id=$1 AND (expires_at<=statement_timestamp() OR `+candidateScopeDeleted+`)
       AND ($2::timestamptz IS NULL OR (expires_at,object_key)>($2::timestamptz,$3))
     ORDER BY expires_at,object_key LIMIT $4
 )
@@ -90,7 +90,7 @@ func (j RawCandidateJournal) MarkDiscard(ctx context.Context, key string, onlyDu
 	err := j.run(ctx, func(ctx context.Context, scope *database.Scope) error {
 		var due bool
 		err := scope.Scan(ctx, j.pool, `
-SELECT (expires_at<=clock_timestamp() OR `+candidateBookDeleted+`)
+SELECT (expires_at<=clock_timestamp() OR `+candidateScopeDeleted+`)
 FROM trading_raw_upload_candidates c
 WHERE storage_id=$1 AND object_key=$2 FOR UPDATE OF c`, []any{j.storageID, key}, &due)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -120,9 +120,12 @@ WHERE storage_id=$1 AND object_key=$2 FOR UPDATE OF c`, []any{j.storageID, key},
 	return err == nil && marked, err
 }
 
-const candidateBookDeleted = `EXISTS (
+// A committed tombstone on the candidate's ImportSession or Book makes it due before its TTL.
+const candidateScopeDeleted = `EXISTS (
     SELECT 1 FROM trading_deleted_resources t
-    WHERE t.owner_member_id=c.owner_member_id AND t.target_type='TRADING_BOOK' AND t.target_id=c.trading_book_id
+    WHERE t.owner_member_id=c.owner_member_id
+      AND ((t.target_type='TRADING_IMPORT_SESSION' AND t.target_id=c.import_session_id)
+        OR (t.target_type='TRADING_BOOK' AND t.target_id=c.trading_book_id))
 )`
 
 func (j RawCandidateJournal) CompleteDiscard(ctx context.Context, key string) (bool, error) {

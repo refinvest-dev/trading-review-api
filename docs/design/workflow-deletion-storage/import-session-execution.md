@@ -1,6 +1,7 @@
 # ImportSession 삭제 실행과 겹치는 삭제
 
-상태: **구현 전 설계안**. [접수 설계](import-session-admission.md)가 고정한 범위를 정리한다.
+상태: **설계안. [구현 순서](#구현-순서)의 1·2만 반영**했고 Session 삭제의 접수·Worker는 구현 전이다.
+[접수 설계](import-session-admission.md)가 고정한 범위를 정리한다.
 여섯 항목과 겹침의 의미는 [ADR-100 정책](https://github.com/refinvest-dev/context/blob/020f6d609050cb08eba2939c10f35c8b2db9955d/docs/TRADING_REVIEW_DELETE_IMPORT_SESSION_POLICY.md#worker-완료와-겹치는-삭제)이
 정본이다. lease·계획·I/O·저장의 분리는 [공통 실행 규칙](execution-and-checkpoints.md)을 따른다.
 
@@ -29,8 +30,8 @@ Book처럼 Revision·Core 임시 파일 root가 필요하다.
 
 ### 업로드 후보
 
-복구 Worker는 지금 Book tombstone이 있을 때만 TTL 전에 후보를 정리한다. Session tombstone도 같은 조건으로 추가한다.
-추가하지 않으면 후보의 TTL까지 `TEMPORARY_COPIES`가 기다린다. 복구 Worker의 시작 검사에도 `import_session_id` 조회 권한을 추가한다.
+복구 Worker는 Session 또는 Book tombstone이 있으면 TTL 전에 후보를 정리한다. Session 조건이 없으면 후보의 TTL까지
+`TEMPORARY_COPIES`가 기다린다. 시작 검사는 `import_session_id` 조회 권한도 확인한다.
 
 ## DB 정리 Tx
 
@@ -71,16 +72,16 @@ TTL 정리가 끝난 원본은 `object_key`·`wrapped_dek`·`key_version`이 nul
 파일이 있으면 다음 단계로 가지 않는다. Worker가 그 파일을 지우지는 않으므로 별도로 정리하지 않으면 기한이 지나 `FAILED`가 된다.
 이 내용은 코드로 확인했고 Session 삭제로 실행한 결과가 아니다.
 
-**현재 Book·Account 삭제에는 이 규칙이 없다.** null 위치를 완료된 Raw-only 요청으로만 인정하므로, TTL로 정리된 원본이 있는
-Book은 `RAW_OBJECTS`를 기록하지 못하고 24시간 뒤 `FAILED`가 된다. 같은 규칙을 공용 작업 집합에 적용하는 수정이 별도로 필요하다.
+Book·Account 삭제에는 [상위 의존성 D6·D7](raw-artifact-parent-dependency.md#d6-보존-만료로-원본이-먼저-정리된-artifact)로
+적용했다. Session 접수는 구현할 때 같은 공용 판정을 써야 한다.
 
 ## 먼저 접수된 Raw-only
 
 Session은 자기 Artifact를 대상으로 한 Raw-only가 네 체크포인트로 완료되거나 그 remediation이 완료될 때까지
 `COMPUTE_RUNTIME`을 기록하지 않는다. 판정은 [상위 의존성 D3](raw-artifact-parent-dependency.md#d3-게이트-위치)의 `settled_children`과 같다.
 
-- **순환 대기를 막는 수정:** Raw-only의 객체 정리 SQL이 경쟁 요청에서 제외하는 상위 scope에 `IMPORT_SESSION_SUBTREE`와 `IMPORT_SUBTREE`를
-  추가한다. 지금은 `BOOK_SUBTREE`·`ACCOUNT_SUBTREE`만 제외한다. 추가하지 않으면 두 요청이 서로를 기다린다.
+- **순환 대기를 막는 수정(반영):** Raw-only의 객체 정리 SQL은 경쟁 요청에서 `IMPORT_SESSION_SUBTREE`·`IMPORT_SUBTREE`·
+  `BOOK_SUBTREE`·`ACCOUNT_SUBTREE`를 제외한다. Session 범위가 빠지면 두 요청이 서로를 기다린다.
 - Session 접수는 Session generation을 다시 늘린다. Raw-only 실행은 자기 요청의 generation만 비교하므로 영향받지 않는다.
 - Raw-only가 먼저 끝나 위치가 null이 된 경우의 작업 집합 대조는 Book의 기존 규칙을 쓴다.
 
@@ -109,7 +110,7 @@ Account가 독립 Book 요청에 위임하는 방식과 같다.
 
 ## 확인한 사실
 
-2026-12-19에 Core migration 16개(V1~V22의 trading 파일)와 Go migration 9개를 일회용 PostgreSQL 17에 적용하고
+아래는 구현 순서의 1·2를 반영하기 전에 확인한 내용이다. 2026-12-19에 Core migration 16개(V1~V22의 trading 파일)와 Go migration 9개를 일회용 PostgreSQL 17에 적용하고
 합성 행으로 실행했다. Book·Raw-only SQL은 `main`(43c3386)의 상수를 그대로 썼고, 접수·정리·위임은 시험용 SQL이다.
 Go 코드나 Worker를 실행한 결과가 아니다.
 
@@ -135,14 +136,14 @@ Go 코드나 Worker를 실행한 결과가 아니다.
 `trading_records` 행을 지울 때마다 `trading_ledger_revision_records`의 FK를 검사하는데 그 컬럼에 index가 없다.
 Worker 기본값은 tick 20초, lease 1분이므로 index 없이는 이 크기를 정리하지 못한다. 시간이 초과되면 Tx가 rollback되어 같은 일을 반복한다.
 Book 삭제도 같은 영향을 받는다. Session 하나, record 20,000건인 Book에서 5.9초가 0.8초로 줄었다.
-**이 index는 Session 삭제 Worker를 켜기 위한 선행 조건이다.**
+**이 index는 Session 삭제 Worker를 켜기 위한 선행 조건이다.** Core migration V23으로 병합됐다([core-api#210](https://github.com/refinvest-dev/core-api/pull/210)). 운영 DB 적용은 확인하지 않았다.
 
 ## 구현 순서
 
 | 순서 | 변경 | 먼저 하는 이유 |
 |---|---|---|
-| 1 | Core index migration | 독립적이며 기존 Book·Account 삭제에도 필요하다. |
-| 2 | Raw-only 객체 SQL의 상위 scope, 업로드 후보 복구, TTL 원본 규칙 | 기존 동작을 좁게 고치며 Session 접수 전에 검증할 수 있다. |
+| 1 | Core index migration(병합) | 독립적이며 기존 Book·Account 삭제에도 필요하다. |
+| 2 | Raw-only 객체 SQL의 상위 scope, 업로드 후보 복구, TTL 원본 규칙(반영) | 기존 동작을 좁게 고치며 Session 접수 전에 검증할 수 있다. |
 | 3 | 접수 Store·Workflow, inventory, 위임 테이블과 상위 접수 | 위임 없이 Session 요청을 만들지 않는다. |
 | 4 | 상위 실행의 위임 대조 | Session 완료 뒤 상위가 진행하는지 확인한다. |
 | 5 | Session Worker | 접수와 별도로 켠다. |
@@ -166,5 +167,5 @@ Book 삭제도 같은 영향을 받는다. Session 하나, record 20,000건인 B
 - **Revision 번호 재사용:** 발행은 남은 Revision의 최대 번호에 1을 더한다. 최신 Revision을 지우면 다음 발행이 같은 번호를 받는다.
   ID는 다르고 제약도 어기지 않는다. 현재 방식을 유지하고 "번호는 살아 있는 Revision 사이에서만 유일하다"고 Context에 명시하는 안을 권한다.
   번호를 영구히 유일하게 하려면 Book에 별도 카운터가 필요하다.
-- **index와 위임 테이블의 반영 시점:** index는 Core migration이므로 Core 저장소에서 진행한다.
+- **위임 테이블의 반영 시점:** 접수 Store를 구현하는 Go migration에서 정한다.
 - 운영 활성화는 [ADR-097 인계 순서](https://github.com/refinvest-dev/context/blob/020f6d609050cb08eba2939c10f35c8b2db9955d/docs/TRADING_REVIEW_DELETION_HANDOFF_POLICY.md#운영-인계-순서)를 따른다.

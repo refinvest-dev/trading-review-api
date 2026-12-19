@@ -103,8 +103,8 @@ Candidate의 parent FK를 두지 않는다.
    그 뒤 기존 Account→Book→Session과 원 키 잠금 순서를 사용한다.
    만료·폐기된 후보로는 등록할 수 없다. 새 Object 참조를 저장한 동일 Tx에서 후보 행을 없앤다.
    기존 다른 Artifact로 수렴한 경우에는 같은 Tx에서 새 후보를 폐기로 바꾼다. 원장 관리 후보를 준비하는 호출자는 로컬 Upload 조립의 등록 경로를 사용한다.
-3. 복구는 자기 root의 만료 후보와 owner·Book이 일치하는 tombstone의 후보를 제한 개수로 조회한다.
-   Book 삭제가 커밋되면 해당 후보의 TTL을 기다리지 않는다. 채택과 같은 행을 잠근 뒤
+3. 복구는 자기 root의 만료 후보와 owner가 같고 ImportSession 또는 Book tombstone이 있는 후보를 제한 개수로 조회한다.
+   ImportSession·Book 삭제가 커밋되면 해당 후보의 TTL을 기다리지 않는다. 채택과 같은 행을 잠근 뒤
    다음 READ COMMITTED 문장에서 Object 참조를 확인한다. 예상 밖 참조가 있으면 보존한다.
    정리 결정을 먼저 커밋하고 파일 I/O를 실행한 뒤 부재를 확인한 후보의 원장을 제거한다.
    [PostgreSQL READ COMMITTED](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED)
@@ -117,6 +117,7 @@ Candidate의 parent FK를 두지 않는다.
 [복구 테스트](../../../internal/modules/tradingrecord/tests/integration/importcreate/artifact_recovery_test.go)는
 동일 root 재개, 다른 root 격리, DB 잠금 대기, 실제 COMMIT 미전송, 늦은 준비 및 실패한 파일 제거의 재시도를 확인한다.
 Book 삭제가 진행 중인 staging 쓰기를 추월해 부재를 선언하지 않고, 잠금이 해제된 뒤 후보를 제거하는 경우도 검증한다.
+ImportSession tombstone은 Go의 삭제 접수가 아직 없어 합성 행으로 확인하며, 다른 owner·대상·종류의 tombstone은 후보를 만기로 만들지 않는다.
 [업로드 테스트](../../../internal/modules/tradingrecord/tests/integration/importcreate/artifact_upload_test.go)에서
 COMMIT 응답이 유실되어도 채택 상태와 Object가 함께 보존되는지 확인한다.
 [Worker의 명시 복구 모드](../../architecture/16-runtime-foundation.md#raw-upload-recovery-worker)가
