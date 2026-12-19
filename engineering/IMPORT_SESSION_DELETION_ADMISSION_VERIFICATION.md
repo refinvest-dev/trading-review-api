@@ -29,20 +29,17 @@ Member `ImportSession DELETE` 잠금 함수는 아직 채택되지 않아 호출
 **0010은 이 변경의 Book·Account 접수를 실행하기 전에 적용해야 한다.** migration을 파일별로 지정하는 integration E2E에도
 추가가 필요하며, 이 변경은 integration 저장소를 수정하지 않았다.
 
-## 상위 실행은 아직 위임을 대조하지 않는다
+## 상위 실행의 위임 대조
 
-위임이 있는 Book·Account 삭제는 `VerifyComputeRuntime`에서 저장 불일치 오류를 반환한다. 원장을 지우거나 체크포인트를
-기록하기 전이다. [구현 순서](../docs/design/workflow-deletion-storage/import-session-execution.md#구현-순서)의 4를 반영하기
-전에는 Session 삭제 접수를 켜지 않는다. 현재는 Session 접수를 노출하지 않고, Core가 만든 요청은 Go 작업 집합이 없어
-위임 대상이 아니다.
+접수 시점에는 위임이 있는 Book·Account 삭제가 `VerifyComputeRuntime`에서 저장 불일치로 멈췄다.
+[상위 실행 대조](IMPORT_SESSION_DELETION_PARENT_VERIFICATION.md)에서 반영했다. Session Worker가 생기기 전에는 Session 삭제 접수를 켜지 않는다.
 
 ## 격리 PostgreSQL 결과
 
 로컬 PostgreSQL 17의 임시 스키마에서 실행했다. Member 권위는 테스트용 정책 행이다.
 테스트는 [접수](../internal/modules/tradingrecord/tests/integration/bookdeletion/session_admission_test.go),
 [거절·경합·commit 유실·위임](../internal/modules/tradingrecord/tests/integration/bookdeletion/session_admission_guard_test.go),
-[상태·범위·inventory](../internal/modules/tradingrecord/tests/integration/bookdeletion/session_admission_scope_test.go),
-[상위 실행 중단](../internal/modules/tradingrecord/tests/integration/bookdeletion/session_delegation_execution_test.go)이다.
+[상태·범위·inventory](../internal/modules/tradingrecord/tests/integration/bookdeletion/session_admission_scope_test.go)이다.
 
 | 시나리오 | 관측 결과 |
 |---|---|
