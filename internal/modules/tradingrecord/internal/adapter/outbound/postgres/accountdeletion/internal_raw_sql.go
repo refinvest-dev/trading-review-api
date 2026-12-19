@@ -25,7 +25,7 @@ WITH tasks AS (
 SELECT p.at IS NOT NULL
        AND (EXISTS (SELECT 1 FROM trading_account_deletion_books b WHERE b.request_id=$1
                     AND b.live_at_admission AND b.independent_request_id IS NOT NULL)
-            OR r.artifact_count=f.count)
+            OR r.artifact_count=f.count+` + deletionworkset.DelegatedArtifacts + `)
        AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.artifact_id<=0
            OR t.artifact_role NOT IN ('TRADE_HISTORY','POSITION_HISTORY')
            OR NOT EXISTS (SELECT 1 FROM trading_deletion_session_tasks s

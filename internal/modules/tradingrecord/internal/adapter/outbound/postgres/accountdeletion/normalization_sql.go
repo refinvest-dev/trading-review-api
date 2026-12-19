@@ -1,10 +1,13 @@
 package accountdeletion
 
+import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
+
 // Detect a missing or changed capture in either direction before selecting a
 // Run. A misplaced task is also found by live Run identity where possible.
 const internalNormalization = `
 WITH live_sessions AS (
     SELECT id,owner_member_id FROM trading_import_sessions WHERE trading_book_id=$3
+        AND id NOT IN ` + deletionworkset.DelegatedSessionIDs + `
 ), captured_sessions AS (
     SELECT session_id,account_id FROM trading_deletion_session_tasks WHERE request_id=$1 AND book_id=$3
 ), live_runs AS (
@@ -12,7 +15,8 @@ WITH live_sessions AS (
            n.owner_member_id=$4 AND n.trading_book_id=$3
                AND EXISTS (SELECT 1 FROM live_sessions s WHERE s.id=n.import_session_id) AS owned
     FROM trading_normalization_runs n
-    WHERE n.trading_book_id=$3 OR n.import_session_id IN (SELECT id FROM live_sessions)
+    WHERE (n.trading_book_id=$3 OR n.import_session_id IN (SELECT id FROM live_sessions))
+        AND n.import_session_id NOT IN ` + deletionworkset.DelegatedSessionIDs + `
 ), live_attempts AS (
     SELECT id,import_session_id,attempt_token,deletion_generation FROM live_runs
     UNION

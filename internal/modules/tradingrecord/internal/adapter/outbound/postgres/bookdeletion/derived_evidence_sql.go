@@ -18,8 +18,11 @@ WITH expected_copies(request_id, scope_type, scope_id, artifact_role) AS (
 SELECT r.analysis_run_count=0 AND r.reprocessing_run_count=0
        AND isfinite(w.captured_at) AND w.captured_at=r.requested_at
        AND r.import_session_count=(SELECT count(*) FROM trading_deletion_session_tasks WHERE request_id=$1)
+           +` + deletionworkset.DelegatedSessions + `
        AND r.artifact_count=(SELECT count(*) FROM trading_deletion_object_tasks WHERE request_id=$1)
+           +` + deletionworkset.DelegatedArtifacts + `
        AND r.ledger_revision_count=(SELECT count(*) FROM trading_deletion_revision_tasks WHERE request_id=$1)
+           +` + deletionworkset.DelegatedRevisions + `
        AND NOT EXISTS (SELECT 1 FROM trading_deletion_session_tasks s
            WHERE s.request_id=$1 AND (s.book_id<>r.target_id OR s.account_id<>p.account_id OR s.session_id<=0))
        AND NOT EXISTS (SELECT 1 FROM trading_deletion_object_tasks a
@@ -40,7 +43,7 @@ SELECT r.analysis_run_count=0 AND r.reprocessing_run_count=0
        AND NOT EXISTS (SELECT 1 FROM trading_deletion_dispatch_tasks d WHERE d.request_id=$1
            AND NOT EXISTS (SELECT 1 FROM trading_deletion_runtime_tasks t
                WHERE t.request_id=$1 AND t.run_id=d.run_id))
-       AND NOT EXISTS (SELECT 1 FROM unresolved_children)
+       AND NOT EXISTS (SELECT 1 FROM unresolved_children) AND ` + deletionworkset.DelegatedSessionsRemoved + `
 FROM trading_deletion_requests r
 JOIN trading_book_deletion_parents p ON ` + bookParentIdentity + `
 JOIN trading_deletion_worksets w ON w.request_id=r.id

@@ -21,7 +21,7 @@ summary AS (
            max(verified_at) FILTER (WHERE isfinite(verified_at)) AS latest
     FROM tasks
 )
-SELECT r.artifact_count=summary.count AND NOT EXISTS (SELECT 1 FROM tasks t
+SELECT r.artifact_count=summary.count+` + deletionworkset.DelegatedArtifacts + ` AND NOT EXISTS (SELECT 1 FROM tasks t
            WHERE t.verified_at IS NOT NULL AND (NOT isfinite(t.verified_at)
                OR t.verified_at NOT BETWEEN r.requested_at AND LEAST(r.updated_at,statement_timestamp())))
        AND (o.request_id IS NULL OR (isfinite(o.verified_at) AND o.verified_at<=LEAST(r.updated_at,statement_timestamp())))

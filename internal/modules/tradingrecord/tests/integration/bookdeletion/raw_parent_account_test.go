@@ -36,6 +36,15 @@ func driveAccount(t *testing.T, f fixture) bookStage {
 	t.Helper()
 
 	f.withBookPrimaryData(t)
+
+	return driveAdmittedAccount(t, f)
+}
+
+// driveAdmittedAccount is driveAccount for a fixture that already has the Book
+// purge projection.
+func driveAdmittedAccount(t *testing.T, f fixture) bookStage {
+	t.Helper()
+
 	worker, lease := startAccountNormalization(t, f)
 	f.seedAccountItemProofs(t)
 

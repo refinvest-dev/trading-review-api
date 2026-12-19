@@ -40,8 +40,11 @@ WITH ` + bookLiveSessions + `, live_inventory AS (
 ), ` + unresolvedBookChildren + `
 SELECT isfinite(w.captured_at) AND w.captured_at=r.requested_at
        AND r.import_session_count=(SELECT count(*) FROM captured_inventory WHERE kind='SESSION')
+           +` + deletionworkset.DelegatedSessions + `
        AND r.artifact_count=(SELECT count(*) FROM captured_inventory WHERE kind='ARTIFACT')
+           +` + deletionworkset.DelegatedArtifacts + `
        AND r.ledger_revision_count=(SELECT count(*) FROM captured_inventory WHERE kind='REVISION')
+           +` + deletionworkset.DelegatedRevisions + `
        AND NOT EXISTS (SELECT * FROM live_inventory EXCEPT ALL SELECT * FROM captured_inventory)
        AND NOT EXISTS (SELECT * FROM captured_inventory EXCEPT ALL SELECT * FROM live_inventory)
        AND NOT EXISTS (SELECT 1 FROM captured_inventory
@@ -55,7 +58,7 @@ SELECT isfinite(w.captured_at) AND w.captured_at=r.requested_at
            AND (NOT isfinite(p.verified_at) OR p.verified_at<w.captured_at OR p.verified_at>r.updated_at))
        AND (c.verified_at IS NULL OR (isfinite(c.verified_at) AND c.verified_at<=r.updated_at)),
        proofs.all_verified AND r.analysis_run_count=0 AND r.reprocessing_run_count=0
-       AND NOT EXISTS (SELECT 1 FROM unresolved_children)
+       AND NOT EXISTS (SELECT 1 FROM unresolved_children) AND ` + deletionworkset.DelegatedSessionsRemoved + `
        AND NOT EXISTS (SELECT 1 FROM trading_raw_upload_candidates u WHERE u.trading_book_id=$3
            OR u.import_session_id IN (SELECT id FROM live_sessions)),
        GREATEST(CASE WHEN isfinite(w.captured_at) THEN w.captured_at ELSE statement_timestamp() END, proofs.latest),

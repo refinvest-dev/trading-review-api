@@ -1,9 +1,12 @@
 package bookdeletion
 
+import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
+
 // Shared inventory queries use request, Account, Book, and owner IDs in that order.
 
 const bookLiveSessions = `live_sessions AS (
     SELECT id, trading_book_id FROM trading_import_sessions WHERE owner_member_id=$4 AND trading_book_id=$3
+        AND id NOT IN ` + deletionworkset.DelegatedSessionIDs + `
 )`
 
 const bookNormalizationAttempts = `live_runs AS (
@@ -21,9 +24,9 @@ const bookNormalizationAttempts = `live_runs AS (
 )`
 
 // A child request is settled when it is complete with every component of its
-// kind inside its own window. A FAILED Raw-only request is also resolved by a
-// settled remediation of the same Artifact and generation, which owns the same
-// locator and key work.
+// kind inside its own window. A FAILED Raw-only or Session request is also
+// resolved by a settled remediation of the same target and generation, which
+// owns the same work.
 const unresolvedBookChildren = `settled_children AS (
     SELECT d.id
     FROM trading_deletion_requests d
@@ -48,7 +51,7 @@ const unresolvedBookChildren = `settled_children AS (
            OR EXISTS (SELECT 1 FROM trading_deletion_session_tasks t WHERE t.request_id=d.id AND t.book_id=root.target_id)
            OR (s.id IS NULL AND NOT EXISTS (SELECT 1 FROM trading_deletion_session_tasks t WHERE t.request_id=d.id)))
       AND d.id NOT IN (SELECT id FROM settled_children)
-      AND NOT (d.state='FAILED' AND d.requested_scope='RAW_ONLY' AND EXISTS (
+      AND NOT (d.state='FAILED' AND d.requested_scope IN ('RAW_ONLY','IMPORT_SESSION_SUBTREE') AND EXISTS (
             SELECT 1 FROM trading_deletion_requests fix
             WHERE fix.remediation_of=d.id AND fix.owner_member_id=d.owner_member_id
               AND fix.requested_scope=d.requested_scope AND fix.target_type=d.target_type
