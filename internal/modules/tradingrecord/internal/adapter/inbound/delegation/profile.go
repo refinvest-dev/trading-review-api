@@ -84,7 +84,7 @@ func (g *Gate) verify(compact, actor string, now int64, profile authority.Profil
 	}
 	if scope != profile.Scope() {
 		if profile == authority.BookDeleteProfile || profile == authority.AccountDeleteProfile ||
-			profile == authority.ImportArtifactDeleteProfile {
+			profile == authority.ImportArtifactDeleteProfile || profile == authority.ImportSessionDeleteProfile {
 			// A verified deletion token for another scope grants no access here.
 			return authority.Expected{}, owneradmission.ErrForbidden
 		}

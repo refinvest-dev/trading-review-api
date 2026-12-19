@@ -15,6 +15,12 @@ type Command struct {
 	Key       string
 }
 
+// Input is what the request itself may choose. The owner comes from authority.
+type Input struct {
+	SessionID int64
+	Key       string
+}
+
 // Target describes the Session locked for first admission. RevisionIDs are the
 // published Revisions that leave with it.
 type Target struct {
@@ -29,6 +35,7 @@ type Target struct {
 type Receipt struct {
 	ID                 int64
 	SessionID          int64
+	RequestedScope     string // a replayed legacy request keeps its original spelling
 	Generation         int64
 	State              string
 	Affected           AffectedResources

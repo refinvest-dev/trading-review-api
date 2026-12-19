@@ -3,6 +3,7 @@
 [ADR-100 접수 설계](../docs/design/workflow-deletion-storage/import-session-admission.md)의 접수·저장과
 [상위 삭제의 위임 설계](../docs/design/workflow-deletion-storage/import-session-execution.md#나중에-접수된-bookaccount-삭제) 중
 접수 Tx 부분을 구현했다. [구현 순서](../docs/design/workflow-deletion-storage/import-session-execution.md#구현-순서)의 3이다.
+HTTP·Main 연결은 [뒤의 검증 기록](IMPORT_SESSION_DELETION_HTTP_VERIFICATION.md)이 다룬다.
 접수는 [bootstrap 조립](../internal/bootstrap/session_deletion.go)의 in-process 기능이며 Main·HTTP에 연결하지 않았다.
 Member `ImportSession DELETE` 잠금 함수는 아직 채택되지 않아 호출자가 주입한다.
 

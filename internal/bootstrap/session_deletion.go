@@ -13,8 +13,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
-// NewSessionDeletionAdmission composes the in-process capability. Main and HTTP
-// do not mount it. LockMember must recheck the ImportSession DELETE authority
+// NewSessionDeletionAdmission composes the in-process capability. LockMember must recheck the ImportSession DELETE authority
 // revision and hold its Member lock in the supplied Tx.
 func NewSessionDeletionAdmission(
 	pool *pgxpool.Pool,

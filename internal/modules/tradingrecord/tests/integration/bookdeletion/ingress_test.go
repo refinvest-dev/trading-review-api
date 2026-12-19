@@ -112,7 +112,8 @@ func newDeletionAuthorityIn(t *testing.T, expectedScope, audience string) *delet
 		Callers: []tradingrecord.OwnerQueryCaller{{
 			ID: "core-api", Credentials: []string{deleteServiceCredential},
 			DeleteBookAllowed: expectedScope == deleteScope, DeleteAccountAllowed: expectedScope == deleteAccountScope,
-			DeleteArtifactAllowed: expectedScope == rawDeleteScope,
+			DeleteArtifactAllowed:      expectedScope == rawDeleteScope,
+			DeleteImportSessionAllowed: expectedScope == sessionDeleteScope,
 		}},
 		Now: func() time.Time { return identity.now }, RequestTimeout: 5 * time.Second, MaxInFlight: 2,
 		AuthorityEndpoint: server.URL + "/internal/trading-review/v1/delegations/check", AuthorityRootCAs: trust,

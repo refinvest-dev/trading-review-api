@@ -17,6 +17,7 @@ const (
 	AccountDeleteProfile
 	ImportArtifactDeleteProfile
 	ImportValidateProfile
+	ImportSessionDeleteProfile
 )
 
 const AccountListScope = "trading-review:owner:accounts:list"
@@ -31,6 +32,7 @@ const ImportSessionListScope = "trading-review:import:sessions:list"
 const ImportArtifactUploadScope = "trading-review:import:upload"
 const ImportArtifactDeleteScope = "trading-review:import:artifact:delete"
 const ImportValidateScope = "trading-review:import:validate"
+const ImportSessionDeleteScope = "trading-review:import:session:delete"
 const ImportAudience = "refinvest:trading-review:import:v1"
 const AccountBookWriteAudience = "refinvest:trading-review:account-book:v1"
 
@@ -42,7 +44,7 @@ func (p Profile) Valid() bool {
 func (p Profile) IsWrite() bool {
 	return p == AccountCreateProfile || p == BookCreateProfile || p == BookDeleteProfile || p == AccountDeleteProfile ||
 		p == ImportCreateProfile || p == ImportArtifactUploadProfile || p == ImportArtifactDeleteProfile ||
-		p == ImportValidateProfile
+		p == ImportValidateProfile || p == ImportSessionDeleteProfile
 }
 
 func (p Profile) Audience() string {
@@ -50,7 +52,7 @@ func (p Profile) Audience() string {
 		return ""
 	}
 	if p == ImportCreateProfile || p == ImportSessionGetProfile || p == ImportSessionListProfile || p == ImportArtifactUploadProfile ||
-		p == ImportArtifactDeleteProfile || p == ImportValidateProfile {
+		p == ImportArtifactDeleteProfile || p == ImportValidateProfile || p == ImportSessionDeleteProfile {
 		return ImportAudience
 	}
 	if p.IsWrite() {
@@ -87,6 +89,8 @@ func (p Profile) Scope() string {
 		return ImportArtifactDeleteScope
 	case ImportValidateProfile:
 		return ImportValidateScope
+	case ImportSessionDeleteProfile:
+		return ImportSessionDeleteScope
 	default:
 		return ""
 	}

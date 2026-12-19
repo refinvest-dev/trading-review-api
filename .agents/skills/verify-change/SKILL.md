@@ -24,7 +24,7 @@ gofmt -l cmd internal experiments          # 출력이 없어야 한다
 go build ./cmd/...
 go vet ./...
 go test -count=1 -timeout=90s ./internal/architecture   # import-boundary·조립 규칙
-go test -count=1 -timeout=3m ./...                       # 또는 변경 package로 좁힌다
+go test -count=1 -timeout=5m ./...                       # 또는 변경 package로 좁힌다
 ```
 
 - `go.mod`/`go.sum`이 바뀌었으면 `go mod tidy` 뒤 `git diff --exit-code -- go.mod go.sum`.

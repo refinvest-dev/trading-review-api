@@ -14,6 +14,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/composition"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -24,21 +25,22 @@ type OwnerQueryVerificationKey struct {
 }
 
 type OwnerQueryCaller struct {
-	ID                        string
-	Credentials               []string
-	ReadAllowed               bool
-	ListAccountsAllowed       bool
-	ListBooksAllowed          bool
-	CreateAccountAllowed      bool
-	CreateBookAllowed         bool
-	DeleteBookAllowed         bool
-	DeleteAccountAllowed      bool
-	DeleteArtifactAllowed     bool
-	CreateImportAllowed       bool
-	ValidateImportAllowed     bool
-	GetImportSessionAllowed   bool
-	ListImportSessionsAllowed bool
-	UploadArtifactAllowed     bool
+	ID                         string
+	Credentials                []string
+	ReadAllowed                bool
+	ListAccountsAllowed        bool
+	ListBooksAllowed           bool
+	CreateAccountAllowed       bool
+	CreateBookAllowed          bool
+	DeleteBookAllowed          bool
+	DeleteAccountAllowed       bool
+	DeleteArtifactAllowed      bool
+	DeleteImportSessionAllowed bool
+	CreateImportAllowed        bool
+	ValidateImportAllowed      bool
+	GetImportSessionAllowed    bool
+	ListImportSessionsAllowed  bool
+	UploadArtifactAllowed      bool
 }
 
 func (OwnerQueryCaller) String() string     { return "OwnerQueryCaller(redacted)" }
@@ -98,19 +100,20 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 	for _, caller := range o.Callers {
 		options.Callers = append(options.Callers, composition.OwnerAdmissionCaller{
 			ID: caller.ID, Credentials: caller.Credentials,
-			ReadAllowed:               caller.ReadAllowed,
-			ListAccountsAllowed:       caller.ListAccountsAllowed,
-			ListBooksAllowed:          caller.ListBooksAllowed,
-			CreateAccountAllowed:      caller.CreateAccountAllowed,
-			CreateBookAllowed:         caller.CreateBookAllowed,
-			DeleteBookAllowed:         caller.DeleteBookAllowed,
-			DeleteAccountAllowed:      caller.DeleteAccountAllowed,
-			DeleteArtifactAllowed:     caller.DeleteArtifactAllowed,
-			CreateImportAllowed:       caller.CreateImportAllowed,
-			ValidateImportAllowed:     caller.ValidateImportAllowed,
-			GetImportSessionAllowed:   caller.GetImportSessionAllowed,
-			ListImportSessionsAllowed: caller.ListImportSessionsAllowed,
-			UploadArtifactAllowed:     caller.UploadArtifactAllowed,
+			ReadAllowed:                caller.ReadAllowed,
+			ListAccountsAllowed:        caller.ListAccountsAllowed,
+			ListBooksAllowed:           caller.ListBooksAllowed,
+			CreateAccountAllowed:       caller.CreateAccountAllowed,
+			CreateBookAllowed:          caller.CreateBookAllowed,
+			DeleteBookAllowed:          caller.DeleteBookAllowed,
+			DeleteAccountAllowed:       caller.DeleteAccountAllowed,
+			DeleteArtifactAllowed:      caller.DeleteArtifactAllowed,
+			DeleteImportSessionAllowed: caller.DeleteImportSessionAllowed,
+			CreateImportAllowed:        caller.CreateImportAllowed,
+			ValidateImportAllowed:      caller.ValidateImportAllowed,
+			GetImportSessionAllowed:    caller.GetImportSessionAllowed,
+			ListImportSessionsAllowed:  caller.ListImportSessionsAllowed,
+			UploadArtifactAllowed:      caller.UploadArtifactAllowed,
 		})
 	}
 	return options
@@ -151,7 +154,7 @@ func (m *Module) NewOwnerReadHTTP(runner *database.Runner, options OwnerQueryAdm
 	if m == nil {
 		return nil, nil, owneradmission.ErrConfig
 	}
-	return m.NewOwnerRuntimeHTTP(runner, options, account, book, lists, nil, nil, false, nil, nil, nil, nil, nil, nil)
+	return m.NewOwnerRuntimeHTTP(runner, options, account, book, lists, nil, nil, false, nil, nil, nil, nil, nil, nil, nil)
 }
 
 // NewOwnerRuntimeHTTP combines the selected operations in one admission gate.
@@ -164,6 +167,7 @@ func (m *Module) NewOwnerRuntimeHTTP(
 	importSessionGet bool, importCreation *ImportAdmissionOptions, upload importartifact.UploadSession,
 	deleteBook bookdelete.Execute, deleteAccount accountdelete.ExecuteAuthorized,
 	deleteArtifact artifactdelete.ExecuteAuthorized, validateImport importvalidate.Execute,
+	deleteSession sessiondelete.ExecuteAuthorized,
 ) (http.Handler, func(), error) {
 	if m == nil {
 		return nil, nil, owneradmission.ErrConfig
@@ -173,6 +177,7 @@ func (m *Module) NewOwnerRuntimeHTTP(
 	admission.DeleteBook = deleteBook
 	admission.DeleteAccount = deleteAccount
 	admission.DeleteArtifact = deleteArtifact
+	admission.DeleteImportSession = deleteSession
 	admission.ValidateImport = validateImport
 	if lists.ImportSessionsResponseBytes != 0 {
 		if err := m.bindImportSessionList(runner, &admission, lists.ImportSessionsResponseBytes); err != nil {

@@ -29,6 +29,5 @@ type SessionDeletionReceipt struct {
 	sessiondelete.Receipt
 	OwnerID          int64
 	TargetType       string
-	RequestedScope   string
 	CheckpointsValid bool
 }
