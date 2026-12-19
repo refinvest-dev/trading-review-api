@@ -56,7 +56,7 @@
 
 - 만족 조건: Raw-only 요청이 `COMPLETED`이고 네 체크포인트(`COMPUTE_RUNTIME`·`TEMPORARY_COPIES`·`RAW_OBJECTS`·`RAW_KEYS`)가 요청 구간 안에 있다. `FAILED`이면 `remediation_of`가 그 요청이고 같은 scope·target·generation인 요청이 위 조건을 만족할 때만 해소된다(`settled_children`).
 - 불만족은 상위 실패가 아니다. 상위의 24시간 기한 안에서는 정상 대기이고, 기한이 지나면 기존 `Defer`가 `FAILED`와 `DELETION_PARTIALLY_COMPLETED`를 기록한다.
-- 같은 locator의 정리 권한은 Raw-only가 갖는다. 상위가 먼저 접수 때 캡처한 key는 Raw-only가 `RAW_KEYS`를 기록한 뒤 Artifact 행에서 NULL이 되며, Book의 사본 증거는 같은 Artifact의 Raw-only 요청이 같은 key를 `RAW_KEYS`까지 처리했을 때만 그 불일치를 허용한다.
+- 같은 locator의 정리 권한은 Raw-only가 갖는다. 상위가 먼저 접수 때 캡처한 key는 Raw-only가 `RAW_KEYS`를 기록한 뒤 Artifact 행에서 NULL이 된다. 이 불일치는 D7의 조건으로 허용하며, Raw-only가 끝났는지는 위 만족 조건이 따로 판정한다.
 - 상위가 locator 없이 캡처한 객체 작업은 같은 owner·Artifact의 `COMPLETED` Raw-only 요청에 `RAW_OBJECTS`·`RAW_KEYS`가 있을 때만 부재가 입증된 것으로 본다(`deletionworkset.RawRemovedByRawOnly`). 이 경우 작업에 `verified_at`을 만들어 넣지 않고 저장소를 호출하지 않는다. Raw-only 요청이 없는 NULL locator는 D6을 따른다.
 - 상위가 Raw-only의 객체·키 단계를 건너뛰고 직접 지우는 경로는 열려 있지 않다. 이는 위 대기 조건이 막는다.
 
@@ -101,7 +101,23 @@ Core의 보존 만료 정리는 Raw-only 요청 없이 Artifact를 `DELETED`로 
 - `RAW_SLOT`은 남은 원본을 찾지만 지우지 않는다. 그 삭제는 대기하다가 24시간 기한에 `FAILED`가 된다. Core 정리가 Go root를 확인하지 않는 결함은 별도 작업이다.
 - `RAW_SLOT`은 과거 Core의 `objects/<uuid>` 경로를 확인하지 않는다. 그 경로는 Core 정리가 자기 root에서 확인한 결과에만 의존한다.
 - 수정 전에 접수된 요청의 작업은 소급해 바꾸지 않는다. `PRIMARY_DATA` 뒤에는 Artifact 행이 없어 근거를 다시 만들 수 없다. 그런 요청은 기한에 `FAILED`가 되고 별도 복구 절차가 필요하다.
-- 상위 접수 **뒤**, `TEMPORARY_COPIES` 전에 보존 만료 정리가 locator를 비우면 캡처한 locator와 달라져 `ErrIntegrity`로 막힌다. Book·Account 모두 격리 PostgreSQL에서 재현했으며 이번 범위에서 고치지 않았다.
+
+### D7. 상위 접수 뒤에 비워진 locator
+
+Core의 보존 만료 정리는 상위 삭제가 진행 중인 Artifact도 대상으로 고른다(Core `c391852` 코드로 확인했고 서비스로 실행하지는
+않았다). 상위가 locator를 캡처한 뒤 행이 비워지면 캡처한 값과 현재 행이 달라진다. 수정 전에는 사본 단계, `TEMPORARY_COPIES`
+확인, 행을 지우기 직전의 재확인이 모두 `ErrIntegrity`로 막혔다. Raw-only가 상위 접수 뒤에 끝나도 같은 행이 남으므로 두 경우를
+한 조건으로 다룬다(`deletionworkset.LocatorClearedAfterAdmission`).
+
+- 행이 `DELETED`이고 `object_key`·`wrapped_dek`·`key_version`이 모두 NULL이며 `deleted_at`이 유한하고 현재보다 늦지 않을 때만 불일치를 허용한다. 다른 locator로 바뀌었거나 이 중 하나라도 어긋나면 기존대로 `ErrIntegrity`다.
+- `deleted_at`을 `requested_at`과 비교하지 않는다. Core는 부재를 관측한 시각을 저장하고 그 뒤에 commit하므로, 그 사이에 접수된 상위의 `requested_at`이 더 늦을 수 있다.
+- **불일치를 허용할 뿐 부재를 인정하지 않는다.** 객체 작업은 캡처한 locator를 유지하고 미검증으로 남는다. `RAW_OBJECTS`는 그 파일을 Core·Go 양쪽 root에서 다시 확인한 뒤에만 기록한다. 한쪽 root에 남은 원본은 이때 제거하므로, 접수 때 locator가 이미 없던 D6과 달리 삭제가 완료될 수 있다.
+- 사본 단계는 현재 행이 아니라 캡처한 locator를 저장소에 넘긴다. 그래야 남은 원본을 모르는 파일로 보고 대기하지 않는다.
+- 미완료 Raw-only가 있으면 행이 비워져도 상위는 그 요청을 기다린다.
+
+남는 한계: 실행 중인 Raw-only의 행을 보존 만료 정리가 먼저 비우면 Raw-only의 객체 SQL이 `DELETION_PENDING` 행을 요구하므로
+Raw-only가 진행하지 못하고, 그것을 기다리는 상위도 기한에 `FAILED`가 된다(SQL로 확인). 두 작업의 실행 권한 경쟁은
+[Raw-only 실행 설계](raw-artifact-execution.md)의 검증 항목으로 남아 있다.
 
 ## 검증 계획
 
@@ -140,6 +156,9 @@ Core의 보존 만료 정리는 Raw-only 요청 없이 Artifact를 `DELETED`로 
 
 D6은 `expired_raw_artifact_test.go`가 Book·Account 각각에서 검증한다. 수정 전 대기와 수정 후 완료, 근거가 부족한 NULL locator의 대기,
 미완료 Raw-only가 있는 `DELETED` 행의 대기, `TEMPORARY_COPIES`만 없을 때의 거절, Core·Go root에 남은 원본의 발견을 확인한다.
+
+D7은 `retention_after_admission_test.go`가 검증한다. `COMPUTE_RUNTIME`·`TEMPORARY_COPIES` 직후에 행이 비워진 Book·Account의 완료,
+Core·Go root에 남은 원본의 제거, 사본 단계의 진행, 설명되지 않는 변경의 거절, 미완료 Raw-only의 대기를 확인한다.
 
 Raw-only 근거로 NULL locator를 인정하는 조건의 반대 시나리오는 증거가 다른 Artifact의 것인 경우다. 자식 요청의 상태·체크포인트를 훼손하면 객체 단계의 기존 재확인이 먼저 `ErrIntegrity`로 거절한다.
 
