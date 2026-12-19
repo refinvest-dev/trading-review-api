@@ -70,7 +70,7 @@ func finishAccount(t *testing.T, f fixture, worker *deletion.AccountWorker) book
 
 	lease = f.claimAccount(t, worker)
 	for range 4 {
-		result, err := worker.ProcessInternalRawObject(f.context, lease, absentRawObject)
+		result, err := worker.ProcessInternalRawObject(f.context, lease, f.rawPurge())
 		if err != nil {
 			t.Fatal("process internal Raw object:", err)
 		}

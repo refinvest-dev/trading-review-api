@@ -108,7 +108,7 @@ SELECT p.scope_type,COALESCE(p.artifact_id,0),COALESCE(p.session_id,0),
         AND (p.scope_type='RAW_SLOT' OR p.artifact_role='')
         AND w.account_id=$2 AND w.book_id=$3 AND s.owner_member_id=$4 AND s.trading_book_id=$3
         AND a.import_session_id=p.session_id AND a.artifact_role=p.slot_role
-        AND a.object_key IS NOT DISTINCT FROM p.object_key
+        AND (a.object_key IS NOT DISTINCT FROM p.object_key OR ` + deletionworkset.LocatorClearedAfterAdmission + `)
         AND ` + deletionworkset.ArtifactWorkspaceUnreferenced + `) IS TRUE,
        EXISTS (SELECT 1 FROM trading_deletion_copy_tasks c WHERE c.request_id=$1
             AND c.scope_type='SESSION' AND c.scope_id=p.session_id::text

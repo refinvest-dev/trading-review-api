@@ -176,7 +176,7 @@ func finishBook(t *testing.T, f fixture, worker *deletion.BookWorker) bookStage 
 
 	current := *lease
 	for range 4 {
-		result, err := worker.ProcessRawObject(f.context, current, absentRawObject)
+		result, err := worker.ProcessRawObject(f.context, current, f.rawPurge())
 		if err != nil {
 			t.Fatal("process Raw object:", err)
 		}

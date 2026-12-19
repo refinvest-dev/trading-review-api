@@ -11,30 +11,22 @@ const temporaryInventory = accountCancellationInventory + `, artifacts AS (
     WHERE v.trading_book_id IN (SELECT id FROM internal_books) OR v.import_session_id IN (SELECT id FROM sessions)
 ), artifact_targets AS (
     SELECT 'RAW_SLOT' AS kind,a.import_session_id::text AS scope_id,a.artifact_role AS role,
-        a.id AS artifact_id,a.import_session_id,a.artifact_role,a.object_key,a.trading_book_id,
+        a.id AS artifact_id,a.import_session_id,a.artifact_role,o.object_key,a.trading_book_id,
         encode(sha256(convert_to('RAW:' || a.import_session_id || ':' || a.artifact_role,'UTF8')),'hex') AS storage_key
-    FROM artifacts a
+    FROM artifacts a LEFT JOIN trading_deletion_object_tasks o ON o.request_id=$1 AND o.artifact_id=a.id
     UNION ALL
-    SELECT 'ARTIFACT',a.id::text,'',a.id,a.import_session_id,a.artifact_role,a.object_key,a.trading_book_id,
+    SELECT 'ARTIFACT',a.id::text,'',a.id,a.import_session_id,a.artifact_role,o.object_key,a.trading_book_id,
         encode(sha256(convert_to('ARTIFACT:' || a.id,'UTF8')),'hex')
-    FROM artifacts a
+    FROM artifacts a LEFT JOIN trading_deletion_object_tasks o ON o.request_id=$1 AND o.artifact_id=a.id
 ), captured_copy_keys AS (
     SELECT request_id,scope_type,scope_id,artifact_role FROM trading_deletion_copy_tasks WHERE request_id=$1
 ), captured_inventory(kind,id,parent,detail,locator) AS (
     SELECT 'SESSION',session_id::text,book_id,account_id::text,NULL::text
     FROM trading_deletion_session_tasks WHERE request_id=$1
     UNION ALL SELECT 'ARTIFACT',t.artifact_id::text,t.session_id,t.artifact_role,
-           CASE WHEN t.object_key IS NOT NULL AND EXISTS (
-                    SELECT 1 FROM trading_source_artifacts a
-                    WHERE a.id=t.artifact_id AND a.retention_status='DELETED' AND a.object_key IS NULL)
-                AND EXISTS (
-                    SELECT 1 FROM trading_deletion_object_tasks o
-                    JOIN trading_deletion_requests q ON q.id=o.request_id AND q.requested_scope='RAW_ONLY'
-                        AND q.target_type='TRADING_SOURCE_ARTIFACT'
-                    JOIN trading_deletion_checkpoints k ON k.request_id=q.id AND k.component='RAW_KEYS'
-                    WHERE o.artifact_id=t.artifact_id AND o.request_id<>t.request_id AND o.object_key=t.object_key)
-                THEN NULL ELSE t.object_key END
-    FROM trading_deletion_object_tasks t WHERE t.request_id=$1
+           CASE WHEN ` + deletionworkset.LocatorClearedAfterAdmission + ` THEN NULL ELSE t.object_key END
+    FROM trading_deletion_object_tasks t LEFT JOIN trading_source_artifacts a ON a.id=t.artifact_id
+    WHERE t.request_id=$1
     UNION ALL SELECT 'REVISION',revision_id::text,0,'',NULL::text
     FROM trading_deletion_revision_tasks WHERE request_id=$1
 ), live_inventory AS (

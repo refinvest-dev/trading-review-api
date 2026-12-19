@@ -29,6 +29,9 @@ type fixture struct {
 	db      postgres.Database
 	module  *tradingrecord.Module
 	runner  *database.Runner
+
+	// purgeRaw replaces the storage effect of the raw step; nil reports absence.
+	purgeRaw bookdelete.PurgeRawObject
 }
 
 func setup(t *testing.T) fixture {

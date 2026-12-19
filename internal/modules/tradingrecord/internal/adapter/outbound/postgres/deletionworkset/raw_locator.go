@@ -25,6 +25,18 @@ const RawRemovedByRawOnly = `
                   WHERE c.request_id=d.id AND c.component IN ('RAW_OBJECTS','RAW_KEYS'))=2)
 `
 
+// originalCleared uses the Artifact alias a. Retention cleanup and the Raw-only
+// terminal transition both leave this row.
+const originalCleared = `a.retention_status='DELETED' AND a.object_key IS NULL
+                 AND a.wrapped_dek IS NULL AND a.key_version IS NULL
+                 AND isfinite(a.deleted_at)`
+
+// LocatorClearedAfterAdmission explains why a captured locator no longer matches
+// the Artifact alias a. It is not proof of absence: the Object task keeps its
+// locator and stays unverified until the raw phase checks that file. deleted_at is
+// not compared with requested_at because Core observes it before its own commit.
+const LocatorClearedAfterAdmission = `(` + originalCleared + ` AND a.deleted_at<=statement_timestamp())`
+
 // RawVerifiedAtAdmission is the verified_at of a new Object task. It uses the
 // Artifact alias a and the admitted request alias q. Retention cleanup clears the
 // locator and keys only after it found no object in its own storage root, so the
@@ -32,9 +44,7 @@ const RawRemovedByRawOnly = `
 // every root before the raw phase can start. An Artifact with any Raw-only
 // request stays unverified here and is judged by RawRemovedByRawOnly.
 const RawVerifiedAtAdmission = `
-       CASE WHEN a.retention_status='DELETED' AND a.object_key IS NULL
-                 AND a.wrapped_dek IS NULL AND a.key_version IS NULL
-                 AND isfinite(a.deleted_at) AND a.deleted_at<=q.requested_at
+       CASE WHEN ` + originalCleared + ` AND a.deleted_at<=q.requested_at
                  AND NOT EXISTS (SELECT 1 FROM trading_deletion_requests d
                      WHERE d.target_type='TRADING_SOURCE_ARTIFACT' AND d.target_id=a.id)
             THEN q.requested_at END
