@@ -8,7 +8,9 @@
    DB 부재 기록과 실제 DB 상태, 캡처된 Session·Object·copy 범위를 대조한다.
 2. 원본 locator 하나를 [기존 Book 저장소 어댑터](BOOK_DELETION_RAW_STORAGE.md)에 전달한다. 살아 있는 Artifact나 미결
    업로드 후보, 다른 Artifact와 공유하는 locator가 있으면 대기한다. 미확인 NULL locator에는 부재 증거를 기록하지
-   않는다. Core와 Go의 인계된 로컬 root에서 실제 부재를 확인하는 파일 작업은 DB 트랜잭션 밖에서 수행한다.
+   않는다. 보존 만료로 이미 정리된 Artifact의 작업만 [접수 때의 조건](../docs/design/workflow-deletion-storage/raw-artifact-parent-dependency.md#d6-보존-만료로-원본이-먼저-정리된-artifact)에
+   따라 요청 시각의 `verified_at`을 가지며, locator 없는 작업의 다른 시각은 거절한다. 양쪽 root의 실제 확인은 앞선
+   `TEMPORARY_COPIES`의 `RAW_SLOT`이 맡는다. Core와 Go의 인계된 로컬 root에서 실제 부재를 확인하는 파일 작업은 DB 트랜잭션 밖에서 수행한다.
 3. 새 트랜잭션에서 같은 항목·locator·lease·기한과 사용 여부를 다시 확인한다. `ABSENT`에서만 Object 작업의
    `verified_at`을 lease 반환과 함께 기록한다. 정상 대기는 5초 뒤로 예약하고 실패 횟수를 유지한다.
    파일 제거 뒤 결과 저장이 실패했다면 같은 locator로 다시 실제 부재를 확인한다.

@@ -9,13 +9,11 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 )
 
-// withKeyColumns gives the minimal fixture the Core key columns that the
-// terminal transition clears.
+// withKeyColumns gives the target Artifact the key values that the terminal
+// transition clears.
 func (f fixture) withKeyColumns(t *testing.T) {
 	t.Helper()
 	f.exec(t, `
-ALTER TABLE trading_source_artifacts ADD COLUMN wrapped_dek bytea, ADD COLUMN key_version text,
-    ADD COLUMN filename text, ADD COLUMN deleted_at timestamptz, ADD COLUMN deletion_failure text;
 UPDATE trading_source_artifacts SET wrapped_dek='\x01',key_version='k1',filename='a.csv' WHERE id=201`)
 }
 
