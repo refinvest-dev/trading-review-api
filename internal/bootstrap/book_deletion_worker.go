@@ -14,6 +14,23 @@ import (
 
 // NewBookDeletionWorker prepares in-process execution using a borrowed pool and Runner.
 func NewBookDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*deletion.BookWorker, error) {
+	return newScopedDeletionWorker(pool, runner,
+		(*tradingrecord.Module).BindBookDeletionExecution, (*analysis.Module).BindEmptyBookDeletion)
+}
+
+// NewSessionDeletionWorker prepares execution of admitted ImportSession
+// deletions. It runs the Book steps over one Session of a Book that stays.
+func NewSessionDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*deletion.BookWorker, error) {
+	return newScopedDeletionWorker(pool, runner,
+		(*tradingrecord.Module).BindSessionDeletionExecution, (*analysis.Module).BindEmptySessionDeletion)
+}
+
+func newScopedDeletionWorker(
+	pool *pgxpool.Pool,
+	runner *database.Runner,
+	bindRecord func(*tradingrecord.Module, *database.Scope) bookdelete.Execution,
+	bindAnalysis func(*analysis.Module, *database.Scope) func(context.Context, bookdelete.Lease) error,
+) (*deletion.BookWorker, error) {
 	if pool == nil || runner == nil {
 		return nil, bookdelete.ErrUnavailable
 	}
@@ -30,15 +47,15 @@ func NewBookDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*deleti
 
 	withTx := func(ctx context.Context, execute func(context.Context, bookdelete.Execution) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			return execute(ctx, records.BindBookDeletionExecution(scope))
+			return execute(ctx, bindRecord(records, scope))
 		})
 		return bookExecutionError(err)
 	}
 	withCompletionTx := func(ctx context.Context, complete func(context.Context, deletion.BookCompletionParticipants) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return complete(ctx, deletion.BookCompletionParticipants{
-				CompleteRecord:      records.BindBookDeletionExecution(scope).Complete,
-				VerifyAnalysisEmpty: analyses.BindEmptyBookDeletion(scope),
+				CompleteRecord:      bindRecord(records, scope).Complete,
+				VerifyAnalysisEmpty: bindAnalysis(analyses, scope),
 			})
 		})
 		return bookExecutionError(err)

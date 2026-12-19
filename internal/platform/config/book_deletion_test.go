@@ -146,3 +146,45 @@ func TestRawArtifactDeletionWorkerNeedsOnlyItsOwnRootsAndCompute(t *testing.T) {
 		t.Fatal("relative workspace root was allowed")
 	}
 }
+
+func TestImportSessionDeletionWorkerLoadsOnlyItsSettings(t *testing.T) {
+	root := t.TempDir()
+	values := map[string]string{
+		"TRADING_REVIEW_DATABASE_URL": "fixture",
+		"TRADING_REVIEW_WORKER_MODE":  "import-session-deletion",
+		"REFINVEST_INTERNAL_API_KEY":  "fixture-key",
+	}
+	for _, key := range []string{"CORE_RAW_ROOT", "GO_RAW_ROOT", "CORE_WORKSPACE_ROOT", "REVISION_ROOT", "CORE_TEMP_ROOTS"} {
+		values[sessionDeletePrefix+key] = root
+	}
+	values[sessionDeletePrefix+"STORAGE_ID"] = "00000000-0000-4000-8000-000000000010"
+	values[sessionDeletePrefix+"COMPUTE_ORIGIN"] = "https://example.test"
+	values[sessionDeletePrefix+"POLL_INTERVAL"] = "250ms"
+	values[bookDeletePrefix+"TICK_TIMEOUT"] = "invalid"
+	lookup := func(key string) (string, bool) {
+		value, present := values[key]
+		return value, present
+	}
+	settings, err := ReadSettings(filepath.Join(root, ".env"), lookup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := settings.Runtime(Worker)
+	if err != nil || cfg.SessionDeletion == nil || cfg.BookDeletion != nil || cfg.AccountDeletion != nil ||
+		cfg.RawArtifactDelete != nil || cfg.RawRecovery != nil ||
+		cfg.SessionDeletion.PollInterval != 250*time.Millisecond || cfg.SessionDeletion.RevisionRoot != root {
+		t.Fatalf("invalid ImportSession deletion settings: %v", err)
+	}
+	if cfg, err := settings.Runtime(API); err != nil || cfg.SessionDeletion != nil {
+		t.Fatalf("ImportSession deletion Worker mode affected the API: %v", err)
+	}
+	cfg.BookDeletion = cfg.SessionDeletion
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("multiple Worker modes were accepted")
+	}
+
+	values[sessionDeletePrefix+"REVISION_ROOT"] = ""
+	if _, err := Load(Worker, lookup); err == nil {
+		t.Fatal("missing Revision root was allowed")
+	}
+}

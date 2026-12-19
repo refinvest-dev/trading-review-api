@@ -2,6 +2,7 @@ package bookdeletion
 
 import (
 	"context"
+	"errors"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
@@ -30,6 +31,9 @@ func (s *Store) purgePrimaryRows(ctx context.Context, requestID int64, recorded 
 	}
 	if !recorded {
 		err := rows.Delete(ctx, requestID)
+		if errors.Is(err, deletionworkset.ErrDependentRevision) {
+			return bookdelete.ErrIntegrity
+		}
 		if err != nil {
 			return unavailable(err)
 		}

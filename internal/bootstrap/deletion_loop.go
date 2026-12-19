@@ -44,6 +44,20 @@ func prepareBookDeletionLoop(
 	return newDeletionLoop("book_deletion", settings, deletion.NewBookCycle(worker, effects).Tick, closeEffects), nil
 }
 
+func prepareSessionDeletionLoop(
+	ctx context.Context, pool *pgxpool.Pool, runner *database.Runner, settings config.DeletionWorker,
+) (*deletionLoop, error) {
+	worker, err := NewSessionDeletionWorker(pool, runner)
+	if err != nil {
+		return nil, err
+	}
+	effects, closeEffects, err := prepareDeletionEffects(ctx, settings)
+	if err != nil {
+		return nil, err
+	}
+	return newDeletionLoop("import_session_deletion", settings, deletion.NewBookCycle(worker, effects).Tick, closeEffects), nil
+}
+
 func prepareAccountDeletionLoop(
 	ctx context.Context, pool *pgxpool.Pool, runner *database.Runner, settings config.DeletionWorker,
 ) (*deletionLoop, error) {

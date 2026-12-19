@@ -35,7 +35,8 @@ VALUES ('00000000-0000-0000-0000-000000000503',9223372036854775807,'record','own
 }
 
 // removeSession101 applies the Session cleanup order of the execution design.
-// There is no Session Worker yet.
+// These cases only vary the recorded progress; the Session Worker tests run the
+// real removal.
 func (f fixture) removeSession101(t *testing.T) {
 	t.Helper()
 

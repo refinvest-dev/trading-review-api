@@ -11,6 +11,7 @@ const (
 	bookDeletePrefix    = "TRADING_REVIEW_BOOK_DELETE_"
 	accountDeletePrefix = "TRADING_REVIEW_ACCOUNT_DELETE_"
 	rawArtifactPrefix   = "TRADING_REVIEW_RAW_ARTIFACT_DELETE_"
+	sessionDeletePrefix = "TRADING_REVIEW_IMPORT_SESSION_DELETE_"
 )
 
 type DeletionWorker struct {

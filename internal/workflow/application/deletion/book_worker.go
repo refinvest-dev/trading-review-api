@@ -8,8 +8,9 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 )
 
-// BookWorker claims original Book requests and coordinates their execution.
-// Each call has its own transaction.
+// BookWorker claims original Book requests, or ImportSession requests under a
+// Book, and coordinates their execution. The bound Record capability decides
+// which. Each call has its own transaction.
 type BookWorker struct {
 	withTx           RunBookExecution
 	withCompletionTx RunBookCompletion
