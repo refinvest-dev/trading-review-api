@@ -94,7 +94,7 @@ Go Worker를 Core가 함께 쓰는 DB에서 켜려면 다음이 먼저다.
 | S5 | Ledger 원자 발행과 ACK | NWR-A21~A24 |
 | S6 | 정리·삭제 연계·종료, Main Worker 모드, 서비스 E2E | NWR-A25~A28 |
 
-사용자 명시 Retry, 결과 V2 supplement, 재처리 R2/A2는 이 순서 밖이다.
+사용자 명시 Retry, 결과 V2 supplement([별도 설계](result-v2-supplement.md)), 재처리 R2/A2는 이 순서 밖이다.
 
 ## S1 상세: 읽기 grant
 
