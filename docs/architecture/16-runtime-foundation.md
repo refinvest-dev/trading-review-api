@@ -121,6 +121,7 @@ Main의 health-only 자원/listener 수명은 현재 구현했지만 실제 pin/
 | Worker raw-upload-recovery | 200 | 최근 복구 배치 성공 및 DB 기술 probe 성공 시 200 |
 | Worker book-deletion | 200 | 최신 작업 조회·처리가 정상이고 DB 기술 probe 성공 시 200. 세부 기준은 [Book 삭제 실행](../../engineering/BOOK_DELETION_WORKER_RUNTIME.md) |
 | Worker raw-artifact-deletion | 200 | book-deletion과 같은 기준. 세부 기준은 [Raw-only 삭제 실행](../../engineering/RAW_ARTIFACT_DELETION_WORKER_RUNTIME.md) |
+| Worker import-session-deletion | 200 | book-deletion과 같은 기준. 지원 범위는 [ImportSession 삭제 Worker 검증](../../engineering/IMPORT_SESSION_DELETION_WORKER_VERIFICATION.md) |
 
 응답은 `{"status":"ok"}` 또는 `{"status":"not_ready"}`이며 `Cache-Control: no-store`다.
 HEAD에는 본문이 없다. DB 상세·URL·driver 오류를 응답하지 않는다. readiness는 business table,
@@ -167,11 +168,12 @@ Main 시작, 주기적 복구, 저장소 격리, 읽기 전용 DB 거절, 배치
 
 ### 삭제 Worker
 
-`book-deletion`, `account-deletion`, `raw-artifact-deletion`은 각각 독립적으로 선택한다. 세 모드는 같은 loop의
+`book-deletion`, `account-deletion`, `raw-artifact-deletion`, `import-session-deletion`은 각각 독립적으로 선택한다. 네 모드는 같은 loop의
 종료·readiness 처리와 Compute·로컬 저장소 어댑터를 사용하며 각자의 원 요청과 lease를 선점한다.
 [Book 실행 검증](../../engineering/BOOK_DELETION_WORKER_RUNTIME.md),
 [Account 실행 검증](../../engineering/ACCOUNT_DELETION_WORKER_RUNTIME.md),
-[Raw-only 실행 검증](../../engineering/RAW_ARTIFACT_DELETION_WORKER_RUNTIME.md)에 설정과 지원 범위를 기록했다.
+[Raw-only 실행 검증](../../engineering/RAW_ARTIFACT_DELETION_WORKER_RUNTIME.md),
+[ImportSession 실행 검증](../../engineering/IMPORT_SESSION_DELETION_WORKER_VERIFICATION.md)에 설정과 지원 범위를 기록했다.
 
 ### Normalization Worker
 
