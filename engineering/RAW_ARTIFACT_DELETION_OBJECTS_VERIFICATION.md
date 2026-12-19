@@ -35,4 +35,12 @@ Book 삭제와 달리 Artifact 행은 이 단계에서 지우지 않는다. 원�
 같은 Session의 다른 Artifact 보존, 재선점 뒤 멱등 확인, 원본 부재 전의 대기, 체크포인트 롤백과 재시도,
 완료 뒤 늦게 생긴 grant의 거절, 완료된 요청이 다시 선점되지 않는 것을 검증한다.
 
+## ImportSession 삭제와 겹치는 원본
+
+원본 계획은 같은 Artifact·Session·역할을 캡처한 같은 owner의 `IMPORT_SESSION_SUBTREE`·`IMPORT_SUBTREE` 요청을
+Book·Account처럼 경쟁 claim으로 보지 않는다.
+[통합 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/raw_session_overlap_test.go)는 Raw-only 접수 뒤
+Session이 차단되고 generation이 늘어난 상태에서 두 scope 모두 `COMPLETED`까지 가는 것을 확인한다. 수정 전에는 객체
+단계에서 대기했다. Session 요청은 합성 행이며 Go의 Session 삭제 접수·Worker와 그 대기는 구현 전이다.
+
 외부 키 저장소·Object 버전, Worker Main, 상위 삭제의 증거 소비, 실제 mount·권한, Core 중계와 운영 수용은 후속이다.
