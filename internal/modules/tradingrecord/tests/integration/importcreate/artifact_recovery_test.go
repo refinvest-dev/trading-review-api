@@ -92,6 +92,10 @@ func TestRawRecoveryUnlinksReservationBeforeLatePreparation(t *testing.T) {
 		h := admissionSetup(t)
 		assertRecoveryUnlinksReservation(t, h, func() { expireRawCandidate(t, h) })
 	})
+	t.Run("deleted ImportSession before candidate expiry", func(t *testing.T) {
+		h := admissionSetup(t)
+		assertRecoveryUnlinksReservation(t, h, func() { blockCandidateSession(t, h) })
+	})
 	t.Run("deleted Book before candidate expiry", func(t *testing.T) {
 		h := setupBookDeletionRace(t)
 		assertRecoveryUnlinksReservation(t, h, func() {
@@ -353,6 +357,35 @@ FROM trading_source_artifacts a JOIN trading_import_sessions s ON a.import_sessi
 		t.Fatalf("referenced Object was eligible for cleanup: %d, %v", n, err)
 	}
 	assertObjectCount(t, options.Root, 1)
+}
+
+// blockCandidateSession commits the tombstone an ImportSession deletion leaves,
+// after checking that tombstones of other owners, targets and types do not make
+// the candidate due.
+func blockCandidateSession(t *testing.T, h *harness) {
+	t.Helper()
+	var storageID, key string
+	if err := h.pool.QueryRow(h.ctx, `SELECT storage_id::text, object_key FROM trading_raw_upload_candidates`).Scan(&storageID, &key); err != nil {
+		t.Fatal(err)
+	}
+	journal := adapter.NewRawCandidateJournal(h.pool, h.runner, storageID)
+	tombstone := func(values string) {
+		t.Helper()
+		tag, err := h.pool.Exec(h.ctx, `
+INSERT INTO trading_deleted_resources (owner_member_id,target_type,target_id,deletion_request_id)
+SELECT `+values+` FROM trading_raw_upload_candidates c`)
+		if err != nil || tag.RowsAffected() != 1 {
+			t.Fatalf("could not record the fixture tombstone: %s, %v", tag, err)
+		}
+	}
+
+	tombstone(`9007199254740994,'TRADING_IMPORT_SESSION',c.import_session_id,1`)
+	tombstone(`c.owner_member_id,'TRADING_IMPORT_SESSION',c.import_session_id+1,2`)
+	tombstone(`c.owner_member_id,'TRADING_SOURCE_ARTIFACT',c.import_session_id,3`)
+	if marked, err := journal.MarkDiscard(h.ctx, key, true); err != nil || marked {
+		t.Fatalf("an unrelated tombstone made the candidate due: %t, %v", marked, err)
+	}
+	tombstone(`c.owner_member_id,'TRADING_IMPORT_SESSION',c.import_session_id,4`)
 }
 
 func expireRawCandidate(t *testing.T, h *harness) {
