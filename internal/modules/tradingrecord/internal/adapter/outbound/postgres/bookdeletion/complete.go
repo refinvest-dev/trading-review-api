@@ -21,7 +21,7 @@ func (s *Store) Complete(ctx context.Context, lease bookdelete.Lease) (bool, err
 		return false, err
 	}
 
-	updated, err := s.scope.Exec(ctx, s.pool, completeBookDeletion, bookLeaseArguments(lease)...)
+	updated, err := s.scope.Exec(ctx, s.pool, s.kind.complete, bookLeaseArguments(lease)...)
 	if err != nil {
 		return false, unavailable(err)
 	}
@@ -59,18 +59,3 @@ func (s *Store) verifyCompletionMaterial(ctx context.Context, requestID, bookID 
 	}
 	return true, nil
 }
-
-const emptyReprocessingCoverage = `
-SELECT NOT EXISTS (SELECT 1 FROM trading_reprocessing_book_deletion_tasks WHERE request_id=$1)
-   AND NOT EXISTS (SELECT 1 FROM trading_reprocessing_run_identities WHERE trading_book_id=$2)`
-
-const completeBookDeletion = executionDecisionTime + `
-UPDATE trading_deletion_requests r
-SET state='COMPLETED',version=r.version+1,completed_at=decision.at,updated_at=decision.at,
-    backup_purge_due_at=decision.at + interval '720 hours',failure_code=NULL,
-    execution_lease_token=NULL,execution_lease_expires_at=NULL,next_attempt_at='infinity'
-FROM decision
-WHERE ` + bookLeaseIdentity + ` AND r.state='PURGING_OBJECTS' AND r.completed_at IS NULL
-  AND isfinite(r.revoked_at) AND decision.at>=GREATEST(r.updated_at,r.revoked_at)
-  AND r.execution_lease_expires_at>decision.at AND ` + beforeExecutionDeadline + `
-  AND ` + bookExecutionCarrier

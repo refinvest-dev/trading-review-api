@@ -2,7 +2,8 @@
 
 [실행 설계](../docs/design/workflow-deletion-storage/import-session-execution.md#나중에-접수된-bookaccount-삭제)의 대조를
 Book·Account 실행에 적용했다. [구현 순서](../docs/design/workflow-deletion-storage/import-session-execution.md#구현-순서)의 4이며,
-[접수와 위임 기록](IMPORT_SESSION_DELETION_ADMISSION_VERIFICATION.md)의 후속이다. Session Worker는 아직 없다.
+[접수와 위임 기록](IMPORT_SESSION_DELETION_ADMISSION_VERIFICATION.md)의 후속이다. 이 검증 시점에는 Session Worker가 없었다.
+후속은 [Session Worker 검증](IMPORT_SESSION_DELETION_WORKER_VERIFICATION.md)이다.
 
 ## 적용한 규칙
 

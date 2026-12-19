@@ -13,7 +13,8 @@ Book·Account 같은 상위 삭제가 Raw-only를 기다리는 연결은 [상위
 ImportSession DELETE는 [접수와 저장](import-session-admission.md)·[실행과 겹치는 삭제](import-session-execution.md)에서
 ADR-100의 잠금·정리 범위, Raw-only 대기와 Book·Account 삭제의 위임을 정한다.
 접수와 상위 접수의 위임은 [격리 구현](../../../engineering/IMPORT_SESSION_DELETION_ADMISSION_VERIFICATION.md)이고,
-[상위 실행의 위임 대조](../../../engineering/IMPORT_SESSION_DELETION_PARENT_VERIFICATION.md)까지 반영했다. Session Worker는 없다.
+[상위 실행의 위임 대조](../../../engineering/IMPORT_SESSION_DELETION_PARENT_VERIFICATION.md)와
+기본 꺼진 [Session Worker 모드](../../../engineering/IMPORT_SESSION_DELETION_WORKER_VERIFICATION.md)까지 반영했다. Session 접수의 HTTP·Main 연결은 없다.
 
 ## 읽는 순서
 

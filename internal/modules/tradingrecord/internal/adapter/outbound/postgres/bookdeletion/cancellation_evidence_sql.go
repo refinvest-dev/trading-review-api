@@ -24,10 +24,8 @@ const bookNormalizationAttempts = `live_runs AS (
 )`
 
 // A child request is settled when it is complete with every component of its
-// kind inside its own window. A FAILED Raw-only or Session request is also
-// resolved by a settled remediation of the same target and generation, which
-// owns the same work.
-const unresolvedBookChildren = `settled_children AS (
+// kind inside its own window.
+const settledChildren = `settled_children AS (
     SELECT d.id
     FROM trading_deletion_requests d
     JOIN trading_deletion_requests root ON root.id=$1 AND d.owner_member_id=root.owner_member_id
@@ -39,7 +37,18 @@ const unresolvedBookChildren = `settled_children AS (
              AND (c.component IN ('RAW_OBJECTS','RAW_KEYS','TEMPORARY_COPIES','COMPUTE_RUNTIME')
                   OR (d.target_type='TRADING_IMPORT_SESSION' AND c.component IN ('PRIMARY_DATA','DERIVED_RESULTS'))))
           = CASE WHEN d.target_type='TRADING_SOURCE_ARTIFACT' THEN 4 ELSE 6 END
-), unresolved_children AS (
+)`
+
+// A FAILED Raw-only or Session request d is also resolved by a settled
+// remediation of the same target and generation, which owns the same work.
+const remediatedChild = `d.state='FAILED' AND d.requested_scope IN ('RAW_ONLY','IMPORT_SESSION_SUBTREE') AND EXISTS (
+            SELECT 1 FROM trading_deletion_requests fix
+            WHERE fix.remediation_of=d.id AND fix.owner_member_id=d.owner_member_id
+              AND fix.requested_scope=d.requested_scope AND fix.target_type=d.target_type
+              AND fix.target_id=d.target_id AND fix.deletion_generation=d.deletion_generation
+              AND fix.id IN (SELECT id FROM settled_children))`
+
+const unresolvedBookChildren = settledChildren + `, unresolved_children AS (
     SELECT d.id
     FROM trading_deletion_requests d
     JOIN trading_deletion_requests root ON root.id=$1 AND d.owner_member_id=root.owner_member_id
@@ -51,10 +60,16 @@ const unresolvedBookChildren = `settled_children AS (
            OR EXISTS (SELECT 1 FROM trading_deletion_session_tasks t WHERE t.request_id=d.id AND t.book_id=root.target_id)
            OR (s.id IS NULL AND NOT EXISTS (SELECT 1 FROM trading_deletion_session_tasks t WHERE t.request_id=d.id)))
       AND d.id NOT IN (SELECT id FROM settled_children)
-      AND NOT (d.state='FAILED' AND d.requested_scope IN ('RAW_ONLY','IMPORT_SESSION_SUBTREE') AND EXISTS (
-            SELECT 1 FROM trading_deletion_requests fix
-            WHERE fix.remediation_of=d.id AND fix.owner_member_id=d.owner_member_id
-              AND fix.requested_scope=d.requested_scope AND fix.target_type=d.target_type
-              AND fix.target_id=d.target_id AND fix.deletion_generation=d.deletion_generation
-              AND fix.id IN (SELECT id FROM settled_children)))
+      AND NOT (` + remediatedChild + `)
+)`
+
+// A Session request waits for the Raw-only requests of its captured Artifacts.
+const unresolvedSessionChildren = settledChildren + `, unresolved_children AS (
+    SELECT d.id
+    FROM trading_deletion_requests d
+    JOIN trading_deletion_requests root ON root.id=$1 AND d.owner_member_id=root.owner_member_id
+    WHERE d.target_type='TRADING_SOURCE_ARTIFACT'
+      AND d.target_id IN (SELECT artifact_id FROM trading_deletion_object_tasks WHERE request_id=$1)
+      AND d.id NOT IN (SELECT id FROM settled_children)
+      AND NOT (` + remediatedChild + `)
 )`

@@ -22,6 +22,7 @@ type Config struct {
 	BookDeletion      *DeletionWorker
 	AccountDeletion   *DeletionWorker
 	RawArtifactDelete *DeletionWorker
+	SessionDeletion   *DeletionWorker
 	Normalization     *NormalizationWorker
 	Address           string
 	DatabaseURL       string
@@ -91,6 +92,8 @@ func Load(role string, lookup func(string) (string, bool)) (Config, error) {
 			c.RawRecovery, err = loadRawRecovery(get)
 		case "book-deletion":
 			c.BookDeletion, err = loadDeletionWorker(get, bookDeletePrefix)
+		case "import-session-deletion":
+			c.SessionDeletion, err = loadDeletionWorker(get, sessionDeletePrefix)
 		case "account-deletion":
 			c.AccountDeletion, err = loadDeletionWorker(get, accountDeletePrefix)
 		case "raw-artifact-deletion":
@@ -181,9 +184,18 @@ func (c Config) Validate() error {
 			return err
 		}
 	}
-	if c.Normalization != nil {
+	if c.SessionDeletion != nil {
 		if c.Role != Worker || c.RawRecovery != nil || c.BookDeletion != nil || c.AccountDeletion != nil ||
 			c.RawArtifactDelete != nil {
+			return fmt.Errorf("import session deletion requires a dedicated Worker mode")
+		}
+		if err := c.SessionDeletion.validate(); err != nil {
+			return err
+		}
+	}
+	if c.Normalization != nil {
+		if c.Role != Worker || c.RawRecovery != nil || c.BookDeletion != nil || c.AccountDeletion != nil ||
+			c.RawArtifactDelete != nil || c.SessionDeletion != nil {
 			return fmt.Errorf("normalization requires a dedicated Worker mode")
 		}
 		if c.MaxConns < minNormalizationConns {

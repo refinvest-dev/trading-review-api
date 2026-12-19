@@ -34,6 +34,10 @@ func (m *Module) BindSessionInventory(scope *database.Scope) sessiondelete.Captu
 	return composition.BindSessionInventory(m.pool, scope)
 }
 
+func (m *Module) BindEmptySessionDeletion(scope *database.Scope) func(context.Context, bookdelete.Lease) error {
+	return composition.BindEmptySessionDeletion(m.pool, scope)
+}
+
 func (m *Module) BindEmptyAccountDeletion(scope *database.Scope) accountdelete.VerifyEmptyAnalysis {
 	return composition.BindEmptyAccountDeletion(m.pool, scope)
 }

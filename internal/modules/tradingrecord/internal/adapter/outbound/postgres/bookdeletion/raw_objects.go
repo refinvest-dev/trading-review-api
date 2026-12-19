@@ -125,7 +125,7 @@ func (p rawStorageProof) recorded() bool {
 func (s *Store) readRawStorageEvidence(ctx context.Context, requestID int64) (rawStorageProof, error) {
 	var proof rawStorageProof
 	var valid bool
-	err := s.scope.Scan(ctx, s.pool, rawStorageEvidence, []any{requestID},
+	err := s.scope.Scan(ctx, s.pool, s.kind.rawEvidence, []any{requestID},
 		&valid, &proof.objectsAbsent, &proof.keysAbsent, &proof.lastProof, &proof.objectsAt, &proof.keysAt)
 	if err != nil {
 		return rawStorageProof{}, unavailable(err)
@@ -160,7 +160,7 @@ func (s *Store) lockRawStorage(ctx context.Context, lease bookdelete.Lease) erro
 
 func (s *Store) verifyRetainedDerivedEvidence(ctx context.Context, requestID int64) error {
 	var covered bool
-	err := s.scope.Scan(ctx, s.pool, retainedDerivedEvidence, []any{requestID}, &covered)
+	err := s.scope.Scan(ctx, s.pool, s.kind.derivedEvidence, []any{requestID}, &covered)
 	if err != nil {
 		return unavailable(err)
 	}
@@ -188,7 +188,7 @@ func (s *Store) nextRawObject(ctx context.Context, lease bookdelete.Lease) (book
 func (s *Store) rawStorageWindow(ctx context.Context, lease bookdelete.Lease) (time.Time, error) {
 	var executeBefore time.Time
 	var valid, beforeDeadline bool
-	err := s.scope.Scan(ctx, s.pool, rawStorageWindow, bookLeaseArguments(lease),
+	err := s.scope.Scan(ctx, s.pool, s.kind.rawWindow, bookLeaseArguments(lease),
 		&executeBefore, &valid, &beforeDeadline)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return time.Time{}, bookdelete.ErrLeaseLost
@@ -209,7 +209,7 @@ func (s *Store) rawStorageWindow(ctx context.Context, lease bookdelete.Lease) (t
 func (s *Store) finishRawStorageLease(ctx context.Context, lease bookdelete.Lease, delay time.Duration) (time.Time, error) {
 	var at time.Time
 	args := append(bookLeaseArguments(lease), int64(delay/time.Second))
-	err := s.scope.Scan(ctx, s.pool, finishRawStorageLease, args, &at)
+	err := s.scope.Scan(ctx, s.pool, s.kind.finishRawStorage, args, &at)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if _, err := s.rawStorageWindow(ctx, lease); err != nil {
 			return time.Time{}, err

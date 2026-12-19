@@ -47,11 +47,7 @@ func (s *Store) PlanNormalization(ctx context.Context, lease bookdelete.Lease, l
 func (s *Store) cancellationExecutionWindow(ctx context.Context, lease bookdelete.Lease) (time.Time, error) {
 	var executeBefore time.Time
 	var beforeDeadline bool
-	err := s.scope.Scan(ctx, s.pool, executionDecisionTime+`
-SELECT LEAST(r.execution_lease_expires_at,`+executionDeadline+`), `+beforeExecutionDeadline+`
-FROM trading_deletion_requests r CROSS JOIN decision
-WHERE `+bookLeaseIdentity+` AND r.state='CANCELLING_JOBS' AND r.execution_lease_expires_at>decision.at
-AND `+bookExecutionCarrier, bookLeaseArguments(lease), &executeBefore, &beforeDeadline)
+	err := s.scope.Scan(ctx, s.pool, s.kind.cancellationWindow, bookLeaseArguments(lease), &executeBefore, &beforeDeadline)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return time.Time{}, bookdelete.ErrLeaseLost
 	}

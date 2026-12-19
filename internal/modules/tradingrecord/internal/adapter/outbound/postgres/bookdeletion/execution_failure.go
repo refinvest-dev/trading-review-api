@@ -27,7 +27,7 @@ func (s *Store) RecordFailure(ctx context.Context, lease bookdelete.Lease, kind 
 
 	var retryMicros int64
 	args := append(bookLeaseArguments(lease), kind == bookdelete.DependencyFailure)
-	err := s.scope.Scan(ctx, s.pool, recordExecutionFailure, args, &decision.Terminal, &retryMicros)
+	err := s.scope.Scan(ctx, s.pool, s.kind.recordFailure, args, &decision.Terminal, &retryMicros)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return bookdelete.FailureDecision{}, bookdelete.ErrLeaseLost
 	}
@@ -49,18 +49,16 @@ func (s *Store) lockFailureScope(ctx context.Context, lease bookdelete.Lease, ki
 			return unavailable(err)
 		}
 
-		var bookPresent bool
-		err := s.scope.Scan(ctx, s.pool, `SELECT EXISTS (SELECT 1 FROM trading_books WHERE id=$1)`,
-			[]any{lease.BookID}, &bookPresent)
+		present, err := s.rootPresent(ctx, lease)
 		if err != nil {
-			return unavailable(err)
+			return err
 		}
-		if !bookPresent {
+		if !present {
 			return s.lockRetainedFailureControl(ctx, lease)
 		}
 	}
 
-	if _, err := s.lockLiveExecutionScope(ctx, lease); err != nil {
+	if _, err := s.kind.lockLive(ctx, s, lease); err != nil {
 		return err
 	}
 
@@ -73,7 +71,7 @@ func (s *Store) lockRetainedFailureControl(ctx context.Context, lease bookdelete
 	}
 
 	var valid bool
-	err := s.scope.Scan(ctx, s.pool, retainedFailureControl, bookLeaseArguments(lease), &valid)
+	err := s.scope.Scan(ctx, s.pool, s.kind.retainedFailure, bookLeaseArguments(lease), &valid)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return bookdelete.ErrLeaseLost
 	}
@@ -86,36 +84,3 @@ func (s *Store) lockRetainedFailureControl(ctx context.Context, lease bookdelete
 
 	return nil
 }
-
-const retainedFailureControl = executionDecisionTime + `
-SELECT ` + validRetainedPrimaryCheckpoint + `
-FROM trading_deletion_requests r CROSS JOIN decision
-` + primaryPurgePrerequisites + joinPrimaryCheckpoint + `
-WHERE ` + bookLeaseIdentity + ` AND r.state IN ('PURGING_PRIMARY','PURGING_OBJECTS')
-  AND r.completed_at IS NULL AND r.execution_lease_expires_at>decision.at
-  AND ` + bookExecutionCarrier
-
-// DELETION_EXECUTION_V1 uses four bounded delays and fails on the fifth
-// dependency error. Deadline failure keeps the count that was already stored.
-const recordExecutionFailure = executionDecisionTime + `,
-eligible AS (
-    SELECT r.id, decision.at AS checked_at, ` + executionDeadline + ` AS deadline,
-           NOT (` + beforeExecutionDeadline + `) AS expired,
-           r.attempt_count = 4 AS last_attempt,
-           (ARRAY[5,10,20,40])[LEAST(r.attempt_count,4)+1] AS retry_seconds
-    FROM trading_deletion_requests r CROSS JOIN decision
-    WHERE ` + bookLeaseIdentity + ` AND r.execution_lease_expires_at>decision.at AND r.completed_at IS NULL
-      AND ` + bookExecutionCarrier + `
-      AND (NOT (` + beforeExecutionDeadline + `) OR ($9::boolean AND r.state IN ('CANCELLING_JOBS','PURGING_OBJECTS') AND r.attempt_count<5))
-)
-UPDATE trading_deletion_requests r
-SET state=CASE WHEN eligible.expired OR eligible.last_attempt THEN 'FAILED' ELSE r.state END,
-    attempt_count=CASE WHEN eligible.expired THEN r.attempt_count ELSE r.attempt_count+1 END,
-    failure_code='DELETION_PARTIALLY_COMPLETED',version=r.version+1,
-    updated_at=GREATEST(r.updated_at,eligible.checked_at),
-    execution_lease_token=NULL,execution_lease_expires_at=NULL,
-    next_attempt_at=CASE WHEN eligible.expired OR eligible.last_attempt THEN 'infinity'
-        ELSE LEAST(eligible.deadline,eligible.checked_at + eligible.retry_seconds * interval '1 second') END
-FROM eligible WHERE r.id=eligible.id
-RETURNING r.state='FAILED',
-    CASE WHEN r.state='FAILED' THEN 0 ELSE EXTRACT(epoch FROM r.next_attempt_at-eligible.checked_at)*1000000 END::bigint`

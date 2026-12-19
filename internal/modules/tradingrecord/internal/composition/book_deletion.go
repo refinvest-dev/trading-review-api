@@ -23,7 +23,11 @@ func BindReprocessingBookInventory(pool *pgxpool.Pool, scope *database.Scope) bo
 }
 
 func BindBookDeletionExecution(pool *pgxpool.Pool, scope *database.Scope) bookdelete.Execution {
-	execution := store.New(pool, scope)
+	return deletionExecution(store.New(pool, scope))
+}
+
+// The store's kind decides which request the steps claim and fence.
+func deletionExecution(execution *store.Store) bookdelete.Execution {
 	return bookdelete.Execution{
 		Claim:                 execution.Claim,
 		LoadCheckpoints:       execution.LoadCheckpoints,

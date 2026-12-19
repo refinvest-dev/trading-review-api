@@ -14,15 +14,19 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
+// Store runs the Book deletion steps. Admission methods apply to a Book target
+// only. The execution steps also serve an ImportSession under a Book, whose
+// request uses the same workset tables, lease columns and phase order.
 type Store struct {
 	pool  *pgxpool.Pool
 	scope *database.Scope
+	kind  *kind
 }
 
 var _ persistence.BookDeletionStore = (*Store)(nil)
 
 func New(pool *pgxpool.Pool, scope *database.Scope) *Store {
-	return &Store{pool: pool, scope: scope}
+	return &Store{pool: pool, scope: scope, kind: &bookKind}
 }
 
 func (s *Store) LockExistingKey(ctx context.Context, owner account.OwnerID, key string) (*persistence.BookDeletionMapping, error) {
