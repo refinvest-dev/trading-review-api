@@ -133,7 +133,7 @@ Analysis·재처리의 영속 모델을 켜기 전에 identity에 Revision ID를
 
 | DDL | 소유 | 이유 |
 |---|---|---|
-| `trading_ledger_revision_records (trading_book_id, record_id, source_evidence_snapshot_id)` index | Core Flyway | `trading_records`를 지울 때 이 FK를 행마다 검사한다. index가 없으면 [정리 시간이 급격히 늘어난다](import-session-execution.md#측정한-정리-비용). |
+| `trading_ledger_revision_records (trading_book_id, record_id, source_evidence_snapshot_id)` index(V23 병합, [core-api#210](https://github.com/refinvest-dev/core-api/pull/210)) | Core Flyway | `trading_records`를 지울 때 이 FK를 행마다 검사한다. index가 없으면 [정리 시간이 급격히 늘어난다](import-session-execution.md#측정한-정리-비용). |
 | `trading_deletion_delegated_sessions` | Go migration | [상위 삭제의 위임](import-session-execution.md#나중에-접수된-bookaccount-삭제) |
 | 재처리·Analysis의 Session 작업 집합 | 각 모듈 | 0을 포함한 inventory 결과와 identity 보존 |
 
