@@ -54,6 +54,7 @@ Go는 복원 matching/잔액 배분을 새로 추정하지 않으며 independent
 
 ## V2 Supplement와 Analytics 인계
 
+Worker의 수신·검증·발행과 V2 선택 전환은 [결과 V2 발행 설계](../normalization-worker/result-v2-supplement.md)를 따른다.
 V2의 unit별 직접 evidenceRecordIds·stableEpisodeTimeAvailable와 allocation별 evidence/실제 allocatedFee/PnL은
 정규화 결과에서 독립 검증해 Revision과 함께 불변 저장한다. 논리 ReviewUnit/Allocation에 정확히 1:1로 대응해야 한다.
 V8의 물리 unit row JSON과 논리 allocation row 대응은 같은 말이 아니다. 참조/누락/중복·금액/통화와 section/result hash를 검사한다.
