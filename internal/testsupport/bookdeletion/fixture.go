@@ -5,6 +5,7 @@ import (
 	"context"
 	_ "embed"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -46,6 +47,12 @@ func InstallWorksets(t *testing.T, ctx context.Context, pool *pgxpool.Pool, pare
 		t.Fatal("Book deletion parent migration:", err)
 	}
 	install(t, ctx, pool, string(ddl))
+
+	delegation, err := os.ReadFile(filepath.Join(filepath.Dir(parentMigration), "0010_import_session_deletion.sql"))
+	if err != nil {
+		t.Fatal("ImportSession deletion migration:", err)
+	}
+	install(t, ctx, pool, string(delegation))
 }
 
 func install(t *testing.T, ctx context.Context, pool *pgxpool.Pool, sql string) {

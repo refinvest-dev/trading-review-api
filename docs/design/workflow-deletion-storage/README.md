@@ -11,7 +11,8 @@ Raw-only DELETE는 [접수와 저장](raw-artifact-admission.md)·[Worker와 실
 ADR-098의 대상별 차단, 원 키 복구, 겹치는 삭제의 증거와 수용 순서를 정한다.
 Book·Account 같은 상위 삭제가 Raw-only를 기다리는 연결은 [상위 의존성 설계](raw-artifact-parent-dependency.md)에서 정한다.
 ImportSession DELETE는 [접수와 저장](import-session-admission.md)·[실행과 겹치는 삭제](import-session-execution.md)에서
-ADR-100의 잠금·정리 범위, Raw-only 대기와 Book·Account 삭제의 위임을 정한다. 구현은 없다.
+ADR-100의 잠금·정리 범위, Raw-only 대기와 Book·Account 삭제의 위임을 정한다.
+접수와 상위 접수의 위임은 [격리 구현](../../../engineering/IMPORT_SESSION_DELETION_ADMISSION_VERIFICATION.md)이며 위임 대조와 Worker는 없다.
 
 ## 읽는 순서
 

@@ -8,6 +8,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/composition"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -27,6 +28,10 @@ func (m *Module) BindBookInventory(scope *database.Scope) bookdelete.CaptureBook
 
 func (m *Module) BindAccountInventory(scope *database.Scope) accountdelete.CaptureInventory {
 	return composition.BindAccountInventory(m.pool, scope)
+}
+
+func (m *Module) BindSessionInventory(scope *database.Scope) sessiondelete.CaptureInventory {
+	return composition.BindSessionInventory(m.pool, scope)
 }
 
 func (m *Module) BindEmptyAccountDeletion(scope *database.Scope) accountdelete.VerifyEmptyAnalysis {

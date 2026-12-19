@@ -86,6 +86,10 @@ func (s Store) captureAccountWorkset(ctx context.Context, cmd accountdelete.Comm
 	if _, err := s.scope.Exec(ctx, s.pool, captureUnresolvedBooks, args...); err != nil {
 		return unavailable(err)
 	}
+	// A Session with its own unfinished request keeps that work.
+	if err := deletionworkset.DelegateInternalBookSessions(ctx, s.pool, s.scope, requestID); err != nil {
+		return unavailable(err)
+	}
 	if _, err := s.scope.Exec(ctx, s.pool, captureInternalBookRows, requestID, cmd.OwnerID, cmd.AccountID); err != nil {
 		return unavailable(err)
 	}

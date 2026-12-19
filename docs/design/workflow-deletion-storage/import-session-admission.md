@@ -1,6 +1,6 @@
 # ImportSession 삭제 접수와 저장
 
-상태: **구현 전 설계안**. 제품 의미는 Context [ADR-100 정책](https://github.com/refinvest-dev/context/blob/020f6d609050cb08eba2939c10f35c8b2db9955d/docs/TRADING_REVIEW_DELETE_IMPORT_SESSION_POLICY.md)이
+상태: **접수·저장은 격리 구현**([검증](../../../engineering/IMPORT_SESSION_DELETION_ADMISSION_VERIFICATION.md)), HTTP·Main·실제 Member 권위는 미연결. 제품 의미는 Context [ADR-100 정책](https://github.com/refinvest-dev/context/blob/020f6d609050cb08eba2939c10f35c8b2db9955d/docs/TRADING_REVIEW_DELETE_IMPORT_SESSION_POLICY.md)이
 정본이며 이 문서는 Go의 Tx·잠금·저장만 정한다. Core 선행 조건인 Member 잠금 함수와 caller 권한은 아직 리뷰 후보다.
 Worker와 겹치는 삭제는 [실행 설계](import-session-execution.md)를 따른다.
 
