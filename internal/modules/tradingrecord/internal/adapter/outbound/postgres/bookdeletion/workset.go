@@ -35,9 +35,10 @@ WITH sessions AS (
     WHERE owner_member_id=$2 AND trading_book_id=$3
     RETURNING session_id, book_id
 ), artifacts AS (
-    INSERT INTO trading_deletion_object_tasks (request_id, artifact_id, object_key, session_id, artifact_role)
-    SELECT $1, a.id, a.object_key, s.session_id, a.artifact_role
+    INSERT INTO trading_deletion_object_tasks (request_id, artifact_id, object_key, session_id, artifact_role, verified_at)
+    SELECT $1, a.id, a.object_key, s.session_id, a.artifact_role,` + deletionworkset.RawVerifiedAtAdmission + `
     FROM trading_source_artifacts a JOIN sessions s ON s.session_id=a.import_session_id
+    JOIN trading_deletion_requests q ON q.id=$1
     RETURNING artifact_id
 ), revisions AS (
     INSERT INTO trading_deletion_revision_tasks (request_id, revision_id)

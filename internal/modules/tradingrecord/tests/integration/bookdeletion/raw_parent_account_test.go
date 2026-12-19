@@ -37,12 +37,7 @@ func driveAccount(t *testing.T, f fixture) bookStage {
 
 	f.withBookPrimaryData(t)
 	worker, lease := startAccountNormalization(t, f)
-	for _, table := range []string{"trading_deletion_copy_tasks", "trading_deletion_revision_tasks", "trading_deletion_runtime_tasks"} {
-		f.exec(t, "UPDATE "+table+" t SET verified_at=r.updated_at FROM trading_deletion_requests r WHERE r.id=$1 AND r.id=t.request_id", accountRequestID)
-	}
-	f.exec(t, `
-UPDATE trading_deletion_worksets w SET legacy_copies_verified_at=r.updated_at
-FROM trading_deletion_requests r WHERE r.id=$1 AND r.id=w.request_id`, accountRequestID)
+	f.seedAccountItemProofs(t)
 
 	result, err := worker.VerifyComputeRuntime(f.context, lease)
 	if err != nil {

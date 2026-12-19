@@ -3,7 +3,9 @@ package accountdeletion
 import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
 
 // Every task is still the Record workset of an internal Book. The original
-// copy keys distinguish missing Object tasks from a genuinely empty scope.
+// copy keys distinguish missing Object tasks from a genuinely empty scope. A task
+// without a locator can only be verified at admission; every other proof comes
+// after the internal Book rows are gone.
 const internalRawEvidence = `
 WITH tasks AS (
     SELECT * FROM trading_deletion_object_tasks WHERE request_id=$1
@@ -29,8 +31,10 @@ SELECT p.at IS NOT NULL
            OR NOT EXISTS (SELECT 1 FROM trading_deletion_session_tasks s
                 JOIN trading_account_deletion_book_primary b ON b.request_id=s.request_id AND b.book_id=s.book_id
                 WHERE s.request_id=t.request_id AND s.session_id=t.session_id AND s.account_id=r.target_id)
-           OR (t.verified_at IS NOT NULL AND (t.object_key IS NULL OR NOT isfinite(t.verified_at)
-               OR t.verified_at NOT BETWEEN p.at AND LEAST(r.updated_at,statement_timestamp()))))
+           OR (t.verified_at IS NOT NULL AND (NOT isfinite(t.verified_at)
+               OR (t.object_key IS NULL AND t.verified_at<>r.requested_at)
+               OR (t.object_key IS NOT NULL
+                   AND t.verified_at NOT BETWEEN p.at AND LEAST(r.updated_at,statement_timestamp())))))
        AND NOT EXISTS (SELECT 1 FROM tasks GROUP BY session_id,artifact_role HAVING count(*)>1)
        AND NOT EXISTS (SELECT * FROM expected_copies EXCEPT SELECT * FROM captured_copies)
        AND NOT EXISTS (SELECT * FROM captured_copies EXCEPT SELECT * FROM expected_copies)

@@ -1,5 +1,7 @@
 package accountdeletion
 
+import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
+
 const originalBookRequest = `
     r.target_type='TRADING_BOOK' AND r.requested_scope='BOOK_SUBTREE'
     AND r.remediation_of IS NULL`
@@ -67,9 +69,10 @@ WITH sessions AS (
         AND b.independent_request_id IS NULL AND s.owner_member_id=$2
     RETURNING session_id,book_id
 ), artifacts AS (
-    INSERT INTO trading_deletion_object_tasks (request_id,artifact_id,object_key,session_id,artifact_role)
-    SELECT $1,a.id,a.object_key,s.session_id,a.artifact_role
+    INSERT INTO trading_deletion_object_tasks (request_id,artifact_id,object_key,session_id,artifact_role,verified_at)
+    SELECT $1,a.id,a.object_key,s.session_id,a.artifact_role,` + deletionworkset.RawVerifiedAtAdmission + `
     FROM trading_source_artifacts a JOIN sessions s ON s.session_id=a.import_session_id
+    JOIN trading_deletion_requests q ON q.id=$1
     RETURNING artifact_id
 )
 INSERT INTO trading_deletion_revision_tasks (request_id,revision_id)
