@@ -1,4 +1,4 @@
-// Package deletionworkset saves the Record tasks shared by Account and Book admission.
+// Package deletionworkset saves the Record tasks shared by deletion admissions.
 package deletionworkset
 
 import (
@@ -25,7 +25,7 @@ INSERT INTO trading_deletion_worksets (request_id,captured_at) VALUES ($1,$2)`, 
 const captureRuntime = `
 WITH runs AS (
     SELECT r.id, r.attempt_token, r.compute_job_id, r.deletion_generation AS source_generation, s.id AS session_id,
-        CASE WHEN q.target_type='TRADING_ACCOUNT' THEN q.deletion_generation
+        CASE WHEN q.target_type IN ('TRADING_ACCOUNT','TRADING_IMPORT_SESSION') THEN q.deletion_generation
              ELSE GREATEST(r.deletion_generation,s.deletion_generation,b.deletion_generation,a.deletion_generation)
         END AS current_generation
     FROM trading_deletion_session_tasks x

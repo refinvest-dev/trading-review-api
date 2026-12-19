@@ -66,7 +66,7 @@ WITH sessions AS (
     SELECT $1,s.id,s.trading_book_id,$3
     FROM trading_import_sessions s JOIN trading_account_deletion_books b ON b.book_id=s.trading_book_id
     WHERE b.request_id=$1 AND b.live_at_admission AND NOT b.requires_recovery
-        AND b.independent_request_id IS NULL AND s.owner_member_id=$2
+        AND b.independent_request_id IS NULL AND s.owner_member_id=$2 AND ` + deletionworkset.NotDelegated + `
     RETURNING session_id,book_id
 ), artifacts AS (
     INSERT INTO trading_deletion_object_tasks (request_id,artifact_id,object_key,session_id,artifact_role,verified_at)
