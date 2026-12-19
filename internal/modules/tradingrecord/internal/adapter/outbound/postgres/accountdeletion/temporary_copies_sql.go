@@ -49,8 +49,9 @@ last_proof AS (
 SELECT i.valid
        ` + originalAccountBooksMatch + `
        AND (EXISTS (SELECT 1 FROM trading_account_deletion_books b WHERE b.request_id=$1 AND b.independent_request_id IS NOT NULL)
-           OR (r.import_session_count=(SELECT count(*) FROM sessions) AND r.artifact_count=(SELECT count(*) FROM artifacts)
-               AND r.ledger_revision_count=(SELECT count(*) FROM revisions))),
+           OR (r.import_session_count=(SELECT count(*) FROM sessions)+` + deletionworkset.DelegatedSessions + `
+               AND r.artifact_count=(SELECT count(*) FROM artifacts)+` + deletionworkset.DelegatedArtifacts + `
+               AND r.ledger_revision_count=(SELECT count(*) FROM revisions)+` + deletionworkset.DelegatedRevisions + `)),
        p.all_verified AND i.legacy_copies_verified_at IS NOT NULL
        ` + accountCancellationDependenciesClear + `
        AND NOT EXISTS (SELECT 1 FROM trading_raw_upload_candidates u

@@ -1,5 +1,7 @@
 package accountdeletion
 
+import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
+
 // The scope is still live. A missing task cannot turn a Run into empty work,
 // including a Run with an attempt or dispatch that arrived after admission.
 const accountComputeRuntime = accountCancellationInventory + `,
@@ -18,7 +20,7 @@ unresolved_children AS (` + unresolvedAccountChildren + `)
 SELECT w.captured_at=r.requested_at
        ` + originalAccountBooksMatch + `
        AND (EXISTS (SELECT 1 FROM trading_account_deletion_books b WHERE b.request_id=$1 AND b.independent_request_id IS NOT NULL)
-           OR r.import_session_count=(SELECT count(*) FROM sessions))
+           OR r.import_session_count=(SELECT count(*) FROM sessions)+` + deletionworkset.DelegatedSessions + `)
        AND NOT EXISTS (SELECT 1 FROM sessions WHERE owner_member_id<>$2 OR id<=0)
        AND NOT EXISTS (SELECT id,trading_book_id,$3::bigint FROM sessions EXCEPT SELECT * FROM captured_sessions)
        AND NOT EXISTS (SELECT * FROM captured_sessions EXCEPT SELECT id,trading_book_id,$3::bigint FROM sessions)

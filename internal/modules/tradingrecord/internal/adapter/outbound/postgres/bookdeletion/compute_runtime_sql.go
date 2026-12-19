@@ -1,5 +1,7 @@
 package bookdeletion
 
+import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
+
 // Verify the fixed workset against the rows that still exist under Book Guard.
 // Compute receipts are scoped to the Run and cover every captured attempt.
 const computeRuntimeEvidence = `
@@ -16,13 +18,15 @@ live_dispatches AS (
 ), ` + unresolvedBookChildren + `
 SELECT (isfinite(w.captured_at) AND w.captured_at=r.requested_at
         AND r.analysis_run_count>=0 AND r.reprocessing_run_count>=0
-        AND r.import_session_count=(SELECT count(*) FROM live_sessions)
+        AND r.import_session_count=(SELECT count(*) FROM live_sessions)+` + deletionworkset.DelegatedSessions + `
         AND r.import_session_count=(SELECT count(*) FROM trading_deletion_session_tasks WHERE request_id=$1)
+            +` + deletionworkset.DelegatedSessions + `
         AND NOT EXISTS (SELECT 1 FROM trading_deletion_session_tasks t
             LEFT JOIN live_sessions s ON s.id=t.session_id WHERE t.request_id=$1
                 AND (s.id IS NULL OR t.account_id<>$2 OR t.book_id<>$3))
         AND NOT EXISTS (SELECT 1 FROM trading_normalization_runs n
             WHERE (n.trading_book_id=$3 OR n.import_session_id IN (SELECT id FROM live_sessions))
+                AND n.import_session_id NOT IN ` + deletionworkset.DelegatedSessionIDs + `
                 AND NOT EXISTS (SELECT 1 FROM live_runs l WHERE l.id=n.id))
         AND NOT EXISTS (SELECT * FROM live_attempts EXCEPT SELECT * FROM captured_attempts)
         AND NOT EXISTS (SELECT * FROM captured_attempts EXCEPT SELECT * FROM live_attempts)
@@ -36,7 +40,7 @@ SELECT (isfinite(w.captured_at) AND w.captured_at=r.requested_at
                      AND (NOT isfinite(t.verified_at) OR t.verified_at<w.captured_at OR t.verified_at>r.updated_at))))
         AND (c.verified_at IS NULL OR (isfinite(c.verified_at) AND c.verified_at<=r.updated_at))),
        proofs.all_verified AND r.analysis_run_count=0 AND r.reprocessing_run_count=0
-           AND NOT EXISTS (SELECT 1 FROM unresolved_children),
+           AND NOT EXISTS (SELECT 1 FROM unresolved_children) AND ` + deletionworkset.DelegatedSessionsRemoved + `,
        GREATEST(CASE WHEN isfinite(w.captured_at) THEN w.captured_at ELSE statement_timestamp() END, proofs.latest),
        CASE WHEN isfinite(c.verified_at) THEN c.verified_at END
 FROM trading_deletion_requests r

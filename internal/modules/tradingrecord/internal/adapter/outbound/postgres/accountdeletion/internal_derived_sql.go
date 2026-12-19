@@ -24,8 +24,11 @@ SELECT r.analysis_run_count=0 AND r.reprocessing_run_count=0
        AND (EXISTS (SELECT 1 FROM trading_account_deletion_books b WHERE b.request_id=$1
                     AND b.live_at_admission AND b.independent_request_id IS NOT NULL)
             OR (r.import_session_count=(SELECT count(*) FROM trading_deletion_session_tasks WHERE request_id=$1)
+                    +` + deletionworkset.DelegatedSessions + `
                 AND r.artifact_count=(SELECT count(*) FROM trading_deletion_object_tasks WHERE request_id=$1)
-                AND r.ledger_revision_count=(SELECT count(*) FROM trading_deletion_revision_tasks WHERE request_id=$1)))
+                    +` + deletionworkset.DelegatedArtifacts + `
+                AND r.ledger_revision_count=(SELECT count(*) FROM trading_deletion_revision_tasks WHERE request_id=$1)
+                    +` + deletionworkset.DelegatedRevisions + `))
        AND NOT EXISTS (SELECT 1 FROM trading_deletion_session_tasks s WHERE s.request_id=$1 AND s.session_id<=0)
        AND NOT EXISTS (SELECT * FROM expected_copies EXCEPT SELECT * FROM captured_copies)
        AND NOT EXISTS (SELECT * FROM captured_copies EXCEPT SELECT * FROM expected_copies)
@@ -47,7 +50,8 @@ SELECT r.analysis_run_count=0 AND r.reprocessing_run_count=0
            AND d.verified_at BETWEEN (SELECT max(verified_at) FROM internal_books)
                AND LEAST(r.updated_at,statement_timestamp()))),
        NOT EXISTS (SELECT 1 FROM unresolved_children)
-       AND NOT EXISTS (SELECT 1 FROM trading_account_deletion_unresolved_books WHERE request_id=$1),
+       AND NOT EXISTS (SELECT 1 FROM trading_account_deletion_unresolved_books WHERE request_id=$1)
+       AND ` + deletionworkset.DelegatedSessionsRemoved + `,
        d.request_id IS NOT NULL
 FROM trading_deletion_requests r
 JOIN trading_deletion_worksets w ON w.request_id=r.id

@@ -8,7 +8,8 @@ const temporaryInventory = accountCancellationInventory + `, artifacts AS (
 ), revisions AS (
     SELECT v.id,v.import_session_id,v.trading_book_id
     FROM trading_ledger_revisions v
-    WHERE v.trading_book_id IN (SELECT id FROM internal_books) OR v.import_session_id IN (SELECT id FROM sessions)
+    WHERE (v.trading_book_id IN (SELECT id FROM internal_books) OR v.import_session_id IN (SELECT id FROM sessions))
+        AND v.import_session_id NOT IN ` + deletionworkset.DelegatedSessionIDs + `
 ), artifact_targets AS (
     SELECT 'RAW_SLOT' AS kind,a.import_session_id::text AS scope_id,a.artifact_role AS role,
         a.id AS artifact_id,a.import_session_id,a.artifact_role,o.object_key,a.trading_book_id,

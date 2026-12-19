@@ -28,6 +28,20 @@ func DelegateInternalBookSessions(ctx context.Context, pool *pgxpool.Pool, scope
 	return err
 }
 
+// Parent execution uses these with its request ID as $1. A delegated Session is
+// left out of the live comparison, its admitted amounts are added to the
+// captured ones, and its row must be gone before the parent goes on.
+const (
+	DelegatedSessionIDs = `(SELECT session_id FROM trading_deletion_delegated_sessions WHERE request_id=$1)`
+	DelegatedSessions   = `(SELECT count(*) FROM trading_deletion_delegated_sessions WHERE request_id=$1)`
+	DelegatedArtifacts  = `(SELECT COALESCE(sum(artifact_count),0)::bigint
+    FROM trading_deletion_delegated_sessions WHERE request_id=$1)`
+	DelegatedRevisions = `(SELECT COALESCE(sum(ledger_revision_count),0)::bigint
+    FROM trading_deletion_delegated_sessions WHERE request_id=$1)`
+	DelegatedSessionsRemoved = `NOT EXISTS (SELECT 1 FROM trading_deletion_delegated_sessions x
+    JOIN trading_import_sessions s ON s.id=x.session_id WHERE x.request_id=$1)`
+)
+
 // NotDelegated uses the Session alias s and the parent request ID $1.
 const NotDelegated = `NOT EXISTS (SELECT 1 FROM trading_deletion_delegated_sessions x
     WHERE x.request_id=$1 AND x.session_id=s.id)`

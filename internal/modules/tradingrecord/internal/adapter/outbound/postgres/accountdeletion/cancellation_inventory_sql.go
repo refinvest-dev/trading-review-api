@@ -1,5 +1,7 @@
 package accountdeletion
 
+import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
+
 // Shared by cancellation checkpoints before primary removal. Parameters are
 // request, owner, Account, Account generation and the checkpoint component.
 const accountCancellationInventory = `
@@ -9,10 +11,12 @@ WITH internal_books AS (
 ), sessions AS (
     SELECT s.id,s.trading_book_id,s.owner_member_id FROM trading_import_sessions s
     JOIN internal_books b ON b.id=s.trading_book_id
+    WHERE s.id NOT IN ` + deletionworkset.DelegatedSessionIDs + `
 ), runs AS (
     SELECT n.id,n.import_session_id,n.trading_book_id,n.owner_member_id,n.attempt_token,n.deletion_generation
     FROM trading_normalization_runs n
-    WHERE n.trading_book_id IN (SELECT id FROM internal_books) OR n.import_session_id IN (SELECT id FROM sessions)
+    WHERE (n.trading_book_id IN (SELECT id FROM internal_books) OR n.import_session_id IN (SELECT id FROM sessions))
+        AND n.import_session_id NOT IN ` + deletionworkset.DelegatedSessionIDs + `
 ), attempts AS (
     SELECT id,import_session_id,attempt_token,deletion_generation FROM runs
     UNION
@@ -69,7 +73,7 @@ WHERE d.owner_member_id=$2 AND d.target_type IN ('TRADING_IMPORT_SESSION','TRADI
              AND (c.component IN ('RAW_OBJECTS','RAW_KEYS','TEMPORARY_COPIES','COMPUTE_RUNTIME')
                   OR (d.target_type='TRADING_IMPORT_SESSION' AND c.component IN ('PRIMARY_DATA','DERIVED_RESULTS'))))
           <> CASE WHEN d.target_type='TRADING_SOURCE_ARTIFACT' THEN 4 ELSE 6 END)
-  AND NOT (d.state='FAILED' AND d.requested_scope='RAW_ONLY' AND EXISTS (
+  AND NOT (d.state='FAILED' AND d.requested_scope IN ('RAW_ONLY','IMPORT_SESSION_SUBTREE') AND EXISTS (
        SELECT 1 FROM trading_deletion_requests fix
        WHERE fix.remediation_of=d.id AND fix.owner_member_id=d.owner_member_id
          AND fix.requested_scope=d.requested_scope AND fix.target_type=d.target_type
@@ -78,7 +82,9 @@ WHERE d.owner_member_id=$2 AND d.target_type IN ('TRADING_IMPORT_SESSION','TRADI
          AND fix.completed_at BETWEEN fix.requested_at AND fix.updated_at AND NOT fix.legacy_coverage_unknown
          AND (SELECT count(*) FROM trading_deletion_checkpoints c
               WHERE c.request_id=fix.id AND c.verified_at BETWEEN fix.requested_at AND fix.completed_at
-                AND c.component IN ('RAW_OBJECTS','RAW_KEYS','TEMPORARY_COPIES','COMPUTE_RUNTIME'))=4))`
+                AND (c.component IN ('RAW_OBJECTS','RAW_KEYS','TEMPORARY_COPIES','COMPUTE_RUNTIME')
+                     OR (fix.target_type='TRADING_IMPORT_SESSION' AND c.component IN ('PRIMARY_DATA','DERIVED_RESULTS'))))
+             = CASE WHEN fix.target_type='TRADING_SOURCE_ARTIFACT' THEN 4 ELSE 6 END))`
 
 const originalAccountBooksMatch = `
        AND r.book_count=(SELECT count(*) FROM trading_account_deletion_books b WHERE b.request_id=$1 AND b.live_at_admission)
@@ -92,7 +98,7 @@ const accountCancellationDependenciesClear = `
     AND NOT EXISTS (SELECT 1 FROM trading_account_deletion_unresolved_books WHERE request_id=$1)
     AND NOT EXISTS (SELECT 1 FROM trading_account_deletion_books b WHERE b.request_id=$1
         AND b.book_id NOT IN (SELECT id FROM internal_books UNION ALL SELECT book_id FROM verified_independent))
-    AND NOT EXISTS (SELECT 1 FROM unresolved_children)
+    AND NOT EXISTS (SELECT 1 FROM unresolved_children) AND ` + deletionworkset.DelegatedSessionsRemoved + `
 `
 
 const checkpointCoversIndependentBooks = `
