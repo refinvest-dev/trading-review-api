@@ -42,14 +42,18 @@ var (
 	}
 )
 
-// Read implements the strict streaming read of a V1 payload. Duplicate names and invalid UTF-8 are refused, and
+// Read implements the strict streaming read of a payload. Duplicate names and invalid UTF-8 are refused, and
 // no collection is held in memory.
-func (c *Client) Read(payload io.Reader, accept func(section string, value any) error) (map[string]any, error) {
-	return ReadResult(payload, accept)
+func (c *Client) Read(payload io.Reader, pin domain.ResultPin, accept func(section string, value any) error) (
+	map[string]any, error,
+) {
+	return ReadResult(payload, pin, accept)
 }
 
-func ReadResult(payload io.Reader, accept func(section string, value any) error) (map[string]any, error) {
-	r := resultReader{decoder: jsontext.NewDecoder(payload), accept: accept}
+func ReadResult(payload io.Reader, pin domain.ResultPin, accept func(section string, value any) error) (
+	map[string]any, error,
+) {
+	r := resultReader{decoder: jsontext.NewDecoder(payload), pin: pin, accept: accept}
 	root, err := r.root()
 	if err == nil {
 		// Nothing may follow the document.
@@ -71,6 +75,7 @@ func ReadResult(payload io.Reader, accept func(section string, value any) error)
 
 type resultReader struct {
 	decoder *jsontext.Decoder
+	pin     domain.ResultPin
 	accept  func(string, any) error
 	// rejected keeps the failure of accept, which is returned as it is.
 	rejected      error
@@ -231,6 +236,11 @@ func (r *resultReader) collection(read sectionRead) (any, error) {
 func (r *resultReader) root() (map[string]any, error) {
 	root := map[string]any{}
 	err := r.members(func(name string) error {
+		if name == domain.SupplementRootField {
+			value, err := r.supplement()
+			root[name] = value
+			return err
+		}
 		if !domain.RootField(name) {
 			return failed(domain.SchemaUnsupported)
 		}
@@ -279,6 +289,71 @@ func (r *resultReader) manifest() (any, error) {
 		return nil, err
 	}
 	return manifest, r.emit(domain.ReconciliationManifest, manifest)
+}
+
+// supplement stages the V2 supplement and leaves an empty object in the base document. Under another pair it is
+// read past and only its presence is kept: refusing it here would hide that the payload declares the other pair.
+func (r *resultReader) supplement() (any, error) {
+	if r.pin != domain.ResultPinV2 {
+		return map[string]any{}, r.discard()
+	}
+	if err := r.require('{'); err != nil {
+		return nil, err
+	}
+	singleton := map[string]any{}
+	err := r.members(func(name string) error {
+		switch name {
+		case "schemaVersion":
+			value, err := r.item()
+			singleton[name] = value
+			return err
+		case domain.SupplementRowsField:
+			singleton[name] = []any{}
+			return r.supplementRows()
+		}
+		return failed(domain.SchemaUnsupported)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{}, r.emit(domain.AnalyticsInputSupplement, singleton)
+}
+
+// supplementRows stages one row per review unit and judges their order, which storage does not keep.
+func (r *resultReader) supplementRows() error {
+	if err := r.require('['); err != nil {
+		return err
+	}
+	previous := ""
+	return r.elements(func(value any) error {
+		next, err := domain.NextSupplementRow(previous, value)
+		if err != nil {
+			return err
+		}
+		previous = next
+		return r.emit(domain.AnalyticsInputSupplementRows, value)
+	})
+}
+
+// require refuses a supplement value of another type. A broken document is left to the next read to report.
+func (r *resultReader) require(kind jsontext.Kind) error {
+	if next := r.decoder.PeekKind(); next != kind && next != 0 {
+		return failed(domain.SchemaUnsupported)
+	}
+	return nil
+}
+
+// discard reads one value without keeping it, under the same token and depth limits.
+func (r *resultReader) discard() error {
+	depth := r.decoder.StackDepth()
+	for {
+		if _, err := r.token(); err != nil {
+			return err
+		}
+		if r.decoder.StackDepth() == depth {
+			return nil
+		}
+	}
 }
 
 // quality stages the report without its issues and leaves an empty object in the base document.

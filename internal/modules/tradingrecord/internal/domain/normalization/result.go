@@ -88,7 +88,7 @@ var (
 // rootFieldsFor lists the exact root properties of a document with a supported pair.
 func rootFieldsFor(pin ResultPin) []string {
 	if pin == ResultPinV2 {
-		return append(slices.Clone(rootFields), supplementRootField)
+		return append(slices.Clone(rootFields), SupplementRootField)
 	}
 	return rootFields
 }
@@ -311,14 +311,9 @@ func (v verification) run(base map[string]any, expected ResultExpectation) (Veri
 	}
 	// The pair is compared before the fields: a complete document of the other pair is a mismatch, not a
 	// malformed one.
-	schema, _ := root["resultSchemaVersion"].(string)
-	specification, _ := root["resultHashSpecificationVersion"].(string)
-	pin := ResultPin{SchemaVersion: schema, HashSpecificationVersion: specification}
-	if !pin.Supported() {
-		return VerifiedResult{}, resultError(SchemaUnsupported)
-	}
-	if pin != expected.Pin {
-		return VerifiedResult{}, resultError(PinMismatch)
+	pin, err := CheckDocumentPin(root, expected.Pin)
+	if err != nil {
+		return VerifiedResult{}, err
 	}
 	if !exactly(root, rootFieldsFor(pin)) || root["status"] != "COMPLETED" {
 		return VerifiedResult{}, resultError(SchemaUnsupported)
@@ -410,7 +405,7 @@ func (v verification) digests(pin ResultPin, root, manifest, quality, supplement
 		switch section {
 		case ReconciliationManifest:
 		case AnalyticsInputSupplement:
-			sum, err = v.objectHash(supplement, map[string]string{supplementRowsField: AnalyticsInputSupplementRows})
+			sum, err = v.objectHash(supplement, map[string]string{SupplementRowsField: AnalyticsInputSupplementRows})
 		case QualityReport:
 			sum, err = v.objectHash(quality, map[string]string{"validationIssues": ValidationIssues})
 		default:
@@ -457,6 +452,20 @@ func (v verification) digests(pin ResultPin, root, manifest, quality, supplement
 	}
 	return VerifiedResult{Counts: counts, SectionDigests: digests, ManifestHash: manifestHash,
 		ResultHash: resultHash, LedgerContentHash: ledger}, nil
+}
+
+// CheckDocumentPin returns the pair a document declares, which has to be supported and the pinned one.
+func CheckDocumentPin(document map[string]any, pinned ResultPin) (ResultPin, error) {
+	schema, _ := document["resultSchemaVersion"].(string)
+	specification, _ := document["resultHashSpecificationVersion"].(string)
+	pin := ResultPin{SchemaVersion: schema, HashSpecificationVersion: specification}
+	switch {
+	case !pin.Supported():
+		return ResultPin{}, resultError(SchemaUnsupported)
+	case pin != pinned:
+		return ResultPin{}, resultError(PinMismatch)
+	}
+	return pin, nil
 }
 
 // verifyHeader checks the shape of the declared counts and the identity of the document against the Run.
