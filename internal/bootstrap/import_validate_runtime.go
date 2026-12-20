@@ -11,10 +11,13 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-// importValidateRuntime holds the deployment values ADR-099 says a Run fixes at admission: the RetryPolicy and
-// the result delivery policy. Nothing has a default, so a missing value stops startup instead of choosing one.
+// importValidateRuntime holds the deployment values a Run fixes at admission: the result pair (ADR-070), and the
+// RetryPolicy and result delivery policy (ADR-099). Nothing has a default, so a missing value stops startup instead
+// of choosing one. The admission itself refuses a pair it does not support.
 type importValidateRuntime struct {
 	builds                  tradingrecord.ImportPinBuildBindings
+	resultSchemaVersion     string
+	resultHashSpecification string
 	retryPolicyVersion      string
 	maxAttempts             int
 	maxElapsed              time.Duration
@@ -28,12 +31,17 @@ func decodeImportValidateRuntime(raw []byte) (importValidateRuntime, error) {
 	fields, err := requiredObject(raw,
 		"producerArtifactSha256", "readerArtifactSha256", "computeArtifactSha256",
 		"retryPolicyVersion", "maxAttempts", "maxElapsedSeconds", "initialDelaySeconds", "maxDelaySeconds", "jitter",
-		"maxAcceptedPayloadBytes")
+		"maxAcceptedPayloadBytes", "resultVersionPin")
 	if err != nil {
 		return result, err
 	}
 	if result.builds, err = decodeBuildBindings(fields); err != nil {
 		return importValidateRuntime{}, err
+	}
+	pin, err := requiredObject(fields["resultVersionPin"], "resultSchemaVersion", "resultHashSpecificationVersion")
+	if err != nil || json.Unmarshal(pin["resultSchemaVersion"], &result.resultSchemaVersion) != nil ||
+		json.Unmarshal(pin["resultHashSpecificationVersion"], &result.resultHashSpecification) != nil {
+		return importValidateRuntime{}, errOwnerRuntime
 	}
 
 	var maxElapsed, initialDelay, maxDelay int64
@@ -81,7 +89,8 @@ func prepareImportValidateRuntime(
 
 	settings := selection.importValidate
 	return records.NewImportValidator(runner, tradingrecord.ImportValidateOptions{
-		Supports:           catalog.Supports,
+		Supports:            catalog.Supports,
+		ResultSchemaVersion: settings.resultSchemaVersion, ResultHashSpecification: settings.resultHashSpecification,
 		RetryPolicyVersion: settings.retryPolicyVersion, MaxAttempts: settings.maxAttempts,
 		MaxElapsed: settings.maxElapsed, InitialDelay: settings.initialDelay, MaxDelay: settings.maxDelay,
 		Jitter: settings.jitter, MaxAcceptedPayloadBytes: settings.maxAcceptedPayloadBytes,

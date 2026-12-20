@@ -105,7 +105,8 @@ ADR-099 내부 `POST /internal/trading-review/v1/import-sessions/{sessionId}/val
 보호된 owner 구성에서 `importValidateEnabled`를 `true`로 지정하고 `callers[]`의 `validateImportAllowed`를 `core-api`에만
 명시적으로 부여한다. 활성화 시 `importValidateSettings`가 필요하다. 승인된 pin catalog를 읽기 위한 세 build SHA-256과
 RetryPolicy(`retryPolicyVersion`, `maxAttempts`, `maxElapsedSeconds`, `initialDelaySeconds`, `maxDelaySeconds`, `jitter`),
-결과 전달 정책(`maxAcceptedPayloadBytes`)이다. 기본값이 없어 하나라도 빠지면 시작하지 않는다. ID를 발급하지 않으므로
+결과 전달 정책(`maxAcceptedPayloadBytes`), 새 Run에 기록할 결과 쌍(`resultVersionPin`)이다. 기본값이 없어 하나라도 빠지면 시작하지 않는다.
+지금 배포 값은 V1이며 V2는 [켜기 전 확인 목록](normalization-worker/result-v2-supplement.md#켜기-전에-확인할-것)을 마친 뒤 선택한다. ID를 발급하지 않으므로
 `snowflakeNode`는 받지 않는다. 이 permission은 다른 operation을 열지 않고 다른 permission이 이 operation을 열지도 않는다.
 기본값은 비활성이며 Auth의 Member 잠금 함수가 확정되기 전에는 운영 활성화를 하지 않는다.
 [Go 검증 기록](../../engineering/IMPORT_VALIDATE_HTTP_VERIFICATION.md)

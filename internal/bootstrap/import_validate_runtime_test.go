@@ -13,7 +13,13 @@ func validateSettings() map[string]any {
 		"computeArtifactSha256": strings.Repeat("c", 64),
 		"retryPolicyVersion":    "TRADING_NORMALIZATION_RETRY_V1", "maxAttempts": 5, "maxElapsedSeconds": 1800,
 		"initialDelaySeconds": 2, "maxDelaySeconds": 60, "jitter": "FULL_JITTER", "maxAcceptedPayloadBytes": 52428800,
+		"resultVersionPin": map[string]any{"resultSchemaVersion": "TRADING_NORMALIZATION_RESULT_V1",
+			"resultHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1"},
 	}
+}
+
+func resultPinOf(material map[string]any) map[string]any {
+	return material["importValidateSettings"].(map[string]any)["resultVersionPin"].(map[string]any)
 }
 
 func validateMaterial(t *testing.T) map[string]any {
@@ -47,7 +53,9 @@ func TestOwnerRuntimeSelectsImportValidationWithItsOwnSettingsAndCallerPermissio
 	settings := selected.importValidate
 	if settings.maxAttempts != 5 || settings.maxElapsed != 30*time.Minute || settings.initialDelay != 2*time.Second ||
 		settings.maxDelay != time.Minute || settings.jitter != "FULL_JITTER" || settings.maxAcceptedPayloadBytes != 52428800 ||
-		settings.retryPolicyVersion != "TRADING_NORMALIZATION_RETRY_V1" {
+		settings.retryPolicyVersion != "TRADING_NORMALIZATION_RETRY_V1" ||
+		settings.resultSchemaVersion != "TRADING_NORMALIZATION_RESULT_V1" ||
+		settings.resultHashSpecification != "TRADING_NORMALIZATION_RESULT_HASH_V1" {
 		t.Fatalf("policy values changed while decoding: %+v", settings)
 	}
 	permission := selected.admission.Callers[0]
@@ -85,6 +93,15 @@ func TestOwnerRuntimeImportValidationFailsClosed(t *testing.T) {
 		"payload as string":  func(m map[string]any) { m["importValidateSettings"].(map[string]any)["maxAcceptedPayloadBytes"] = "1" },
 		"elapsed over a day": func(m map[string]any) { m["importValidateSettings"].(map[string]any)["maxElapsedSeconds"] = 86401 },
 		"retry version type": func(m map[string]any) { m["importValidateSettings"].(map[string]any)["retryPolicyVersion"] = 7 },
+		"missing result pin": func(m map[string]any) { delete(m["importValidateSettings"].(map[string]any), "resultVersionPin") },
+		"null result pin":    func(m map[string]any) { m["importValidateSettings"].(map[string]any)["resultVersionPin"] = nil },
+		"result pin as string": func(m map[string]any) {
+			m["importValidateSettings"].(map[string]any)["resultVersionPin"] = "TRADING_NORMALIZATION_RESULT_V1"
+		},
+		"result pin without hash": func(m map[string]any) { delete(resultPinOf(m), "resultHashSpecificationVersion") },
+		"unknown result pin key":  func(m map[string]any) { resultPinOf(m)["resultVersion"] = "V2" },
+		"null result schema":      func(m map[string]any) { resultPinOf(m)["resultSchemaVersion"] = nil },
+		"result schema type":      func(m map[string]any) { resultPinOf(m)["resultSchemaVersion"] = 2 },
 	} {
 		t.Run(name, func(t *testing.T) {
 			material := validateMaterial(t)

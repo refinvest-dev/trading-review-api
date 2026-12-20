@@ -20,7 +20,9 @@
 
 - `importValidateSettings`는 `producerArtifactSha256`·`readerArtifactSha256`·`computeArtifactSha256`(소문자 64 hex)와
   `retryPolicyVersion`, `maxAttempts`, `maxElapsedSeconds`, `initialDelaySeconds`, `maxDelaySeconds`, `jitter`,
-  `maxAcceptedPayloadBytes`를 모두 요구한다. 기본값이 없고 모르는 key·null·잘못된 타입은 시작 전에 거절한다.
+  `maxAcceptedPayloadBytes`, `resultVersionPin`을 모두 요구한다. 기본값이 없고 모르는 key·null·잘못된 타입은 시작 전에 거절한다.
+- `resultVersionPin`은 `resultSchemaVersion`·`resultHashSpecificationVersion` 두 key의 객체다.
+  [후속](#후속-접수-결과-쌍의-설정)을 따른다.
 - 시간은 정수 초다. 저장되는 정책의 ISO-8601 표기가 하나로 정해지게 하려는 선택이다. 값의 의미 검증(`jitter`, 상한, 순서)은
   `RetryPolicy.Validate`가 시작 시 한다.
 - 이 key 이름은 **Go 쪽 임시 결정**이다. Core의 기본값(`TRADING_NORMALIZATION_RETRY_V1`, 5회, PT30M, PT2S, PT1M, `FULL_JITTER`,
@@ -46,3 +48,38 @@
 - 실제 승인 catalog로 Main을 기동해 route를 확인하는 일(이번에는 selector 해석과 gate/handler만 확인했다)
 - Core의 Run 복원 규칙 확인. Raw-only 삭제와의 두 commit 순서는 [접수 검증 기록](IMPORT_VALIDATE_ADMISSION_VERIFICATION.md#raw-only-삭제와의-commit-순서)에서 CI로 확인했다
 - Normalization Worker·결과 발행·Retry·Core 중계
+
+## 후속: 접수 결과 쌍의 설정
+
+[결과 V2 설계](../docs/design/normalization-worker/result-v2-supplement.md#v2-선택을-켜는-방법)의 6단계다. 지금까지 접수는 V1을 code에 고정했다.
+이제 `importValidateSettings.resultVersionPin`의 쌍을 새 Run과 Dispatch에 기록한다. **설정의 배포 값은 V1이며 V2를 켠 것이 아니다.**
+
+```json
+"resultVersionPin": {
+  "resultSchemaVersion": "TRADING_NORMALIZATION_RESULT_V1",
+  "resultHashSpecificationVersion": "TRADING_NORMALIZATION_RESULT_HASH_V1"
+}
+```
+
+- 항목이 없거나 형식이 다르면(null, 문자열, key 누락·추가, 문자열이 아닌 값) owner runtime 해석에서 거절한다.
+- V1/V1·V2/V2가 아닌 쌍(빈 값, 교차 조합, 모르는 값, 대소문자 차이)은 접수 capability 조립이 거절한다. Main은 이 조립에 실패하면 시작하지 않는다.
+- 저장된 Run의 쌍은 설정을 바꿔도 그대로다. 같은 key와 새 key의 재호출은 기존 Run을 반환한다.
+
+**반영 순서.** 필수 항목이라 이 변경 전후의 설정 파일은 서로 호환되지 않는다. 이전 build는 모르는 key로, 새 build는 누락으로 거절한다.
+API를 올릴 때 설정 파일을 함께 바꿔야 하며, integration의 `scripts/owner_query_import_validate_e2e.py`도 같은 시점에 고쳐야 한다.
+
+### 실행 결과
+
+로컬 Windows, 격리 PostgreSQL 17에서 실행했다. `-race`는 실행하지 않았다.
+
+| 검사 | 결과 |
+|---|---|
+| gofmt, `go build ./cmd/...`, `go vet ./...` | 통과 |
+| 설정 해석 단위 테스트(누락·형식 7가지 추가) | 통과 |
+| Use Case 단위 테스트(지원하지 않는 쌍의 생성 거절 추가) | 통과 |
+| PostgreSQL 통합: V2 접수 뒤 V1 설정, V1 접수 뒤 V2 설정. Run·Dispatch의 쌍, `logical_key`, 같은 key·새 key 재호출 | 통과 |
+| PostgreSQL 통합: 조립의 쌍 거절 5가지 | 통과 |
+| `importcreate`·`bookdeletion` 외 50개 package | 통과 |
+| `importcreate`·`bookdeletion` 전체 | 나눠 실행했고 일부가 fixture·DB 접속·Worker Main 기동 단계에서 실패했다. 실패한 test는 단독 재실행에서 통과했다. Account 삭제 Worker Main test는 단독에서도 `listener` 단계 OS 10014로 실패한 실행이 있었다 |
+
+실행하지 않은 것: 교차 조합 설정 파일로 Main process를 띄우는 확인, 설정을 V2로 둔 서비스 E2E.
