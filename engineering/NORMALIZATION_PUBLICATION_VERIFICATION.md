@@ -87,6 +87,41 @@ V22가 없으면 membership의 `source_evidence_snapshot_id` 열이 없어 발�
 - 전체 `go test -count=1`에서 `TestBookDeletionWorkerMainCompletesAndResumes` 한 건이 Worker listener 오류(`10014`)로
   실패했고, 같은 test를 세 번 반복해 모두 통과했다. 나머지는 통과했다. `-race`는 **미실행**이다.
 
+## 후속: 결과 V2의 보충 입력 저장
+
+[결과 V2 발행 설계](../docs/design/normalization-worker/result-v2-supplement.md#발행)의 4단계다.
+
+- V2 Run의 발행은 review unit·allocation을 저장한 뒤 검증한 보충 행을 `trading_ledger_analytics_supplement`에 그대로
+  복사한다. 저장한 행 수가 Revision의 `reviewUnitCount`와 다르면 전체가 rollback되고 재시도한다. 결과 내용의 판정이 아니라
+  쓰기의 실패이므로 결과 code를 붙이지 않는다.
+- 발행 transaction 안에서 참조 검사를 반복하지 않는다([열린 결정 6](../docs/design/normalization-worker/result-v2-supplement.md#열린-결정)의
+  권장안). Book 잠금 시간을 늘리지 않는다. Core는 transaction 안에서 한 번 더 검사한다.
+- V1 발행은 보충 table을 읽거나 쓰지 않는다.
+- **운영에서는 정규화 Worker 역할에 이 table의 `INSERT`·`SELECT` 권한이 있어야 한다.** 없으면 모든 V2 발행이 실패한다.
+
+[PostgreSQL 통합 test](../internal/modules/tradingrecord/tests/integration/importcreate/normalization_publish_v2_test.go)
+(test용 TLS Compute, Core V8의 table·외래 키·수정 금지 trigger):
+
+- 제외 unit 하나인 정본 vector는 보충 행 1개, ReviewUnit이 없는 V2는 0개로 `ACCEPTED`와 ACK `PERSISTED`.
+- 저장 행으로 다시 만든 보충 section의 hash가 Revision의 digest와 같고, 저장한 행의 `UPDATE`는 거절된다.
+- 보충 insert 거절과 행이 빠지는 주입(행 수 불일치)에서 Revision·pointer·Session·ACK가 모두 없고, 남은 stage를 다시
+  내려받지 않고 한 번 발행한다.
+- V1 발행은 보충 table이 없어도 성공하고, 있으면 행을 만들지 않는다.
+- ReviewUnit이 없는 V2는 정본 vector에서 unit을 지우고 count·section hash를 다시 계산해 만들었다. 정본 vector가 아니다.
+- 선점·접수가 V1이라 V2 경로는 [3단계와 같은 방식](NORMALIZATION_RESULT_VERIFICATION.md#후속-결과-v2의-수신staging과-행-대조)으로
+  선점 결과의 쌍만 바꿔 실행했다.
+- 확인하지 않은 것: 실제 Compute의 V2 결과, Core migration을 적용한 schema와 운영 권한, 같은 거래를 가진 두 Session의
+  V2(NV2-A13), Go가 발행한 V2 자료의 Book·Account 삭제와 원본만 삭제(NV2-A14), 큰 결과의 발행 transaction 시간.
+
+2026-12-20 로컬 Windows(Go 1.27.4, 임시 PostgreSQL 17, `TRADING_REVIEW_REQUIRE_DB=1`) 결과:
+
+- gofmt(CR 제거 뒤), `go build ./cmd/...`, `go vet ./...`, 문서 링크 검사 통과. import boundary test 통과.
+- `importcreate`와 `bookdeletion`을 뺀 50개 package와 `importcreate`는 모두 통과했다.
+- `bookdeletion`은 한 번에 실행하면 15분 제한에 걸려 끝나지 않았다. test를 세 묶음으로 나눠 동시에 실행했고,
+  `TestAccountDeletionWorkerMainCompletesAndResumes` 한 건이 Worker listener 오류(`10014`)로 실패했다. 그 test는
+  단독으로 3번 반복해 모두 통과했다. 나머지는 통과했다.
+- `-race`는 실행하지 않았다. CI 결과로 확인한다.
+
 ## 확인하지 않은 것
 
 - 실제 Compute와의 요청·응답. ACK 형식과 상태 코드는 Compute·Core source를 읽어 대조했다.
