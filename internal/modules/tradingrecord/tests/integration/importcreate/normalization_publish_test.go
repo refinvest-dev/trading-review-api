@@ -10,7 +10,7 @@ import (
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 )
 
-// The ledger, immutability triggers and ACK outbox Core V5, V9 and V22 add. The admission fixture's stand-in for the
+// The ledger, immutability triggers, supplement and ACK outbox Core V5, V8, V9 and V22 add. The admission fixture's stand-in for the
 // revision table is replaced.
 const publicationSchema = `
 ALTER TABLE trading_import_sessions ADD COLUMN IF NOT EXISTS accepted_at timestamptz;
@@ -64,6 +64,12 @@ BEGIN RAISE EXCEPTION 'Published trading ledger data is immutable'; END; $$;
 CREATE TRIGGER revision_no_update BEFORE UPDATE ON trading_ledger_revisions
     FOR EACH ROW EXECUTE FUNCTION trading_reject_published_update();
 CREATE TRIGGER record_no_update BEFORE UPDATE ON trading_records
+    FOR EACH ROW EXECUTE FUNCTION trading_reject_published_update();
+CREATE TABLE trading_ledger_analytics_supplement (
+    revision_id uuid NOT NULL REFERENCES trading_ledger_revisions(id) ON DELETE CASCADE,
+    review_unit_id text NOT NULL, engine_input_json jsonb NOT NULL, PRIMARY KEY (revision_id, review_unit_id),
+    FOREIGN KEY (revision_id, review_unit_id) REFERENCES trading_ledger_review_units(revision_id, review_unit_id));
+CREATE TRIGGER supplement_no_update BEFORE UPDATE ON trading_ledger_analytics_supplement
     FOR EACH ROW EXECUTE FUNCTION trading_reject_published_update();
 CREATE TABLE trading_normalization_ack_dispatches (
     id uuid PRIMARY KEY, run_id uuid NOT NULL, core_import_session_id bigint NOT NULL,
@@ -201,8 +207,21 @@ WHERE v.revision_number=1 AND n.status='PUBLISHED' AND a.result_category='PUBLIS
 	if d := r.ack(t); d.status != "PENDING" || d.disposition != "PERSISTED" {
 		t.Fatalf("%+v", d)
 	}
+	if n := r.count(t, `SELECT count(*) FROM trading_ledger_analytics_supplement`); n != 0 {
+		t.Fatal("a V1 Revision has supplement rows", n)
+	}
 	r.due(t)
 	r.mustReceive(t, false)
+}
+
+// V1 publication does not touch the supplement table, so it needs neither the table nor a grant on it.
+func TestPublicationOfV1NeedsNoSupplementTable(t *testing.T) {
+	r := newResultRig(t)
+	r.ddl(t, `DROP TABLE trading_ledger_analytics_supplement`)
+	r.mustReceive(t, true)
+	if got := r.received(t); got.dispatch != "PUBLISHED" || got.session != "ACCEPTED" {
+		t.Fatalf("%+v", got)
+	}
 }
 
 func TestPublicationFailureLeavesNothingAndRetries(t *testing.T) {

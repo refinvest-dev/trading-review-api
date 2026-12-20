@@ -1,6 +1,41 @@
 package normalization
 
-import domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+import (
+	"context"
+	"errors"
+
+	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+)
+
+// The verified rows go into the new Revision as they were staged (ADR-070). $1 is the Revision, $2 the Run.
+const insertSupplement = `
+INSERT INTO trading_ledger_analytics_supplement (revision_id,review_unit_id,engine_input_json)
+SELECT $1::uuid,item_identity,item_json FROM trading_normalization_staged_items
+WHERE run_id=$2::uuid AND section_type='` + domain.AnalyticsInputSupplementRows + `'`
+
+// A V2 Revision keeps one row for every review unit it counts. $1 is the Revision.
+const supplementComplete = `
+SELECT (SELECT count(*) FROM trading_ledger_analytics_supplement WHERE revision_id=$1::uuid)
+  =(counts_json->>'reviewUnitCount')::bigint
+FROM trading_ledger_revisions WHERE id=$1::uuid`
+
+// errSupplementIncomplete judges the write and not the result, so it carries no result code and is retried.
+var errSupplementIncomplete = errors.New("normalization supplement rows differ from the review units")
+
+// publishSupplement stores the supplement after the review units it refers to.
+func (s *DispatchStore) publishSupplement(ctx context.Context, revision, runID string) error {
+	if _, err := s.scope.Exec(ctx, s.pool, insertSupplement, revision, runID); err != nil {
+		return err
+	}
+	var complete bool
+	if err := s.scope.Scan(ctx, s.pool, supplementComplete, []any{revision}, &complete); err != nil {
+		return err
+	}
+	if !complete {
+		return errSupplementIncomplete
+	}
+	return nil
+}
 
 // The rows of the Run's supplement. Their own format was already checked, so arrays and fields are present.
 const supplementRows = `(SELECT item_identity AS unit_id,item_json AS row FROM trading_normalization_staged_items
