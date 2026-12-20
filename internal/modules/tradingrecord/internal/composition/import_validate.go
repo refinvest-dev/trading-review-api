@@ -23,7 +23,10 @@ import (
 // loaded at startup whether it holds exactly the stored pin (policy, origin and version document; the archive
 // bodies are not part of the question). It never reads the current configuration.
 type ImportValidateOptions struct {
-	Supports                func(command.PinProfile) bool
+	Supports func(command.PinProfile) bool
+	// The result pair every new Run is admitted with (ADR-070). Only a supported pair is accepted.
+	ResultSchemaVersion     string
+	ResultHashSpecification string
 	RetryPolicyVersion      string
 	MaxAttempts             int
 	MaxElapsed              time.Duration
@@ -57,7 +60,10 @@ func NewImportValidator(pool *pgxpool.Pool, runner *database.Runner, options Imp
 		InitialDelay: options.InitialDelay, MaxDelay: options.MaxDelay, Jitter: options.Jitter,
 	}
 	delivery := normalization.DeliveryPolicy{MaxAcceptedPayloadBytes: options.MaxAcceptedPayloadBytes}
-	validator, err := service.NewValidator(runImportValidation(pool, runner), supports, retry, delivery,
+	result := normalization.ResultPin{
+		SchemaVersion: options.ResultSchemaVersion, HashSpecificationVersion: options.ResultHashSpecification,
+	}
+	validator, err := service.NewValidator(runImportValidation(pool, runner), supports, result, retry, delivery,
 		systemClock, newValidationIDs)
 	if err != nil {
 		return nil, err

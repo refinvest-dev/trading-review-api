@@ -135,6 +135,7 @@ func newRig(t *testing.T, store *fakeValidationStore, supported bool) validatorR
 	}
 	validator, err := NewValidator(run,
 		func(pinport.NativeOrigin, importing.Policy, string) bool { asked++; return supported },
+		normalization.ResultPinV1,
 		normalization.RetryPolicy{Version: "RETRY_V1", MaxAttempts: 5, MaxElapsed: 30 * time.Minute, InitialDelay: 2 * time.Second, MaxDelay: time.Minute, Jitter: "FULL_JITTER"},
 		normalization.DeliveryPolicy{MaxAcceptedPayloadBytes: 52428800},
 		func() time.Time { return vNow },
@@ -481,17 +482,26 @@ func TestValidatorRequiresItsDependencies(t *testing.T) {
 	supports := func(pinport.NativeOrigin, importing.Policy, string) bool { return true }
 	now := func() time.Time { return vNow }
 	ids := func() (ValidationIDs, error) { return ValidationIDs{}, nil }
+	pin := normalization.ResultPinV1
+	withPin := func(result normalization.ResultPin) func() (*Validator, error) {
+		return func() (*Validator, error) { return NewValidator(run, supports, result, retry, delivery, now, ids) }
+	}
 	for name, build := range map[string]func() (*Validator, error){
-		"run":      func() (*Validator, error) { return NewValidator(nil, supports, retry, delivery, now, ids) },
-		"supports": func() (*Validator, error) { return NewValidator(run, nil, retry, delivery, now, ids) },
-		"clock":    func() (*Validator, error) { return NewValidator(run, supports, retry, delivery, nil, ids) },
-		"ids":      func() (*Validator, error) { return NewValidator(run, supports, retry, delivery, now, nil) },
+		"run":      func() (*Validator, error) { return NewValidator(nil, supports, pin, retry, delivery, now, ids) },
+		"supports": func() (*Validator, error) { return NewValidator(run, nil, pin, retry, delivery, now, ids) },
+		"clock":    func() (*Validator, error) { return NewValidator(run, supports, pin, retry, delivery, nil, ids) },
+		"ids":      func() (*Validator, error) { return NewValidator(run, supports, pin, retry, delivery, now, nil) },
 		"retry": func() (*Validator, error) {
-			return NewValidator(run, supports, normalization.RetryPolicy{}, delivery, now, ids)
+			return NewValidator(run, supports, pin, normalization.RetryPolicy{}, delivery, now, ids)
 		},
 		"delivery": func() (*Validator, error) {
-			return NewValidator(run, supports, retry, normalization.DeliveryPolicy{}, now, ids)
+			return NewValidator(run, supports, pin, retry, normalization.DeliveryPolicy{}, now, ids)
 		},
+		"no result pair": withPin(normalization.ResultPin{}),
+		"crossed result pair": withPin(normalization.ResultPin{SchemaVersion: normalization.ResultPinV2.SchemaVersion,
+			HashSpecificationVersion: normalization.ResultPinV1.HashSpecificationVersion}),
+		"unknown result pair": withPin(normalization.ResultPin{SchemaVersion: "TRADING_NORMALIZATION_RESULT_V3",
+			HashSpecificationVersion: "TRADING_NORMALIZATION_RESULT_HASH_V3"}),
 	} {
 		if _, err := build(); !errors.Is(err, importvalidate.ErrUnavailable) {
 			t.Errorf("%s was accepted: %v", name, err)
@@ -502,7 +512,7 @@ func TestValidatorRequiresItsDependencies(t *testing.T) {
 		t.Fatalf("a nil Validator: %v", err)
 	}
 
-	failing, _ := NewValidator(run, supports, retry, delivery, now, func() (ValidationIDs, error) { return ValidationIDs{}, errors.New("entropy") })
+	failing, _ := NewValidator(run, supports, pin, retry, delivery, now, func() (ValidationIDs, error) { return ValidationIDs{}, errors.New("entropy") })
 	if _, err := failing.Execute(context.Background(), validateCommand()); !errors.Is(err, importvalidate.ErrUnavailable) {
 		t.Fatalf("an ID source failure: %v", err)
 	}

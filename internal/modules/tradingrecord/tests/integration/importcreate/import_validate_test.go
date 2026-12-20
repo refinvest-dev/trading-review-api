@@ -10,6 +10,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
+	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 )
 
 // Disposable admission-only tables. Column names and constraints mirror Core's Flyway tables the Go side
@@ -132,26 +133,37 @@ VALUES($1,$2,$3,NULL,'text/csv',$4,$5,$6,'ACTIVE',$7,$8,$9,'\x010203','k1')`,
 		}
 	}
 
-	module, err := tradingrecord.New(h.pool)
+	validate := h.validator(t, domain.ResultPinV1)
+	return validateRig{harness: h, validate: validate, session: sessionID, book: bookNumber}
+}
+
+// validator assembles the admission a process configured with that result pair would run.
+func (h *harness) validator(t *testing.T, pin domain.ResultPin) importvalidate.Execute {
+	t.Helper()
+	validate, err := h.newValidator(pin.SchemaVersion, pin.HashSpecificationVersion)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return validate
+}
+
+func (h *harness) newValidator(schema, hashSpecification string) (importvalidate.Execute, error) {
+	module, err := tradingrecord.New(h.pool)
+	if err != nil {
+		return nil, err
+	}
 	stored := profile("TRADING_DATA_POLICY_V1")
-	validate, err := module.NewImportValidator(h.runner, tradingrecord.ImportValidateOptions{
+	return module.NewImportValidator(h.runner, tradingrecord.ImportValidateOptions{
 		Supports: func(p tradingrecord.ImportPinProfile) bool {
 			return p.DataPolicyVersion == stored.DataPolicyVersion && p.RetentionPolicy == stored.RetentionPolicy &&
 				p.MaskingPolicyVersion == stored.MaskingPolicyVersion && p.EvidenceRetention == stored.EvidenceRetention &&
 				p.DeletionPolicyVersion == stored.DeletionPolicyVersion && p.VersionSetJSON == stored.VersionSetJSON &&
 				p.Origin == stored.Origin
 		},
+		ResultSchemaVersion: schema, ResultHashSpecification: hashSpecification,
 		RetryPolicyVersion: "TRADING_NORMALIZATION_RETRY_V1", MaxAttempts: 5, MaxElapsed: 30 * time.Minute,
 		InitialDelay: 2 * time.Second, MaxDelay: time.Minute, Jitter: "FULL_JITTER", MaxAcceptedPayloadBytes: 52428800,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return validateRig{harness: h, validate: validate, session: sessionID, book: bookNumber}
 }
 
 func (r validateRig) command(key string) importvalidate.Command {
@@ -418,4 +430,68 @@ func TestImportValidateMemberLockWaitsForRevocation(t *testing.T) {
 		t.Fatalf("a Member revoked while waiting: %v", err)
 	}
 	r.assertNothingAdmitted(t)
+}
+
+// admittedPairs is the result pair of every stored Run and dispatch.
+func (r validateRig) admittedPairs(t *testing.T) []string {
+	t.Helper()
+	var pairs []string
+	if err := r.pool.QueryRow(r.ctx, `
+SELECT array_agg(result_schema_version||'/'||result_hash_specification_version) FROM (
+  SELECT result_schema_version,result_hash_specification_version FROM trading_normalization_runs
+  UNION ALL SELECT result_schema_version,result_hash_specification_version FROM trading_normalization_dispatches) pairs`).
+		Scan(&pairs); err != nil {
+		t.Fatal(err)
+	}
+	return pairs
+}
+
+func TestImportValidateAdmitsTheConfiguredPairAndKeepsItOnReplay(t *testing.T) {
+	for name, tc := range map[string]struct{ first, later domain.ResultPin }{
+		"V2 then a rollback to V1": {domain.ResultPinV2, domain.ResultPinV1},
+		"V1 then a switch to V2":   {domain.ResultPinV1, domain.ResultPinV2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newValidateRig(t, bothArtifacts...)
+			if _, err := r.validator(t, tc.first)(r.ctx, r.command("validate-1")); err != nil {
+				t.Fatal(err)
+			}
+			stored := tc.first.SchemaVersion + "/" + tc.first.HashSpecificationVersion
+			var logical, inputSet string
+			if err := r.pool.QueryRow(r.ctx, `SELECT logical_key,input_fingerprint FROM trading_normalization_runs`).
+				Scan(&logical, &inputSet); err != nil {
+				t.Fatal(err)
+			}
+			want, err := domain.LogicalKey(owner, inputSet, 0, tc.first)
+			if err != nil || want != logical {
+				t.Fatal("logical key of another pair", logical, want, err)
+			}
+
+			changed := r.validator(t, tc.later)
+			for _, key := range []string{"validate-1", "validate-2"} {
+				if _, err := changed(r.ctx, r.command(key)); err != nil {
+					t.Fatal(key, err)
+				}
+			}
+			if got := r.admittedPairs(t); len(got) != 2 || got[0] != stored || got[1] != stored {
+				t.Fatal("the pair followed the configuration", got)
+			}
+		})
+	}
+}
+
+func TestImportValidatorRefusesAnUnsupportedResultPair(t *testing.T) {
+	h := admissionSetup(t)
+	v1, v2 := domain.ResultPinV1, domain.ResultPinV2
+	for name, pin := range map[string][2]string{
+		"missing":   {"", ""},
+		"half":      {v1.SchemaVersion, ""},
+		"crossed":   {v2.SchemaVersion, v1.HashSpecificationVersion},
+		"unknown":   {"TRADING_NORMALIZATION_RESULT_V3", "TRADING_NORMALIZATION_RESULT_HASH_V3"},
+		"lowercase": {"trading_normalization_result_v1", v1.HashSpecificationVersion},
+	} {
+		if validate, err := h.newValidator(pin[0], pin[1]); err == nil || validate != nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
 }

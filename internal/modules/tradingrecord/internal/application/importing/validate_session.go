@@ -29,6 +29,8 @@ type ValidationIDs struct{ RunID, DispatchID, AttemptToken string }
 type Validator struct {
 	run      RunImportValidation
 	supports SupportsPin
+	// result is the pair every new Run is admitted with. A stored Run keeps its own.
+	result   normalization.ResultPin
 	retry    normalization.RetryPolicy
 	delivery normalization.DeliveryPolicy
 	now      func() time.Time
@@ -36,13 +38,15 @@ type Validator struct {
 }
 
 func NewValidator(
-	run RunImportValidation, supports SupportsPin, retry normalization.RetryPolicy, delivery normalization.DeliveryPolicy,
-	now func() time.Time, newIDs func() (ValidationIDs, error),
+	run RunImportValidation, supports SupportsPin, result normalization.ResultPin, retry normalization.RetryPolicy,
+	delivery normalization.DeliveryPolicy, now func() time.Time, newIDs func() (ValidationIDs, error),
 ) (*Validator, error) {
-	if run == nil || supports == nil || now == nil || newIDs == nil || retry.Validate() != nil || delivery.Validate() != nil {
+	if run == nil || supports == nil || !result.Supported() || now == nil || newIDs == nil || retry.Validate() != nil ||
+		delivery.Validate() != nil {
 		return nil, importvalidate.ErrUnavailable
 	}
-	return &Validator{run: run, supports: supports, retry: retry, delivery: delivery, now: now, newIDs: newIDs}, nil
+	return &Validator{run: run, supports: supports, result: result, retry: retry, delivery: delivery, now: now,
+		newIDs: newIDs}, nil
 }
 
 func (v *Validator) Execute(ctx context.Context, cmd importvalidate.Command) (importsession.SessionView, error) {
@@ -168,7 +172,7 @@ func (v *Validator) admit(
 		SourceTimezone: scope.SourceTimezone, ReviewTimezone: scope.ReviewTimezone,
 		Trade: trade, Position: position,
 		Versions: pins.Versions, VersionSetJSON: pins.VersionsJSON, InstrumentTermsJSON: pins.InstrumentsJSON,
-		DataPolicyVersion: pins.Policy.DataPolicyVersion, ResultPin: normalization.ResultPinV1,
+		DataPolicyVersion: pins.Policy.DataPolicyVersion, ResultPin: v.result,
 		Generation: scope.Generation, Retry: v.retry, Delivery: v.delivery,
 		RunID: ids.RunID, DispatchID: ids.DispatchID, AttemptToken: ids.AttemptToken, Now: now,
 	})
