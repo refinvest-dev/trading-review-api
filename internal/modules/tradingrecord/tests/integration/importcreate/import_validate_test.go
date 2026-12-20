@@ -100,6 +100,12 @@ type validateRig struct {
 
 func newValidateRig(t *testing.T, artifacts ...string) validateRig {
 	t.Helper()
+	return newValidateRigAdmitting(t, domain.ResultPinV1, artifacts...)
+}
+
+// newValidateRigAdmitting is the rig of a process configured to admit that result pair.
+func newValidateRigAdmitting(t *testing.T, pin domain.ResultPin, artifacts ...string) validateRig {
+	t.Helper()
 	h := admissionSetup(t)
 	if _, err := h.pool.Exec(h.ctx, validateSchema); err != nil {
 		t.Fatal("prepare isolated validation schema:", err)
@@ -133,7 +139,7 @@ VALUES($1,$2,$3,NULL,'text/csv',$4,$5,$6,'ACTIVE',$7,$8,$9,'\x010203','k1')`,
 		}
 	}
 
-	validate := h.validator(t, domain.ResultPinV1)
+	validate := h.validator(t, pin)
 	return validateRig{harness: h, validate: validate, session: sessionID, book: bookNumber}
 }
 

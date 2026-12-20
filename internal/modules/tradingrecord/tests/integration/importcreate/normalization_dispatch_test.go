@@ -19,6 +19,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
+	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 )
 
 // Core V3 columns a submit outcome writes beyond the admission ones.
@@ -93,7 +94,12 @@ type dispatchRig struct {
 
 func newDispatchRig(t *testing.T) dispatchRig {
 	t.Helper()
-	r := dispatchRig{grantRig: newGrantRig(t), compute: &fakeCompute{}}
+	return newDispatchRigAdmitting(t, domain.ResultPinV1)
+}
+
+func newDispatchRigAdmitting(t *testing.T, pin domain.ResultPin) dispatchRig {
+	t.Helper()
+	r := dispatchRig{grantRig: newGrantRigAdmitting(t, pin), compute: &fakeCompute{}}
 	if _, err := r.pool.Exec(r.ctx, dispatchOutcomeSchema); err != nil {
 		t.Fatal("prepare isolated dispatch schema:", err)
 	}

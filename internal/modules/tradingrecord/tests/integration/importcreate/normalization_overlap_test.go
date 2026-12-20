@@ -13,7 +13,12 @@ import (
 // overlapDocument reads one payload the Compute serializer wrote; testdata/generate_overlapping_import.py is its source.
 func overlapDocument(t *testing.T, name string) object {
 	t.Helper()
-	raw, err := os.ReadFile("testdata/overlapping-import-v1.json")
+	return documentOf(t, "testdata/overlapping-import-v1.json", name)
+}
+
+func documentOf(t *testing.T, path, name string) object {
+	t.Helper()
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,33 +44,47 @@ func (r resultRig) serve(t *testing.T, document object, create sentCreate, jobID
 // secondSession opens another Session in the same Book and drives its job to RESULT_READY.
 func (r resultRig) secondSession(t *testing.T, document object) int64 {
 	t.Helper()
-	second := request()
-	second.Key = "request-2"
-	created, err := r.admission(t, nil)(r.ctx, second, 1)
+	return r.addSession(t, r.book, 2, document)
+}
+
+// addSession opens one more Session in a Book and drives its job to RESULT_READY. The ordinal is 2 or higher and
+// keeps the Session's keys and artifact IDs apart from the others'.
+func (r resultRig) addSession(t *testing.T, book int64, ordinal int, document object) int64 {
+	t.Helper()
+	next := request()
+	next.BookID = strconv.FormatInt(book, 10)
+	next.Key = "request-" + strconv.Itoa(ordinal)
+	created, err := r.admission(t, nil)(r.ctx, next, 1)
 	if err != nil {
-		t.Fatal("create second import:", err)
+		t.Fatal("create import:", err)
 	}
 	session, err := strconv.ParseInt(created.ID, 10, 64)
-	if err != nil || session == r.session || created.TradingBookID != strconv.FormatInt(r.book, 10) {
-		t.Fatalf("second Session %+v %v", created, err)
+	if err != nil || session == r.session || created.TradingBookID != next.BookID {
+		t.Fatalf("Session %+v %v", created, err)
 	}
 	// Grants are issued for objects that exist but never redeemed here, so the rows reuse the stored ones.
 	r.exec(t, `INSERT INTO trading_source_artifacts(id,import_session_id,artifact_role,filename,content_type,byte_size,
  content_sha256,dialect_candidate,retention_status,raw_expires_at,uploaded_at,object_key,wrapped_dek,key_version)
-SELECT id+100,$1,artifact_role,filename,content_type,byte_size,content_sha256,dialect_candidate,'ACTIVE',$2,uploaded_at,
+SELECT id+$4,$1,artifact_role,filename,content_type,byte_size,content_sha256,dialect_candidate,'ACTIVE',$2,uploaded_at,
  object_key,wrapped_dek,key_version FROM trading_source_artifacts WHERE import_session_id=$3`,
-		session, time.Now().Add(24*time.Hour), r.session)
+		session, time.Now().Add(24*time.Hour), r.session, (ordinal-1)*100)
 
-	command := r.validateRig.command("validate-second")
+	command := r.validateRig.command("validate-" + strconv.Itoa(ordinal))
 	command.SessionID = session
 	if _, err := r.validate(r.ctx, command); err != nil {
-		t.Fatal("validate second import:", err)
+		t.Fatal("validate import:", err)
 	}
+	before := len(r.compute.requests())
 	r.mustTick(t, true)
-	if sent := len(r.compute.requests()); sent != 2 {
+	if sent := len(r.compute.requests()); sent != before+1 {
 		t.Fatalf("creates %d: %+v", sent, r.outcome(t, session))
 	}
-	create := r.compute.requests()[1]
+	create := r.compute.requests()[before]
+
+	// The copies borrowed the first Session's stored files for their grants. No two Sessions share an object in a real
+	// upload, and a deletion counts on that.
+	r.exec(t, `UPDATE trading_source_artifacts SET object_key=regexp_replace(object_key,'[^/]+$',gen_random_uuid()::text)
+WHERE import_session_id=$1`, session)
 	jobID := "job-" + create.key[:8]
 	r.jobs.job(jobID).status = "COMPLETED"
 	r.next(t)

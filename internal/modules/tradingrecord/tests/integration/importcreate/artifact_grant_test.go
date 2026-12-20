@@ -24,6 +24,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
 )
 
@@ -81,7 +82,12 @@ func testWrapping(t *testing.T) (
 // newGrantRig admits a validation and replaces the trade artifact with real ciphertext from the upload store.
 func newGrantRig(t *testing.T) grantRig {
 	t.Helper()
-	r := grantRig{validateRig: newValidateRig(t, bothArtifacts...), root: t.TempDir(), payload: []byte("time,quantity\n2026-01-01,1\n")}
+	return newGrantRigAdmitting(t, domain.ResultPinV1)
+}
+
+func newGrantRigAdmitting(t *testing.T, pin domain.ResultPin) grantRig {
+	t.Helper()
+	r := grantRig{validateRig: newValidateRigAdmitting(t, pin, bothArtifacts...), root: t.TempDir(), payload: []byte("time,quantity\n2026-01-01,1\n")}
 	if _, err := r.pool.Exec(r.ctx, artifactGrantSchema); err != nil {
 		t.Fatal("prepare isolated grant schema:", err)
 	}

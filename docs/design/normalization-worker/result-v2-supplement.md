@@ -1,6 +1,6 @@
 # 정규화 결과 V2와 분석 보충 입력 발행 설계
 
-상태: **설계안**(2026-12-19). [구현 순서](#구현-순서)의 1단계([검증](../../../engineering/NORMALIZATION_DISPATCH_VERIFICATION.md#후속-지원하지-않는-결과-쌍의-선점-제외))와 2단계([검증](../../../engineering/NORMALIZATION_RESULT_VERIFICATION.md#후속-결과-v2의-domain-계산))·3단계([검증](../../../engineering/NORMALIZATION_RESULT_VERIFICATION.md#후속-결과-v2의-수신staging과-행-대조))·4단계([검증](../../../engineering/NORMALIZATION_PUBLICATION_VERIFICATION.md#후속-결과-v2의-보충-입력-저장))·5단계([검증](../../../engineering/NORMALIZATION_DISPATCH_VERIFICATION.md#후속-worker의-v2-지원))·6단계([검증](../../../engineering/IMPORT_VALIDATE_HTTP_VERIFICATION.md#후속-접수-결과-쌍의-설정))를 반영했고 나머지는 구현 전이다.
+상태: **설계안**(2026-12-19). [구현 순서](#구현-순서)의 1단계([검증](../../../engineering/NORMALIZATION_DISPATCH_VERIFICATION.md#후속-지원하지-않는-결과-쌍의-선점-제외))와 2단계([검증](../../../engineering/NORMALIZATION_RESULT_VERIFICATION.md#후속-결과-v2의-domain-계산))·3단계([검증](../../../engineering/NORMALIZATION_RESULT_VERIFICATION.md#후속-결과-v2의-수신staging과-행-대조))·4단계([검증](../../../engineering/NORMALIZATION_PUBLICATION_VERIFICATION.md#후속-결과-v2의-보충-입력-저장))·5단계([검증](../../../engineering/NORMALIZATION_DISPATCH_VERIFICATION.md#후속-worker의-v2-지원))·6단계([검증](../../../engineering/IMPORT_VALIDATE_HTTP_VERIFICATION.md#후속-접수-결과-쌍의-설정))를 반영했고 나머지는 구현 전이다. 두 Session과 삭제의 확인(NV2-A13·A14)은 [따로 기록했다](../../../engineering/NORMALIZATION_PUBLICATION_VERIFICATION.md#후속-결과-v2의-두-session과-삭제).
 Context 정책과 migration은 바꾸지 않았다.
 대조 기준은 Go `c9bfc2a`, Context `020f6d6`, Core `0fe64ec`, Compute `a1c3e52`, integration `2c6a75c`의 `origin/main`이다.
 source를 읽어 확인한 내용이며 V2를 실행한 결과가 아니다.
@@ -207,9 +207,9 @@ section hash는 `b6eb757705fa0c70582029e2e9d3301cc47b08c6a820c6a97698cea99a2429d
 
 | 삭제 | 현재 | 필요한 일 |
 |---|---|---|
-| Book, Account | 공용 정리 목록이 보충 행을 review unit보다 먼저 지우고 부재 확인에도 포함한다. | 코드 변경 없음. Go가 발행한 V2 자료로 test 추가 |
-| ImportSession | [실행 설계](../workflow-deletion-storage/import-session-execution.md#db-정리-tx) 3단계에 포함돼 있다. 구현 전이다. | 구현할 때 다른 Session의 보충 행이 남는지 확인 |
-| 원본만 삭제 | Revision을 남긴다. | 보충 행도 남는지 test로 확인 |
+| Book, Account | 공용 정리 목록이 보충 행을 review unit보다 먼저 지우고 부재 확인에도 포함한다. | 코드 변경 없음. Go가 발행한 V2 자료로 확인했다. |
+| ImportSession | [실행 설계](../workflow-deletion-storage/import-session-execution.md#db-정리-tx) 3단계가 대상 Revision의 보충 행을 지운다. | 다른 Session의 보충 행이 남는 것을 확인했다. |
+| 원본만 삭제 | Revision을 남긴다. | 보충 행도 남는 것을 확인했다. |
 | 발행 전 삭제 접수 | 결과를 폐기하고 staging을 지운다. | 변경 없음. 보충 staging도 같은 Run 행이다. |
 
 Run이 실패하거나 폐기되면 보충 staging은 기존 staging 정리가 함께 지운다.

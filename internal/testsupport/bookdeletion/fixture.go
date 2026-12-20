@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -41,6 +42,23 @@ func InstallAuthority(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
 func InstallWorksets(t *testing.T, ctx context.Context, pool *pgxpool.Pool, parentMigration string) {
 	t.Helper()
 	install(t, ctx, pool, worksets)
+	installWorksetMigrations(t, ctx, pool, parentMigration)
+}
+
+// InstallWorksetsOverRuns is InstallWorksets for a harness that already holds the Run, attempt and dispatch tables.
+func InstallWorksetsOverRuns(t *testing.T, ctx context.Context, pool *pgxpool.Pool, parentMigration string) {
+	t.Helper()
+	before, standIns, found := strings.Cut(worksets, "CREATE TABLE trading_normalization_runs")
+	_, after, ends := strings.Cut(standIns, "CREATE TABLE trading_deletion_worksets")
+	if !found || !ends {
+		t.Fatal("Book deletion fixture no longer declares the Run stand-ins before the worksets")
+	}
+	install(t, ctx, pool, before+"CREATE TABLE trading_deletion_worksets"+after)
+	installWorksetMigrations(t, ctx, pool, parentMigration)
+}
+
+func installWorksetMigrations(t *testing.T, ctx context.Context, pool *pgxpool.Pool, parentMigration string) {
+	t.Helper()
 
 	ddl, err := os.ReadFile(parentMigration)
 	if err != nil {

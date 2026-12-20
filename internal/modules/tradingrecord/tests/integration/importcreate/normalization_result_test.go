@@ -274,7 +274,12 @@ type resultRig struct {
 // newResultRig drives the submitted job to RESULT_READY and prepares its terminal payload.
 func newResultRig(t *testing.T, prepare ...func(*testing.T, dispatchRig)) resultRig {
 	t.Helper()
-	r := resultRig{pollRig: newPollRig(t, prepare...), workspace: t.TempDir()}
+	return newResultRigAdmitting(t, domain.ResultPinV1, prepare...)
+}
+
+func newResultRigAdmitting(t *testing.T, pin domain.ResultPin, prepare ...func(*testing.T, dispatchRig)) resultRig {
+	t.Helper()
+	r := resultRig{pollRig: newPollRigAdmitting(t, pin, prepare...), workspace: t.TempDir()}
 	if _, err := r.pool.Exec(r.ctx, resultSchema+publicationSchema); err != nil {
 		t.Fatal("prepare isolated result schema:", err)
 	}
