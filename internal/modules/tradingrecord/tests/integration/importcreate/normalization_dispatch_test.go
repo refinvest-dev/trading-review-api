@@ -341,6 +341,39 @@ func TestDispatchSendsOneCreateForConcurrentWorkers(t *testing.T) {
 	}
 }
 
+func TestDispatchLeavesAResultPairItCannotSubmit(t *testing.T) {
+	r := newDispatchRig(t)
+	setPair := func(version string) {
+		for _, table := range []string{"trading_normalization_runs", "trading_normalization_dispatches"} {
+			r.exec(t, `UPDATE `+table+` SET result_schema_version=$1,result_hash_specification_version=$2`,
+				"TRADING_NORMALIZATION_RESULT_"+version, "TRADING_NORMALIZATION_RESULT_HASH_"+version)
+		}
+	}
+	untouched := func(started bool) {
+		t.Helper()
+		r.mustTick(t, false)
+		got := r.state(t)
+		if got.dispatch != "PENDING" || got.run != "DISPATCH_PENDING" || got.session != "VALIDATING" || got.leased ||
+			got.started != started || got.attempts != 0 || got.code != "" || got.failure != "" ||
+			len(r.compute.requests()) != 0 {
+			t.Fatalf("%+v %d", got, len(r.compute.requests()))
+		}
+	}
+
+	setPair("V2")
+	untouched(false)
+
+	// A create another Worker already started is not reconciled or held by this one either.
+	r.exec(t, `UPDATE trading_normalization_dispatches SET create_started_at=now()`)
+	untouched(true)
+
+	setPair("V1")
+	r.mustTick(t, true)
+	if got := r.state(t); got.dispatch != "SUBMITTED" || got.run != "SUBMITTED" {
+		t.Fatalf("%+v", got)
+	}
+}
+
 func TestDispatchStoresNothingFromAClaimThatLostItsLease(t *testing.T) {
 	r := newDispatchRig(t)
 	other := "00000000-0000-4000-8000-00000000000a"

@@ -98,19 +98,30 @@ func (d *Dispatches) ClaimUnresolved(ctx context.Context, owner string, now, unt
 		persistence.CreateOutcomeHeld+`','`+persistence.SourceArtifactHeld+`')`, owner, now, until)
 }
 
-// claim commits the lease and the send intent before anything external happens.
+// submittablePins are the result pairs this Worker can submit.
+var submittablePins = []domain.ResultPin{domain.ResultPinV1}
+
+// claim commits the lease and the send intent before anything external happens. A dispatch of another result pair
+// is left untouched for a Worker that can submit it.
 func (d *Dispatches) claim(ctx context.Context, condition, owner string, now, until time.Time) (persistence.ClaimedDispatch, bool, error) {
+	schemas := make([]string, len(submittablePins))
+	hashSpecifications := make([]string, len(submittablePins))
+	for i, pin := range submittablePins {
+		schemas[i], hashSpecifications[i] = pin.SchemaVersion, pin.HashSpecificationVersion
+	}
+
 	var c persistence.ClaimedDispatch
 	err := d.pool.QueryRow(ctx, `
 WITH due AS (
   SELECT id FROM trading_normalization_dispatches
   WHERE status='PENDING' AND `+condition+` AND next_attempt_at<=$1
+    AND (result_schema_version,result_hash_specification_version) IN (SELECT * FROM unnest($4::text[],$5::text[]))
     AND (lease_expires_at IS NULL OR lease_expires_at<=$1)
   ORDER BY next_attempt_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
 UPDATE trading_normalization_dispatches d
 SET lease_owner=$2::uuid,lease_expires_at=$3,attempt_count=d.attempt_count+1,updated_at=$1,
     create_started_at=COALESCE(d.create_started_at,clock_timestamp())`+claimReturning,
-		now, owner, until,
+		now, owner, until, schemas, hashSpecifications,
 	).Scan(&c.DispatchID, &c.ComputeKey, &c.AttemptCount, &c.DispatchPin.SchemaVersion, &c.DispatchPin.HashSpecificationVersion,
 		&c.RunPin.SchemaVersion, &c.RunPin.HashSpecificationVersion, &c.RunID, &c.AttemptToken,
 		&c.OwnerID, &c.BookID, &c.SessionID, &c.Generation, &c.InputFingerprint,

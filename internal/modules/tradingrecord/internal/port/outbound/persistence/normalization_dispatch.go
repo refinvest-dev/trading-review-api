@@ -29,6 +29,7 @@ type ClaimedDispatch struct {
 }
 
 // DispatchQueue claims one due PENDING dispatch in a single statement. No parent is locked.
+// A dispatch whose result pair this Worker cannot submit is not claimed.
 type DispatchQueue interface {
 	// ClaimUnsent takes a dispatch whose create was never started.
 	ClaimUnsent(ctx context.Context, owner string, now, until time.Time) (ClaimedDispatch, bool, error)
