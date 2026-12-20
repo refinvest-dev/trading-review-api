@@ -15,9 +15,19 @@ var ResultPinV1 = ResultPin{
 	HashSpecificationVersion: "TRADING_NORMALIZATION_RESULT_HASH_V1",
 }
 
+// ResultPinV2 adds the analytics input supplement (ADR-070).
+var ResultPinV2 = ResultPin{
+	SchemaVersion:            "TRADING_NORMALIZATION_RESULT_V2",
+	HashSpecificationVersion: "TRADING_NORMALIZATION_RESULT_HASH_V2",
+}
+
+// Supported reports whether the pair can be calculated and verified. A crossed pair is not supported. What a
+// Worker may submit is its own, narrower list.
+func (p ResultPin) Supported() bool { return p == ResultPinV1 || p == ResultPinV2 }
+
 // LogicalKey binds the owner scope, the input identity, the deletion generation and the result pair.
 func LogicalKey(owner int64, inputSetHash string, generation int64, pin ResultPin) (string, error) {
-	if owner <= 0 || !lowerSHA(inputSetHash) || generation < 0 || pin != ResultPinV1 {
+	if owner <= 0 || !lowerSHA(inputSetHash) || generation < 0 || !pin.Supported() {
 		return "", ErrInvalidValue
 	}
 	return hashValue(map[string]any{

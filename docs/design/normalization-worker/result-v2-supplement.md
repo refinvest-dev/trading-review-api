@@ -1,6 +1,6 @@
 # 정규화 결과 V2와 분석 보충 입력 발행 설계
 
-상태: **설계안**(2026-12-19). [구현 순서](#구현-순서)의 1단계만 반영했고([검증](../../../engineering/NORMALIZATION_DISPATCH_VERIFICATION.md#후속-지원하지-않는-결과-쌍의-선점-제외)) 나머지는 구현 전이다.
+상태: **설계안**(2026-12-19). [구현 순서](#구현-순서)의 1단계([검증](../../../engineering/NORMALIZATION_DISPATCH_VERIFICATION.md#후속-지원하지-않는-결과-쌍의-선점-제외))와 2단계([검증](../../../engineering/NORMALIZATION_RESULT_VERIFICATION.md#후속-결과-v2의-domain-계산))를 반영했고 나머지는 구현 전이다.
 Context 정책과 migration은 바꾸지 않았다.
 대조 기준은 Go `c9bfc2a`, Context `020f6d6`, Core `0fe64ec`, Compute `a1c3e52`, integration `2c6a75c`의 `origin/main`이다.
 source를 읽어 확인한 내용이며 V2를 실행한 결과가 아니다.
@@ -32,7 +32,7 @@ source를 읽어 확인한 내용이며 V2를 실행한 결과가 아니다.
 
 ## 현재 V1로 고정된 곳
 
-아래 표는 설계 시점의 동작이다. 선점 SQL 행은 1단계에서 반영했다.
+아래 표는 설계 시점의 동작이다. 선점 SQL 행은 1단계에서, `domain/normalization`의 세 행은 2단계에서 반영했다.
 
 경로는 `internal/modules/tradingrecord/internal` 기준이다.
 
@@ -287,7 +287,7 @@ Worker를 먼저 모두 올리고, 그다음 API 설정을 V2로 바꿔 재기�
 | 순서 | 변경 | 확인 |
 |---|---|---|
 | 1 | (반영) 제출 선점이 지원하지 않는 쌍을 남겨 두게 변경. 지원 목록은 V1 | 직접 넣은 V2 Dispatch가 `PENDING`으로 남고 실패하지 않는다. |
-| 2 | Domain: `ResultPinV2`, 쌍을 받는 접수 계산, 쌍을 필드보다 먼저 비교, 쌍별 section·digest, 보충 행 형식 검증 | 정본 V1·V2 vector. V1 `logicalKey`·`computeKey`·hash 불변 |
+| 2 | (반영) Domain: `ResultPinV2`, 쌍을 받는 접수 계산, 쌍을 필드보다 먼저 비교, 쌍별 section·digest, 보충 행 형식 검증 | 정본 V1·V2 vector. V1 `logicalKey`·`computeKey`·hash 불변 |
 | 3 | reader와 staging: 쌍별 root 필드, 보충 행 stream·순서·상한, 참조 검사 SQL | PostgreSQL에서 정본 `invalidCases` 5개와 행별 실패 |
 | 4 | 발행: 보충 저장과 행 수 확인. test schema에 V8 table·FK·trigger 추가 | 원자성, 빈 V2, V1 불변 |
 | 5 | Worker의 지원 목록에 V2 추가 | 직접 넣은 V2 Run이 제출부터 ACK까지 끝난다. |

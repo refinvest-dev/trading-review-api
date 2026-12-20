@@ -168,8 +168,8 @@ func (v *Validator) admit(
 		SourceTimezone: scope.SourceTimezone, ReviewTimezone: scope.ReviewTimezone,
 		Trade: trade, Position: position,
 		Versions: pins.Versions, VersionSetJSON: pins.VersionsJSON, InstrumentTermsJSON: pins.InstrumentsJSON,
-		DataPolicyVersion: pins.Policy.DataPolicyVersion, Generation: scope.Generation,
-		Retry: v.retry, Delivery: v.delivery,
+		DataPolicyVersion: pins.Policy.DataPolicyVersion, ResultPin: normalization.ResultPinV1,
+		Generation: scope.Generation, Retry: v.retry, Delivery: v.delivery,
 		RunID: ids.RunID, DispatchID: ids.DispatchID, AttemptToken: ids.AttemptToken, Now: now,
 	})
 	switch {
