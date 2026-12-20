@@ -107,7 +107,7 @@ func (d *Dispatcher) submit(ctx context.Context, claim persistence.ClaimedDispat
 	if claim.DispatchPin != claim.RunPin {
 		return refused(domain.PinMismatch), nil
 	}
-	if claim.RunPin != domain.ResultPinV1 {
+	if !claim.RunPin.Supported() {
 		return refused(domain.SchemaUnsupported), nil
 	}
 	artifacts, err := domain.VerifySubmission(domain.StoredRun{

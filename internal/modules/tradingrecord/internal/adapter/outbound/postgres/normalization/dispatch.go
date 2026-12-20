@@ -98,18 +98,23 @@ func (d *Dispatches) ClaimUnresolved(ctx context.Context, owner string, now, unt
 		persistence.CreateOutcomeHeld+`','`+persistence.SourceArtifactHeld+`')`, owner, now, until)
 }
 
-// submittablePins are the result pairs this Worker can submit.
-var submittablePins = []domain.ResultPin{domain.ResultPinV1}
+// supportedPins are the result pairs this Worker takes from submission to publication. A dispatch or a result of
+// another pair is left for a Worker that supports it.
+var supportedPins = []domain.ResultPin{domain.ResultPinV1, domain.ResultPinV2}
+
+// supportedPinColumns are the supported pairs as the two parallel arrays a claim matches against.
+func supportedPinColumns() (schemas, hashSpecifications []string) {
+	for _, pin := range supportedPins {
+		schemas = append(schemas, pin.SchemaVersion)
+		hashSpecifications = append(hashSpecifications, pin.HashSpecificationVersion)
+	}
+	return schemas, hashSpecifications
+}
 
 // claim commits the lease and the send intent before anything external happens. A dispatch of another result pair
 // is left untouched for a Worker that can submit it.
 func (d *Dispatches) claim(ctx context.Context, condition, owner string, now, until time.Time) (persistence.ClaimedDispatch, bool, error) {
-	schemas := make([]string, len(submittablePins))
-	hashSpecifications := make([]string, len(submittablePins))
-	for i, pin := range submittablePins {
-		schemas[i], hashSpecifications[i] = pin.SchemaVersion, pin.HashSpecificationVersion
-	}
-
+	schemas, hashSpecifications := supportedPinColumns()
 	var c persistence.ClaimedDispatch
 	err := d.pool.QueryRow(ctx, `
 WITH due AS (
