@@ -81,6 +81,33 @@ vector는 Compute의 synthetic `result-integrity-v1.json`을 그대로 복사한
   다시 실행해 통과했다.
 - `-race`는 로컬에서 test binary가 시작하지 못해(`0xc0000139`) **미실행**이다. CI 결과로 확인한다.
 
+## 후속: 결과 V2의 Domain 계산
+
+[결과 V2 발행 설계](../docs/design/normalization-worker/result-v2-supplement.md#구현-순서)의 2단계다. 접수·선점·수신 reader는 V1
+그대로라 운영 동작 경로는 열리지 않는다.
+
+- `ResultPinV2`와 `ResultPin.Supported`를 두고, `NewAdmission`은 설정이 아닌 입력으로 받은 쌍을 기록한다. 접수 caller는 V1을
+  넘긴다.
+- `VerifyStaged`는 payload의 쌍을 root 필드보다 먼저 본다. 지원하지 않거나 교차한 쌍은 `RESULT_SCHEMA_UNSUPPORTED`, Run과
+  다른 쌍은 `RESULT_VERSION_PIN_MISMATCH`다. V1 Run에 알 수 없는 쌍이 오면 전에는 mismatch였으나 이제 unsupported다.
+- V2는 section 10개와 V2 hash 규격을 쓴다. manifest의 hash 규격은 V1 그대로다.
+- 보충 입력은 빈 배열을 가진 singleton과 ReviewUnit별 행으로 읽고, 받은 값을 정규화하지 않는다. 한 행 안의 필드·근거·순서·
+  금액 규칙을 manifest hash 다음, count와 digest 앞에서 검사한다.
+- 행끼리 대조하는 검사는 `SupplementStage`가 맡는다. PostgreSQL stage는 아직 구현하지 않아 V2 검증은 결과 code 없는 오류로
+  거절된다. V2 결과는 선점하지 않으므로 지금 도달하는 경로는 없다.
+
+[보충 입력 단위 test](../internal/modules/tradingrecord/internal/domain/normalization/supplement_test.go)는 Context의 `result-integrity-v2.json`(변경 없이 복사)에서 section·manifest·result
+hash가 같음을 확인한다. 정본 `invalidCases` 5개 중 행 안의 규칙 2개는 정해진 code로 거절한다. 나머지 3개는 참조 검사까지
+도달하는 것만 확인했고 code는 3단계에서 확인한다. V1은 기존 Compute vector와 key test가 그대로 통과한다.
+
+2026-12-20 로컬 Windows(Go 1.27.4, 임시 PostgreSQL 17, `TRADING_REVIEW_REQUIRE_DB=1`) 결과:
+
+- gofmt(CR 제거 뒤), `go build ./cmd/...`, `go vet ./...` 통과. import boundary test 통과.
+- `go test -count=1 -timeout=15m ./...`는 51개 package가 통과했고 `bookdeletion` 1개에서 5건이 실패했다(DB 접속 실패,
+  DB identity 확인 실패, fixture 준비 실패, Worker 실행 대기 2건). 이 5건은 따로 실행해 모두 통과했다. 전체가 한 번에
+  통과한 로컬 실행은 없으며 `-race`는 실행하지 않았다.
+- 확인하지 않은 것: V2의 reader·staging·참조 검사·발행, PostgreSQL에서의 V2 검증, 실제 Compute.
+
 ## 확인하지 않은 것
 
 - 실제 Compute와의 요청·응답. 요청 형식과 응답 field는 Compute·Core source를 읽어 대조했다.
