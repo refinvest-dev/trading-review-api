@@ -346,12 +346,16 @@ func (r *Receiver) stage(ctx context.Context, run receipt, header persistence.St
 	received := map[string]int64{}
 	digest := sha256.New()
 
-	base, err := r.deps.Compute.Read(io.TeeReader(input, digest), func(section string, value any) error {
+	base, err := r.deps.Compute.Read(io.TeeReader(input, digest), run.claim.RunPin, func(section string, value any) error {
 		limit, declared := limits[section]
 		if !declared {
 			return domain.ResultError{Code: domain.SchemaUnsupported}
 		}
 		if received[section]++; received[section] > limit {
+			// A supplement row beyond the declared review units has no unit to belong to.
+			if section == domain.AnalyticsInputSupplementRows {
+				return domain.ResultError{Code: domain.EvidenceInvalid}
+			}
 			return domain.ResultError{Code: domain.CountMismatch}
 		}
 		item, err := domain.NewStagedItem(section, value)
@@ -371,9 +375,9 @@ func (r *Receiver) stage(ctx context.Context, run receipt, header persistence.St
 		// The local copy changed after it was authenticated.
 		return domain.TemporaryFailure, nil
 	}
-	if err == nil && (base["resultSchemaVersion"] != header.ResultSchemaVersion ||
-		base["resultHashSpecificationVersion"] != header.ResultHashSpecification) {
-		return domain.PinMismatch, nil
+	if err == nil {
+		// The descriptor already carries the Run's pair.
+		_, err = domain.CheckDocumentPin(base, run.claim.RunPin)
 	}
 	if err == nil {
 		var raw []byte
@@ -430,6 +434,10 @@ func declaredLimits(header persistence.StageHeader) (map[string]int64, error) {
 		limits[digest.Section] = digest.Count
 	}
 	limits[domain.ValidationIssues] = counts["validationIssueCount"]
+	if header.ResultSchemaVersion == domain.ResultPinV2.SchemaVersion {
+		// The rows are nested inside one section digest, so their cap is the declared review units.
+		limits[domain.AnalyticsInputSupplementRows] = counts["reviewUnitCount"]
+	}
 	return limits, nil
 }
 

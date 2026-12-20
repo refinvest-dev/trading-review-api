@@ -220,6 +220,23 @@ WHERE i.run_id=$1::uuid AND i.section_type='RECONCILIATION_ISSUES' AND (
       AND r.section_type='CANONICAL_RECORDS' AND r.item_identity=e.id)))`,
 }
 
+var _ domain.SupplementStage = storedStage{}
+
+// CheckSupplementReferences compares the staged supplement with the other sections, as Core and Compute do, and
+// adds the comparison of the PnL currency with the settlement asset the Run pinned.
+func (s storedStage) CheckSupplementReferences() error {
+	for _, check := range supplementChecks {
+		var broken bool
+		if err := s.pool.QueryRow(s.ctx, `SELECT EXISTS (`+check.query+`)`, s.run).Scan(&broken); err != nil {
+			return err
+		}
+		if broken {
+			return domain.ResultError{Code: check.code}
+		}
+	}
+	return nil
+}
+
 func (r *Results) InvalidEvidence(ctx context.Context, runID string, artifacts []domain.ArtifactInput) (bool, error) {
 	ids := map[string]string{}
 	for _, artifact := range artifacts {

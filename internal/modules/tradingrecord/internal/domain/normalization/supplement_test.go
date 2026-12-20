@@ -132,10 +132,10 @@ func stageDocument(t *testing.T, document map[string]any) (map[string]any, rowSt
 	move(quality, "validationIssues", ValidationIssues)
 	add(QualityReport, quality)
 	document["qualityReport"] = map[string]any{}
-	if supplement, ok := document[supplementRootField].(map[string]any); ok {
-		move(supplement, supplementRowsField, AnalyticsInputSupplementRows)
+	if supplement, ok := document[SupplementRootField].(map[string]any); ok {
+		move(supplement, SupplementRowsField, AnalyticsInputSupplementRows)
 		add(AnalyticsInputSupplement, supplement)
-		document[supplementRootField] = map[string]any{}
+		document[SupplementRootField] = map[string]any{}
 	}
 	document[StageFormatField] = StageFormat
 	return document, stage, failure
@@ -286,7 +286,7 @@ func TestTheResultPairIsComparedBeforeTheFields(t *testing.T) {
 	crossed := ResultPin{SchemaVersion: ResultPinV2.SchemaVersion,
 		HashSpecificationVersion: ResultPinV1.HashSpecificationVersion}
 	without := v.document(t)
-	delete(without, supplementRootField)
+	delete(without, SupplementRootField)
 
 	cases := map[string]struct {
 		document map[string]any
@@ -310,8 +310,8 @@ func TestSupplementRowRules(t *testing.T) {
 	v := loadOracleV2(t)
 	// change edits the oracle's only row, whose first allocation carries the money under test.
 	change := func(edit func(row, allocation, fee map[string]any)) any {
-		supplement := v.document(t)[supplementRootField].(map[string]any)
-		row := supplement[supplementRowsField].([]any)[0].(map[string]any)
+		supplement := v.document(t)[SupplementRootField].(map[string]any)
+		row := supplement[SupplementRowsField].([]any)[0].(map[string]any)
 		allocation := row["allocationEvidence"].([]any)[0].(map[string]any)
 		edit(row, allocation, allocation["allocatedFee"].(map[string]any))
 		return row
@@ -378,8 +378,8 @@ func TestTheSupplementIsStagedAsReceived(t *testing.T) {
 
 func TestAnEmptySupplementHashesItsEmptyArray(t *testing.T) {
 	v := verification{stage: rowStage{}}
-	got, err := v.objectHash(map[string]any{"schemaVersion": supplementSchema, supplementRowsField: []any{}},
-		map[string]string{supplementRowsField: AnalyticsInputSupplementRows})
+	got, err := v.objectHash(map[string]any{"schemaVersion": supplementSchema, SupplementRowsField: []any{}},
+		map[string]string{SupplementRowsField: AnalyticsInputSupplementRows})
 	if err != nil || got != "b6eb757705fa0c70582029e2e9d3301cc47b08c6a820c6a97698cea99a2429de" {
 		t.Fatal(got, err)
 	}

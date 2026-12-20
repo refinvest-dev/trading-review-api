@@ -118,7 +118,7 @@ func expectation(t *testing.T, payload []byte) domain.ResultExpectation {
 func verify(t *testing.T, payload []byte, pinned []byte) (memoryStage, domain.VerifiedResult, error) {
 	t.Helper()
 	stage := memoryStage{}
-	base, err := ReadResult(bytes.NewReader(payload), func(section string, value any) error {
+	base, err := ReadResult(bytes.NewReader(payload), domain.ResultPinV1, func(section string, value any) error {
 		item, err := domain.NewStagedItem(section, value)
 		if err != nil {
 			return err
@@ -238,15 +238,58 @@ func TestReadResultBoundsDepthAndItemSize(t *testing.T) {
 		"long": `{"createdAt":"` + strings.Repeat("a", maxString+1) + `"}`,
 		"wide": `{"createdAt":[` + strings.Repeat(`"`+strings.Repeat("a", 1000)+`",`, maxItemBytes/1000+1) + `0]}`,
 	} {
-		_, err := ReadResult(strings.NewReader(payload), func(string, any) error { return nil })
+		_, err := ReadResult(strings.NewReader(payload), domain.ResultPinV1, func(string, any) error { return nil })
 		if code, _ := domain.ResultCode(err); code != domain.TemporaryFailure {
 			t.Error(name, code, err)
 		}
 	}
 
 	failure := strconv.ErrRange
-	_, err := ReadResult(strings.NewReader(`{"capability":["A"]}`), func(string, any) error { return failure })
+	_, err := ReadResult(strings.NewReader(`{"capability":["A"]}`), domain.ResultPinV1, func(string, any) error { return failure })
 	if err != failure {
 		t.Fatal("a staging failure was relabelled", err)
+	}
+}
+
+// The supplement is staged only for a V2 Run. Under V1 it is read past and its presence stays in the base.
+func TestReadResultStagesTheSupplementOfAV2RunOnly(t *testing.T) {
+	const payload = `{"analyticsInputSupplement":{"schemaVersion":"S","reviewUnitEngineInputs":[{"reviewUnitId":"a"},` +
+		`{"reviewUnitId":"b"}]},"terminalAt":"x"}`
+	for pin, want := range map[domain.ResultPin][]string{
+		domain.ResultPinV1: nil,
+		domain.ResultPinV2: {domain.AnalyticsInputSupplementRows, domain.AnalyticsInputSupplementRows,
+			domain.AnalyticsInputSupplement},
+	} {
+		var staged []string
+		base, err := ReadResult(strings.NewReader(payload), pin, func(section string, _ any) error {
+			staged = append(staged, section)
+			return nil
+		})
+		if err != nil || !slices.Equal(staged, want) || base["analyticsInputSupplement"] == nil ||
+			base["terminalAt"] != "x" {
+			t.Fatal(pin, staged, base, err)
+		}
+	}
+}
+
+func TestReadResultJudgesTheSupplementRowsAsReceived(t *testing.T) {
+	rows := func(value string) string {
+		return `{"analyticsInputSupplement":{"reviewUnitEngineInputs":` + value + `}}`
+	}
+	for payload, want := range map[string]string{
+		`{"analyticsInputSupplement":null}`: domain.SchemaUnsupported,
+		rows(`{}`):                          domain.SchemaUnsupported,
+		rows(`[null]`):                      domain.SchemaUnsupported,
+		rows(`[{"reviewUnitId":"b"},{"reviewUnitId":"a"}]`): domain.SchemaUnsupported,
+		rows(`[{"reviewUnitId":"a"},{"reviewUnitId":"a"}]`): domain.ItemConflict,
+		// U+E000 sorts after a surrogate pair in UTF-16, unlike in bytes.
+		rows(`[{"reviewUnitId":"\ue000"},{"reviewUnitId":"\ud83d\ude00"}]`): domain.SchemaUnsupported,
+		rows(`[{"reviewUnitId":"a"`):                                        domain.PayloadParseFailed,
+		`{"analyticsInputSupplement":`:                                      domain.PayloadParseFailed,
+	} {
+		_, err := ReadResult(strings.NewReader(payload), domain.ResultPinV2, func(string, any) error { return nil })
+		if code, safe := domain.ResultCode(err); !safe || code != want {
+			t.Errorf("%s: %v; want %s", payload, err, want)
+		}
 	}
 }

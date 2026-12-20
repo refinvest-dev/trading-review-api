@@ -14,16 +14,17 @@ const (
 	AnalyticsInputSupplementRows = "ANALYTICS_INPUT_SUPPLEMENT_ROWS"
 )
 
+// The names of the supplement in the result document.
 const (
-	supplementRootField = "analyticsInputSupplement"
-	supplementRowsField = "reviewUnitEngineInputs"
+	SupplementRootField = "analyticsInputSupplement"
+	SupplementRowsField = "reviewUnitEngineInputs"
 	supplementSchema    = "TRADING_ANALYTICS_INPUT_SUPPLEMENT_V1"
 	// allocationEvidenceCount is the execution, the fee and the venue reported PnL of one allocation.
 	allocationEvidenceCount = 3
 )
 
 var (
-	supplementFields    = []string{"schemaVersion", supplementRowsField}
+	supplementFields    = []string{"schemaVersion", SupplementRowsField}
 	supplementRowFields = []string{"reviewUnitId", "evidenceRecordIds", "stableEpisodeTimeAvailable",
 		"allocationEvidence"}
 	allocationEvidenceFields = []string{"allocationId", "evidenceRecordIds", "allocatedFee", "allocatedReportedPnl"}
@@ -51,6 +52,16 @@ func supplementRowIdentity(value any) (string, error) {
 	return identity, nil
 }
 
+// NextSupplementRow requires a row to follow the previous review unit in the received document and returns its
+// identity. Storage loses that order, so it has to be judged while the payload is read.
+func NextSupplementRow(previous string, value any) (string, error) {
+	identity, err := supplementRowIdentity(value)
+	if err != nil {
+		return "", err
+	}
+	return identity, ascending(previous, identity)
+}
+
 // supplement checks the format of the staged supplement and then its references, and returns the singleton.
 func (v verification) supplement() (map[string]any, error) {
 	stage, ok := v.stage.(SupplementStage)
@@ -62,7 +73,7 @@ func (v verification) supplement() (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, isArray := singleton[supplementRowsField].([]any)
+	rows, isArray := singleton[SupplementRowsField].([]any)
 	if !exactly(singleton, supplementFields) || singleton["schemaVersion"] != supplementSchema || !isArray ||
 		len(rows) != 0 {
 		return nil, resultError(SchemaUnsupported)
