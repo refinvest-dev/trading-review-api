@@ -29,6 +29,7 @@ type AdmissionInput struct {
 	// InstrumentTermsJSON is the canonical `instruments` array of the terms snapshot the Session was created under.
 	InstrumentTermsJSON string
 	DataPolicyVersion   string
+	ResultPin           ResultPin
 	Generation          int64
 	Retry               RetryPolicy
 	Delivery            DeliveryPolicy
@@ -75,7 +76,7 @@ func NewAdmission(in AdmissionInput) (Admission, error) {
 	if err != nil {
 		return Admission{}, err
 	}
-	logical, err := LogicalKey(in.Owner, identity.InputSetHash(), in.Generation, ResultPinV1)
+	logical, err := LogicalKey(in.Owner, identity.InputSetHash(), in.Generation, in.ResultPin)
 	if err != nil {
 		return Admission{}, err
 	}
@@ -103,7 +104,7 @@ func NewAdmission(in AdmissionInput) (Admission, error) {
 		TargetVersionSetJSON: in.VersionSetJSON, InstrumentTermsJSON: in.InstrumentTermsJSON,
 		DataPolicyVersion: in.DataPolicyVersion, RetryPolicyVersion: in.Retry.Version,
 		RetryPolicyJSON: retryJSON, DeliveryPolicyJSON: deliveryJSON,
-		Generation: in.Generation, ResultPin: ResultPinV1, CreatedAt: in.Now,
+		Generation: in.Generation, ResultPin: in.ResultPin, CreatedAt: in.Now,
 	}, nil
 }
 

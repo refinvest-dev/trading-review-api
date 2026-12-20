@@ -34,7 +34,7 @@ const (
 	StageFormat      = "STREAM_V2"
 )
 
-// Sections of a V1 result.
+// Sections of a result. The supplement belongs to V2 only.
 const (
 	ArtifactCoverages       = "ARTIFACT_COVERAGES"
 	CanonicalRecords        = "CANONICAL_RECORDS"
@@ -55,6 +55,12 @@ const (
 
 var sectionsV1 = []string{ArtifactCoverages, CanonicalRecords, Capabilities, QualityReport, ReconciliationIssues,
 	ReconciliationManifest, ReconciliationMatches, ReviewUnits, SourceEvidenceSnapshots}
+
+// sectionsV2 keeps the UTF-16 order of the section names, which puts the supplement first.
+var sectionsV2 = append([]string{AnalyticsInputSupplement}, sectionsV1...)
+
+// manifestHashSpecification is what the reconciliation manifest declares under both pairs.
+var manifestHashSpecification = ResultPinV1.HashSpecificationVersion
 
 var (
 	rootFields = []string{"jobId", "coreLogicalJobId", "coreNormalizationRunId", "coreImportSessionId",
@@ -78,6 +84,14 @@ var (
 		SourceEvidenceSnapshots: "snapshotId", ReviewUnits: "reviewUnitId", ReconciliationMatches: "matchId",
 		ReconciliationIssues: "issueId"}
 )
+
+// rootFieldsFor lists the exact root properties of a document with a supported pair.
+func rootFieldsFor(pin ResultPin) []string {
+	if pin == ResultPinV2 {
+		return append(slices.Clone(rootFields), supplementRootField)
+	}
+	return rootFields
+}
 
 // RootField and ManifestField report whether a property belongs to the V1 documents.
 func RootField(name string) bool     { return slices.Contains(rootFields, name) }
@@ -103,7 +117,9 @@ func ResultCode(err error) (string, bool) {
 func ItemIdentity(section string, value any) (string, error) {
 	identity := ""
 	switch section {
-	case QualityReport, ReconciliationManifest:
+	case AnalyticsInputSupplementRows:
+		return supplementRowIdentity(value)
+	case QualityReport, ReconciliationManifest, AnalyticsInputSupplement:
 		identity = SingletonItemIdentity
 	case Capabilities:
 		identity, _ = value.(string)
@@ -133,7 +149,14 @@ func ItemIdentity(section string, value any) (string, error) {
 }
 
 // StageValue is the value stored for an item: canonical spellings and the public ordering of nested arrays.
+// The supplement is stored as it was received, so that a wrong spelling or order stays visible to its checks.
 func StageValue(section string, raw any) (any, error) {
+	if supplementSection(section) {
+		if _, ok := raw.(map[string]any); !ok {
+			return nil, resultError(SchemaUnsupported)
+		}
+		return raw, nil
+	}
 	value, err := Normalize(raw)
 	if err != nil || section == Capabilities {
 		return value, err
@@ -228,6 +251,10 @@ func NewStagedItem(section string, raw any) (StagedItem, error) {
 	}
 	text, err := Canonical(value)
 	if err != nil {
+		// A number the canonical form cannot hold is a format error in the supplement, not a count.
+		if supplementSection(section) {
+			err = resultError(SchemaUnsupported)
+		}
 		return StagedItem{}, err
 	}
 	identity, err := ItemIdentity(section, value)
@@ -264,7 +291,7 @@ type VerifiedResult struct {
 	LedgerContentHash        string
 }
 
-// VerifyStaged recomputes every count, hash and reference of a V1 stage against its stored base document.
+// VerifyStaged recomputes every count, hash and reference of a stage against its stored base document.
 func VerifyStaged(base map[string]any, stage Stage, expected ResultExpectation) (VerifiedResult, error) {
 	v := verification{stage: stage}
 	return v.run(base, expected)
@@ -279,7 +306,21 @@ func (v verification) run(base map[string]any, expected ResultExpectation) (Veri
 			root[key] = value
 		}
 	}
-	if base[StageFormatField] != StageFormat || !exactly(root, rootFields) || root["status"] != "COMPLETED" {
+	if base[StageFormatField] != StageFormat {
+		return VerifiedResult{}, resultError(SchemaUnsupported)
+	}
+	// The pair is compared before the fields: a complete document of the other pair is a mismatch, not a
+	// malformed one.
+	schema, _ := root["resultSchemaVersion"].(string)
+	specification, _ := root["resultHashSpecificationVersion"].(string)
+	pin := ResultPin{SchemaVersion: schema, HashSpecificationVersion: specification}
+	if !pin.Supported() {
+		return VerifiedResult{}, resultError(SchemaUnsupported)
+	}
+	if pin != expected.Pin {
+		return VerifiedResult{}, resultError(PinMismatch)
+	}
+	if !exactly(root, rootFieldsFor(pin)) || root["status"] != "COMPLETED" {
 		return VerifiedResult{}, resultError(SchemaUnsupported)
 	}
 	if err := verifyHeader(root, expected); err != nil {
@@ -316,6 +357,13 @@ func (v verification) run(base map[string]any, expected ResultExpectation) (Veri
 	if manifest["manifestHash"] != manifestHash {
 		return VerifiedResult{}, resultError(ManifestHashMismatch)
 	}
+	// The supplement is checked before counts and digests: a changed value has to fail by the rule it breaks.
+	var supplement map[string]any
+	if pin == ResultPinV2 {
+		if supplement, err = v.supplement(); err != nil {
+			return VerifiedResult{}, err
+		}
+	}
 	target, _ := root["targetVersionSet"].(map[string]any)
 	if !sameValue(manifest["artifactCoverages"], coverages) || !sameValue(manifest["capability"], capabilities) ||
 		manifest["inputSetHash"] != root["inputSetHash"] || manifest["versionSetHash"] != target["versionSetHash"] {
@@ -344,19 +392,25 @@ func (v verification) run(base map[string]any, expected ResultExpectation) (Veri
 	if staged[ArtifactCoverages] != 2 || !sameValue(counts, root["counts"]) || !sameValue(counts, manifest["counts"]) {
 		return VerifiedResult{}, resultError(CountMismatch)
 	}
-	return v.digests(root, manifest, quality, counts, staged, manifestHash)
+	return v.digests(pin, root, manifest, quality, supplement, counts, staged, manifestHash)
 }
 
-func (v verification) digests(root, manifest, quality, counts map[string]any, staged map[string]int64,
-	manifestHash string,
+func (v verification) digests(pin ResultPin, root, manifest, quality, supplement, counts map[string]any,
+	staged map[string]int64, manifestHash string,
 ) (VerifiedResult, error) {
-	digests := make([]any, 0, len(sectionsV1))
+	sections := sectionsV1
+	if pin == ResultPinV2 {
+		sections = sectionsV2
+	}
+	digests := make([]any, 0, len(sections))
 	hashes := map[string]string{}
-	for _, section := range sectionsV1 {
+	for _, section := range sections {
 		items, sum := int64(1), manifestHash
 		var err error
 		switch section {
 		case ReconciliationManifest:
+		case AnalyticsInputSupplement:
+			sum, err = v.objectHash(supplement, map[string]string{supplementRowsField: AnalyticsInputSupplementRows})
 		case QualityReport:
 			sum, err = v.objectHash(quality, map[string]string{"validationIssues": ValidationIssues})
 		default:
@@ -370,7 +424,7 @@ func (v verification) digests(root, manifest, quality, counts map[string]any, st
 		}
 		hashes[section] = sum
 		digests = append(digests, map[string]any{"sectionType": section, "itemCount": number(items),
-			"hashSpecificationVersion": ResultPinV1.HashSpecificationVersion, "sectionHash": sum})
+			"hashSpecificationVersion": pin.HashSpecificationVersion, "sectionHash": sum})
 	}
 	if !sameValue(digests, root["sectionDigests"]) {
 		return VerifiedResult{}, resultError(SectionHashMismatch)
@@ -382,8 +436,8 @@ func (v verification) digests(root, manifest, quality, counts map[string]any, st
 	}
 
 	digestManifest := map[string]any{
-		"resultHashSpecificationVersion": ResultPinV1.HashSpecificationVersion,
-		"resultSchemaVersion":            ResultPinV1.SchemaVersion,
+		"resultHashSpecificationVersion": pin.HashSpecificationVersion,
+		"resultSchemaVersion":            pin.SchemaVersion,
 		"inputSetHash":                   root["inputSetHash"],
 		"inputHashSpecificationVersion":  root["hashSpecificationVersion"],
 		"targetVersionSet":               root["targetVersionSet"],
@@ -405,16 +459,12 @@ func (v verification) digests(root, manifest, quality, counts map[string]any, st
 		ResultHash: resultHash, LedgerContentHash: ledger}, nil
 }
 
-// verifyHeader checks the pins and the identity of the document against the Run.
+// verifyHeader checks the shape of the declared counts and the identity of the document against the Run.
 func verifyHeader(root map[string]any, expected ResultExpectation) error {
 	countsObject, _ := root["counts"].(map[string]any)
 	digestObject, _ := root["resultDigestManifest"].(map[string]any)
 	if !exactly(countsObject, countFields) || !exactly(digestObject, digestManifestFields) {
 		return resultError(SchemaUnsupported)
-	}
-	if root["resultSchemaVersion"] != expected.Pin.SchemaVersion ||
-		root["resultHashSpecificationVersion"] != expected.Pin.HashSpecificationVersion {
-		return resultError(PinMismatch)
 	}
 	target, err := json.Marshal(root["targetVersionSet"])
 	if err != nil {
@@ -438,7 +488,7 @@ func (v verification) manifest(root map[string]any) (map[string]any, error) {
 	}
 	declared, _ := received["counts"].(map[string]any)
 	if !sameValue(root["reconciliationManifest"], received) || !exactly(received, manifestFields) ||
-		received["manifestHashSpecificationVersion"] != ResultPinV1.HashSpecificationVersion ||
+		received["manifestHashSpecificationVersion"] != manifestHashSpecification ||
 		!exactly(declared, countFields) {
 		return nil, resultError(SchemaUnsupported)
 	}

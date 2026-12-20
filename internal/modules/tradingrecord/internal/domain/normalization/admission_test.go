@@ -15,7 +15,7 @@ func admissionInput() AdmissionInput {
 		Trade:    ArtifactInput{ID: 1000000000000000003, Role: "TRADE_HISTORY", SHA256: sha("a"), ContentLength: 100, MediaType: "text/csv", Dialect: "AUTO"},
 		Position: ArtifactInput{ID: 1000000000000000004, Role: "POSITION_HISTORY", SHA256: sha("b"), ContentLength: 101, MediaType: "text/csv", Dialect: "BINANCE_USDS_POSITION_HISTORY_V1"},
 		Versions: typedVersions(), VersionSetJSON: `{"versionSetHash":"x"}`, InstrumentTermsJSON: `[]`,
-		DataPolicyVersion: "DATA_POLICY_V1", Generation: 0,
+		DataPolicyVersion: "DATA_POLICY_V1", ResultPin: ResultPinV1, Generation: 0,
 		Retry: RetryPolicy{Version: "TRADING_NORMALIZATION_RETRY_V1", MaxAttempts: 5, MaxElapsed: 30 * time.Minute,
 			InitialDelay: 2 * time.Second, MaxDelay: time.Minute, Jitter: "FULL_JITTER"},
 		Delivery:     DeliveryPolicy{MaxAcceptedPayloadBytes: 52428800},
@@ -139,5 +139,23 @@ func TestCanonicalTextNormalizesAndIsStrict(t *testing.T) {
 	}
 	if _, err := CanonicalField(`[]`, "instruments"); err == nil {
 		t.Fatal("a non-object document was accepted")
+	}
+}
+
+func TestAdmissionKeysFollowTheResultPair(t *testing.T) {
+	v1, _ := NewAdmission(admissionInput())
+	input := admissionInput()
+	input.ResultPin = ResultPinV2
+	v2, err := NewAdmission(input)
+	if err != nil || v2.ResultPin != ResultPinV2 || v2.LogicalKey == v1.LogicalKey || v2.ComputeKey == v1.ComputeKey ||
+		v2.InputFingerprint != v1.InputFingerprint || v2.InputJSON != v1.InputJSON {
+		t.Fatalf("V2 admission: %v %+v", err, v2)
+	}
+	for _, pin := range []ResultPin{{}, {SchemaVersion: ResultPinV2.SchemaVersion,
+		HashSpecificationVersion: ResultPinV1.HashSpecificationVersion}} {
+		input.ResultPin = pin
+		if _, err := NewAdmission(input); err == nil {
+			t.Errorf("accepted pair %+v", pin)
+		}
 	}
 }
