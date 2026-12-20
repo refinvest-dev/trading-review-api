@@ -101,6 +101,32 @@ trigger는 이 schema에 없다.
 
 확인하지 않은 것: V2 접수·검증·발행(2~7단계 전), 실제 Compute, Core migration을 적용한 schema에서의 선점.
 
+## 후속: Worker의 V2 지원
+
+[결과 V2 발행 설계](../docs/design/normalization-worker/result-v2-supplement.md#구현-순서)의 5단계다. 제출 선점 두 종류와 결과 선점이
+같은 지원 목록(V1·V2)을 쓰고, Application의 제출 검사는 Domain의 지원 쌍을 따른다. 결과 선점은 이제 schema만이 아니라 Run의
+schema·hash 규격 쌍을 비교한다. 접수는 V1 그대로라 새 V2 Run은 생기지 않는다.
+
+- 3·4단계 test가 선점 결과의 쌍만 바꾸던 우회를 없앴다. 첫 제출 전에 저장된 Run·Dispatch의 쌍, `logicalKey`, Compute key,
+  고정 종목을 V2 것으로 바꾸고 실제 module API의 dispatcher·poller·receiver·acknowledger로 진행한다.
+- [V2 Worker test](../internal/modules/tradingrecord/tests/integration/importcreate/normalization_worker_v2_test.go): 제출부터 ACK
+  `ACKNOWLEDGED`까지, 결과를 모르는 생성의 같은 key 재전송, 실패한 job의 새 Dispatch가 모두 V2 쌍이다.
+- 지원하지 않는 쌍을 남겨 두는 test는 V3 값으로 바꿨다.
+- 확인하지 않은 것: 실제 접수가 만든 V2 Run(6단계), 실제 Compute(7단계), Core V9의 trigger를 적용한 schema,
+  V1만 지원하는 Worker와 V2 Worker의 동시 실행(NV2-A15).
+
+2026-12-20 로컬 Windows(Go 1.27.4, 임시 PostgreSQL 17, `TRADING_REVIEW_REQUIRE_DB=1`) 결과:
+
+- gofmt(CR 제거 뒤), `go build ./cmd/...`, `go vet ./...`, 문서 링크 검사 통과. import boundary test 통과.
+- `importcreate`(두 묶음)와 `bookdeletion`(세 묶음)은 나눠서, 나머지 50개 package는 한 묶음으로 동시에 실행했다.
+  `importcreate`와 나머지 package는 모두 통과했다.
+- `bookdeletion`은 2건이 실패했다(DB 접속 socket 오류 1건, fixture 준비 1건). 두 test는 단독으로 3번씩 반복해 모두
+  통과했다.
+- `-race`는 실행하지 않았다. CI 결과로 확인한다.
+
+**배포 순서**: 이 변경이 들어간 Worker를 모두 올린 뒤에만 접수를 V2로 바꾼다. 정규화 Worker 역할의 보충 table 권한도 그 전에
+확인한다([발행 검증](NORMALIZATION_PUBLICATION_VERIFICATION.md#후속-결과-v2의-보충-입력-저장)).
+
 ## 확인하지 않은 것
 
 - 실제 Compute와의 요청·응답. 요청 field와 fingerprint 규칙은 Compute source를 읽어 대조했다.
