@@ -30,16 +30,19 @@ const (
 )
 
 // v2Queue claims the V1 dispatch of the rig and hands it over as a V2 Run. Admission and both claims still only
-// take V1, so no stored Run can reach the V2 path on its own. claimed runs after the claim: the Run's stored
-// input has to stay as admitted until then.
+// take V1, so no stored Run can reach the V2 path on its own. The Run's stored input has to be as admitted while
+// a claim reads it, so before restores it and claimed changes it again.
 type v2Queue struct {
 	persistence.ResultQueue
-	claimed func(context.Context) error
+	before, claimed func(context.Context) error
 }
 
 func (q v2Queue) ClaimResultReady(ctx context.Context, owner string, now, until time.Time) (
 	persistence.ClaimedResult, bool, error,
 ) {
+	if err := q.before(ctx); err != nil {
+		return persistence.ClaimedResult{}, false, err
+	}
 	claim, found, err := q.ResultQueue.ClaimResultReady(ctx, owner, now, until)
 	claim.DispatchPin, claim.RunPin = domain.ResultPinV2, domain.ResultPinV2
 	if err == nil && found {
@@ -74,8 +77,7 @@ func loadVectorV2(t *testing.T) vectorV2 {
 	return v
 }
 
-// newResultV2Rig serves the V2 oracle bound to the submitted job to a receiver of a V2 Run. The transition is
-// paused: publication does not store the supplement yet.
+// newResultV2Rig serves the V2 oracle bound to the submitted job to a receiver of a V2 Run.
 func newResultV2Rig(t *testing.T, edit func(object)) resultRig {
 	t.Helper()
 	r := newResultRig(t)
@@ -91,7 +93,6 @@ func newResultV2Rig(t *testing.T, edit func(object)) resultRig {
 	}
 	r.results.document = rebind(t, document, create, jobID, r.jobs.job(jobID).token)
 	r.results.payload = encode(t, r.results.document)
-	r.pause(t, true)
 	r.receive = newReceiverV2(t, r, vectorTerms)
 	return r
 }
@@ -120,12 +121,21 @@ func newReceiverV2(t *testing.T, r resultRig, terms string) func(context.Context
 	}
 	t.Cleanup(spools.Close)
 
+	var admitted string
+	if err := r.pool.QueryRow(r.ctx, `SELECT instrument_terms_json::text FROM trading_normalization_runs`).
+		Scan(&admitted); err != nil {
+		t.Fatal(err)
+	}
+	pin := func(value string) func(context.Context) error {
+		return func(ctx context.Context) error {
+			_, err := r.pool.Exec(ctx, `UPDATE trading_normalization_runs SET instrument_terms_json=$1::jsonb`, value)
+			return err
+		}
+	}
 	results := store.NewResults(r.pool)
 	receiver, err := service.NewReceiver(service.ReceiverDependencies{
-		Queue: v2Queue{results, func(ctx context.Context) error {
-			_, err := r.pool.Exec(ctx, `UPDATE trading_normalization_runs SET instrument_terms_json=$1::jsonb`, terms)
-			return err
-		}}, Stages: results, Compute: compute, Spools: spools, Lease: 5 * time.Minute,
+		Queue:  v2Queue{results, pin(admitted), pin(terms)},
+		Stages: results, Compute: compute, Spools: spools, Lease: 5 * time.Minute,
 		Record: func(ctx context.Context, fn func(context.Context, persistence.ResultStore) error) error {
 			return r.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 				return fn(ctx, store.NewResultStore(r.pool, scope))
@@ -207,6 +217,8 @@ func addSummary(d object) {
 
 func TestResultV2StageIsVerified(t *testing.T) {
 	r := newResultV2Rig(t, nil)
+	// The pause keeps the verified stage, which publication would discard.
+	r.pause(t, true)
 	r.mustReceive(t, true)
 	got := r.received(t)
 	if got.staging != "VALIDATED" || got.dispatch != "RESULT_READY" || got.failure != "" ||
@@ -332,7 +344,6 @@ func TestResultPayloadOfTheOtherPair(t *testing.T) {
 	t.Run("V1 payload on a V2 Run", func(t *testing.T) {
 		r := newResultRig(t)
 		r.results.describe = pinned(domain.ResultPinV2)
-		r.pause(t, true)
 		r.receive = newReceiverV2(t, r, vectorTerms)
 		r.mustReceive(t, true)
 		r.mustFail(t, domain.PinMismatch)

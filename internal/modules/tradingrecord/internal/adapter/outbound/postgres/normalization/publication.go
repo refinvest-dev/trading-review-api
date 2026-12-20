@@ -187,6 +187,11 @@ FROM trading_normalization_runs WHERE id=$1::uuid`, []any{c.RunID}, &revision, &
 			return err
 		}
 	}
+	if c.RunPin == domain.ResultPinV2 {
+		if err := s.publishSupplement(ctx, revision, c.RunID); err != nil {
+			return err
+		}
+	}
 	if err := s.accept(ctx, p, revision, now); err != nil {
 		return err
 	}
