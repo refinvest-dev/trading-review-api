@@ -22,7 +22,7 @@ var ResultPinV2 = ResultPin{
 }
 
 // Supported reports whether the pair can be calculated and verified. A crossed pair is not supported. What a
-// Worker may submit is its own, narrower list.
+// Worker claims is its own list.
 func (p ResultPin) Supported() bool { return p == ResultPinV1 || p == ResultPinV2 }
 
 // LogicalKey binds the owner scope, the input identity, the deletion generation and the result pair.

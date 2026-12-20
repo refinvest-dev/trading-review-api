@@ -34,10 +34,11 @@ func NewResultStore(pool *pgxpool.Pool, scope *database.Scope) *DispatchStore {
 	return &DispatchStore{pool: pool, scope: scope, stage: receiving}
 }
 
-// ClaimResultReady leaves results of another schema version to the process that supports them.
+// ClaimResultReady leaves results of another result pair to a Worker that supports them.
 func (r *Results) ClaimResultReady(ctx context.Context, owner string, now, until time.Time) (
 	persistence.ClaimedResult, bool, error,
 ) {
+	schemas, hashSpecifications := supportedPinColumns()
 	var c persistence.ClaimedResult
 	err := r.pool.QueryRow(ctx, `
 WITH due AS (
@@ -45,7 +46,8 @@ WITH due AS (
   JOIN trading_normalization_runs r ON r.id=d.run_id
   LEFT JOIN trading_normalization_result_staging s ON s.run_id=d.run_id
   WHERE d.status='RESULT_READY' AND d.next_attempt_at<=$1 AND (d.lease_expires_at IS NULL OR d.lease_expires_at<=$1)
-    AND r.result_schema_version=$4 AND (COALESCE(s.state,'')<>'VALIDATED'
+    AND (r.result_schema_version,r.result_hash_specification_version) IN (SELECT * FROM unnest($4::text[],$5::text[]))
+    AND (COALESCE(s.state,'')<>'VALIDATED'
       OR NOT EXISTS (SELECT 1 FROM trading_normalization_transition WHERE singleton AND paused))
   ORDER BY d.next_attempt_at,d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED)
 UPDATE trading_normalization_dispatches d
@@ -58,7 +60,7 @@ RETURNING d.id::text,d.compute_key,d.result_attempt_count,d.result_schema_versio
   r.input_json::text,COALESCE(r.input_identity_json::text,''),r.instrument_terms_json::text,
   COALESCE(r.result_delivery_policy_json::text,''),r.retry_policy_json::text,r.created_at,
   COALESCE(r.compute_job_id,''),COALESCE(d.last_failure_code,'')`,
-		now, owner, until, domain.ResultPinV1.SchemaVersion,
+		now, owner, until, schemas, hashSpecifications,
 	).Scan(&c.DispatchID, &c.ComputeKey, &c.AttemptCount, &c.DispatchPin.SchemaVersion, &c.DispatchPin.HashSpecificationVersion,
 		&c.RunPin.SchemaVersion, &c.RunPin.HashSpecificationVersion, &c.RunID, &c.AttemptToken,
 		&c.OwnerID, &c.BookID, &c.SessionID, &c.Generation, &c.InputFingerprint,

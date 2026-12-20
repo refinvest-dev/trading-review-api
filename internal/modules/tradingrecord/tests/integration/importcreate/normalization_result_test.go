@@ -272,9 +272,9 @@ type resultRig struct {
 }
 
 // newResultRig drives the submitted job to RESULT_READY and prepares its terminal payload.
-func newResultRig(t *testing.T) resultRig {
+func newResultRig(t *testing.T, prepare ...func(*testing.T, dispatchRig)) resultRig {
 	t.Helper()
-	r := resultRig{pollRig: newPollRig(t), workspace: t.TempDir()}
+	r := resultRig{pollRig: newPollRig(t, prepare...), workspace: t.TempDir()}
 	if _, err := r.pool.Exec(r.ctx, resultSchema+publicationSchema); err != nil {
 		t.Fatal("prepare isolated result schema:", err)
 	}
@@ -540,7 +540,7 @@ lease_expires_at=now()+interval '1 minute'`)
 
 func TestResultOfAnotherSchemaVersionIsNotClaimed(t *testing.T) {
 	r := newResultRig(t)
-	r.exec(t, `UPDATE trading_normalization_runs SET result_schema_version='TRADING_NORMALIZATION_RESULT_V2'`)
+	r.exec(t, `UPDATE trading_normalization_runs SET result_schema_version='TRADING_NORMALIZATION_RESULT_V3'`)
 	r.mustReceive(t, false)
 }
 
