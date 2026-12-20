@@ -360,7 +360,7 @@ func TestDispatchLeavesAResultPairItCannotSubmit(t *testing.T) {
 		}
 	}
 
-	setPair("V2")
+	setPair("V3")
 	untouched(false)
 
 	// A create another Worker already started is not reconciled or held by this one either.

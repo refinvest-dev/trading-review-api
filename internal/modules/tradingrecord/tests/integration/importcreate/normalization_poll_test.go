@@ -138,9 +138,12 @@ type pollRig struct {
 }
 
 // newPollRig submits the admitted Run, so its job is ready to poll.
-func newPollRig(t *testing.T) pollRig {
+func newPollRig(t *testing.T, prepare ...func(*testing.T, dispatchRig)) pollRig {
 	t.Helper()
 	r := pollRig{dispatchRig: newDispatchRig(t)}
+	for _, change := range prepare {
+		change(t, r.dispatchRig)
+	}
 	if _, err := r.pool.Exec(r.ctx, pollSchema); err != nil {
 		t.Fatal("prepare isolated poll schema:", err)
 	}

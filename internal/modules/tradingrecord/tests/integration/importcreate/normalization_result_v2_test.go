@@ -1,54 +1,57 @@
 package importcreate_test
 
 import (
-	"context"
-	"crypto/rand"
-	"crypto/x509"
 	"encoding/json"
-	"errors"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
-	client "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/compute/normalization"
-	store "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/normalization"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/storage/workspace"
-	service "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/normalization"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
-	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-const (
-	vectorV2Path = "../../../internal/domain/normalization/testdata/result-integrity-v2.json"
-	// The instrument of the oracle's records, pinned on the Run with its settlement asset.
-	vectorTerms = `[{"instrumentId":"instrument-synthetic-1","settlementAsset":"USDT"}]`
-)
+const vectorV2Path = "../../../internal/domain/normalization/testdata/result-integrity-v2.json"
 
-// v2Queue claims the V1 dispatch of the rig and hands it over as a V2 Run. Admission and both claims still only
-// take V1, so no stored Run can reach the V2 path on its own. The Run's stored input has to be as admitted while
-// a claim reads it, so before restores it and claimed changes it again.
-type v2Queue struct {
-	persistence.ResultQueue
-	before, claimed func(context.Context) error
-}
+// storeAsV2 rewrites the admitted Run, before anything is sent, into the V2 Run a V2 admission would write: the
+// pair, the keys that bind it, and the V2 oracle's instrument in the pinned terms and the input identity. Admission
+// itself still writes V1 only.
+func storeAsV2(t *testing.T, r dispatchRig) {
+	t.Helper()
+	r.exec(t, `UPDATE trading_normalization_runs SET
+  instrument_terms_json=replace(instrument_terms_json::text,'instrument-example','instrument-synthetic-1')::jsonb,
+  input_identity_json=replace(input_identity_json::text,'instrument-example','instrument-synthetic-1')::jsonb,
+  target_version_set_json=replace(target_version_set_json::text,'instrument-example','instrument-synthetic-1')::jsonb`)
 
-func (q v2Queue) ClaimResultReady(ctx context.Context, owner string, now, until time.Time) (
-	persistence.ClaimedResult, bool, error,
-) {
-	if err := q.before(ctx); err != nil {
-		return persistence.ClaimedResult{}, false, err
+	var run, token, identity, versions string
+	var owner, generation int64
+	if err := r.pool.QueryRow(r.ctx, `SELECT id::text,attempt_token::text,input_identity_json::text,
+  target_version_set_json->>'versionSetHash',owner_member_id,deletion_generation FROM trading_normalization_runs`).
+		Scan(&run, &token, &identity, &versions, &owner, &generation); err != nil {
+		t.Fatal(err)
 	}
-	claim, found, err := q.ResultQueue.ClaimResultReady(ctx, owner, now, until)
-	claim.DispatchPin, claim.RunPin = domain.ResultPinV2, domain.ResultPinV2
-	if err == nil && found {
-		err = q.claimed(ctx)
+	decoded, err := domain.DecodeStored(identity)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return claim, found, err
+	fingerprint, err := domain.CanonicalHash(decoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logical, err := domain.LogicalKey(owner, fingerprint, generation, domain.ResultPinV2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	computeKey, err := domain.ComputeKey(run, logical, token, versions, generation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.exec(t, `UPDATE trading_normalization_runs SET input_fingerprint=$1,logical_key=$2,result_schema_version=$3,
+  result_hash_specification_version=$4`, fingerprint, logical, domain.ResultPinV2.SchemaVersion,
+		domain.ResultPinV2.HashSpecificationVersion)
+	r.exec(t, `UPDATE trading_normalization_dispatches SET compute_key=$1,result_schema_version=$2,
+  result_hash_specification_version=$3`, computeKey, domain.ResultPinV2.SchemaVersion,
+		domain.ResultPinV2.HashSpecificationVersion)
 }
 
 type vectorV2 struct {
@@ -77,10 +80,10 @@ func loadVectorV2(t *testing.T) vectorV2 {
 	return v
 }
 
-// newResultV2Rig serves the V2 oracle bound to the submitted job to a receiver of a V2 Run.
+// newResultV2Rig serves the V2 oracle, bound to the submitted job, to the receiver of a stored V2 Run.
 func newResultV2Rig(t *testing.T, edit func(object)) resultRig {
 	t.Helper()
-	r := newResultRig(t)
+	r := newResultRig(t, storeAsV2)
 	create := r.compute.requests()[0]
 	jobID := r.current(t).job
 	decoded, err := domain.DecodeStored(string(loadVectorV2(t).Payload))
@@ -93,80 +96,7 @@ func newResultV2Rig(t *testing.T, edit func(object)) resultRig {
 	}
 	r.results.document = rebind(t, document, create, jobID, r.jobs.job(jobID).token)
 	r.results.payload = encode(t, r.results.document)
-	r.receive = newReceiverV2(t, r, vectorTerms)
 	return r
-}
-
-// newReceiverV2 assembles the receiver from its real adapters; only the claimed pair differs, and the Run takes
-// the given instrument terms once it is claimed.
-func newReceiverV2(t *testing.T, r resultRig, terms string) func(context.Context) (bool, error) {
-	t.Helper()
-	roots := x509.NewCertPool()
-	roots.AddCert(r.server.Certificate())
-	compute, err := client.New(client.Options{Origin: r.server.URL, RootCAs: roots, Timeout: 5 * time.Second,
-		Credential: func(context.Context) (string, error) { return "test-internal-key", nil }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(compute.Close)
-	root := t.TempDir()
-	for _, name := range []string{"control", "data"} {
-		if err := os.Mkdir(filepath.Join(root, name), 0700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	spools, err := workspace.Open(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(spools.Close)
-
-	var admitted string
-	if err := r.pool.QueryRow(r.ctx, `SELECT instrument_terms_json::text FROM trading_normalization_runs`).
-		Scan(&admitted); err != nil {
-		t.Fatal(err)
-	}
-	pin := func(value string) func(context.Context) error {
-		return func(ctx context.Context) error {
-			_, err := r.pool.Exec(ctx, `UPDATE trading_normalization_runs SET instrument_terms_json=$1::jsonb`, value)
-			return err
-		}
-	}
-	results := store.NewResults(r.pool)
-	receiver, err := service.NewReceiver(service.ReceiverDependencies{
-		Queue:  v2Queue{results, pin(admitted), pin(terms)},
-		Stages: results, Compute: compute, Spools: spools, Lease: 5 * time.Minute,
-		Record: func(ctx context.Context, fn func(context.Context, persistence.ResultStore) error) error {
-			return r.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-				return fn(ctx, store.NewResultStore(r.pool, scope))
-			})
-		},
-		Now: time.Now, Jitter: func() float64 { return 0 },
-		NewID: func() (string, error) {
-			var b [16]byte
-			if _, err := rand.Read(b[:]); err != nil {
-				return "", err
-			}
-			b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
-			return uuidText(b), nil
-		},
-	})
-	if err != nil {
-		t.Fatal(errors.Join(errors.New("assemble the V2 receiver"), err))
-	}
-	return receiver.Execute
-}
-
-func uuidText(b [16]byte) string {
-	const hexadecimal = "0123456789abcdef"
-	out := make([]byte, 0, 36)
-	for i, value := range b {
-		if i == 4 || i == 6 || i == 8 || i == 10 {
-			out = append(out, '-')
-		}
-		out = append(out, hexadecimal[value>>4], hexadecimal[value&0x0f])
-	}
-	return string(out)
 }
 
 func unitRow(d object) object {
@@ -315,7 +245,8 @@ func TestResultV2RowsAndReferencesAreRefused(t *testing.T) {
 // The PnL currency is also compared with the settlement asset the Run pinned for the instrument.
 func TestResultV2PnLFollowsThePinnedSettlementAsset(t *testing.T) {
 	r := newResultV2Rig(t, nil)
-	r.receive = newReceiverV2(t, r, strings.Replace(vectorTerms, `"USDT"`, `"BUSD"`, 1))
+	r.exec(t, `UPDATE trading_normalization_runs SET
+  instrument_terms_json=replace(instrument_terms_json::text,'"USDT"','"BUSD"')::jsonb`)
 	r.mustReceive(t, true)
 	r.mustFail(t, domain.EvidenceInvalid)
 }
@@ -342,9 +273,8 @@ func TestResultPayloadOfTheOtherPair(t *testing.T) {
 		r.mustFail(t, domain.PinMismatch)
 	})
 	t.Run("V1 payload on a V2 Run", func(t *testing.T) {
-		r := newResultRig(t)
+		r := newResultRig(t, storeAsV2)
 		r.results.describe = pinned(domain.ResultPinV2)
-		r.receive = newReceiverV2(t, r, vectorTerms)
 		r.mustReceive(t, true)
 		r.mustFail(t, domain.PinMismatch)
 	})
