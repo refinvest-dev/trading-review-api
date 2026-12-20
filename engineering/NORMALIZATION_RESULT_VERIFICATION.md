@@ -108,6 +108,40 @@ hash가 같음을 확인한다. 정본 `invalidCases` 5개 중 행 안의 규칙
   통과한 로컬 실행은 없으며 `-race`는 실행하지 않았다.
 - 확인하지 않은 것: V2의 reader·staging·참조 검사·발행, PostgreSQL에서의 V2 검증, 실제 Compute.
 
+## 후속: 결과 V2의 수신·staging과 행 대조
+
+[결과 V2 발행 설계](../docs/design/normalization-worker/result-v2-supplement.md#구현-순서)의 3단계다. 접수와 두 선점은 V1
+그대로이며 발행은 아직 보충 입력을 저장하지 않는다. 결과 선점에 V2를 넣기 전에 4단계가 먼저여야 한다.
+
+- reader는 Run의 결과 쌍을 받는다. V2 Run이면 보충 singleton과 ReviewUnit별 행을 하나씩 staging하고, `reviewUnitId`의 UTF-16
+  순서를 읽는 동안 검사한다. 다른 쌍의 Run이면 보충 입력을 저장하지 않고 읽어 넘기며 있었다는 사실만 base에 남긴다.
+- staging은 payload의 쌍을 지원 여부, Run의 쌍 순서로 본다. 보충 행은 descriptor의 `reviewUnitCount`를 넘으면
+  `EVIDENCE_REFERENCE_INVALID`다.
+- PostgreSQL stage의 대조 검사는 Core·Compute의 규칙을 따른다. 설계의 결정대로 오류 code는 Context 정본을 따르고, 손익
+  통화는 Run에 고정한 instrument의 `settlementAsset`과도 비교한다. 뒤의 비교는 Core·Compute에 없어 Go만 더 엄격하다.
+- Summary record의 설명은 Core·Compute처럼 `summaryRecordId`가 그 record이고 그 unit을 가리키는 match 또는 issue를 요구한다.
+
+[reader 단위 test](../internal/modules/tradingrecord/internal/adapter/outbound/compute/normalization/result_reader_test.go)와
+[PostgreSQL 통합 test](../internal/modules/tradingrecord/tests/integration/importcreate/normalization_result_v2_test.go)로 확인했다. 통합 test는 실제
+Receiver와 adapter를 조립하되 **선점 결과의 쌍만 V2로 바꾸고**, 선점 뒤 Run의 instrument 조건을 vector의 instrument로
+바꾼다. 전환 잠금으로 발행은 막는다.
+
+- Context vector는 `VALIDATED`가 된다. 정본 `invalidCases` 5개는 hash를 다시 계산하지 않아도 정해진 code로 실패한다.
+- 행 형식·순서·중복·상한, unit·record·allocation·통화·Summary 참조를 하나씩 어긴 결과와 여러 unit에 걸친
+  `allocationId` 중복의 실패 code.
+- V1 Run에 V2 payload, V2 Run에 V1 payload, 보충 입력이 붙은 V1 payload.
+- 확인하지 않은 것: 실제 Compute의 V2 결과, Core migration을 적용한 schema, 최대 크기.
+
+2026-12-20 로컬 Windows(Go 1.27.4, 임시 PostgreSQL 17, `TRADING_REVIEW_REQUIRE_DB=1`) 결과:
+
+- gofmt(CR 제거 뒤), `go build ./cmd/...`, `go vet ./...` 통과. import boundary test 통과.
+- `go test -count=1 -timeout=15m ./...`는 49개 package가 통과하고 3개에서 5건이 실패했다: `dbretry`의 DB 접속
+  socket 오류 1건, `bookdeletion`의 DB identity 확인·Worker 진행 대기 2건, `importcreate`의 fixture 준비·dispatch
+  동시 실행 2건. `dbretry`와 `bookdeletion`의 실패 test는 다시 실행해 통과했다.
+- `importcreate`는 `allocationId` 중복 case를 더한 뒤 package 전체를 다시 실행해 Main listener 기동 1건만 실패했고,
+  그 test는 따로 실행해 통과했다.
+- 전체가 한 번에 통과한 로컬 실행은 없으며 `-race`는 실행하지 않았다.
+
 ## 확인하지 않은 것
 
 - 실제 Compute와의 요청·응답. 요청 형식과 응답 field는 Compute·Core source를 읽어 대조했다.
