@@ -76,6 +76,31 @@
   실행해 통과했다.
 - `-race`는 로컬에서 test binary가 시작하지 못해(`0xc0000139`) **미실행**이다. CI 결과로 확인한다.
 
+## 후속: 지원하지 않는 결과 쌍의 선점 제외
+
+[결과 V2 발행 설계](../docs/design/normalization-worker/result-v2-supplement.md#구현-순서)의 1단계다. 제출 선점 두 종류(미전송, 결과를
+모르는 생성)는 dispatch의 결과 schema·hash 규격이 이 Worker의 지원 목록(현재 V1)에 있을 때만 잡는다. 그 밖의 dispatch는
+`PENDING`으로 남고 lease, `attempt_count`, `create_started_at`, 실패 code를 바꾸지 않는다. Application의
+`RESULT_SCHEMA_UNSUPPORTED` 판정은 방어 검사로 남겼다. poll은 저장된 쌍으로 조회하고 결과 선점은 이미 V1만 잡으므로
+바꾸지 않았다(source 확인).
+
+`TestDispatchLeavesAResultPairItCannotSubmit`은 변경 전 코드에서 V2 dispatch를 선점해 실패했고 변경 뒤 통과했다.
+V2 행은 격리 test schema에서 Run과 Dispatch의 쌍 column을 직접 바꿔 만들었다. Core V9는 쌍 변경을 trigger로 막으며 그
+trigger는 이 schema에 없다.
+
+2026-12-20 로컬 Windows(Go 1.27.4, 임시 PostgreSQL 17, `TRADING_REVIEW_REQUIRE_DB=1`) 결과:
+
+- gofmt(CR 제거 뒤), `go build ./cmd/...`, `go vet ./...` 통과.
+- `go test -count=1 -timeout=5m ./...`는 48개 package가 통과하고 4개가 실패했다. `bootstrap`·`httpserver`는 Windows
+  listener 오류, `importcreate`는 Main 기동 1건, `bookdeletion`은 fixture 준비·Account Worker 실패와 5분 제한 초과다.
+- `bootstrap`·`httpserver`는 다시 실행해 통과했다. `bookdeletion`은 두 묶음으로 나눠(`-timeout=10m`) 한 묶음이 통과했고,
+  실패했던 test 5건은 따로 실행해 모두 통과했다. `importcreate`는 단독 실행에서 1건(DB identity 확인)이 실패했고 그 test를
+  다시 실행해 통과했다.
+- dispatch 통합 test, Application 단위 test, import 경계 test는 마지막에 다시 실행해 통과했다.
+- 전체가 한 번에 통과한 로컬 실행은 없다. `-race`는 실행하지 않았다.
+
+확인하지 않은 것: V2 접수·검증·발행(2~7단계 전), 실제 Compute, Core migration을 적용한 schema에서의 선점.
+
 ## 확인하지 않은 것
 
 - 실제 Compute와의 요청·응답. 요청 field와 fingerprint 규칙은 Compute source를 읽어 대조했다.
