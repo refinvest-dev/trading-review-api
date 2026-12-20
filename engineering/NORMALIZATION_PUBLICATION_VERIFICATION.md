@@ -111,7 +111,7 @@ V22가 없으면 membership의 `source_evidence_snapshot_id` 열이 없어 발�
 - 선점·접수가 V1이라 V2 경로는 [3단계와 같은 방식](NORMALIZATION_RESULT_VERIFICATION.md#후속-결과-v2의-수신staging과-행-대조)으로
   선점 결과의 쌍만 바꿔 실행했다.
 - 확인하지 않은 것: 실제 Compute의 V2 결과, Core migration을 적용한 schema와 운영 권한, 같은 거래를 가진 두 Session의
-  V2(NV2-A13), Go가 발행한 V2 자료의 Book·Account 삭제와 원본만 삭제(NV2-A14), 큰 결과의 발행 transaction 시간.
+  V2와 Go가 발행한 V2 자료의 삭제([아래 후속](#후속-결과-v2의-두-session과-삭제)에서 확인), 큰 결과의 발행 transaction 시간.
 
 2026-12-20 로컬 Windows(Go 1.27.4, 임시 PostgreSQL 17, `TRADING_REVIEW_REQUIRE_DB=1`) 결과:
 
@@ -120,6 +120,39 @@ V22가 없으면 membership의 `source_evidence_snapshot_id` 열이 없어 발�
 - `bookdeletion`은 한 번에 실행하면 15분 제한에 걸려 끝나지 않았다. test를 세 묶음으로 나눠 동시에 실행했고,
   `TestAccountDeletionWorkerMainCompletesAndResumes` 한 건이 Worker listener 오류(`10014`)로 실패했다. 그 test는
   단독으로 3번 반복해 모두 통과했다. 나머지는 통과했다.
+- `-race`는 실행하지 않았다. CI 결과로 확인한다.
+
+## 후속: 결과 V2의 두 Session과 삭제
+
+[결과 V2 발행 설계](../docs/design/normalization-worker/result-v2-supplement.md#수용-조건)의 NV2-A13과 NV2-A14를 test로
+확인했다. production code는 바꾸지 않았다. 접수는 [결과 쌍 설정](IMPORT_VALIDATE_HTTP_VERIFICATION.md#후속-접수-결과-쌍의-설정)을
+V2로 둔 실제 접수이고, 결과는 Compute의 Python 정규화로 만든
+[두 Session의 V2 문서](../internal/modules/tradingrecord/tests/integration/importcreate/testdata/overlapping-import-v2.json)를
+test용 TLS Compute가 보낸다. instrument ID는 Go fixture가 고정한 terms의 ID로 바꿨다. V2는 배분 손익의 통화를 그 terms의
+결제 자산과 대조하기 때문이다.
+
+- [두 Session](../internal/modules/tradingrecord/tests/integration/importcreate/normalization_v2_sessions_test.go): 같은 거래를 가진
+  두 Session을 한 Book에 발행하면 각 Revision의 보충 행이 가리키는 record가 모두 그 Revision의 membership에 있고, 그
+  evidence는 그 Session의 것이다. 보충 행 수는 review unit 수와 같고 저장 행으로 다시 만든 section hash가 digest와 같다.
+- [삭제](../internal/modules/tradingrecord/tests/integration/importcreate/normalization_v2_deletion_test.go): 실제 접수와 cycle로
+  `COMPLETED`까지 실행했다. ImportSession 삭제는 그 Session의, Book과 Account 삭제는 그 Book의 Revision에 속한 보충 행만
+  없애고 다른 Session·Book·Account의 행은 내용까지 그대로다. 원본만 삭제하면 모두 남는다.
+- 보충 table의 Revision 외래 키는 Core V8과 fixture 모두 `ON DELETE CASCADE`다. 이 test는 삭제 뒤의 결과를 확인하며,
+  정리 목록의 명시적 `DELETE` 구문이 없어도 통과할 수 있다.
+- 확인하지 않은 것: 외부 복사본 제거(전부 없음으로 응답하는 대역), Core migration을 적용한 schema와 운영 권한, 발행과
+  삭제의 동시 실행, 실행 중인 Compute 서비스의 결과.
+
+2026-12-21 로컬 Windows(Go 1.27.4, 임시 PostgreSQL 17, `TRADING_REVIEW_REQUIRE_DB=1`) 결과:
+
+- gofmt(CR 제거 뒤), `go build ./cmd/...`, `go vet ./...`, 문서 링크 검사 통과.
+- `importcreate`는 두 묶음으로 나눠 모두 통과했다. 위의 새 test를 포함한다.
+- `importcreate`와 `bookdeletion`을 뺀 package 가운데 `internal/architecture`와 `experiments/transactions`는 저장소 안 다른
+  작업 트리(`.claude/worktrees`)까지 검사해 실패했다. 작업 트리를 뺀 복사본에서는 둘 다 통과했다. `internal/bootstrap`의
+  `TestRuntimeStartupFailureClosesOwnedResourcesBeforeServing`은 listener 오류로 6번 반복해 2번 통과, 4번 실패했다.
+  나머지는 통과했다.
+- `bookdeletion`은 15분 제한을 넘어 세 묶음으로 나눠 실행했고 네 test가 실패했다. Worker Main test 둘은 시작 오류
+  (listener `10014`, resources), 나머지 둘은 test DB 식별 확인과 test client의 dial 오류였다. 네 test를 3번씩 다시 실행해
+  각각 두 번 이상 통과했다.
 - `-race`는 실행하지 않았다. CI 결과로 확인한다.
 
 ## 확인하지 않은 것
