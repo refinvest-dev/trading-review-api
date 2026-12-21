@@ -36,9 +36,9 @@ import (
 //	TRADING_REVIEW_MEASURE_ROUNDS=3                                  (publication measurement only)
 //	TRADING_REVIEW_MEASURE_VERSIONS=v1                               (publication measurement only)
 //	TRADING_REVIEW_MEASURE_LEASE=10s                                 (lease measurement)
-//	TRADING_REVIEW_MEASURE_STAGE_BUDGET=90s                          (candidate measurement)
-//	TRADING_REVIEW_MEASURE_CHECK=supplement.threeRecords             (candidate measurement of one check)
-//	TRADING_REVIEW_MEASURE_NESTLOOP=off                              (candidate: receiver plans without nested loops)
+//	TRADING_REVIEW_MEASURE_STAGE_BUDGET=90s                          (measurement on a kept stage)
+//	TRADING_REVIEW_MEASURE_CHECK=supplement.threeRecords             (kept stage: one check only)
+//	TRADING_REVIEW_MEASURE_NESTLOOP=off                              (the receiver plans without nested loops)
 //	TRADING_REVIEW_TEST_DATABASE_URL=<loopback refinvest_integration> (publication and limit measurements)
 const (
 	sizedInstrument = "BINANCE:USDS_FUTURES:SYNTHUSDT"
@@ -370,87 +370,18 @@ func (r sizedRig) tick(t *testing.T) (time.Duration, error) {
 // The statements of the reference checks, told apart by a text only one of them has.
 var sizedChecks = []struct{ name, text string }{
 	{"evidence.snapshotRole", "->> (e.item_json->>'artifactRole')"},
-	{"evidence.recordSnapshot", "(r.item_json->>'recordHash') !~"},
+	{"evidence.recordSnapshot", "(item_json->>'recordHash') !~"},
 	{"evidence.allocationRecord", "a.value->>'reviewUnitId' IS DISTINCT FROM"},
 	{"evidence.duplicateAllocation", "HAVING count(*)>1) duplicate"},
 	{"evidence.matches", "m.section_type='RECONCILIATION_MATCHES'"},
 	{"evidence.issues", "i.section_type='RECONCILIATION_ISSUES'"},
 	{"supplement.duplicateAllocation", "GROUP BY e.extra->>'allocationId'"},
 	{"supplement.unitsOneToOne", "'STABLE_EPISODE_TIME'"},
-	{"supplement.unitEvidence", "IS DISTINCT FROM u.unit->>'instrumentId'"},
+	{"supplement.unitEvidence", "jsonb_build_object('instrumentId'"},
 	{"supplement.summaryExplained", "'VENUE_POSITION_SUMMARY' AND NOT EXISTS"},
 	{"supplement.allocationsOneToOne", "p.public->'allocatedFee'<>'null'"},
 	{"supplement.threeRecords", "ARRAY['EXECUTION','FEE','VENUE_REPORTED_PNL']"},
 	{"supplement.currencies", "t.value->>'settlementAsset'"},
-}
-
-// Rewrites of the four checks that grow with the square of the input, timed here as candidates only. Each
-// expands a stored document once and leaves the matching to a hash or merge. Their refusals are not verified.
-var sizedRewrites = []struct{ name, query string }{
-	{"supplement.currencies", `WITH a AS MATERIALIZED (
-  SELECT a.value->'allocatedFee'->>'currency' AS fee,a.value->'allocatedReportedPnl'->>'currency' AS pnl,evidence.id
-  FROM trading_normalization_staged_items
-  CROSS JOIN LATERAL jsonb_array_elements(item_json->'allocationEvidence') a(value)
-  CROSS JOIN LATERAL jsonb_array_elements_text(a.value->'evidenceRecordIds') evidence(id)
-  WHERE run_id=$1::uuid AND section_type='ANALYTICS_INPUT_SUPPLEMENT_ROWS'),
-r AS MATERIALIZED (
-  SELECT item_identity AS id,item_json->>'recordType' AS type,item_json->'sourceAmount'->>'currency' AS fee,
-    item_json->'realizedPnl'->>'currency' AS pnl,item_json->>'instrumentId' AS instrument
-  FROM trading_normalization_staged_items WHERE run_id=$1::uuid AND section_type='CANONICAL_RECORDS'),
-terms AS MATERIALIZED (
-  SELECT t.value->>'instrumentId' AS instrument,t.value->>'settlementAsset' AS asset
-  FROM trading_normalization_runs n CROSS JOIN LATERAL jsonb_array_elements(n.instrument_terms_json) t(value)
-  WHERE n.id=$1::uuid)
-SELECT EXISTS (SELECT 1 FROM a JOIN r ON r.id=a.id
-  WHERE (r.type='FEE' AND r.fee IS DISTINCT FROM a.fee) OR (r.type='VENUE_REPORTED_PNL' AND (r.pnl IS DISTINCT FROM a.pnl
-    OR NOT EXISTS (SELECT 1 FROM terms WHERE terms.instrument=r.instrument AND terms.asset=a.pnl))))`},
-	{"evidence.recordSnapshot", `SELECT EXISTS (
-SELECT 1 FROM trading_normalization_staged_items r WHERE r.run_id=$1::uuid AND r.section_type='CANONICAL_RECORDS'
-  AND (r.item_json->>'recordHash') !~ '^[0-9a-f]{64}$'
-UNION ALL
-SELECT 1 FROM (
-  SELECT item_json->>'sourceEvidenceSnapshotId' FROM trading_normalization_staged_items
-  WHERE run_id=$1::uuid AND section_type='CANONICAL_RECORDS'
-  EXCEPT SELECT item_identity FROM trading_normalization_staged_items
-  WHERE run_id=$1::uuid AND section_type='SOURCE_EVIDENCE_SNAPSHOTS') missing)`},
-	{"supplement.unitEvidence", `WITH u AS MATERIALIZED (
-  SELECT item_identity AS unit_id,item_json->>'instrumentId' AS instrument FROM trading_normalization_staged_items
-  WHERE run_id=$1::uuid AND section_type='REVIEW_UNITS'),
-s AS MATERIALIZED (
-  SELECT item_identity AS unit_id,evidence.id FROM trading_normalization_staged_items
-  CROSS JOIN LATERAL jsonb_array_elements_text(item_json->'evidenceRecordIds') evidence(id)
-  WHERE run_id=$1::uuid AND section_type='ANALYTICS_INPUT_SUPPLEMENT_ROWS')
-SELECT EXISTS (
-  SELECT s.id,u.instrument FROM s JOIN u ON u.unit_id=s.unit_id
-  EXCEPT SELECT item_identity,item_json->>'instrumentId' FROM trading_normalization_staged_items
-  WHERE run_id=$1::uuid AND section_type='CANONICAL_RECORDS')`},
-	{"supplement.threeRecords", `WITH rec AS MATERIALIZED (
-  SELECT item_identity AS id,item_json->>'recordType' AS type,item_json->>'sourceExecutionKey' AS key,
-    item_json->>'instrumentId' AS instrument FROM trading_normalization_staged_items
-  WHERE run_id=$1::uuid AND section_type='CANONICAL_RECORDS'),
-p AS MATERIALIZED (
-  SELECT item_identity AS unit_id,a.value->>'allocationId' AS allocation,a.value->>'recordId' AS record_id
-  FROM trading_normalization_staged_items CROSS JOIN LATERAL jsonb_array_elements(item_json->'allocations') a(value)
-  WHERE run_id=$1::uuid AND section_type='REVIEW_UNITS'),
-e AS MATERIALIZED (
-  SELECT item_identity AS unit_id,a.value->>'allocationId' AS allocation,a.value->'evidenceRecordIds' AS ids
-  FROM trading_normalization_staged_items
-  CROSS JOIN LATERAL jsonb_array_elements(item_json->'allocationEvidence') a(value)
-  WHERE run_id=$1::uuid AND section_type='ANALYTICS_INPUT_SUPPLEMENT_ROWS'),
-pairs AS MATERIALIZED (
-  SELECT row_number() OVER () AS n,p.record_id,e.ids FROM e
-  JOIN p ON p.unit_id=e.unit_id AND p.allocation=e.allocation),
-links AS MATERIALIZED (
-  SELECT pairs.n,pairs.record_id,evidence.id FROM pairs
-  CROSS JOIN LATERAL jsonb_array_elements_text(pairs.ids) evidence(id)),
-types AS (
-  SELECT l.n,array_agg(m.type ORDER BY m.type COLLATE "C") AS types FROM links l
-  JOIN rec x ON x.id=l.record_id
-  JOIN rec m ON m.id=l.id AND m.instrument=x.instrument AND m.key=x.key
-  GROUP BY l.n)
-SELECT EXISTS (SELECT 1 FROM pairs LEFT JOIN rec x ON x.id=pairs.record_id LEFT JOIN types ON types.n=pairs.n
-WHERE x.id IS NULL OR x.type<>'EXECUTION' OR NULLIF(x.key,'') IS NULL OR NOT jsonb_exists(pairs.ids,x.id)
-  OR types.types IS DISTINCT FROM ARRAY['EXECUTION','FEE','VENUE_REPORTED_PNL'])`},
 }
 
 // The statements of the publication Tx.
@@ -648,12 +579,6 @@ func TestNormalizationResultSizePlans(t *testing.T) {
 				}
 				queries := r.trace.all()
 				t.Logf("VERIFY shape=%v version=%s ms=%d", shape, version.name, readPhases(0, queries).verifyOnly.Milliseconds())
-				// The rewrites first: they are timed without statistics, as the checks run after staging.
-				for _, rewrite := range sizedRewrites {
-					if version.pin == domain.ResultPinV2 || strings.HasPrefix(rewrite.name, "evidence.") {
-						r.rewritten(t, shape, version.name, rewrite.name, rewrite.query, queries)
-					}
-				}
 				variants := os.Getenv("TRADING_REVIEW_MEASURE_VARIANTS")
 				if variants == "" {
 					variants = "current,analyzed"
@@ -676,42 +601,6 @@ func TestNormalizationResultSizePlans(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-// rewritten times a candidate with nested loops off and requires the answer of the current check for this stage.
-func (r sizedRig) rewritten(t *testing.T, shape sizedShape, version, name, query string, queries []tracedQuery) {
-	t.Helper()
-	connection, err := r.pool.Acquire(r.ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer connection.Release()
-	if _, err := connection.Exec(r.ctx, `SET enable_nestloop=off; SET statement_timeout=600000`); err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if _, err := connection.Exec(r.ctx, `RESET enable_nestloop; RESET statement_timeout`); err != nil {
-			t.Error(err)
-		}
-	}()
-	var run any
-	for _, q := range queries {
-		for _, check := range sizedChecks {
-			if check.name == name && strings.Contains(q.sql, check.text) {
-				run = q.args[0]
-			}
-		}
-	}
-	var broken bool
-	started := time.Now()
-	if err := connection.QueryRow(r.ctx, query, run).Scan(&broken); err != nil {
-		t.Fatal(name, err)
-	}
-	t.Logf("PLAN shape=%v version=%s check=%s variant=rewrite ms=%d", shape, version, name,
-		time.Since(started).Milliseconds())
-	if broken {
-		t.Fatal("the rewrite refuses a stage the current check accepts", name)
 	}
 }
 
@@ -774,16 +663,16 @@ func TestNormalizationResultSizeBeyondLease(t *testing.T) {
 	}
 }
 
-// TestNormalizationResultSizeCandidate times a candidate for all reference checks, the four rewrites and the
-// others as they are, on a stage of a size the current checks do not finish. The stage is left by ending one claim
-// after it was received, and keeps no planner statistics. It also times one paged read of the largest sections.
-func TestNormalizationResultSizeCandidate(t *testing.T) {
+// TestNormalizationResultSizeStagedChecks times every reference check on a kept stage that has no planner
+// statistics, with and without nested loops, so that a plan that grows with the square of the result shows. The
+// stage is left by holding publication of a claim. It also times one paged read of the largest sections.
+func TestNormalizationResultSizeStagedChecks(t *testing.T) {
 	shapes := sizedShapes(t)
 	budget, err := time.ParseDuration(os.Getenv("TRADING_REVIEW_MEASURE_STAGE_BUDGET"))
 	if err != nil {
 		t.Skip("set TRADING_REVIEW_MEASURE_STAGE_BUDGET to the time one claim gets to receive the stage")
 	}
-	// The statements of the current checks are taken from a claim over the smallest V2 result.
+	// The statements of the checks are taken from a claim over the smallest V2 result.
 	var captured []tracedQuery
 	t.Run("statements", func(t *testing.T) {
 		dir := generateSized(t, sizedShape{1, 2})
@@ -800,7 +689,7 @@ func TestNormalizationResultSizeCandidate(t *testing.T) {
 			r := newSizedRig(t, domain.ResultPinV2, readSized(t, dir, "v2"), budget, budget/45)
 			r.ddl(t, `ALTER TABLE trading_normalization_staged_items SET (autovacuum_enabled=false)`)
 			r.pause(t, true)
-			// The claim is canceled at the budget when the current checks do not finish.
+			// The claim is canceled at the budget when the checks do not finish.
 			_, tickErr := r.tick(t)
 			t.Logf("STAGED shape=%v budget=%v err=%v", shape, budget, tickErr)
 			var run string
@@ -818,9 +707,9 @@ WHERE base_json IS NOT NULL`).Scan(&run); err != nil {
 					if only := os.Getenv("TRADING_REVIEW_MEASURE_CHECK"); only != "" && only != check.name {
 						continue
 					}
-					total += r.candidate(t, shape, check.name, check.text, planner, run, captured)
+					total += r.stagedCheck(t, shape, check.name, check.text, planner, run, captured)
 				}
-				t.Logf("CANDIDATE-TOTAL shape=%v nestloop=%s ms=%d", shape, planner, total.Milliseconds())
+				t.Logf("STAGED-TOTAL shape=%v nestloop=%s ms=%d", shape, planner, total.Milliseconds())
 			}
 			stage := postgresStage.NewResults(r.pool).Stage(r.ctx, run)
 			for _, section := range []string{domain.CanonicalRecords, domain.SourceEvidenceSnapshots, domain.ReviewUnits} {
@@ -834,8 +723,8 @@ WHERE base_json IS NOT NULL`).Scan(&run); err != nil {
 	}
 }
 
-// candidate runs one check of the candidate set against a stage and returns the time it took.
-func (r sizedRig) candidate(t *testing.T, shape sizedShape, name, text, planner, run string,
+// stagedCheck runs one captured check against a kept stage and returns the time it took.
+func (r sizedRig) stagedCheck(t *testing.T, shape sizedShape, name, text, planner, run string,
 	captured []tracedQuery,
 ) time.Duration {
 	t.Helper()
@@ -850,13 +739,6 @@ func (r sizedRig) candidate(t *testing.T, shape sizedShape, name, text, planner,
 	if query == "" {
 		t.Fatal("no statement was captured for", name)
 	}
-	kind := "current"
-	for _, rewrite := range sizedRewrites {
-		if rewrite.name == name {
-			query, args, kind = rewrite.query, []any{run}, "rewrite"
-		}
-	}
-
 	connection, err := r.pool.Acquire(r.ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -880,16 +762,16 @@ func (r sizedRig) candidate(t *testing.T, shape sizedShape, name, text, planner,
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Logf("CANDIDATE-PLAN shape=%v check=%s nestloop=%s\n%s", shape, name, planner, strings.Join(lines, "\n"))
+		t.Logf("STAGED-PLAN shape=%v check=%s nestloop=%s\n%s", shape, name, planner, strings.Join(lines, "\n"))
 	}
 	var broken bool
 	started := time.Now()
 	err = connection.QueryRow(r.ctx, query, args...).Scan(&broken)
 	took := time.Since(started)
-	t.Logf("CANDIDATE shape=%v check=%s statement=%s nestloop=%s ms=%d err=%v", shape, name, kind, planner,
+	t.Logf("STAGED-CHECK shape=%v check=%s nestloop=%s ms=%d err=%v", shape, name, planner,
 		took.Milliseconds(), err)
 	if broken {
-		t.Fatal("the candidate refuses a stage it has to accept", name)
+		t.Fatal("a check refuses a stage it has to accept", name)
 	}
 	return took
 }
