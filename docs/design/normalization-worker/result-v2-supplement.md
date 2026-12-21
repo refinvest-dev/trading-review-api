@@ -1,6 +1,6 @@
 # 정규화 결과 V2와 분석 보충 입력 발행 설계
 
-상태: **설계안**(2026-12-19). [구현 순서](#구현-순서)의 1단계([검증](../../../engineering/NORMALIZATION_DISPATCH_VERIFICATION.md#후속-지원하지-않는-결과-쌍의-선점-제외))와 2단계([검증](../../../engineering/NORMALIZATION_RESULT_VERIFICATION.md#후속-결과-v2의-domain-계산))·3단계([검증](../../../engineering/NORMALIZATION_RESULT_VERIFICATION.md#후속-결과-v2의-수신staging과-행-대조))·4단계([검증](../../../engineering/NORMALIZATION_PUBLICATION_VERIFICATION.md#후속-결과-v2의-보충-입력-저장))·5단계([검증](../../../engineering/NORMALIZATION_DISPATCH_VERIFICATION.md#후속-worker의-v2-지원))·6단계([검증](../../../engineering/IMPORT_VALIDATE_HTTP_VERIFICATION.md#후속-접수-결과-쌍의-설정))를 반영했고 나머지는 구현 전이다. 두 Session과 삭제의 확인(NV2-A13·A14)은 [따로 기록했다](../../../engineering/NORMALIZATION_PUBLICATION_VERIFICATION.md#후속-결과-v2의-두-session과-삭제).
+상태: **설계안**(2026-12-19). [구현 순서](#구현-순서)의 1단계([검증](../../../engineering/NORMALIZATION_DISPATCH_VERIFICATION.md#후속-지원하지-않는-결과-쌍의-선점-제외))와 2단계([검증](../../../engineering/NORMALIZATION_RESULT_VERIFICATION.md#후속-결과-v2의-domain-계산))·3단계([검증](../../../engineering/NORMALIZATION_RESULT_VERIFICATION.md#후속-결과-v2의-수신staging과-행-대조))·4단계([검증](../../../engineering/NORMALIZATION_PUBLICATION_VERIFICATION.md#후속-결과-v2의-보충-입력-저장))·5단계([검증](../../../engineering/NORMALIZATION_DISPATCH_VERIFICATION.md#후속-worker의-v2-지원))·6단계([검증](../../../engineering/IMPORT_VALIDATE_HTTP_VERIFICATION.md#후속-접수-결과-쌍의-설정))·7단계([integration 증적](https://github.com/refinvest-dev/integration/blob/4df8754b2a55bbe163b111200f0caa4494f92c98/docs/normalization-worker-main-e2e.md#결과-v2와-v1-회귀))를 반영했다. 남은 것은 8단계의 운영 설정 변경이며 배포 값은 V1이다. 두 Session과 삭제의 확인(NV2-A13·A14)은 [따로 기록했다](../../../engineering/NORMALIZATION_PUBLICATION_VERIFICATION.md#후속-결과-v2의-두-session과-삭제).
 Context 정책과 migration은 바꾸지 않았다.
 대조 기준은 Go `c9bfc2a`, Context `020f6d6`, Core `0fe64ec`, Compute `a1c3e52`, integration `2c6a75c`의 `origin/main`이다.
 source를 읽어 확인한 내용이며 V2를 실행한 결과가 아니다.
@@ -258,7 +258,8 @@ owner runtime의 `importValidateSettings`에는 필수 항목 `resultVersionPin`
 2. **모든** Go 정규화 Worker가 V2를 지원한다. API는 Worker의 버전을 알 수 없으므로 운영에서 확인한다.
 3. 같은 DB의 Core 정규화 scheduler가 꺼져 있다([Worker 전환 조건](go-takeover-plan.md#전환-조건)).
 4. 연결된 Compute가 V2 생성을 지원하고, DB에 Core V8·V9가 적용됐으며 위 권한이 있다.
-5. V2 서비스 E2E가 통과했다. 현재 integration에는 V2를 선택하거나 발행한 실행 증적이 없다.
+5. V2 서비스 E2E가 통과했다. [integration 증적](https://github.com/refinvest-dev/integration/blob/4df8754b2a55bbe163b111200f0caa4494f92c98/docs/normalization-worker-main-e2e.md#결과-v2와-v1-회귀)은 ReviewUnit 1개를 만드는 로컬 실행이고 Go Worker의 DB 역할이
+   superuser였다. 4의 운영 권한은 이 실행으로 확인되지 않는다.
 6. 아래 크기 한도를 실제 규모로 측정했다.
 
 ### 켜기와 되돌리기
@@ -300,7 +301,7 @@ Worker를 먼저 모두 올리고, 그다음 API 설정을 V2로 바꿔 재기�
 | 4 | (반영) 발행: 보충 저장과 행 수 확인. test schema에 V8 table·FK·trigger 추가 | 원자성, 빈 V2, V1 불변 |
 | 5 | (반영) Worker의 지원 목록에 V2 추가 | 직접 넣은 V2 Run이 제출부터 ACK까지 끝난다. |
 | 6 | (반영) 접수 설정 `resultVersionPin`. 모든 환경의 값은 V1 | 누락·교차 조합에서 시작 거절, 재호출 시 기존 쌍 유지 |
-| 7 | integration: 실제 Compute로 V2 서비스 E2E, V1 회귀 | 아래 수용 조건의 서비스 항목 |
+| 7 | (반영) integration: 실제 Compute로 V2 서비스 E2E, V1 회귀 | 아래 수용 조건의 서비스 항목 |
 | 8 | Context 개정 뒤 운영 설정 변경 | 켜기 전 확인 목록 |
 
 1을 먼저 배포하면 그 뒤의 Worker는 V2를 모르는 상태에서도 V2 Run을 실패시키지 않는다. 2~4는 접수·선점이 V1이라 동작 경로가 열리지 않는다.
@@ -349,7 +350,7 @@ test는 격리된 integration DB에서만 실행한다. 사용자 자료가 있�
 
 ## 확인하지 않은 것
 
-- V2의 실제 실행. Go test, SQL, Core·Compute test, 서비스 E2E를 이 작업에서 실행하지 않았다.
+- 서비스 E2E의 [확인하지 않은 범위](https://github.com/refinvest-dev/integration/blob/4df8754b2a55bbe163b111200f0caa4494f92c98/docs/normalization-worker-main-e2e.md#확인하지-않은-범위). 여러 ReviewUnit, 보충 행의 내용과 hash, 제한된 DB 역할 등이다.
 - 큰 결과의 동시 수신, heap·disk 사용량, 운영과 같은 DB의 시간([측정 기록](../../../engineering/NORMALIZATION_RESULT_SIZE_VERIFICATION.md#확인하지-않은-것)).
 - 운영 DB의 역할·권한과 적용된 migration 버전.
 - 사용자 명시 Retry와 재처리. 두 기능은 이 설계의 범위가 아니며 결과 쌍의 계승 규칙만 정했다.
