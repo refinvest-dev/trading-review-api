@@ -6,6 +6,9 @@
 대조한 source는 Go `3c4be2f`, Context `020f6d6`(origin/main), Core `5e1fa9c`, Compute `a1c3e52`다. source를 읽었고
 서비스나 test를 실행하지 않았다.
 
+후속(2026-12-21): F1을 격리 구현했다. 결과와 남은 한계는 [F1 검증 기록](../../engineering/ANALYSIS_INPUT_VERIFICATION.md)에 있다.
+F1-A04는 실패다(Compute `a1c3e52`의 입력 검증이 거절). 아래 조사 내용은 구현 전 source 기준이다.
+
 ## 결론
 
 - 권장 첫 단위는 [F1](#f1-분석-입력-artifact와-identity-생성)이다. 발행된 V2 Revision에서 분석 입력 두 파일과
@@ -62,7 +65,7 @@ Compute의 [VersionSet 검사](https://github.com/refinvest-dev/compute-api/blob
 
 범위 밖: Run·Dispatch·멱등 key, artifact 저장·grant, Compute 호출, HTTP, Worker, migration, Main 설정.
 
-수용 조건(모두 미실행):
+수용 조건(실행 결과는 [검증 기록](../../engineering/ANALYSIS_INPUT_VERIFICATION.md#결과)):
 
 | ID | 조건 |
 |---|---|
@@ -79,7 +82,7 @@ Core의 입력 조립과 byte를 비교하는 것은 선택이다. Core에서 �
 
 ## 선행 작업
 
-F1:
+F1(1·2는 F1 구현에서 처리했다):
 
 1. canonical JSON 함수는 [tradingrecord의 internal](../../internal/modules/tradingrecord/internal/domain/normalization/result_canonical.go)에
    있어 analysis가 쓸 수 없다. 동작을 바꾸지 않고 기술 package로 옮긴다. IANA 이름 검증
