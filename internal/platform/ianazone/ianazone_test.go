@@ -1,4 +1,4 @@
-package timezone
+package ianazone
 
 import (
 	"crypto/sha256"
@@ -28,6 +28,6 @@ func TestTimezoneIndexIsPinnedAndHasNoEnvironmentFallback(t *testing.T) {
 
 	t.Setenv("ZONEINFO", "private-nonexistent-source")
 	if !Valid("Asia/Seoul") {
-		t.Fatal("domain timezone validation performed runtime I/O")
+		t.Fatal("timezone validation performed runtime I/O")
 	}
 }

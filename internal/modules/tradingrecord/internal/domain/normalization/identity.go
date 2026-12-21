@@ -6,7 +6,7 @@ import (
 	"strconv"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/timezone"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/ianazone"
 )
 
 const (
@@ -53,7 +53,7 @@ func NewIdentity(in IdentityInput) (Identity, error) {
 	if in.Venue != venue || in.ProductFamily != productFamily || in.SettlementAsset != settlementAsset || in.PositionMode != positionMode {
 		return Identity{}, ErrUnsupported
 	}
-	if !timezone.Valid(in.SourceTimezone) || !timezone.Valid(in.ReviewTimezone) {
+	if !ianazone.Valid(in.SourceTimezone) || !ianazone.Valid(in.ReviewTimezone) {
 		return Identity{}, ErrUnsupported
 	}
 

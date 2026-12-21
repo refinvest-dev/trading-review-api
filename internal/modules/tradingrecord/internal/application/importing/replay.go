@@ -12,9 +12,9 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/timezone"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/ianazone"
 )
 
 func replay(
@@ -83,8 +83,8 @@ func validReceipt(r persistence.ImportCreationReceipt) error {
 		r.Generation < 0 ||
 		r.Version < 0 ||
 		r.DeclaredPositionMode != "ONE_WAY" ||
-		!timezone.Valid(r.SourceTimezone) ||
-		!timezone.Valid(r.ReviewTimezone) ||
+		!ianazone.Valid(r.SourceTimezone) ||
+		!ianazone.Valid(r.ReviewTimezone) ||
 		!importing.ValidPins(r.Pins.Policy(), r.Pins.Versions()) ||
 		r.Pins.VersionsJSON() == "" ||
 		r.CreatedAt.IsZero() ||

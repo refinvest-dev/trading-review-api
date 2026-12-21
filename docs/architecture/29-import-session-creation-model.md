@@ -55,7 +55,7 @@ Domain New의 ErrInvalidInput과 parent 오류, Snapshot의 ErrInvalidState에�
 
 ## 고정 timezone catalog 공유
 
-[timezone](../../internal/modules/tradingrecord/internal/domain/timezone/timezone.go)은 Book과 Session이 실제 공유하는 작은 Domain leaf다.
+[ianazone](../../internal/platform/ianazone/ianazone.go)은 Book·Session·Analysis config가 공유하는 작은 순수 기술 leaf다.
 기존 598개 이름·asset hash·원문을 그대로 이동했으며 timezone rule/alias 정책을 새로 정의하지 않는다.
 [Book.ValidReviewTimezone](../../internal/modules/tradingrecord/internal/domain/book/timezone.go)은 기존 호출자를 위해 같은 판정을 위임한다.
 host Local/ZONEINFO·time.LoadLocation·외부 파일 I/O에 의존하지 않는다. 단위 테스트는 각 package 옆에 두고 별도 module.go·부모 class·Repository interface는 만들지 않는다.

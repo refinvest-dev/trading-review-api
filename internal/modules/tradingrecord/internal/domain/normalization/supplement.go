@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+
+	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
 // The V2 supplement is staged as a singleton with an empty array and one row per review unit, as Core stores it.
@@ -167,7 +169,7 @@ func ascending(previous, next string) error {
 	if previous == "" {
 		return nil
 	}
-	switch order := compareUTF16(previous, next); {
+	switch order := canonicaljson.CompareUTF16(previous, next); {
 	case order == 0:
 		return resultError(ItemConflict)
 	case order > 0:
@@ -182,7 +184,7 @@ func checkMoney(value any) error {
 	amount, isText := money["amount"].(string)
 	currency, _ := money["currency"].(string)
 	scale, isNumber := money["sourceScale"].(json.Number)
-	if !exactly(money, moneyFields) || !isText || currency == "" || !isNumber || !integerText.MatchString(string(scale)) {
+	if !exactly(money, moneyFields) || !isText || currency == "" || !isNumber || !canonicaljson.IsInteger(string(scale)) {
 		return resultError(SchemaUnsupported)
 	}
 	canonicalAmount, err := canonicalDecimal(amount)
@@ -191,7 +193,7 @@ func checkMoney(value any) error {
 	}
 	places, err := strconv.ParseUint(string(scale), 10, 64)
 	_, fraction, _ := strings.Cut(amount, ".")
-	if err != nil || places > maxSafeInteger || uint64(len(fraction)) > places {
+	if err != nil || places > canonicaljson.MaxSafeInteger || uint64(len(fraction)) > places {
 		return resultError(SchemaUnsupported)
 	}
 	return nil

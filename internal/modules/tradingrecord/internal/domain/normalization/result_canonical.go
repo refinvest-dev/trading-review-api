@@ -1,21 +1,20 @@
 package normalization
 
 import (
-	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
+	"errors"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
-// Result documents are decoded into nil, bool, string, json.Number, []any and map[string]any. This file is the
-// canonical form ADR-066 hashes; unlike the identity form it has booleans, nulls and exact numbers.
-
-const maxSafeInteger = 1<<53 - 1
+// Result documents are decoded into nil, bool, string, json.Number, []any and map[string]any. This file holds the
+// spellings ADR-066 normalizes and maps the shared canonical form, which unlike the identity form has booleans,
+// nulls and exact numbers, to result failure codes.
 
 // Decimal and instant normalization applies only to these public property names.
 var (
@@ -24,7 +23,6 @@ var (
 	timeKeys = map[string]bool{"earliestObservedAt": true, "latestObservedAt": true, "occurredAt": true,
 		"openedAt": true, "closedAt": true}
 	decimalText = regexp.MustCompile(`^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d{1,4}))?$`)
-	integerText = regexp.MustCompile(`^(0|[1-9][0-9]{0,15})$`)
 )
 
 // Normalize returns a copy with canonical decimal and instant spellings.
@@ -114,92 +112,34 @@ func canonicalInstant(text string) (string, error) {
 }
 
 // Canonical serializes a result value. Only non-negative safe integers are numbers.
-func Canonical(value any) ([]byte, error) { return appendCanonical(nil, value) }
+func Canonical(value any) ([]byte, error) {
+	raw, err := canonicaljson.Marshal(value)
+	if err != nil {
+		return nil, canonicalFailure(err)
+	}
+	return raw, nil
+}
 
 // CanonicalHash is the lower-case SHA-256 of the canonical form.
 func CanonicalHash(value any) (string, error) {
-	raw, err := Canonical(value)
+	sum, err := canonicaljson.Hash(value)
 	if err != nil {
-		return "", err
+		return "", canonicalFailure(err)
 	}
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:]), nil
+	return sum, nil
 }
 
-func appendCanonical(out []byte, value any) ([]byte, error) {
-	var err error
-	switch v := value.(type) {
-	case nil:
-		return append(out, "null"...), nil
-	case bool:
-		return strconv.AppendBool(out, v), nil
-	case string:
-		return appendResultString(out, v)
-	case json.Number:
-		n, parseErr := strconv.ParseUint(string(v), 10, 64)
-		if !integerText.MatchString(string(v)) || parseErr != nil || n > maxSafeInteger {
-			return nil, resultError(CountMismatch)
-		}
-		return append(out, v...), nil
-	case []any:
-		out = append(out, '[')
-		for i, item := range v {
-			if i > 0 {
-				out = append(out, ',')
-			}
-			if out, err = appendCanonical(out, item); err != nil {
-				return nil, err
-			}
-		}
-		return append(out, ']'), nil
-	case map[string]any:
-		out = append(out, '{')
-		for i, key := range sortedKeys(v) {
-			if i > 0 {
-				out = append(out, ',')
-			}
-			if out, err = appendResultString(out, key); err != nil {
-				return nil, err
-			}
-			out = append(out, ':')
-			if out, err = appendCanonical(out, v[key]); err != nil {
-				return nil, err
-			}
-		}
-		return append(out, '}'), nil
+func canonicalFailure(err error) error {
+	if errors.Is(err, canonicaljson.ErrNumber) {
+		return resultError(CountMismatch)
 	}
-	return nil, resultError(SchemaUnsupported)
-}
-
-// appendResultString writes a string the way the identity canonical form does.
-func appendResultString(out []byte, text string) ([]byte, error) {
-	out, err := appendString(out, text, controlLower)
-	if err != nil {
-		return nil, resultError(SchemaUnsupported)
-	}
-	return out, nil
-}
-
-// compareUTF16 orders strings by UTF-16 code units, as JCS and Core do; byte order differs for U+E000 and above.
-func compareUTF16(a, b string) int {
-	return slices.Compare(utf16.Encode([]rune(a)), utf16.Encode([]rune(b)))
-}
-
-func sortedKeys(object map[string]any) []string {
-	keys := make([]string, 0, len(object))
-	for key := range object {
-		keys = append(keys, key)
-	}
-	slices.SortFunc(keys, compareUTF16)
-	return keys
+	return resultError(SchemaUnsupported)
 }
 
 // DecodeStored reads a stored staged value, keeping numbers exact.
 func DecodeStored(text string) (any, error) {
-	decoder := json.NewDecoder(strings.NewReader(text))
-	decoder.UseNumber()
-	var value any
-	if err := decoder.Decode(&value); err != nil {
+	value, err := canonicaljson.Decode(text)
+	if err != nil {
 		return nil, resultError(SchemaUnsupported)
 	}
 	return value, nil

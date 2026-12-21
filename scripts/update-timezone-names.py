@@ -18,7 +18,7 @@ def main():
     if any(".." in name.split("/") or "\\" in name or name.startswith("/") for name in names):
         raise SystemExit("unsafe timezone name")
     data = ("\n" + "\n".join(names) + "\n").encode("utf-8")
-    target = Path(__file__).resolve().parents[1] / "internal/modules/tradingrecord/internal/domain/book/iana_names.txt"
+    target = Path(__file__).resolve().parents[1] / "internal/platform/ianazone/iana_names.txt"
     if args.check:
         if target.read_bytes() != data:
             raise SystemExit("timezone catalog differs from the selected Go SDK")
