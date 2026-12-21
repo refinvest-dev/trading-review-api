@@ -22,11 +22,15 @@ var (
 	ErrReceiveUnavailable = errors.New("normalization result receipt is unavailable")
 	// errLeaseLost ends the work of a claim that another one owns now.
 	errLeaseLost = errors.New("result lease lost")
+	// errOutOfTime stops the work of a claim while its outcome can still be recorded.
+	errOutOfTime = errors.New("result work ran out of time")
 )
 
 const (
 	batchRows  = 100
 	batchBytes = 4 << 20
+	// One part in recordShare of a lease is kept for recording work that did not finish.
+	recordShare = 10
 )
 
 // RunResultRecording runs fn in one transaction and reports success only after commit.
@@ -57,10 +61,14 @@ func NewReceiver(deps ReceiverDependencies) (*Receiver, error) {
 }
 
 // Execute receives, verifies and publishes at most one completed result and reports whether it claimed one.
+// Work that outlives its share of the lease is recorded as a failed attempt and reports context.DeadlineExceeded.
 func (r *Receiver) Execute(ctx context.Context) (bool, error) {
 	handled, err := r.receiveOne(ctx)
 	if errors.Is(err, errLeaseLost) {
 		err = nil
+	}
+	if errors.Is(err, errOutOfTime) {
+		return handled, context.DeadlineExceeded
 	}
 	if err != nil {
 		if cause := ctx.Err(); cause != nil {
@@ -87,48 +95,65 @@ func (r *Receiver) receiveOne(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	// The work ends before the claim does.
+	work, cancel := context.WithTimeoutCause(ctx, r.deps.Lease-r.deps.Lease/recordShare, errOutOfTime)
+	defer cancel()
+
 	now := r.deps.Now()
 	claim, found, err := r.deps.Queue.ClaimResultReady(ctx, nonce, now, now.Add(r.deps.Lease))
 	if err != nil || !found {
 		return false, err
 	}
 
-	run := receipt{claim: claim}
+	run := &receipt{claim: claim}
 	if transferFault(claim.LastFailureCode) {
 		run.mismatch = claim.LastFailureCode
 	}
-	stored, ok := verify(persistence.ClaimedPoll{ClaimedDispatch: claim.ClaimedDispatch})
+	err = r.settle(work, run)
+	// A canceled caller, such as a draining Worker, is no failure of the result and records nothing.
+	if err == nil || errors.Is(err, errLeaseLost) || ctx.Err() != nil || context.Cause(work) != errOutOfTime {
+		return true, err
+	}
+	// Recording the attempt spends the Run's budget and makes the dispatch due behind the waiting ones.
+	if err := r.retry(ctx, *run, domain.TemporaryFailure); err != nil {
+		return true, err
+	}
+	return true, errOutOfTime
+}
+
+// settle settles one claim. It leaves in run what a later record of the same claim needs.
+func (r *Receiver) settle(ctx context.Context, run *receipt) error {
+	stored, ok := verify(persistence.ClaimedPoll{ClaimedDispatch: run.claim.ClaimedDispatch})
 	if !ok {
-		return true, r.finish(ctx, run, domain.InternalError)
+		return r.finish(ctx, *run, domain.InternalError)
 	}
 	run.artifacts, run.versions = stored.artifacts, stored.versions
-	if claim.DispatchPin != claim.RunPin {
-		return true, r.finish(ctx, run, domain.PinMismatch)
+	if run.claim.DispatchPin != run.claim.RunPin {
+		return r.finish(ctx, *run, domain.PinMismatch)
 	}
-	staged, found, err := r.deps.Stages.Load(ctx, claim.RunID)
+	staged, found, err := r.deps.Stages.Load(ctx, run.claim.RunID)
 	if err != nil {
-		return true, err
+		return err
 	}
 	if found {
 		run.header = &staged.Header
 	}
 	// Nothing is downloaded for a Run whose Session or Book moved on.
-	current, err := r.record(ctx, run, func(context.Context, persistence.ResultStore, time.Time) error { return nil })
+	current, err := r.record(ctx, *run, func(context.Context, persistence.ResultStore, time.Time) error { return nil })
 	if err != nil || !current {
-		return true, err
+		return err
 	}
-	return true, r.receive(ctx, run, staged, found)
+	return r.receive(ctx, run, staged, found)
 }
 
-// receive settles one claim: it reuses a complete stage or downloads and stages the payload, then verifies and
-// publishes it.
-func (r *Receiver) receive(ctx context.Context, run receipt, stored persistence.Stored, found bool) error {
+// receive reuses a complete stage or downloads and stages the payload, then verifies and publishes it.
+func (r *Receiver) receive(ctx context.Context, run *receipt, stored persistence.Stored, found bool) error {
 	complete := found && stored.Base != ""
 
 	header := stored.Header
 	var identity compute.ResultDescriptor
 	if complete {
-		identity = r.storedDescriptor(run, header)
+		identity = r.storedDescriptor(*run, header)
 	} else {
 		lookup := r.deps.Compute.Result(ctx, run.claim.JobID)
 		if err := ctx.Err(); err != nil {
@@ -136,47 +161,47 @@ func (r *Receiver) receive(ctx context.Context, run receipt, stored persistence.
 		}
 		switch lookup.Outcome {
 		case compute.ResultRetry:
-			return r.retry(ctx, run, lookup.Code)
+			return r.retry(ctx, *run, lookup.Code)
 		case compute.ResultRefused:
-			return r.finish(ctx, run, lookup.Code)
+			return r.finish(ctx, *run, lookup.Code)
 		}
 		identity = lookup.Descriptor
 		header = stageHeader(identity)
 	}
-	if code := r.checkDescriptor(run, identity, complete); code != "" {
-		return r.finish(ctx, run, code)
+	if code := r.checkDescriptor(*run, identity, complete); code != "" {
+		return r.finish(ctx, *run, code)
 	}
 	run.header = &header
 
 	if !complete {
-		code, err := r.download(ctx, &run, header)
+		code, err := r.download(ctx, run, header)
 		if err != nil {
 			return err
 		}
 		switch code {
 		case "":
 		case domain.TemporaryFailure, domain.PayloadStreamAborted:
-			return r.retry(ctx, run, code)
+			return r.retry(ctx, *run, code)
 		case errObsoleteCode:
 			return nil
 		default:
-			return r.finish(ctx, run, code)
+			return r.finish(ctx, *run, code)
 		}
 	}
 
-	verified, err := r.verifyStage(ctx, run, header)
+	verified, err := r.verifyStage(ctx, *run, header)
 	if err == nil {
-		err = r.publish(ctx, run, header, verified)
+		err = r.publish(ctx, *run, header, verified)
 	}
 	code, safe := domain.ResultCode(err)
 	switch {
 	case safe:
-		return r.finish(ctx, run, code)
+		return r.finish(ctx, *run, code)
 	case err == nil || errors.Is(err, errLeaseLost) || ctx.Err() != nil:
 		return err
 	}
 	// A commit whose outcome is unknown ends here too: a published dispatch no longer accepts the retry.
-	return r.retry(ctx, run, domain.TemporaryFailure)
+	return r.retry(ctx, *run, domain.TemporaryFailure)
 }
 
 // storedDescriptor rebuilds the descriptor of a complete stage, which outlives the payload at Compute.

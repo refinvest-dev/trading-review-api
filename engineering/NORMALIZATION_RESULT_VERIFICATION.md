@@ -33,6 +33,7 @@ Core V5~V7의 staging table과 `result_attempt_count`를 쓴다.
 | result pin, 전달 policy, encoding, 크기, 만료 불일치 | download 없이 각 code로 Session 실패 |
 | 길이·transport hash 불일치 | 같은 payload를 한 번만 더 읽는다. 사용 여부는 `last_failure_code`에 남는다 |
 | 연결 중단·5xx·spool 사용 불가·local 저장 실패 | backoff. 결과 수신 시도 예산이 끝나면 Session 실패 |
+| 수신·검증·발행이 lease의 90% 안에 끝나지 않음 | 작업을 취소하고 같은 backoff·예산([후속](#후속-lease-안에-끝나지-않는-결과)) |
 | parse·hash·count·identity·참조 검증 실패 | Session `PROCESSING_FAILED`, stage 삭제 |
 | 검증 통과 | stage `VALIDATED`, dispatch는 `RESULT_READY`, lease 해제 |
 
@@ -149,7 +150,63 @@ Receiver와 adapter를 조립하되 **선점 결과의 쌍만 V2로 바꾸고**,
 - NWR-A17의 최대 크기 payload, heap·disk 측정, 동시 수신. parser의 depth·item 크기 제한과 batch 상한만 있고
   disk quota는 없다.
 - NWR-A19의 batch 사이 lease 상실. download 중 상실만 확인했다.
-- lease는 갱신하지 않는다. 한 Run의 수신·저장·검증이 lease보다 길면 다음 claim이 처음부터 다시 하며, lease 상실은
-  retry 예산에 세지 않는다. 운영 lease 값은 결과 크기를 측정해 정한다.
+- lease는 갱신하지 않는다. 한 Run의 수신·저장·검증·발행이 lease의 90%보다 길면 실패한 시도로 기록한다
+  ([후속](#후속-lease-안에-끝나지-않는-결과)). 운영 lease 값은 결과 크기를 측정해 정한다.
 - Core scheduler와 같은 DB에서의 동작. Core 정규화 scheduler를 끄기 전에는 켜지 않는다(S6 조건).
 - 발행·ACK(S5), 삭제로 폐기한 결과의 ACK(S5), Main 모드·drain(S6).
+
+## 후속: lease 안에 끝나지 않는 결과
+
+전에는 result tick이 lease를 넘겨 취소되면 아무것도 기록되지 않았다. 재시도 한도는 실패를 기록할 때만 확인하므로 같은
+dispatch가 다시 선점돼 반복됐고, `next_attempt_at`이 그대로여서 뒤의 결과도 선점되지 않았다. 고치기 전 code에서 두
+동작을 아래 통합 test로 재현했다.
+
+### 처리 방식의 근거
+
+- Context `docs/TRADING_VERSIONING.md`는 local quota·처리 timeout 부족을 payload 초과로 분류하지 않고
+  `TEMPORARY_DEPENDENCY_FAILURE`의 Run 고정 RetryPolicy 예산으로 다룬다. 새 오류 code·상태·column은 만들지 않았다.
+- 같은 문서의 ADR-067 문단은 결과 수신의 terminal 실패를 `retryable=false`, `userAction=WAIT_FOR_RECOVERY`로 정한다.
+  기존 수신 실패와 같다. 같은 문서의 code 표는 `TEMPORARY_DEPENDENCY_FAILURE`의 예산 소진을 `RETRY`로 적어 두 문장이
+  다르며, 이 변경은 수신 경로의 기존 값을 바꾸지 않았다.
+
+### 동작
+
+- 수신 tick의 작업은 lease의 90%에서 취소한다. 남은 10%는 그 claim을 가진 채 결과를 기록하는 시간이다. 기본 15분이면
+  작업에 쓰는 시간은 13분 30초다.
+- 취소되면 기존 `retry`를 쓴다. 예산이 남으면 `last_failure_code`를 남기고 lease를 풀며 `next_attempt_at`을 뒤로
+  미뤄 그동안 다른 결과가 선점된다. 예산(시도 횟수 또는 접수부터의 시간)이 끝났으면 Run·Session을 실패로 끝내고 stage를
+  지운다.
+- 완전한 stage는 남으므로 다음 시도는 다시 받지 않고 검증부터 한다.
+- tick은 `context.DeadlineExceeded`를 돌려주고 Worker는 전처럼 `tick_deadline`을 남긴다.
+- drain처럼 호출자가 취소한 tick은 결과의 실패가 아니므로 전처럼 아무것도 기록하지 않는다.
+
+기본 RetryPolicy(5회, 30분)에서는 작업 하나가 13분 30초를 쓰면 시도 횟수보다 시간 예산이 먼저 끝난다. 접수부터 30분이
+이미 지난 Run은 한 번 시간 초과하면 바로 실패한다. 기존 일시 실패와 같은 규칙이다.
+
+### 증적
+
+[PostgreSQL 통합 test](../internal/modules/tradingrecord/tests/integration/importcreate/normalization_result_lease_test.go)는 lease를
+9초로 줄이고 `pg_sleep` trigger로 문장 하나를 lease보다 길게 만든다.
+
+- staging이 끝나지 않는 결과: 첫 시도 뒤 기록·lease 해제, 두 번째(`maxAttempts` 2)에서 Run·Session 실패와 stage 삭제.
+- 발행이 끝나지 않는 결과가 앞에 있을 때 뒤의 결과가 발행된다.
+- 호출자가 취소한 tick은 아무것도 기록하지 않는다.
+
+2026-12-21 로컬 Windows(Go 1.27.4, 임시 PostgreSQL 17, `TRADING_REVIEW_REQUIRE_DB=1`) 결과:
+
+- gofmt(CR 제거 뒤), `go build ./cmd/...`, `go vet ./...`, `tradingrecord`의 `GOOS=linux go vet`, import boundary test,
+  문서 링크 검사 통과.
+- `go test -count=1 -timeout=15m ./...`는 51개 package가 통과했고 `bookdeletion`이 15분 제한을 넘었다. 이 package만
+  40분 제한으로 다시 실행해 삭제 Worker Main test 3건이 실패했다. 세 건 모두 Worker의 listener 기동
+  실패(`os_error_code` 10014)였고 그 3건만 다시 실행해 통과했다.
+- 전체가 한 번에 통과한 로컬 실행은 없으며 `-race`는 실행하지 않았다.
+
+### 남은 범위
+
+- 기록 transaction이 실패하거나 남은 10%를 넘기면, 그리고 process가 죽으면 전처럼 lease 만료 뒤 다시 선점한다. 이
+  claim은 `result_attempt_count`에 세지만 한도는 다음에 실패를 기록할 때만 확인한다. 반복해 process가 죽는 결과는
+  여기서 막지 않는다.
+- 큰 결과의 검증 자체를 빠르게 하는 일(참조 검사 SQL)과 lease 값 조정은 이 변경에 없다. 실제 크기의 입력으로는
+  실행하지 않았다.
+- 문장이 취소되면 pgx가 connection을 닫으므로, transaction 안에서 시간이 다하면 Runner의 rollback cleanup 관찰이 함께
+  남는다.
