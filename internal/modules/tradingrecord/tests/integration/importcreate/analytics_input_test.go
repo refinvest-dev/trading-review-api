@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,13 +31,44 @@ type analysisFiles struct {
 	ledger, manifest []byte
 }
 
+// The schema names Compute's normalizer writes (trading_review/versions.py). The import profile of this rig pins
+// synthetic ones.
+const (
+	producerCanonicalSchema  = "CANONICAL_TRADING_RECORD_V1"
+	producerReviewUnitSchema = "FUTURES_POSITION_EPISODE_V1"
+	producerManifestVersion  = "TRADING_RECONCILIATION_MANIFEST_V1"
+)
+
+// storeProducerNames rewrites the admitted Run, before anything is sent, to name its schemas as the producer does.
+// Publication then copies them to the Revision the way it would in a deployment.
+func storeProducerNames(t *testing.T, r dispatchRig) {
+	t.Helper()
+	const rename = `replace(replace(%s::text,'"CANONICAL_V1"','"'||$1||'"'),'"REVIEW_V1"','"'||$2||'"')::jsonb`
+	r.exec(t, `UPDATE trading_normalization_runs SET
+  input_identity_json=`+fmt.Sprintf(rename, "input_identity_json")+`,
+  target_version_set_json=`+fmt.Sprintf(rename, "target_version_set_json"),
+		producerCanonicalSchema, producerReviewUnitSchema)
+	bindRunKeys(t, r, domain.ResultPinV2)
+}
+
+// publishedForAnalysis publishes a payload the Compute serializer wrote, under the producer's schema names.
 func publishedForAnalysis(t *testing.T) (resultRig, string) {
 	t.Helper()
-	r := newResultRigAdmitting(t, domain.ResultPinV2)
+	r := newResultRigAdmitting(t, domain.ResultPinV2, storeProducerNames)
 	r.serve(t, documentOf(t, overlapV2Path, "first"), r.compute.requests()[0], r.current(t).job)
 	r.mustReceive(t, true)
 	r.mustBeAccepted(t, r.session)
 	return r, r.revisionOf(t, r.session)
+}
+
+// mustCarryProducerNames keeps the files handed to Compute from silently falling back to the synthetic names.
+func mustCarryProducerNames(t *testing.T, built analysisFiles) {
+	t.Helper()
+	ledger, manifest := decodedObject(t, built.ledger), decodedObject(t, built.manifest)
+	got := []any{ledger["canonicalSchemaVersion"], ledger["reviewUnitSchemaVersion"], manifest["manifestVersion"]}
+	if !slices.Equal(got, []any{producerCanonicalSchema, producerReviewUnitSchema, producerManifestVersion}) {
+		t.Fatal("schema names", got)
+	}
 }
 
 func (r resultRig) analysisReader(t *testing.T) analyticsrevision.Reader {
@@ -139,7 +171,8 @@ func hashOf(t *testing.T, value any) string {
 func TestAnalysisInputOfAPublishedRevisionMatchesItsStoredHashes(t *testing.T) {
 	r, revision := publishedForAnalysis(t)
 	built := r.mustBuildAnalysis(t, revision, 2)
-	keepAnalysisFiles(t, "compute-serialized", built)
+	mustCarryProducerNames(t, built)
+	keepAnalysisFiles(t, "producer-names", built)
 
 	var contentHash, manifestHash string
 	var records, units int
@@ -185,19 +218,8 @@ FROM trading_ledger_revisions WHERE id=$1::uuid`, revision).
 	for _, record := range written {
 		snapshots[record["sourceEvidenceSnapshotId"]] = true
 	}
-	t.Logf("records %d, evidence snapshots %d, references %d, review units %d, canonicalSchemaVersion %v, "+
-		"reviewUnitSchemaVersion %v", records, len(snapshots), len(references), units,
-		ledger["canonicalSchemaVersion"], ledger["reviewUnitSchemaVersion"])
-
-	if os.Getenv(analysisArtifactDir) == "" {
-		return
-	}
-	// This rig pins synthetic schema versions. One more pair of kept files carries the names Compute's own
-	// normalizer writes, so its input validation is also tried with what a deployment would publish.
-	r.exec(t, `UPDATE trading_normalization_runs SET target_version_set_json=jsonb_set(jsonb_set(
-  target_version_set_json,'{normalizer,canonicalSchemaVersion}','"CANONICAL_TRADING_RECORD_V1"'),
-  '{reconstruction,reviewUnitSchemaVersion}','"FUTURES_POSITION_EPISODE_V1"')`)
-	keepAnalysisFiles(t, "compute-deployed-versions", r.mustBuildAnalysis(t, revision, 0))
+	t.Logf("records %d, evidence snapshots %d, references %d, review units %d", records, len(snapshots),
+		len(references), units)
 }
 
 // F1-A07: the same Revision gives the same bytes and hashes, however it is paged.
@@ -216,24 +238,23 @@ func TestAnalysisInputIsTheSameOnEveryRebuild(t *testing.T) {
 	}
 }
 
-// F1-A06: a Revision without a review unit still gives both files.
+// F1-A06: a Revision without a review unit still gives both files. The payload is the synthetic V2 oracle without
+// its unit, under the producer's names: taking the unit out of the serialized one leaves matches that name it.
 func TestAnalysisInputOfARevisionWithoutReviewUnits(t *testing.T) {
-	for name, edit := range map[string]func(object){
-		"synthetic-oracle": nil,
-		"no-review-unit":   withoutReviewUnits(t),
-	} {
-		t.Run(name, func(t *testing.T) {
-			r := newResultV2Rig(t, edit)
-			r.mustReceive(t, true)
-			built := r.mustBuildAnalysis(t, r.revisionOf(t, r.session), 0)
-			keepAnalysisFiles(t, name, built)
+	empty := withoutReviewUnits(t)
+	r := newResultV2Rig(t, func(d object) {
+		empty(d)
+		d["reconciliationManifest"].(object)["manifestVersion"] = producerManifestVersion
+	}, storeProducerNames)
+	r.mustReceive(t, true)
+	built := r.mustBuildAnalysis(t, r.revisionOf(t, r.session), 0)
+	mustCarryProducerNames(t, built)
+	keepAnalysisFiles(t, "producer-names-no-review-unit", built)
 
-			units := items(decodedObject(t, built.ledger)["reviewUnitEngineInputs"])
-			want := r.count(t, `SELECT count(*) FROM trading_ledger_review_units`)
-			if len(units) != want || (edit != nil) != (want == 0) || built.result.AnalysisInputHash == "" {
-				t.Fatal(len(units), want)
-			}
-		})
+	units := items(decodedObject(t, built.ledger)["reviewUnitEngineInputs"])
+	if len(units) != 0 || r.count(t, `SELECT count(*) FROM trading_ledger_review_units`) != 0 ||
+		built.result.AnalysisInputHash == "" {
+		t.Fatal("review units", len(units))
 	}
 }
 
