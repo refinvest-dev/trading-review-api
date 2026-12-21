@@ -87,7 +87,7 @@ Run의 VersionSet 이름만 바꿔 다시 만든 것이다.
 | `internal/architecture`, `internal/modules/analysis`, tradingrecord domain·application, `platform` | 통과 |
 | PostgreSQL 통합 `accountcreate`·`bookcreate`·`importcreate` | package를 하나씩 실행해 통과 |
 | PostgreSQL 통합 `bookdeletion` | 첫 전체 실행에서 실패한 5개를 다시 실행해 통과. package 전체의 단독 재실행은 하지 않았다 |
-| `internal/bootstrap` | **로컬 실패**. loopback listen 오류(`os_error_code` 10014 계열)가 실행마다 다른 테스트에서 났다. 변경 전 `c655f7f`에서도 같은 오류가 났다 |
+| `internal/bootstrap` | **로컬 실패**. loopback listen 오류(`os_error_code` 10014 계열)가 실행마다 다른 테스트에서 났다. 변경 전 main(`8cc8c24`)과 같은 source에서도 같은 오류가 났다 |
 
 첫 `go test ./...`(package 병렬)는 위 통합 package와 `bootstrap`에서 timeout·listen 실패가 있었다. 병렬 부하를 원인으로
 추정하지만 분석하지 않았다. `importcreate`는 로컬에서 package 하나에 약 7분이 걸린다. 변경 전 main의 CI 실행은 97초였고 `-timeout=5m` 안이다.
