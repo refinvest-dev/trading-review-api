@@ -3,6 +3,7 @@ package normalization
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"strconv"
@@ -248,6 +249,39 @@ func TestReadResultBoundsDepthAndItemSize(t *testing.T) {
 	_, err := ReadResult(strings.NewReader(`{"capability":["A"]}`), domain.ResultPinV1, func(string, any) error { return failure })
 	if err != failure {
 		t.Fatal("a staging failure was relabelled", err)
+	}
+}
+
+// Only a supplement row has the larger bound. A row that names the records of every allocation of its unit
+// outgrows the unit itself.
+func TestReadResultBoundsASupplementRowApartFromOtherItems(t *testing.T) {
+	// item is an object whose size, as the reader counts it, is every name and string plus one.
+	item := func(size int) string {
+		var out strings.Builder
+		out.WriteString(`{"reviewUnitId":"a","pad":[`)
+		for size -= len("reviewUnitId") + len("a") + len("pad") + 3; size > 0; {
+			part := min(size-1, maxString/2)
+			out.WriteString(`"` + strings.Repeat("a", part) + `",`)
+			size -= part + 1
+		}
+		return strings.TrimSuffix(out.String(), ",") + `]}`
+	}
+	for name, tc := range map[string]struct {
+		payload string
+		limit   int
+	}{
+		"supplement row":    {`{"analyticsInputSupplement":{"reviewUnitEngineInputs":[%s]}}`, 8 << 20},
+		"supplement schema": {`{"analyticsInputSupplement":{"schemaVersion":%s}}`, 4 << 20},
+		"review unit":       {`{"reconciliationManifest":{"reviewUnits":[%s]}}`, 4 << 20},
+		"canonical record":  {`{"canonicalRecords":[%s]}`, 4 << 20},
+	} {
+		for size, want := range map[int]string{tc.limit: "", tc.limit + 1: domain.TemporaryFailure} {
+			payload := fmt.Sprintf(tc.payload, item(size))
+			_, err := ReadResult(strings.NewReader(payload), domain.ResultPinV2, func(string, any) error { return nil })
+			if code, _ := domain.ResultCode(err); code != want || want == "" && err != nil {
+				t.Errorf("%s of %d: %v; want %q", name, size, err, want)
+			}
+		}
 	}
 }
 
