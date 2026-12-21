@@ -282,8 +282,8 @@ Worker를 먼저 모두 올리고, 그다음 API 설정을 V2로 바꿔 재기�
 | 발행 Tx와 Book 잠금 | V1과 V2가 비슷하고 6,512건 이하에서 6초 이내다. 13,700건의 V1은 14초다. |
 
 한 포지션의 체결이 6,512건을 넘으면 V1에서는 처리되던 자료가 V2에서는 이 한도에 걸린다. 이 한도를 넘으면
-`TEMPORARY_DEPENDENCY_FAILURE`로 5번 시도한 뒤 실패한다. tick이 lease(기본 15분)를 넘기면 아무것도 기록되지 않아
-재시도 한도가 적용되지 않는다.
+`TEMPORARY_DEPENDENCY_FAILURE`로 5번 시도한 뒤 실패한다. 수신 작업이 lease(기본 15분)의 90% 안에 끝나지 않아도 같은
+[재시도 예산에 기록한다](../../../engineering/NORMALIZATION_RESULT_VERIFICATION.md#후속-lease-안에-끝나지-않는-결과).
 
 권장안은 ReviewUnit 4 MiB와 `maxAcceptedPayloadBytes` 52,428,800을 유지하고 보충 행의 항목 한도만 8 MiB로 올리는
 것이다. 값 변경과 켜기는 참조 검사를 선형으로 바꾸고 다시 측정한 뒤에 한다. 아직 반영하지 않았다.

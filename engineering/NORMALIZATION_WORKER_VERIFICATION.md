@@ -36,7 +36,8 @@ lease를 넘기지 않게 하기 위해서다. 한 번에 최대 20건을 처리
 성공해야 ready다. 로그에는 job 이름과 `tick_failed`·`tick_deadline`만 남긴다.
 
 종료 신호를 받으면 새 claim을 멈추고, 진행 중인 tick은 `DRAIN_TIMEOUT` 동안 끝낼 수 있다. 그 뒤에는 취소한다. 취소된
-tick은 결과를 기록하지 않고 lease 만료 뒤 다시 처리한다. 모든 loop가 끝난 뒤에 pool을 닫으며, 끝나지 않으면 pool을
+tick은 결과를 기록하지 않고 lease 만료 뒤 다시 처리한다. result job이 스스로 lease의 90%를 다 쓴 경우는 다르며
+[실패한 시도로 기록한다](NORMALIZATION_RESULT_VERIFICATION.md#후속-lease-안에-끝나지-않는-결과). 모든 loop가 끝난 뒤에 pool을 닫으며, 끝나지 않으면 pool을
 닫지 않고 비정상 종료한다.
 
 ## API의 grant 경로

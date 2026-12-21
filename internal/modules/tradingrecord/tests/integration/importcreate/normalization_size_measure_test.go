@@ -757,7 +757,7 @@ func TestNormalizationResultSizeBeyondLease(t *testing.T) {
 				r := newSizedRig(t, version.pin, readSized(t, dir, version.name), lease, lease/45)
 				for claim := 1; claim <= 3; claim++ {
 					took, err := r.tick(t)
-					// The abandoned lease has to end before another claim.
+					// A run that could not record its end leaves a lease that has to end before another claim.
 					time.Sleep(time.Until(time.Now().Add(lease - took)))
 					got := r.received(t)
 					t.Logf("LEASE shape=%v version=%s lease=%v claim=%d tickMs=%d dispatch=%s session=%s last=%q "+
