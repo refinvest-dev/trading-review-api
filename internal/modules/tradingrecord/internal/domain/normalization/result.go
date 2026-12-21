@@ -8,6 +8,8 @@ import (
 	"hash"
 	"slices"
 	"strconv"
+
+	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
 // Result failure codes besides the ones shared with submit and poll.
@@ -218,7 +220,7 @@ func (s *sorter) objects(value any, field string) []any {
 		byKey[key] = item
 	}
 	out := make([]any, 0, len(byKey))
-	for _, key := range sortedKeys(byKey) {
+	for _, key := range canonicaljson.SortedKeys(byKey) {
 		out = append(out, byKey[key])
 	}
 	return out
@@ -234,7 +236,7 @@ func (s *sorter) strings(value any) []any {
 		seen[text] = text
 	}
 	out := make([]any, 0, len(seen))
-	for _, key := range sortedKeys(seen) {
+	for _, key := range canonicaljson.SortedKeys(seen) {
 		out = append(out, key)
 	}
 	return out
@@ -632,7 +634,7 @@ func (v verification) arrayHash(section string) (int64, string, error) {
 func (v verification) objectHash(source map[string]any, arrays map[string]string) (string, error) {
 	digest := sha256.New()
 	digest.Write([]byte("{"))
-	for i, key := range sortedKeys(source) {
+	for i, key := range canonicaljson.SortedKeys(source) {
 		if i > 0 {
 			digest.Write([]byte(","))
 		}

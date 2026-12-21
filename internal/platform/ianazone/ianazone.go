@@ -1,5 +1,5 @@
-// Package timezone validates IANA names using a pinned catalog without runtime I/O.
-package timezone
+// Package ianazone validates IANA names using a pinned catalog without runtime I/O.
+package ianazone
 
 import (
 	_ "embed"

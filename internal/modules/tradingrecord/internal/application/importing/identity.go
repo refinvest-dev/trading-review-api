@@ -9,7 +9,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/timezone"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/ianazone"
 )
 
 func validate(cmd command.Command) (account.OwnerID, book.ID, error) {
@@ -34,10 +34,10 @@ func validate(cmd command.Command) (account.OwnerID, book.ID, error) {
 				utf8.RuneCountInString(*cmd.ClientRequestReference) > 100)) {
 		return 0, 0, command.ErrInvalidArgument
 	}
-	if !timezone.Valid(cmd.SourceTimezone) {
+	if !ianazone.Valid(cmd.SourceTimezone) {
 		return 0, 0, command.ErrInvalidSourceTimezone
 	}
-	if !timezone.Valid(cmd.ReviewTimezone) {
+	if !ianazone.Valid(cmd.ReviewTimezone) {
 		return 0, 0, command.ErrInvalidReviewTimezone
 	}
 

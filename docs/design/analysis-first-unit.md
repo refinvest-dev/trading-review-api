@@ -83,7 +83,7 @@ F1:
 
 1. canonical JSON 함수는 [tradingrecord의 internal](../../internal/modules/tradingrecord/internal/domain/normalization/result_canonical.go)에
    있어 analysis가 쓸 수 없다. 동작을 바꾸지 않고 기술 package로 옮긴다. IANA 이름 검증
-   ([timezone](../../internal/modules/tradingrecord/internal/domain/timezone/timezone.go))도 같은 처리가 필요하다.
+   ([timezone](../../internal/platform/ianazone/ianazone.go))도 같은 처리가 필요하다.
 2. Record의 Revision 조회 공개 contract를 새로 만든다.
 3. **V2 선택 활성화는 필요 없다.** 격리 test가 `resultVersionPin`을 V2로 지정해 Revision을 만든다.
 

@@ -25,6 +25,10 @@ module.go는 조립 코드이며 계층 의존성을 선언/강제하는 빌드 
 | workflow adapter | 자기 port와 필요한 기술 |
 | platform | 표준/외부 기술 library, platform의 비순환 package |
 
+domain·port·application·contract는 `platform`을 import하지 않는다. 예외는 I/O·상태가 없고 표준 library만 쓰는 세 package다:
+`platform/canonicaljson`(RFC 8785 직렬화·hash), `platform/ianazone`(고정 IANA 이름), `platform/strictjson`(정확한 object 읽기).
+두 업무 모듈이 같은 hash 규칙을 써야 해서 둔 allowlist이며 Architecture Test가 이 목록과 각 package의 import를 검사한다.
+
 자기 모듈이라는 조건을 생략해 다른 모듈 내부 접근을 허용하지 않는다. contract→platform과
 contract→domain은 금지한다. domain의 순수 decimal library 등 추가 의존은 정본 정밀도 필요성과
 I/O 부재를 검토한 명시 allowlist로 관리한다. application의 공통 기술 의존은 기본 허용하지 않으며

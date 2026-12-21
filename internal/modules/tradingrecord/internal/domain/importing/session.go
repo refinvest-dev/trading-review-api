@@ -7,7 +7,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/timezone"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/ianazone"
 )
 
 // Session owns its fields. This first slice supports newly created RECEIVED sessions only.
@@ -141,7 +141,7 @@ func (s *Session) validate() error {
 	if s.id <= 0 || s.bookID <= 0 || s.owner <= 0 || s.declaredPositionMode != "ONE_WAY" {
 		return ErrInvalidState
 	}
-	if !timezone.Valid(s.sourceTimezone) || !timezone.Valid(s.reviewTimezone) {
+	if !ianazone.Valid(s.sourceTimezone) || !ianazone.Valid(s.reviewTimezone) {
 		return ErrInvalidState
 	}
 	if !s.policy.valid() || !s.versions.valid() {

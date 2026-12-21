@@ -13,6 +13,14 @@ import (
 
 const module = "github.com/refinvest-dev/trading-review-api/"
 
+// pureTechnology are the platform packages without I/O that business layers of any module may share.
+// They may import only the standard library, which TestPureTechnologyUsesOnlyTheStandardLibrary checks.
+var pureTechnology = map[string]bool{
+	"internal/platform/canonicaljson": true,
+	"internal/platform/ianazone":      true,
+	"internal/platform/strictjson":    true,
+}
+
 func violations(path string, imports []string) []string {
 	var found []string
 
@@ -43,7 +51,7 @@ func violations(path string, imports []string) []string {
 			(strings.Contains(name, "jackc/pgx") ||
 				name == "database/sql" ||
 				name == "net/http" ||
-				strings.HasPrefix(local, "internal/platform/") ||
+				(strings.HasPrefix(local, "internal/platform/") && !pureTechnology[local]) ||
 				strings.Contains(local, "/adapter/")) {
 			found = append(found, "business layer imports infrastructure")
 		}
@@ -75,7 +83,7 @@ func violations(path string, imports []string) []string {
 
 			if strings.Contains(path, "/domain/") &&
 				strings.HasPrefix(name, module) &&
-				!strings.HasPrefix(local, self+"internal/domain/") {
+				!strings.HasPrefix(local, self+"internal/domain/") && !pureTechnology[local] {
 				found = append(found, "domain imports non-domain module code")
 			}
 			if strings.Contains(path, "/contract/") &&
@@ -169,6 +177,54 @@ func TestApplicationCanUseItsPrivateHelper(t *testing.T) {
 
 	if got := violations(source, []string{helper}); len(got) != 0 {
 		t.Fatalf("private application helper rejected: %v", got)
+	}
+}
+
+func TestPureTechnologyUsesOnlyTheStandardLibrary(t *testing.T) {
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("source location unavailable")
+	}
+	root := filepath.Clean(filepath.Join(filepath.Dir(file), "../.."))
+
+	for directory := range pureTechnology {
+		sources, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(directory), "*.go"))
+		if err != nil || len(sources) == 0 {
+			t.Fatal("pure technology package not found", directory, err)
+		}
+		for _, source := range sources {
+			if strings.HasSuffix(source, "_test.go") {
+				continue
+			}
+			parsed, err := parser.ParseFile(token.NewFileSet(), source, nil, parser.ImportsOnly)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, spec := range parsed.Imports {
+				name, err := strconv.Unquote(spec.Path.Value)
+				if err != nil {
+					t.Fatal(err)
+				}
+				first, _, _ := strings.Cut(name, "/")
+				if strings.Contains(first, ".") || name == "net/http" || name == "database/sql" || name == "os" {
+					t.Errorf("%s imports %s", source, name)
+				}
+			}
+		}
+	}
+}
+
+func TestBusinessLayersCanUseOnlyPureTechnology(t *testing.T) {
+	for _, source := range []string{
+		"internal/modules/analysis/internal/domain/analyticsinput/config.go",
+		"internal/modules/analysis/internal/application/analyticsinput/build.go",
+	} {
+		if got := violations(source, []string{module + "internal/platform/canonicaljson"}); len(got) != 0 {
+			t.Errorf("pure technology rejected: %s %v", source, got)
+		}
+		if len(violations(source, []string{module + "internal/platform/database"})) == 0 {
+			t.Errorf("infrastructure accepted: %s", source)
+		}
 	}
 }
 

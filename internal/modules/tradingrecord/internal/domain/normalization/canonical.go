@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
 var ErrInvalidValue = errors.New("invalid normalization value")
@@ -18,11 +20,11 @@ func canonical(value any) ([]byte, error) {
 	return appendValue(nil, value, controlLower)
 }
 
-type controlHex string
+type controlHex = canonicaljson.ControlHex
 
 const (
-	controlLower controlHex = "0123456789abcdef"
-	controlUpper controlHex = "0123456789ABCDEF"
+	controlLower = canonicaljson.ControlLower
+	controlUpper = canonicaljson.ControlUpper
 )
 
 func appendValue(target []byte, value any, hex controlHex) ([]byte, error) {
@@ -83,31 +85,9 @@ func appendObject(target []byte, node map[string]any, hex controlHex) ([]byte, e
 }
 
 func appendString(target []byte, text string, hex controlHex) ([]byte, error) {
-	if !utf8.ValidString(text) {
+	target, err := canonicaljson.AppendString(target, text, hex)
+	if err != nil {
 		return nil, ErrInvalidValue
 	}
-	target = append(target, '"')
-	for _, character := range text {
-		switch character {
-		case '"', '\\':
-			target = append(target, '\\', byte(character))
-		case '\b':
-			target = append(target, '\\', 'b')
-		case '\f':
-			target = append(target, '\\', 'f')
-		case '\n':
-			target = append(target, '\\', 'n')
-		case '\r':
-			target = append(target, '\\', 'r')
-		case '\t':
-			target = append(target, '\\', 't')
-		default:
-			if character < 0x20 {
-				target = append(target, '\\', 'u', '0', '0', hex[character>>4], hex[character&0xf])
-			} else {
-				target = utf8.AppendRune(target, character)
-			}
-		}
-	}
-	return append(target, '"'), nil
+	return target, nil
 }
