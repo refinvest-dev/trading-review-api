@@ -22,7 +22,13 @@ func storeAsV2(t *testing.T, r dispatchRig) {
   instrument_terms_json=replace(instrument_terms_json::text,'instrument-example','instrument-synthetic-1')::jsonb,
   input_identity_json=replace(input_identity_json::text,'instrument-example','instrument-synthetic-1')::jsonb,
   target_version_set_json=replace(target_version_set_json::text,'instrument-example','instrument-synthetic-1')::jsonb`)
+	bindRunKeys(t, r, domain.ResultPinV2)
+}
 
+// bindRunKeys recomputes the keys of an admitted Run whose stored documents were rewritten, and stores the result
+// pair they bind.
+func bindRunKeys(t *testing.T, r dispatchRig, pin domain.ResultPin) {
+	t.Helper()
 	var run, token, identity, versions string
 	var owner, generation int64
 	if err := r.pool.QueryRow(r.ctx, `SELECT id::text,attempt_token::text,input_identity_json::text,
@@ -38,7 +44,7 @@ func storeAsV2(t *testing.T, r dispatchRig) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	logical, err := domain.LogicalKey(owner, fingerprint, generation, domain.ResultPinV2)
+	logical, err := domain.LogicalKey(owner, fingerprint, generation, pin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,11 +53,9 @@ func storeAsV2(t *testing.T, r dispatchRig) {
 		t.Fatal(err)
 	}
 	r.exec(t, `UPDATE trading_normalization_runs SET input_fingerprint=$1,logical_key=$2,result_schema_version=$3,
-  result_hash_specification_version=$4`, fingerprint, logical, domain.ResultPinV2.SchemaVersion,
-		domain.ResultPinV2.HashSpecificationVersion)
+  result_hash_specification_version=$4`, fingerprint, logical, pin.SchemaVersion, pin.HashSpecificationVersion)
 	r.exec(t, `UPDATE trading_normalization_dispatches SET compute_key=$1,result_schema_version=$2,
-  result_hash_specification_version=$3`, computeKey, domain.ResultPinV2.SchemaVersion,
-		domain.ResultPinV2.HashSpecificationVersion)
+  result_hash_specification_version=$3`, computeKey, pin.SchemaVersion, pin.HashSpecificationVersion)
 }
 
 type vectorV2 struct {
@@ -81,9 +85,9 @@ func loadVectorV2(t *testing.T) vectorV2 {
 }
 
 // newResultV2Rig serves the V2 oracle, bound to the submitted job, to the receiver of a stored V2 Run.
-func newResultV2Rig(t *testing.T, edit func(object)) resultRig {
+func newResultV2Rig(t *testing.T, edit func(object), prepare ...func(*testing.T, dispatchRig)) resultRig {
 	t.Helper()
-	r := newResultRig(t, storeAsV2)
+	r := newResultRig(t, append([]func(*testing.T, dispatchRig){storeAsV2}, prepare...)...)
 	create := r.compute.requests()[0]
 	jobID := r.current(t).job
 	decoded, err := domain.DecodeStored(string(loadVectorV2(t).Payload))
