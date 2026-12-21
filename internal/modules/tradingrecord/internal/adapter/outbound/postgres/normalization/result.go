@@ -190,31 +190,44 @@ SELECT 1 FROM (
   EXCEPT
   SELECT item_identity FROM trading_normalization_staged_items
   WHERE run_id=$1::uuid AND section_type='SOURCE_EVIDENCE_SNAPSHOTS') unknown`,
-	// Allocations name their unit and an existing record.
+	// Allocations name their unit and an existing record. EXCEPT also keeps an allocation that names no record.
 	`SELECT 1 FROM trading_normalization_staged_items u
 CROSS JOIN LATERAL jsonb_array_elements(u.item_json->'allocations') a(value)
-LEFT JOIN trading_normalization_staged_items r ON r.run_id=u.run_id AND r.section_type='CANONICAL_RECORDS'
-  AND r.item_identity=a.value->>'recordId'
 WHERE u.run_id=$1::uuid AND u.section_type='REVIEW_UNITS'
-  AND (r.item_identity IS NULL OR a.value->>'reviewUnitId' IS DISTINCT FROM u.item_identity
-    OR NULLIF(a.value->>'allocationId','') IS NULL)`,
+  AND (a.value->>'reviewUnitId' IS DISTINCT FROM u.item_identity OR NULLIF(a.value->>'allocationId','') IS NULL)
+UNION ALL
+SELECT 1 FROM (
+  SELECT a.value->>'recordId' FROM trading_normalization_staged_items u
+  CROSS JOIN LATERAL jsonb_array_elements(u.item_json->'allocations') a(value)
+  WHERE u.run_id=$1::uuid AND u.section_type='REVIEW_UNITS'
+  EXCEPT
+  SELECT item_identity FROM trading_normalization_staged_items
+  WHERE run_id=$1::uuid AND section_type='CANONICAL_RECORDS') unknown`,
 	`SELECT 1 FROM (
   SELECT a.value->>'allocationId' FROM trading_normalization_staged_items u
   CROSS JOIN LATERAL jsonb_array_elements(u.item_json->'allocations') a(value)
   WHERE u.run_id=$1::uuid AND u.section_type='REVIEW_UNITS'
   GROUP BY 1 HAVING count(*)>1) duplicate`,
-	`SELECT 1 FROM trading_normalization_staged_items m
-WHERE m.run_id=$1::uuid AND m.section_type='RECONCILIATION_MATCHES' AND (
-  NOT EXISTS (SELECT 1 FROM trading_normalization_staged_items r WHERE r.run_id=m.run_id
-    AND r.section_type='CANONICAL_RECORDS' AND r.item_identity=m.item_json->>'summaryRecordId')
-  OR (m.item_json->>'reviewUnitId' IS NOT NULL AND NOT EXISTS (SELECT 1 FROM trading_normalization_staged_items u
-    WHERE u.run_id=m.run_id AND u.section_type='REVIEW_UNITS' AND u.item_identity=m.item_json->>'reviewUnitId'))
-  OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(m.item_json->'candidateReviewUnitIds') c(id)
-    WHERE NOT EXISTS (SELECT 1 FROM trading_normalization_staged_items u WHERE u.run_id=m.run_id
-      AND u.section_type='REVIEW_UNITS' AND u.item_identity=c.id))
-  OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(m.item_json->'evidenceRecordIds') e(id)
-    WHERE NOT EXISTS (SELECT 1 FROM trading_normalization_staged_items r WHERE r.run_id=m.run_id
-      AND r.section_type='CANONICAL_RECORDS' AND r.item_identity=e.id)))`,
+	// A match names a summary record, and the records and units it lists are of this result. EXCEPT also keeps a
+	// match that names no summary.
+	`WITH matched AS (
+  SELECT item_json AS item FROM trading_normalization_staged_items m
+  WHERE m.run_id=$1::uuid AND m.section_type='RECONCILIATION_MATCHES')
+SELECT 1 FROM (
+  (SELECT item->>'summaryRecordId' FROM matched
+    UNION ALL
+    SELECT e.id FROM matched CROSS JOIN LATERAL jsonb_array_elements_text(item->'evidenceRecordIds') e(id))
+  EXCEPT
+  SELECT item_identity FROM trading_normalization_staged_items
+  WHERE run_id=$1::uuid AND section_type='CANONICAL_RECORDS') unknown_record
+UNION ALL
+SELECT 1 FROM (
+  (SELECT item->>'reviewUnitId' FROM matched WHERE item->>'reviewUnitId' IS NOT NULL
+    UNION ALL
+    SELECT c.id FROM matched CROSS JOIN LATERAL jsonb_array_elements_text(item->'candidateReviewUnitIds') c(id))
+  EXCEPT
+  SELECT item_identity FROM trading_normalization_staged_items
+  WHERE run_id=$1::uuid AND section_type='REVIEW_UNITS') unknown_unit`,
 	`SELECT 1 FROM trading_normalization_staged_items i
 WHERE i.run_id=$1::uuid AND i.section_type='RECONCILIATION_ISSUES' AND (
   (i.item_json->>'reviewUnitId' IS NOT NULL AND NOT EXISTS (SELECT 1 FROM trading_normalization_staged_items u

@@ -378,7 +378,7 @@ var sizedChecks = []struct{ name, text string }{
 	{"supplement.duplicateAllocation", "GROUP BY e.extra->>'allocationId'"},
 	{"supplement.unitsOneToOne", "'STABLE_EPISODE_TIME'"},
 	{"supplement.unitEvidence", "jsonb_build_object('instrumentId'"},
-	{"supplement.summaryExplained", "'VENUE_POSITION_SUMMARY' AND NOT EXISTS"},
+	{"supplement.summaryExplained", "='VENUE_POSITION_SUMMARY'"},
 	{"supplement.allocationsOneToOne", "p.public->'allocatedFee'<>'null'"},
 	{"supplement.threeRecords", "ARRAY['EXECUTION','FEE','VENUE_REPORTED_PNL']"},
 	{"supplement.currencies", "t.value->>'settlementAsset'"},
