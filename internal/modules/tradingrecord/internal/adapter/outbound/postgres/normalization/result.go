@@ -180,12 +180,16 @@ ORDER BY item_sort_key COLLATE "C" LIMIT $4`, s.run, section, after, stagePage)
 
 // The reference checks Core runs over a stage. $1 is the run; a true row means a broken reference.
 var referenceChecks = []string{
-	// Records point at a snapshot and carry a record hash.
-	`SELECT 1 FROM trading_normalization_staged_items r
-LEFT JOIN trading_normalization_staged_items e ON e.run_id=r.run_id AND e.section_type='SOURCE_EVIDENCE_SNAPSHOTS'
-  AND e.item_identity=r.item_json->>'sourceEvidenceSnapshotId'
-WHERE r.run_id=$1::uuid AND r.section_type='CANONICAL_RECORDS'
-  AND (e.item_identity IS NULL OR (r.item_json->>'recordHash') !~ '^[0-9a-f]{64}$')`,
+	// Records point at a snapshot and carry a record hash. EXCEPT also keeps a record that names no snapshot.
+	`SELECT 1 FROM trading_normalization_staged_items
+WHERE run_id=$1::uuid AND section_type='CANONICAL_RECORDS' AND (item_json->>'recordHash') !~ '^[0-9a-f]{64}$'
+UNION ALL
+SELECT 1 FROM (
+  SELECT item_json->>'sourceEvidenceSnapshotId' FROM trading_normalization_staged_items
+  WHERE run_id=$1::uuid AND section_type='CANONICAL_RECORDS'
+  EXCEPT
+  SELECT item_identity FROM trading_normalization_staged_items
+  WHERE run_id=$1::uuid AND section_type='SOURCE_EVIDENCE_SNAPSHOTS') unknown`,
 	// Allocations name their unit and an existing record.
 	`SELECT 1 FROM trading_normalization_staged_items u
 CROSS JOIN LATERAL jsonb_array_elements(u.item_json->'allocations') a(value)

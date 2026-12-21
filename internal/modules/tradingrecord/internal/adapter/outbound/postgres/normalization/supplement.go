@@ -59,8 +59,36 @@ const extraAllocations = `(SELECT item_identity AS unit_id,a.value AS extra FROM
   CROSS JOIN LATERAL jsonb_array_elements(item_json->'allocationEvidence') a(value)
   WHERE run_id=$1::uuid AND section_type='` + domain.AnalyticsInputSupplementRows + `') e`
 
-const allocationPairs = extraAllocations + ` JOIN ` + publicAllocations + `
-  ON p.unit_id=e.unit_id AND p.public->>'allocationId'=e.extra->>'allocationId'`
+// carried gives each referring row (key, ref) the value of the named row (key, value) with its key, or NULL when
+// no row has it. A named key is unique and its value not NULL. The two sides are sorted together rather than
+// joined: staged rows have no planner statistics, and a join planned as nested loops takes time that grows with the
+// square of the result.
+func carried(named, referring string) string {
+	return `(SELECT key,ref,value FROM (
+  SELECT key,ref,is_referring,first_value(value) OVER (PARTITION BY key ORDER BY value IS NULL) AS value FROM (
+    SELECT key,NULL::jsonb AS ref,value,false AS is_referring FROM (` + named + `) n
+    UNION ALL
+    SELECT key,ref,NULL,true FROM (` + referring + `) r) sides) sorted
+WHERE is_referring) c`
+}
+
+// namedUnits and namedRecords are what the checks read of the row an ID names.
+const namedUnits = `SELECT item_identity AS key,jsonb_build_object('instrumentId',item_json->>'instrumentId') AS value
+  FROM trading_normalization_staged_items WHERE run_id=$1::uuid AND section_type='` + domain.ReviewUnits + `'`
+
+const namedRecords = `SELECT item_identity AS key,jsonb_build_object('type',item_json->>'recordType',
+    'instrument',item_json->>'instrumentId','execution',item_json->>'sourceExecutionKey',
+    'fee',item_json->'sourceAmount'->>'currency','pnl',item_json->'realizedPnl'->>'currency') AS value
+  FROM trading_normalization_staged_items WHERE run_id=$1::uuid AND section_type='` + domain.CanonicalRecords + `'`
+
+// namedExtraAllocations and referringPublicAllocations pair the two allocations of one unit and ID. The IDs of the
+// supplement are unique once the first check passed, and an allocation without one names nothing.
+const namedExtraAllocations = `SELECT jsonb_build_array(unit_id,extra->>'allocationId') AS key,
+  COALESCE(extra->'evidenceRecordIds','[]'::jsonb) AS value
+  FROM ` + extraAllocations + ` WHERE extra->>'allocationId' IS NOT NULL`
+
+const referringPublicAllocations = `SELECT jsonb_build_array(unit_id,public->>'allocationId') AS key,
+  to_jsonb(public->>'recordId') AS ref FROM ` + publicAllocations
 
 // supplementChecks run in order; a true row means the check's failure. $1 is the run.
 var supplementChecks = []struct{ code, query string }{
@@ -73,10 +101,14 @@ WHERE s.unit_id IS NULL OR u.unit_id IS NULL
   OR (s.row->>'stableEpisodeTimeAvailable')::boolean
     IS DISTINCT FROM jsonb_exists(u.unit->'capability','STABLE_EPISODE_TIME')`},
 	// The unit's evidence is records of this result for the unit's instrument.
-	{domain.EvidenceInvalid, `SELECT 1 FROM ` + supplementRows + ` JOIN ` + reviewUnits + ` ON u.unit_id=s.unit_id
-CROSS JOIN LATERAL jsonb_array_elements_text(s.row->'evidenceRecordIds') evidence(id)
-LEFT JOIN ` + record("r", "evidence.id") + `
-WHERE r.item_identity IS NULL OR r.item_json->>'instrumentId' IS DISTINCT FROM u.unit->>'instrumentId'`},
+	{domain.EvidenceInvalid, `SELECT 1 FROM (
+  SELECT evidence.id,value->>'instrumentId' FROM ` + carried(namedUnits,
+		`SELECT unit_id AS key,row->'evidenceRecordIds' AS ref FROM `+supplementRows) + `
+  CROSS JOIN LATERAL jsonb_array_elements_text(ref) evidence(id)
+  WHERE value IS NOT NULL
+  EXCEPT
+  SELECT item_identity,item_json->>'instrumentId' FROM trading_normalization_staged_items
+  WHERE run_id=$1::uuid AND section_type='` + domain.CanonicalRecords + `') unmatched`},
 	// A position summary among them is explained by a match or an issue that names the record and the unit.
 	{domain.EvidenceInvalid, `SELECT 1 FROM ` + supplementRows + `
 CROSS JOIN LATERAL jsonb_array_elements_text(s.row->'evidenceRecordIds') evidence(id)
@@ -94,28 +126,45 @@ WHERE e.extra IS NULL OR p.public IS NULL
   OR (p.public->'allocatedFee'<>'null'::jsonb AND p.public->'allocatedFee'<>e.extra->'allocatedFee')
   OR (p.public->'allocatedReportedPnl'<>'null'::jsonb
     AND p.public->'allocatedReportedPnl'<>e.extra->'allocatedReportedPnl')`},
-	// The three records are the allocation's execution, its fee and its PnL.
-	{domain.EvidenceInvalid, `SELECT 1 FROM ` + allocationPairs + `
-LEFT JOIN ` + record("x", "p.public->>'recordId'") + `
-WHERE x.item_identity IS NULL OR x.item_json->>'recordType'<>'EXECUTION'
-  OR NULLIF(x.item_json->>'sourceExecutionKey','') IS NULL
-  OR NOT jsonb_exists(e.extra->'evidenceRecordIds',x.item_identity)
-  OR (SELECT array_agg(r.item_json->>'recordType' ORDER BY r.item_json->>'recordType' COLLATE "C")
-    FROM jsonb_array_elements_text(e.extra->'evidenceRecordIds') evidence(id)
-    JOIN ` + record("r", "evidence.id") + `
-    WHERE r.item_json->>'instrumentId'=x.item_json->>'instrumentId'
-      AND r.item_json->>'sourceExecutionKey'=x.item_json->>'sourceExecutionKey')
-    IS DISTINCT FROM ARRAY['EXECUTION','FEE','VENUE_REPORTED_PNL']`},
-	// Currencies follow the records, and the PnL currency also the instrument's settlement asset.
-	{domain.EvidenceInvalid, `SELECT 1 FROM ` + extraAllocations + `
-CROSS JOIN LATERAL jsonb_array_elements_text(e.extra->'evidenceRecordIds') evidence(id)
-JOIN ` + record("r", "evidence.id") + `
-WHERE (r.item_json->>'recordType'='FEE'
-    AND r.item_json->'sourceAmount'->>'currency' IS DISTINCT FROM e.extra->'allocatedFee'->>'currency')
-  OR (r.item_json->>'recordType'='VENUE_REPORTED_PNL' AND (
-    r.item_json->'realizedPnl'->>'currency' IS DISTINCT FROM e.extra->'allocatedReportedPnl'->>'currency'
-    OR NOT EXISTS (SELECT 1 FROM trading_normalization_runs n
-      CROSS JOIN LATERAL jsonb_array_elements(n.instrument_terms_json) t(value)
-      WHERE n.id=$1::uuid AND t.value->>'instrumentId'=r.item_json->>'instrumentId'
-        AND t.value->>'settlementAsset'=e.extra->'allocatedReportedPnl'->>'currency')))`},
+	// The three records are the allocation's execution, its fee and its PnL. A member is a record the allocation's
+	// evidence names; those of the execution's instrument and key have to be one of each type.
+	{domain.EvidenceInvalid, `WITH pair AS MATERIALIZED (
+  SELECT row_number() OVER () AS n,ref#>>'{}' AS record_id,value AS ids
+  FROM ` + carried(namedExtraAllocations, referringPublicAllocations) + `
+  WHERE value IS NOT NULL),
+named AS MATERIALIZED (
+  SELECT ref,value AS record FROM ` + carried(namedRecords, `
+    SELECT record_id AS key,
+      jsonb_build_object('pair',n,'execution',true,'listed',jsonb_exists(ids,record_id)) AS ref FROM pair
+    UNION ALL
+    SELECT evidence.id,jsonb_build_object('pair',n,'execution',false) FROM pair
+    CROSS JOIN LATERAL jsonb_array_elements_text(ids) evidence(id)`) + `)
+SELECT 1 FROM named WHERE ref->>'execution'='true' AND (record IS NULL OR record->>'type'<>'EXECUTION'
+  OR NULLIF(record->>'execution','') IS NULL OR ref->>'listed' IS DISTINCT FROM 'true')
+UNION ALL
+SELECT 1 FROM (
+  SELECT ref->>'pair',record->>'instrument',record->>'execution' FROM named WHERE ref->>'execution'='true'
+  EXCEPT
+  SELECT ref->>'pair',record->>'instrument',record->>'execution' FROM named
+  WHERE ref->>'execution'='false' AND record->>'instrument' IS NOT NULL AND record->>'execution' IS NOT NULL
+  GROUP BY 1,2,3
+  HAVING array_agg(record->>'type' ORDER BY record->>'type' COLLATE "C")
+    =ARRAY['EXECUTION','FEE','VENUE_REPORTED_PNL']) unmatched`},
+	// Currencies follow the records, and the PnL currency also the instrument's settlement asset. A term without an
+	// instrument or an asset allows nothing, which EXCEPT would otherwise match with a missing one.
+	{domain.EvidenceInvalid, `WITH named AS MATERIALIZED (
+  SELECT ref,value AS record FROM ` + carried(namedRecords, `
+    SELECT evidence.id AS key,jsonb_build_object('fee',extra->'allocatedFee'->>'currency',
+      'pnl',extra->'allocatedReportedPnl'->>'currency') AS ref FROM `+extraAllocations+`
+    CROSS JOIN LATERAL jsonb_array_elements_text(extra->'evidenceRecordIds') evidence(id)`) + `)
+SELECT 1 FROM named WHERE (record->>'type'='FEE' AND record->>'fee' IS DISTINCT FROM ref->>'fee')
+  OR (record->>'type'='VENUE_REPORTED_PNL' AND record->>'pnl' IS DISTINCT FROM ref->>'pnl')
+UNION ALL
+SELECT 1 FROM (
+  SELECT record->>'instrument',ref->>'pnl' FROM named WHERE record->>'type'='VENUE_REPORTED_PNL'
+  EXCEPT
+  SELECT t.value->>'instrumentId',t.value->>'settlementAsset' FROM trading_normalization_runs n
+  CROSS JOIN LATERAL jsonb_array_elements(n.instrument_terms_json) t(value)
+  WHERE n.id=$1::uuid AND t.value->>'instrumentId' IS NOT NULL AND t.value->>'settlementAsset' IS NOT NULL
+) unlisted`},
 }
