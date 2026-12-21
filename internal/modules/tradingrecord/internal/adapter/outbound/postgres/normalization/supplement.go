@@ -44,12 +44,6 @@ const supplementRows = `(SELECT item_identity AS unit_id,item_json AS row FROM t
 const reviewUnits = `(SELECT item_identity AS unit_id,item_json AS unit FROM trading_normalization_staged_items
   WHERE run_id=$1::uuid AND section_type='` + domain.ReviewUnits + `') u`
 
-// record joins the canonical record an ID names.
-func record(alias, id string) string {
-	return `trading_normalization_staged_items ` + alias + ` ON ` + alias + `.run_id=$1::uuid AND ` + alias +
-		`.section_type='` + domain.CanonicalRecords + `' AND ` + alias + `.item_identity=` + id
-}
-
 // publicAllocations and extraAllocations pair each allocation with its unit.
 const publicAllocations = `(SELECT item_identity AS unit_id,a.value AS public FROM trading_normalization_staged_items
   CROSS JOIN LATERAL jsonb_array_elements(item_json->'allocations') a(value)
@@ -90,6 +84,21 @@ const namedExtraAllocations = `SELECT jsonb_build_array(unit_id,extra->>'allocat
 const referringPublicAllocations = `SELECT jsonb_build_array(unit_id,public->>'allocationId') AS key,
   to_jsonb(public->>'recordId') AS ref FROM ` + publicAllocations
 
+// explanations are the (record, unit) pairs that matches and issues name. The units are the named one and the
+// candidates: the strings of an array or a lone string, and the keys of an object, as jsonb_exists reads them. Only a
+// match has the form of its candidates checked.
+const explanations = `SELECT x.item_json->>'summaryRecordId',named.unit_id FROM trading_normalization_staged_items x
+    CROSS JOIN LATERAL (
+      SELECT x.item_json->>'reviewUnitId'
+      UNION ALL
+      SELECT id#>>'{}' FROM jsonb_path_query(x.item_json->'candidateReviewUnitIds','$[*]') id
+      WHERE jsonb_typeof(id)='string'
+      UNION ALL
+      SELECT jsonb_object_keys(x.item_json->'candidateReviewUnitIds')
+      WHERE jsonb_typeof(x.item_json->'candidateReviewUnitIds')='object') named(unit_id)
+    WHERE x.run_id=$1::uuid
+      AND x.section_type IN ('` + domain.ReconciliationMatches + `','` + domain.ReconciliationIssues + `')`
+
 // supplementChecks run in order; a true row means the check's failure. $1 is the run.
 var supplementChecks = []struct{ code, query string }{
 	// An allocation belongs to one unit.
@@ -109,16 +118,18 @@ WHERE s.unit_id IS NULL OR u.unit_id IS NULL
   EXCEPT
   SELECT item_identity,item_json->>'instrumentId' FROM trading_normalization_staged_items
   WHERE run_id=$1::uuid AND section_type='` + domain.CanonicalRecords + `') unmatched`},
-	// A position summary among them is explained by a match or an issue that names the record and the unit.
-	{domain.EvidenceInvalid, `SELECT 1 FROM ` + supplementRows + `
-CROSS JOIN LATERAL jsonb_array_elements_text(s.row->'evidenceRecordIds') evidence(id)
-JOIN ` + record("r", "evidence.id") + `
-WHERE r.item_json->>'recordType'='VENUE_POSITION_SUMMARY' AND NOT EXISTS (
-  SELECT 1 FROM trading_normalization_staged_items x WHERE x.run_id=$1::uuid
-    AND x.section_type IN ('` + domain.ReconciliationMatches + `','` + domain.ReconciliationIssues + `')
-    AND x.item_json->>'summaryRecordId'=evidence.id
-    AND (x.item_json->>'reviewUnitId'=s.unit_id
-      OR COALESCE(jsonb_exists(x.item_json->'candidateReviewUnitIds',s.unit_id),false)))`},
+	// A position summary among them is explained by a match or an issue that names the record and the unit. The
+	// pairs that no row names are taken first, and then those of them whose record is a summary.
+	{domain.EvidenceInvalid, `SELECT 1 FROM (
+  SELECT record_id FROM (
+    SELECT evidence.id AS record_id,s.unit_id FROM ` + supplementRows + `
+    CROSS JOIN LATERAL jsonb_array_elements_text(s.row->'evidenceRecordIds') evidence(id)
+    EXCEPT
+    ` + explanations + `) unexplained
+  INTERSECT
+  SELECT item_identity FROM trading_normalization_staged_items
+  WHERE run_id=$1::uuid AND section_type='` + domain.CanonicalRecords + `'
+    AND item_json->>'recordType'='VENUE_POSITION_SUMMARY') summaries`},
 	// Supplement and public allocations are one to one inside their unit, and a public amount is the same one.
 	{domain.EvidenceInvalid, `SELECT 1 FROM ` + extraAllocations + ` FULL JOIN ` + publicAllocations + `
   ON p.unit_id=e.unit_id AND p.public->>'allocationId'=e.extra->>'allocationId'

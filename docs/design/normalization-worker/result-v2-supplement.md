@@ -281,7 +281,7 @@ Worker를 먼저 모두 올리고, 그다음 API 설정을 V2로 바꿔 재기�
 | payload | allocation당 V1 약 3.0~3.1 KB, V2 약 3.7~3.8 KB. 50 MiB는 V1 약 17,000건, V2 약 13,900건(외삽) |
 | 항목 한도 | ReviewUnit 4 MiB, V2 보충 행 8 MiB. 두 쌍 모두 ReviewUnit 하나의 allocation 9,844건까지 통과하고 9,845건은 ReviewUnit 한도에 걸린다. 9,844건의 보충 행은 6,339,777 byte다. |
 | 검증 시간 | 참조 검사 네 개를 바꾼 뒤 1×6,512에서 V1 14초, V2 18초, 137×100에서 24초다. 바꾸기 전 1×6,512 V2는 601초였다. 1×9,844 V2는 검증 10~11초, 수신부터 발행까지 21~26초다. |
-| 남은 참조 검사 | 세 개는 planner 통계가 없으면 제곱으로 늘어난다. 2,000 unit·8,000건 V2의 통계 없는 검증은 131초다([남은 검사](../../../engineering/NORMALIZATION_RESULT_SIZE_VERIFICATION.md#남은-검사)). |
+| 남은 참조 검사 | 2026-12-22에 세 개를 더 바꿔 2,800×4 V2의 통계 없는 검증이 172초에서 7초, 1×9,844 V2의 검증이 6~7초가 됐다. issue가 많은 결과의 `evidence.issues`는 통계가 없으면 제곱으로 늘어난다([남은 검사](../../../engineering/NORMALIZATION_RESULT_SIZE_VERIFICATION.md#남은-검사)). |
 | 발행 Tx와 Book 잠금 | V1과 V2가 비슷하다. 6,512~9,844건에서 9초 이내, 13,700건에서 14~20초다. |
 
 한 ReviewUnit의 allocation이 9,844건을 넘으면 V1과 V2 모두 항목 한도에 걸린다. 이 한도를 넘으면
@@ -348,7 +348,7 @@ test는 격리된 integration DB에서만 실행한다. 사용자 자료가 있�
 | 4 | V8에 DB 제약을 더할 것인가 | 결정됨: 더하지 않는다. 발행 전 전체 검증, 검증한 행의 원자 발행, UPDATE 금지로 `allocationId`의 1:1을 강제한다. [ADR-104](https://github.com/refinvest-dev/context/blob/6cb10b753baa4071a29981e3bdcb793b26d75a46/docs/TRADING_REVIEW_NORMALIZATION_V2_ADMISSION_POLICY.md)가 이 방식을 채택하고 Persistence 정본의 unique 제약 문장을 바꿨다. | Context, Core | — |
 | 5 | 손익 통화를 `settlementAsset`과도 비교할 것인가 | 비교한다. 정본의 규칙이다. Core와 Compute의 검증은 손익 record의 통화와만 비교한다. | Go | 3 |
 | 6 | 발행 Tx 안에서 참조 검사를 반복할 것인가 | 반복하지 않는다. 행 수만 확인해 Book 잠금 시간을 늘리지 않는다. | Go | 4 |
-| 7 | 항목 4 MiB 한도와 `maxAcceptedPayloadBytes` | 반영: 보충 행만 8 MiB로 올렸다([측정](#크기-한도)). 결과 전체 한도의 V1·V2 차이를 받아들일지와 남은 참조 검사 세 개는 켜기 전에 판단한다. | Go, 운영 | 8 |
+| 7 | 항목 4 MiB 한도와 `maxAcceptedPayloadBytes` | 반영: 보충 행만 8 MiB로 올렸다([측정](#크기-한도)). 결과 전체 한도의 V1·V2 차이를 받아들일지와 남은 `evidence.issues` 검사는 켜기 전에 판단한다. | Go, 운영 | 8 |
 | 8 | 기존 V1 Revision의 분석 | 자동 변환하지 않는다. 명시적 재처리를 별도로 설계한다. | Context, Go | — |
 | 9 | Core의 신규 접수도 V2로 바꿀 것인가 | 바꾸지 않는다. 전환 뒤 신규 접수는 Go가 맡는다. | Core | — |
 

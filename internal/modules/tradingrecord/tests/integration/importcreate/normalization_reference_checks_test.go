@@ -1,7 +1,9 @@
 package importcreate_test
 
 import (
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	postgresStage "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/normalization"
@@ -57,6 +59,55 @@ func onRecords(change string, ids ...string) []string {
 		out = append(out, changeRecord(id, change))
 	}
 	return out
+}
+
+// addRow stores one more item of a section.
+func addRow(section, id, json string) string {
+	return `INSERT INTO trading_normalization_staged_items (run_id,section_type,item_identity,item_sha256,item_json)
+SELECT run_id,'` + section + `','` + id + `',item_sha256,'` + json + `'
+FROM trading_normalization_staged_items WHERE section_type='` + domain.CanonicalRecords +
+		`' AND item_identity='record-synthetic-1'`
+}
+
+func addMatch(id, json string) string { return addRow(domain.ReconciliationMatches, id, json) }
+
+func addIssue(id, json string) string { return addRow(domain.ReconciliationIssues, id, json) }
+
+// naming writes the references of a match or an issue.
+func naming(record, unit string, candidates ...string) string {
+	return `{"summaryRecordId":"` + record + `","reviewUnitId":"` + unit + `","candidateReviewUnitIds":[` +
+		quoted(candidates) + `],"evidenceRecordIds":[]}`
+}
+
+func quoted(ids []string) string {
+	if len(ids) == 0 {
+		return ""
+	}
+	return `"` + strings.Join(ids, `","`) + `"`
+}
+
+// namingSummary names the first summary and, in the given form, the candidates.
+func namingSummary(candidates string) string {
+	return `{"summaryRecordId":"record-summary-1","candidateReviewUnitIds":` + candidates + `,"evidenceRecordIds":[]}`
+}
+
+// listSummary adds a position summary to the evidence of the unit.
+func listSummary(id string) []string {
+	return []string{addRecord(id, "record-synthetic-1", `{"recordType":"VENUE_POSITION_SUMMARY"}`), listInUnitEvidence(id)}
+}
+
+// secondUnit adds a unit without allocations whose evidence is the given record.
+func secondUnit(record string) []string {
+	return []string{
+		`INSERT INTO trading_normalization_staged_items (run_id,section_type,item_identity,item_sha256,item_json)
+SELECT run_id,section_type,'unit-synthetic-2',item_sha256,item_json||'{"reviewUnitId":"unit-synthetic-2","allocations":[]}'
+FROM trading_normalization_staged_items WHERE section_type='` + domain.ReviewUnits + `'`,
+		`INSERT INTO trading_normalization_staged_items (run_id,section_type,item_identity,item_sha256,item_json)
+SELECT run_id,section_type,'unit-synthetic-2',item_sha256,item_json||'{"reviewUnitId":"unit-synthetic-2",` +
+			`"allocationEvidence":[],"evidenceRecordIds":["` + record + `"]}'
+FROM trading_normalization_staged_items WHERE section_type='` + domain.AnalyticsInputSupplementRows +
+			`' AND item_identity='unit-synthetic-1'`,
+	}
 }
 
 // Each case names the answer of both checks: the supplement code, empty when it passes, and whether the evidence
@@ -178,6 +229,100 @@ WHERE section_type=$1 LIMIT 1`, domain.SourceEvidenceSnapshots).Scan(&artifact);
 			changeUnit(setField("allocations,0,allocatedReportedPnl", `null`)),
 			changeRow(dropField("allocationEvidence,0,allocatedReportedPnl,currency"))},
 			terms: `instrument_terms_json #- '{0,settlementAsset}'`, supplement: invalid},
+
+		// Allocations name their unit and an existing record.
+		"allocation of another unit": {changes: []string{changeUnit(setField("allocations,0,reviewUnitId",
+			`"unit-other"`))}, evidence: true},
+		"allocation without a unit": {changes: []string{changeUnit(dropField("allocations,0,reviewUnitId"))},
+			evidence: true},
+		"allocation with an empty ID": {changes: []string{changeUnit(setField("allocations,0,allocationId", `""`))},
+			supplement: invalid, evidence: true},
+		"allocation without an ID": {changes: []string{changeUnit(dropField("allocations,0,allocationId"))},
+			supplement: invalid, evidence: true},
+		"allocation with a null record": {changes: []string{changeUnit(setField("allocations,0,recordId", `null`))},
+			supplement: invalid, evidence: true},
+		"allocation naming a unit as its record": {changes: []string{changeUnit(setField("allocations,0,recordId",
+			`"unit-synthetic-1"`))}, supplement: invalid, evidence: true},
+
+		// A match names records and units of the result.
+		"match": {changes: []string{addMatch("match-1", naming("record-pnl-1", "unit-synthetic-1", "unit-synthetic-1"))}},
+		"two matches of one record": {changes: []string{
+			addMatch("match-1", naming("record-pnl-1", "unit-synthetic-1")),
+			addMatch("match-2", naming("record-pnl-1", "unit-synthetic-1"))}},
+		"match without a unit or lists": {changes: []string{addMatch("match-1", `{"summaryRecordId":"record-pnl-1"}`)}},
+		"match with a null unit": {changes: []string{addMatch("match-1",
+			`{"summaryRecordId":"record-pnl-1","reviewUnitId":null,"candidateReviewUnitIds":[],"evidenceRecordIds":[]}`)}},
+		"match of an unknown summary": {changes: []string{addMatch("match-1", naming("none", "unit-synthetic-1"))},
+			evidence: true},
+		"match without a summary": {changes: []string{addMatch("match-1", `{"reviewUnitId":"unit-synthetic-1"}`)},
+			evidence: true},
+		"match with a null summary": {changes: []string{addMatch("match-1", `{"summaryRecordId":null}`)},
+			evidence: true},
+		"match naming a unit as its summary": {changes: []string{addMatch("match-1",
+			naming("unit-synthetic-1", "unit-synthetic-1"))}, evidence: true},
+		"match of an unknown unit": {changes: []string{addMatch("match-1", naming("record-pnl-1", "none"))},
+			evidence: true},
+		"match naming a record as its unit": {changes: []string{addMatch("match-1",
+			naming("record-pnl-1", "record-pnl-1"))}, evidence: true},
+		"match of an unknown candidate": {changes: []string{addMatch("match-1",
+			naming("record-pnl-1", "unit-synthetic-1", "unit-synthetic-1", "none"))}, evidence: true},
+		"match with a null candidate": {changes: []string{addMatch("match-1",
+			`{"summaryRecordId":"record-pnl-1","candidateReviewUnitIds":[null]}`)}, evidence: true},
+		"match of known evidence": {changes: []string{addMatch("match-1",
+			`{"summaryRecordId":"record-pnl-1","evidenceRecordIds":["record-fee-1","record-pnl-1"]}`)}},
+		"match of unknown evidence": {changes: []string{addMatch("match-1",
+			`{"summaryRecordId":"record-pnl-1","evidenceRecordIds":["record-fee-1","none"]}`)}, evidence: true},
+		"match with null evidence": {changes: []string{addMatch("match-1",
+			`{"summaryRecordId":"record-pnl-1","evidenceRecordIds":[null]}`)}, evidence: true},
+		"one match of two broken": {changes: []string{
+			addMatch("match-1", naming("record-pnl-1", "unit-synthetic-1")),
+			addMatch("match-2", naming("none", "unit-synthetic-1"))}, evidence: true},
+
+		// A position summary among the unit's evidence is explained by one row that names the record and the unit.
+		"summary of no unit": {changes: []string{
+			addRecord("record-summary-1", "record-synthetic-1", `{"recordType":"VENUE_POSITION_SUMMARY"}`)}},
+		"unexplained summary": {changes: listSummary("record-summary-1"), supplement: invalid},
+		"summary of a match": {changes: append(listSummary("record-summary-1"),
+			addMatch("match-1", naming("record-summary-1", "unit-synthetic-1")))},
+		"summary of a candidate match": {changes: append(listSummary("record-summary-1"),
+			addMatch("match-1", namingSummary(`["unit-synthetic-1"]`)))},
+		"summary of an issue": {changes: append(listSummary("record-summary-1"),
+			addIssue("issue-1", naming("record-summary-1", "unit-synthetic-1")))},
+		"summary of a candidate issue": {changes: append(listSummary("record-summary-1"),
+			addIssue("issue-1", namingSummary(`["unit-synthetic-1"]`)))},
+		"summary explained twice": {changes: append(listSummary("record-summary-1"),
+			addMatch("match-1", naming("record-summary-1", "unit-synthetic-1", "unit-synthetic-1")),
+			addIssue("issue-1", naming("record-summary-1", "unit-synthetic-1")))},
+		"summary of a match of another unit": {changes: append(listSummary("record-summary-1"),
+			addMatch("match-1", naming("record-summary-1", "none"))), supplement: invalid, evidence: true},
+		"match of another summary": {changes: append(listSummary("record-summary-1"),
+			addMatch("match-1", naming("record-pnl-1", "unit-synthetic-1"))), supplement: invalid},
+		"summary and unit in two rows": {changes: append(listSummary("record-summary-1"),
+			addMatch("match-1", naming("record-summary-1", "")),
+			addIssue("issue-1", naming("record-pnl-1", "unit-synthetic-1"))), supplement: invalid, evidence: true},
+		"issue without a summary": {changes: append(listSummary("record-summary-1"),
+			addIssue("issue-1", `{"reviewUnitId":"unit-synthetic-1","evidenceRecordIds":[]}`)), supplement: invalid},
+		// Nothing checks the form of an issue's candidates: a string or a key names the unit, as jsonb_exists reads it.
+		"candidate as a string": {changes: append(listSummary("record-summary-1"),
+			addIssue("issue-1", namingSummary(`"unit-synthetic-1"`)))},
+		"candidate as a key": {changes: append(listSummary("record-summary-1"),
+			addIssue("issue-1", namingSummary(`{"unit-synthetic-1":0}`)))},
+		"candidate as a value": {changes: append(listSummary("record-summary-1"),
+			addIssue("issue-1", namingSummary(`{"0":"unit-synthetic-1"}`))), supplement: invalid},
+		"candidate in a nested array": {changes: append(listSummary("record-summary-1"),
+			addIssue("issue-1", namingSummary(`[["unit-synthetic-1"]]`))), supplement: invalid},
+		"candidate null": {changes: append(listSummary("record-summary-1"),
+			addIssue("issue-1", namingSummary(`null`))), supplement: invalid},
+		"summary of two units": {changes: slices.Concat(listSummary("record-summary-1"), secondUnit("record-summary-1"),
+			[]string{addMatch("match-1", naming("record-summary-1", "unit-synthetic-1"))}), supplement: invalid},
+		"summary of two candidates": {changes: slices.Concat(listSummary("record-summary-1"),
+			secondUnit("record-summary-1"),
+			[]string{addMatch("match-1", namingSummary(`["unit-synthetic-1","unit-synthetic-2"]`))})},
+		"summaries explained for each other's unit": {changes: slices.Concat(listSummary("record-summary-1"),
+			[]string{addRecord("record-summary-2", "record-synthetic-1", `{"recordType":"VENUE_POSITION_SUMMARY"}`)},
+			secondUnit("record-summary-2"), []string{
+				addMatch("match-1", naming("record-summary-1", "unit-synthetic-2")),
+				addMatch("match-2", naming("record-summary-2", "unit-synthetic-1"))}), supplement: invalid},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r.exec(t, `DELETE FROM trading_normalization_staged_items`)
