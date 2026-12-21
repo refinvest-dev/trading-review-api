@@ -1,0 +1,87 @@
+package analyticsinput
+
+import (
+	"maps"
+	"regexp"
+)
+
+// The values InternalAnalyticsVersionSet fixes.
+const (
+	findingRuleSetVersion = "TRADING_FINDING_RULES_DISABLED_V1"
+	analysisConfigVersion = "ANALYSIS_CONFIG_V1"
+)
+
+var (
+	sha256Text = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	metricIDs  = []string{"ENTRY_WITHIN_WINDOW_AFTER_LOSS", "INITIAL_EXPOSURE_CHANGE_AFTER_LOSS",
+		"WIN_LOSS_HOLDING_DURATION_DIFFERENCE"}
+)
+
+// VersionSetParams holds every value of an InternalAnalyticsVersionSet that is not fixed.
+type VersionSetParams struct {
+	MetricDefinitionVersions map[string]string
+	EvidenceSchemaVersion    string
+	ImplementationDigest     string
+	// VersionSetHash is taken as received. Its calculation rule is not adopted, so it is not recomputed.
+	VersionSetHash string
+}
+
+// VersionSet is a well formed target VersionSet. Whether a deployment supports it is not judged here.
+type VersionSet struct{ params VersionSetParams }
+
+func NewVersionSet(p VersionSetParams) (VersionSet, error) {
+	if len(p.MetricDefinitionVersions) != len(metricIDs) || p.EvidenceSchemaVersion == "" ||
+		p.ImplementationDigest == "" || !sha256Text.MatchString(p.VersionSetHash) {
+		return VersionSet{}, ErrInvalidVersionSet
+	}
+	for _, id := range metricIDs {
+		if p.MetricDefinitionVersions[id] == "" {
+			return VersionSet{}, ErrInvalidVersionSet
+		}
+	}
+
+	p.MetricDefinitionVersions = maps.Clone(p.MetricDefinitionVersions)
+
+	return VersionSet{params: p}, nil
+}
+
+// ParseVersionSet reads an InternalAnalyticsVersionSet with exactly its properties.
+func ParseVersionSet(raw []byte) (VersionSet, error) {
+	d := &document{failure: ErrInvalidVersionSet}
+	root := d.object(raw, "metricDefinitionVersionsByMetricId", "findingRuleSetVersion", "analysisConfigVersion",
+		"evidenceSchemaVersion", "implementationDigest", "versionSetHash")
+	metrics := d.object(root["metricDefinitionVersionsByMetricId"], metricIDs...)
+
+	d.fixed(root["findingRuleSetVersion"], findingRuleSetVersion)
+	d.fixed(root["analysisConfigVersion"], analysisConfigVersion)
+
+	params := VersionSetParams{
+		MetricDefinitionVersions: make(map[string]string, len(metricIDs)),
+		EvidenceSchemaVersion:    d.text(root["evidenceSchemaVersion"]),
+		ImplementationDigest:     d.text(root["implementationDigest"]),
+		VersionSetHash:           d.text(root["versionSetHash"]),
+	}
+	for _, id := range metricIDs {
+		params.MetricDefinitionVersions[id] = d.text(metrics[id])
+	}
+	if d.err != nil {
+		return VersionSet{}, d.err
+	}
+
+	return NewVersionSet(params)
+}
+
+func (v VersionSet) wire() map[string]any {
+	metrics := make(map[string]any, len(v.params.MetricDefinitionVersions))
+	for id, version := range v.params.MetricDefinitionVersions {
+		metrics[id] = version
+	}
+	return map[string]any{
+		"metricDefinitionVersionsByMetricId": metrics,
+		"findingRuleSetVersion":              findingRuleSetVersion,
+		"analysisConfigVersion":              analysisConfigVersion,
+		"evidenceSchemaVersion":              v.params.EvidenceSchemaVersion,
+		"implementationDigest":               v.params.ImplementationDigest,
+		"versionSetHash":                     v.params.VersionSetHash,
+	}
+}
