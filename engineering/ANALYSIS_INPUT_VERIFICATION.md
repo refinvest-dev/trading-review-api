@@ -2,8 +2,8 @@
 
 [Analysis 첫 구현 단위](../docs/design/analysis-first-unit.md)의 F1이다(2026-12-21). 발행된 V2 Revision에서 분석 입력
 두 파일과 `analysisConfigHash`·`analysisInputHash`를 만든다. 채택된 ADR-069·070만 쓴다.
-**F1-A04는 조건에 적힌 Compute `a1c3e52`에서 실패하고, 수정 commit `644f2f4`에서 통과한다**(2026-12-22 재판정).
-`644f2f4`는 Compute의 `claude/jolly-shannon-6167a2` branch에 있고 아직 merge되지 않았다. [F1-A04](#f1-a04-compute-입력-검증)를 본다.
+**F1-A04는 Compute main `4da0c9a`에서 통과한다**(2026-12-22 재실행). 조건에 적힌 `a1c3e52`는 파일을 거절했고
+[compute-api#136](https://github.com/refinvest-dev/compute-api/pull/136)이 고쳤다. job API·Worker를 거친 확인은 아니다. [F1-A04](#f1-a04-compute-입력-검증)를 본다.
 
 Main·HTTP·Worker·migration·설정에는 연결하지 않았다. Run·Dispatch·멱등 key, artifact 저장·grant, Compute 호출은 없다.
 V2 선택도 켜지 않았다. 테스트가 V2 pin으로 Revision을 만든다.
@@ -46,9 +46,9 @@ V2 선택도 켜지 않았다. 테스트가 V2 pin으로 Revision을 만든다.
 | F1-A01 | 통과 | [`TestAnalyticsInputReproducesTheFixedVector`](../internal/modules/analysis/analytics_input_test.go): 고정 vector의 config hash·input hash·두 파일의 size·SHA-256이 같다. vector의 표본을 Revision 읽기 대역으로 공급했고, 정본에 없는 보충 section hash는 테스트가 계산했다 |
 | F1-A02 | 통과 | [`TestParseConfigRefusesEveryOtherShape`](../internal/modules/analysis/internal/domain/analyticsinput/config_test.go): 모든 깊이의 누락·null·추가, minimum 0·음수·소수·문자열·안전 범위 초과, 기간·timezone·enum·중복 property. VersionSet도 같은 방식 |
 | F1-A03 | 통과 | [통합 테스트](../internal/modules/tradingrecord/tests/integration/importcreate/analytics_input_test.go): Compute serializer가 쓴 payload를 Go가 V2로 발행(record 7, 근거 snapshot 3, ReviewUnit 1). 파일에서 두 hash를 다시 계산해 저장 값과 같고, record는 `recordId` 순이며 수가 count·Revision 구성원 수와 같다 |
-| F1-A04 | `a1c3e52` **실패**, `644f2f4`(미merge) 통과 | 아래 [F1-A04](#f1-a04-compute-입력-검증) |
+| F1-A04 | `4da0c9a` 통과(`a1c3e52`는 실패) | 아래 [F1-A04](#f1-a04-compute-입력-검증) |
 | F1-A05 | 통과 | V1 Revision, record·manifest·보충 행 변조, 보충 행 삭제, 다른 owner, 없는 Revision, Account·Book 비활성/삭제 대기, Session 비승인/삭제 대기, tombstone 3종을 거절한다. 각 상태를 읽기 전·첫 record page 뒤·마지막 page 뒤에 적용해도 결과가 없다 |
-| F1-A06 | 통과(기록: `a1c3e52` 거절, `644f2f4` 수용) | ReviewUnit 0개 V2에서 두 파일을 만든다. 입력은 Compute serializer payload가 아니라 unit을 뺀 합성 oracle에 producer 이름을 붙인 것이다 |
+| F1-A06 | 통과(기록: `4da0c9a` 수용, `a1c3e52` 거절) | ReviewUnit 0개 V2에서 두 파일을 만든다. 입력은 Compute serializer payload가 아니라 unit을 뺀 합성 oracle에 producer 이름을 붙인 것이다 |
 | F1-A07 | 통과 | 같은 Revision을 page 크기 1·3·기본값으로 다시 만들어 두 파일·identity·hash의 byte가 같다 |
 | F1-A08 | 통과 | page 2로 record 7개를 2·2·2·1로 읽고 record page 사이에 ledger 파일이 늘어난다. page 크기 0·1001은 거절한다. import boundary test와 기존 정규화 vector 테스트 통과 |
 
@@ -71,9 +71,13 @@ Core 입력 조립과의 byte 비교(선택)는 하지 않았다.
 |---|---|
 | `a1c3e52` | 두 입력 모두 `adapt_inputs`에서 `VERSION_INCOMPATIBLE` |
 | `644f2f4` | 두 입력 모두 identity·VersionSet·입력 검증과 Metric 계산 3개 완료 |
+| `4da0c9a`(main) | 위와 같음 |
+
+`4da0c9a`는 [compute-api#136](https://github.com/refinvest-dev/compute-api/pull/136)의 merge commit이며 file tree가 `644f2f4`와 같다. 이 행의 입력은 Go main
+`0b8bcb2`에서 `-run TestAnalysisInput`으로 다시 만들었다.
 
 `a1c3e52`의 [`analytics_input.py`](https://github.com/refinvest-dev/compute-api/blob/a1c3e52/src/refinvest/application/analytics_input.py)는
-세 가지가 정규화 출력·정본과 맞지 않았고 `644f2f4`(앞 commit `c778228` 포함)가 고친다.
+세 가지가 정규화 출력·정본과 맞지 않았고 `644f2f4`(앞 commit `c778228` 포함)가 고쳤다.
 
 | `a1c3e52`의 요구 | 실제 값 | 수정 |
 |---|---|---|
@@ -81,8 +85,8 @@ Core 입력 조립과의 byte 비교(선택)는 하지 않았다.
 | `manifestVersion`=`MANIFEST_V1` | 정규화는 `TRADING_RECONCILIATION_MANIFEST_V1` | 위 묶음에 포함 |
 | `counts.sourceEvidenceSnapshotCount` = 근거 참조 행 수 | [정본](https://github.com/refinvest-dev/context/blob/020f6d609050cb08eba2939c10f35c8b2db9955d/docs/TRADING_NORMALIZATION_RESULT_INTEGRITY.md)은 서로 다른 `snapshotId` 수, 참조는 record마다 한 행(실측 3과 7) | count가 참조된 서로 다른 snapshot 수 이상이면 수용 |
 
-Go는 값을 바꿔 맞추지 않는다. `644f2f4`가 merge·배포되기 전에는 실제 분석이 성공할 수 없다. 확인한 것은 Compute의 검증·계산
-함수를 직접 호출한 결과이며 job API·Worker를 거치지 않았다.
+Go는 값을 바꿔 맞추지 않는다. 확인한 것은 Compute의 검증·계산 함수를 직접 호출한 결과이며 job API·Worker를 거치지
+않았다. Compute 배포 상태는 확인하지 않았고, Go에는 분석 접수·Compute 제출이 없다.
 
 **정정(2026-12-22).** 2026-12-21 기록은 schema 이름을 배포 값으로 바꾼 입력도 시험했다고 적었으나 사실이 아니었다.
 테스트가 Run의 VersionSet을 바꿨는데 Reader는 Revision의 VersionSet을 읽어, 입력 네 개 모두 합성 이름
@@ -131,8 +135,8 @@ go test -count=1 -run TestAnalysisInput ./internal/modules/tradingrecord/tests/i
 
 ## 남은 것과 한계
 
-- F1-A04: Compute 수정(`644f2f4`)의 merge와 그 뒤 main에서의 재확인. 고정 vector·OpenAPI 예시의 짧은 schema 이름을
-  정규화 이름과 맞출지는 Context가 정한다.
+- F1-A04: Compute job API·Worker를 거친 확인과 배포 확인. 고정 vector·OpenAPI 예시의 짧은 schema 이름을 정규화
+  이름과 맞출지는 Context가 정한다.
 - page 조회는 keyset이지만 `recordId` `COLLATE "C"` 정렬을 받쳐 주는 index가 없어 page마다 Revision 구성원 전체를 읽는다.
   record 수가 큰 Revision의 비용은 측정하지 않았다. migration은 추가하지 않았다.
 - record는 나눠 읽지만 manifest(ReviewUnit·allocation 포함)와 ReviewUnit ID는 한 번에 메모리에 둔다.
