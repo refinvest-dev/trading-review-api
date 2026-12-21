@@ -16,8 +16,12 @@ const (
 	maxString = 1 << 20
 	maxName   = 256
 	maxTokens = 5_000_000
-	// maxItemBytes bounds the text of one collection member or plain property.
+	// maxItemBytes bounds the text of one collection member or plain property, except a supplement row.
 	maxItemBytes = 4 << 20
+	// maxSupplementRowBytes bounds one row of the V2 supplement. The row names the records of every allocation
+	// of its review unit and grows faster than the unit, so the same bound would refuse under V2 a unit that V1
+	// accepts.
+	maxSupplementRowBytes = 8 << 20
 )
 
 type sectionRead struct {
@@ -80,6 +84,8 @@ type resultReader struct {
 	// rejected keeps the failure of accept, which is returned as it is.
 	rejected      error
 	tokens, bytes int
+	// limit is the bound of the value being built.
+	limit int
 }
 
 func failed(code string) error { return domain.ResultError{Code: code} }
@@ -128,13 +134,13 @@ func (r *resultReader) members(each func(name string) error) error {
 	return r.expect('}')
 }
 
-// elements calls each for every value of the array that starts next.
-func (r *resultReader) elements(each func(value any) error) error {
+// elements calls each for every value of the array that starts next, each within limit.
+func (r *resultReader) elements(limit int, each func(value any) error) error {
 	if err := r.expect('['); err != nil {
 		return err
 	}
 	for r.decoder.PeekKind() != ']' {
-		value, err := r.item()
+		value, err := r.item(limit)
 		if err != nil {
 			return err
 		}
@@ -145,9 +151,9 @@ func (r *resultReader) elements(each func(value any) error) error {
 	return r.expect(']')
 }
 
-// item reads one bounded value.
-func (r *resultReader) item() (any, error) {
-	r.bytes = 0
+// item reads one value of at most limit bytes of text.
+func (r *resultReader) item(limit int) (any, error) {
+	r.bytes, r.limit = 0, limit
 	return r.value()
 }
 
@@ -200,7 +206,7 @@ func (r *resultReader) value() (any, error) {
 
 // spend counts the size of the value being built. PostgreSQL cannot store a NUL character in it.
 func (r *resultReader) spend(size int, text string) error {
-	if r.bytes += size + 1; r.bytes > maxItemBytes || len(text) > maxString {
+	if r.bytes += size + 1; r.bytes > r.limit || len(text) > maxString {
 		return failed(domain.TemporaryFailure)
 	}
 	if strings.IndexByte(text, 0) >= 0 {
@@ -220,7 +226,7 @@ func (r *resultReader) emit(section string, value any) error {
 // collection reads one array property and returns what stays in the parent document.
 func (r *resultReader) collection(read sectionRead) (any, error) {
 	kept := []any{}
-	err := r.elements(func(value any) error {
+	err := r.elements(maxItemBytes, func(value any) error {
 		if read.section != "" {
 			return r.emit(read.section, value)
 		}
@@ -257,7 +263,7 @@ func (r *resultReader) root() (map[string]any, error) {
 			case "qualityReport":
 				value, err = r.quality()
 			default:
-				value, err = r.item()
+				value, err = r.item(maxItemBytes)
 			}
 		}
 		root[name] = value
@@ -280,7 +286,7 @@ func (r *resultReader) manifest() (any, error) {
 		if read, array := manifestSections[name]; array {
 			value, err = r.collection(read)
 		} else {
-			value, err = r.item()
+			value, err = r.item(maxItemBytes)
 		}
 		manifest[name] = value
 		return err
@@ -304,7 +310,7 @@ func (r *resultReader) supplement() (any, error) {
 	err := r.members(func(name string) error {
 		switch name {
 		case "schemaVersion":
-			value, err := r.item()
+			value, err := r.item(maxItemBytes)
 			singleton[name] = value
 			return err
 		case domain.SupplementRowsField:
@@ -325,7 +331,7 @@ func (r *resultReader) supplementRows() error {
 		return err
 	}
 	previous := ""
-	return r.elements(func(value any) error {
+	return r.elements(maxSupplementRowBytes, func(value any) error {
 		next, err := domain.NextSupplementRow(previous, value)
 		if err != nil {
 			return err
@@ -367,7 +373,7 @@ func (r *resultReader) quality() (any, error) {
 		if name == "validationIssues" {
 			value, err = r.collection(sectionRead{section: domain.ValidationIssues})
 		} else {
-			value, err = r.item()
+			value, err = r.item(maxItemBytes)
 		}
 		quality[name] = value
 		return err

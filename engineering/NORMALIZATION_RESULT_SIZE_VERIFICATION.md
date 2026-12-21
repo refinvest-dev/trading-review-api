@@ -1,9 +1,10 @@
 # Normalization 결과 크기 한도 측정
 
 [결과 V2 설계](../docs/design/normalization-worker/result-v2-supplement.md)의 수용 조건 `NV2-A16`과 열린 결정 7을 위한
-측정이다(2026-12-21). 첫 측정에서 참조 검사 SQL의 시간이 문제로 확인돼 네 검사를 바꾸고 같은 날 다시 쟀다. **바꾼
-production code는 참조 검사 SQL뿐이며 운영 설정과 한도 값은 바꾸지 않았고 V2를 켜지 않았다.** 로컬 한 대에서 잰 값이며
-운영 성능이나 수용 판정이 아니다.
+측정이다(2026-12-21). 첫 측정에서 참조 검사 SQL의 시간이 문제로 확인돼 네 검사를 바꾸고 같은 날 다시 쟀다.
+2026-12-22에는 [보충 행의 항목 한도를 8 MiB로 올리고](#보충-행-한도-8-mib) 9,844건까지 쟀다. **바꾼 production code는 참조
+검사 SQL과 이 한도 하나이며 운영 설정은 바꾸지 않았고 V2를 켜지 않았다.** 로컬 한 대에서 잰 값이며 운영 성능이나 수용
+판정이 아니다.
 
 ## 결론
 
@@ -15,19 +16,80 @@ production code는 참조 검사 SQL뿐이며 운영 설정과 한도 값은 바
   `evidence.allocationRecord`, `supplement.summaryExplained`). unit이 많은 모양에서 시간이 커진다. 2,000개 ReviewUnit·8,000건
   V2는 통계가 없으면 검증에 131초가 걸렸다. [남은 검사](#남은-검사)를 고치기 전에는 참조 검사 시간이 크기에 비례한다고 할
   수 없다.
-- ReviewUnit 하나의 allocation은 V1이 9,844건, V2가 6,512건까지다. 문서의 추정(약 1만, 6,500)과 맞는다.
+- ReviewUnit 하나의 allocation은 V1·V2 모두 9,844건까지다. 2026-12-21에는 보충 행 한도 때문에 V2가 6,512건까지였고,
+  [보충 행의 항목 한도를 8 MiB로 올려](#보충-행-한도-8-mib) 차이를 없앴다.
 - 첫 측정 당시에는 tick이 lease를 넘기면 아무것도 기록되지 않아 재시도 횟수·시간 한도가 적용되지 않았다.
   [이후 수정](NORMALIZATION_RESULT_VERIFICATION.md#후속-lease-안에-끝나지-않는-결과)으로 lease의 90%에서 취소하고 재시도 예산에 기록한다.
 
-### 권장안
+## 보충 행 한도 8 MiB
 
-**ReviewUnit 항목 4 MiB와 `maxAcceptedPayloadBytes` 52,428,800은 유지하고, 보충 행의 항목 한도만 8 MiB로 올린다.**
-V1으로 처리되던 한 포지션(9,844건까지)이 V2에서 한도에 걸리지 않게 하기 위해서다. 보충 행은 9,844건에서 약 6.3 MB로
-계산되며 이 크기를 실행하지는 않았다.
+2026-12-22에 `ANALYTICS_INPUT_SUPPLEMENT_ROWS`의 한 행에만 적용하는 항목 한도를 4 MiB에서 8 MiB로 올렸다. ReviewUnit을
+비롯한 다른 항목의 4 MiB, token·문자열·depth 한도, `maxAcceptedPayloadBytes` 52,428,800은 바꾸지 않았다.
 
-값 변경의 선행 조건으로 적었던 네 검사의 교체와 재측정은 마쳤다. 값 변경은 별도 결정이며 아직 반영하지 않았다.
-[남은 검사](#남은-검사)는 allocation 수보다 ReviewUnit 수에 민감해 한 포지션의 한도를 올리는 것과는 다른 문제지만,
-V2를 켜기 전에 함께 판단한다.
+이유는 V1으로 처리되던 한 포지션이 V2에서 한도에 걸리지 않게 하기 위해서다. Context의
+[V2 켜기 조건](https://github.com/refinvest-dev/context/blob/6cb10b753baa4071a29981e3bdcb793b26d75a46/docs/TRADING_REVIEW_NORMALIZATION_V2_ADMISSION_POLICY.md#켜기-조건) 6은 V1에서 처리하던 ReviewUnit 규모를 V2에서 거절하지 않는 것이다
+(ADR-104). 작업을 시작할 때 [context#116](https://github.com/refinvest-dev/context/pull/116)은 merge 전이었고 작업 중에
+merge(`6cb10b7`, 2026-12-21T16:38:33Z)돼 채택됐다. Context는 한도의 수치를 정하지 않는다.
+
+### 실행 결과
+
+[환경](#환경)과 같은 장비, Go 1.27.4다. source는 `56edcdb`에 이 변경을 적용한 tree다. PostgreSQL 17.6은 새로 만든
+loopback cluster의 `refinvest_integration`(기본 설정)을 썼다. Compute는 `4da0c9a`이며 `a1c3e52`와의 `src` 차이는
+`analytics_input.py`뿐이다. 다른 작업 부하는 통제하지 않았다.
+
+parser만 실행한 경계다(`TestNormalizationResultSizeParser`).
+
+| ReviewUnit 1개의 allocation | payload byte (V1 / V2) | ReviewUnit 크기 | V2 보충 행 크기 | V1 | V2 |
+|---|---|---|---|---|---|
+| 6,512 | 19,848,532 / 24,368,642 | 2,774,811 | 4,193,969 | 통과 | 통과 |
+| 6,513 | 19,851,578 / 24,372,382 | 2,775,237 | 4,194,613 | 통과 | 통과(전에는 거절) |
+| 9,844 | 29,997,805 / 36,830,323 | 4,194,243 | 6,339,777 | 통과 | 통과 |
+| 9,845 | 30,000,851 / 36,834,063 | 4,194,669 | 6,340,421 | 거절 | 거절 |
+
+- 9,844건의 V2는 8 MiB의 76%, token 2,333,903개(한도의 47%), payload 50 MiB의 70%다.
+- 9,845건의 V2에서 걸리는 것은 ReviewUnit 4 MiB다. 보충 행은 8 MiB 안이다.
+- 두 항목 한도의 경계(정확히 한도는 통과, 1 byte 초과는 거절)는
+  [parser test](../internal/modules/tradingrecord/internal/adapter/outbound/compute/normalization/result_reader_test.go)가
+  보충 행, 보충 `schemaVersion`, ReviewUnit, record로 고정한다.
+
+수신부터 ACK outbox까지다(`TestNormalizationResultSizePublication`, 기본 planner, ms, `1차 / 2차`). 열두 실행 모두
+`PUBLISHED`·`ACCEPTED`였고 ReviewUnit·allocation·보충 행 수를 확인했다.
+
+| unit × allocation | 쌍 | tick | stage | verify | publishTx | bookLock |
+|---|---|---|---|---|---|---|
+| 1×6513 | V1 | 14,775 / 15,873 | 6,786 / 7,661 | 4,924 / 5,219 | 2,709 / 2,679 | 2,708 / 2,677 |
+| 1×6513 | V2 | 17,385 / 17,540 | 8,051 / 7,744 | 6,394 / 6,294 | 2,593 / 3,097 | 2,592 / 3,095 |
+| 1×8192 | V1 | 15,487 / 32,915 | 5,294 / 8,320 | 6,221 / 17,738 | 3,679 / 6,497 | 3,678 / 6,492 |
+| 1×8192 | V2 | 22,615 / 38,788 | 11,503 / 13,527 | 7,267 / 15,557 | 2,857 / 8,183 | 2,856 / 8,181 |
+| 1×9844 | V1 | 16,692 / 22,905 | 6,187 / 10,015 | 7,039 / 8,725 | 2,926 / 3,716 | 2,924 / 3,715 |
+| 1×9844 | V2 | 20,976 / 25,672 | 6,410 / 9,971 | 10,243 / 10,981 | 3,768 / 4,357 | 3,767 / 4,355 |
+
+- V2 검증에서 가장 긴 검사는 `evidence.allocationRecord`(2.5~6.9초)다. V1에도 있는 검사이며 [남은 검사](#남은-검사)의
+  하나다.
+- 통계를 만들지 못하게 한 1×9844 V2의 stage(`TestNormalizationResultSizeStagedChecks`)에서 검사 13개의 합계는 nested loop를
+  켜면 7.4초(`evidence.allocationRecord` 5.6초), 끄면 2.0초다.
+- 가장 긴 tick은 38.8초로 기본 lease의 90%(13분 30초) 안이다.
+- 같은 모양도 실행마다 두 배 넘게 흔들렸다(1×8192). 2026-12-21의 6,512건(V2 tick 49초)보다 짧은 이유는 확인하지 않았으며
+  두 날의 값을 서로 비교하지 않는다.
+- 1×9845는 V1과 V2 모두 5번 시도한 뒤 `TERMINAL_FAILURE`, Session `PROCESSING_FAILED`,
+  `TEMPORARY_DEPENDENCY_FAILURE`, `retryable=false`, `userAction=WAIT_FOR_RECOVERY`로 끝났다
+  (`TestNormalizationResultSizeBeyondLimit`).
+
+로컬 `go build ./cmd/...`, `go vet ./...`, `internal/architecture` test는 통과했다. PostgreSQL을 붙인 `go test ./...`는
+여섯 package의 test 14개가 loopback listen(`os_error 10014`)과 DB 연결·fixture 준비에서 실패했고, 실패한 test만 다시 실행해
+각각 한 번 이상 통과를 확인했다. `bootstrap`의 runtime listen 실패는 변경 전 `56edcdb`에서도 났다. 한 번에 모두 통과한
+전체 실행은 없으며 `-race`와 Linux는 실행하지 않았다.
+
+### 남는 차이
+
+- allocation당 증가량은 측정에서 ReviewUnit 426, 보충 행 644 byte로 1.5배다. Compute의 code는 allocation마다 근거를 체결·
+  수수료·손익 3개로 만들고 금액 문자열은 두 항목에 함께 들어가므로, ReviewUnit이 4 MiB 안이면 보충 행은 8 MiB 안일 것으로
+  읽었다. 생성 입력과 다른 모양은 실행하지 않았다.
+- `maxAcceptedPayloadBytes`는 결과 전체의 한도라 그대로 차이가 있다. ReviewUnit 여러 개의 allocation 합계가 약
+  14,000~17,200건이면 V1은 50 MiB 안이고 V2는 넘는다(1×9844의 allocation당 byte로 계산한 외삽, 실행하지 않았다).
+  ADR-104의 조건은 ReviewUnit 규모이며, 이 차이를 받아들일지는 켜기 전에 판단한다.
+- [남은 검사](#남은-검사)는 allocation 수보다 ReviewUnit 수에 민감해 이 한도와는 다른 문제지만, V2를 켜기 전에 함께
+  판단한다.
 
 ## 환경
 
@@ -71,13 +133,16 @@ index를 더했다.
 
 | 한도 | 값 | 위치 |
 |---|---|---|
-| 항목 하나(ReviewUnit, 보충 행) | 4 MiB. 값마다 (이름 길이+1)+(값 길이+1)을 더한 크기 | Go parser 상수 |
+| 항목 하나(ReviewUnit 등 보충 행 외) | 4 MiB. 값마다 (이름 길이+1)+(값 길이+1)을 더한 크기 | Go parser 상수 |
+| V2 보충 행 하나 | 8 MiB, 같은 계산. 2026-12-22 전에는 4 MiB | Go parser 상수 |
 | token 수, 문자열, depth | 5,000,000 / 1 MiB / 64 | Go parser 상수 |
 | `maxAcceptedPayloadBytes` | 필수 시작 설정. integration 값 52,428,800. Run의 delivery 정책에 고정 | API 설정 |
 | result lease(= result tick의 deadline) | 기본 15분, request timeout의 45배 이상 | Worker 설정 |
 | 재시도 | 5회, 30분, 2초~1분, full jitter | Run에 고정 |
 
 ## parser 한도
+
+아래는 보충 행 한도가 4 MiB일 때(2026-12-21)의 값이다. 지금 값은 [보충 행 한도 8 MiB](#보충-행-한도-8-mib)를 따른다.
 
 | ReviewUnit 1개의 allocation | V1 | V2 |
 |---|---|---|
@@ -260,6 +325,8 @@ V2 301초였다.
 
 ## 한도를 넘을 때 지금의 동작
 
+아래는 2026-12-21의 실행이다. 지금 1×6513 V2는 발행되며 V2도 V1처럼 9,845건부터 거절된다.
+
 | 상황 | 결과 |
 |---|---|
 | 1×6513 V1 | 발행 |
@@ -287,7 +354,7 @@ lease 전체가 아니라 90%(기본 15분이면 13분 30초)다.
 
 - 동시 수신, 여러 Worker, 삭제와의 동시 실행. heap·disk 사용량(`NWR-A17`).
 - Linux, `-race`, 운영과 같은 DB 설정·장비, 실제 Compute HTTP.
-- 6,512건을 넘는 V2의 발행 transaction과 8 MiB 보충 행.
+- 9,844건 V2의 heap. 8 MiB 가까운 보충 행을 푸는 동안의 메모리는 재지 않았다.
 - 새 SQL과 옛 SQL의 판정 동등성의 증명. [거절 확인](#거절-확인)은 고른 분기와 무작위 stage의 비교다.
 - ReviewUnit이 2,000개보다 많은 모양과 allocation이 1건인 unit이 많은 모양.
 - 첫 계획 측정의 V1 실행 하나가 `TEMPORARY_DEPENDENCY_FAILURE`(staged 0행)로 한 번 끝났다. 다시 실행해 통과했고

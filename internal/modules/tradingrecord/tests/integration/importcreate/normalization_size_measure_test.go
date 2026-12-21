@@ -131,8 +131,8 @@ func readSized(t *testing.T, dir, name string) []byte {
 	return raw
 }
 
-// itemCost counts a value the way the 4 MiB item limit of the result reader does: every name and value is its
-// text plus one.
+// itemCost counts a value the way the item limits of the result reader do: every name and value is its text plus
+// one.
 func itemCost(value any) int {
 	switch v := value.(type) {
 	case map[string]any:
