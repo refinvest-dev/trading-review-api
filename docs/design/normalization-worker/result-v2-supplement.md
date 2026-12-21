@@ -270,15 +270,23 @@ Worker를 먼저 모두 올리고, 그다음 API 설정을 V2로 바꿔 재기�
 
 ### 크기 한도
 
-아래는 기존 test 자료([`overlapping-import-v1.json`](../../../internal/modules/tradingrecord/tests/integration/importcreate/testdata/overlapping-import-v1.json))의 ID 길이로 **계산한 추정**이다. 실행해 측정하지 않았다.
+2026-12-21에 로컬 격리 DB에서 측정했다([기록](../../../engineering/NORMALIZATION_RESULT_SIZE_VERIFICATION.md)). 동시 실행 없는 값이며
+운영 성능이 아니다.
 
-| 항목 | 추정 |
+| 항목 | 측정 |
 |---|---|
-| payload 증가 | 체결 2건, 20,042 byte인 작은 결과에서 약 1.6 KB(8%) |
-| 한 항목의 4 MiB 한도 | ReviewUnit은 allocation 약 1만 건, 보충 행은 약 6,500건에서 닿는다. |
+| payload | allocation당 V1 약 3.0~3.1 KB, V2 약 3.7~3.8 KB. 50 MiB는 V1 약 17,000건, V2 약 13,900건(외삽) |
+| 한 항목의 4 MiB 한도 | ReviewUnit은 allocation 9,844건, V2 보충 행은 6,512건까지 통과한다. |
+| 검증 시간 | 1×6,512에서 V1 29초, V2 601초. 참조 검사 SQL이 크기의 제곱으로 늘어난다. |
+| 검사 SQL 후보 | 네 검사를 바꾼 test 안의 SQL은 13,700건에서도 검사 합계가 5초 이내다. 거절 동작은 확인하지 않았다. |
+| 발행 Tx와 Book 잠금 | V1과 V2가 비슷하고 6,512건 이하에서 6초 이내다. 13,700건의 V1은 14초다. |
 
-한 포지션의 체결이 6,500건을 넘으면 V1에서는 처리되던 자료가 V2에서는 이 한도에 걸릴 수 있다. 현재 이 한도를 넘으면
-`TEMPORARY_DEPENDENCY_FAILURE`로 재시도한 뒤 실패한다. 실제 최대 규모로 측정해 한도를 정한 뒤 켠다.
+한 포지션의 체결이 6,512건을 넘으면 V1에서는 처리되던 자료가 V2에서는 이 한도에 걸린다. 이 한도를 넘으면
+`TEMPORARY_DEPENDENCY_FAILURE`로 5번 시도한 뒤 실패한다. tick이 lease(기본 15분)를 넘기면 아무것도 기록되지 않아
+재시도 한도가 적용되지 않는다.
+
+권장안은 ReviewUnit 4 MiB와 `maxAcceptedPayloadBytes` 52,428,800을 유지하고 보충 행의 항목 한도만 8 MiB로 올리는
+것이다. 값 변경과 켜기는 참조 검사를 선형으로 바꾸고 다시 측정한 뒤에 한다. 아직 반영하지 않았다.
 
 ## 구현 순서
 
@@ -335,14 +343,14 @@ test는 격리된 integration DB에서만 실행한다. 사용자 자료가 있�
 | 4 | V8에 DB 제약을 더할 것인가 | 지금은 더하지 않는다. 발행 전 검증과 행 수 확인으로 시작한다. [Persistence 정본](https://github.com/refinvest-dev/context/blob/020f6d609050cb08eba2939c10f35c8b2db9955d/docs/TRADING_REVIEW_PERSISTENCE.md)은 `allocationId`의 1:1 unique 제약도 요구하므로, writer 검증으로 충분한지 Context에서 확인한다. 부족하면 Core migration이 먼저다. | Context, Core | 8 |
 | 5 | 손익 통화를 `settlementAsset`과도 비교할 것인가 | 비교한다. 정본의 규칙이다. Core와 Compute의 검증은 손익 record의 통화와만 비교한다. | Go | 3 |
 | 6 | 발행 Tx 안에서 참조 검사를 반복할 것인가 | 반복하지 않는다. 행 수만 확인해 Book 잠금 시간을 늘리지 않는다. | Go | 4 |
-| 7 | 항목 4 MiB 한도와 `maxAcceptedPayloadBytes` | 실제 최대 규모로 측정한 뒤 정한다. 측정 전에는 켜지 않는다. | Go, 운영 | 8 |
+| 7 | 항목 4 MiB 한도와 `maxAcceptedPayloadBytes` | [측정](#크기-한도)했다. 보충 행만 8 MiB로 올린다. 참조 검사를 선형으로 바꾸고 다시 측정하기 전에는 켜지 않는다. | Go, 운영 | 8 |
 | 8 | 기존 V1 Revision의 분석 | 자동 변환하지 않는다. 명시적 재처리를 별도로 설계한다. | Context, Go | — |
 | 9 | Core의 신규 접수도 V2로 바꿀 것인가 | 바꾸지 않는다. 전환 뒤 신규 접수는 Go가 맡는다. | Core | — |
 
 ## 확인하지 않은 것
 
 - V2의 실제 실행. Go test, SQL, Core·Compute test, 서비스 E2E를 이 작업에서 실행하지 않았다.
-- 참조 검사 SQL의 실행 계획과 큰 결과에서의 시간.
+- 큰 결과의 동시 수신, heap·disk 사용량, 운영과 같은 DB의 시간([측정 기록](../../../engineering/NORMALIZATION_RESULT_SIZE_VERIFICATION.md#확인하지-않은-것)).
 - 운영 DB의 역할·권한과 적용된 migration 버전.
 - 사용자 명시 Retry와 재처리. 두 기능은 이 설계의 범위가 아니며 결과 쌍의 계승 규칙만 정했다.
 

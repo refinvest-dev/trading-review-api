@@ -1,0 +1,189 @@
+# Normalization 결과 크기 한도 측정
+
+[결과 V2 설계](../docs/design/normalization-worker/result-v2-supplement.md)의 수용 조건 `NV2-A16`과 열린 결정 7을 위한
+측정이다(2026-12-21). **운영 설정과 production code를 바꾸지 않았고 V2를 켜지 않았다.** 로컬 한 대에서 동시 실행 없이
+잰 값이며 운영 성능이나 수용 판정이 아니다.
+
+## 결론
+
+- 크기 한도보다 먼저 **참조 검사 SQL의 시간**이 지원 규모를 정한다. 네 검사가 결과 크기의 제곱으로 늘어난다.
+  allocation 6,512건짜리 V2 결과는 검증에 601초가 걸렸고, 137개 ReviewUnit·13,700건은 planner 설정을 바꿔도 lease
+  15분 안에 끝나지 않았다.
+- ReviewUnit 하나의 allocation은 V1이 9,844건, V2가 6,512건까지다. 문서의 추정(약 1만, 6,500)과 맞는다.
+- V1도 `evidence.recordSnapshot` 하나가 제곱으로 늘어난다. 6,512건에서 23초다.
+- 네 검사를 저장 문서를 한 번만 펼치는 SQL로 바꿔 보면 검사 합계가 최대 모양에서도 5초 이내였다. 거절 동작을 확인하지
+  않은 [후보](#후보-검사-sql)다.
+- tick이 lease를 넘기면 아무것도 기록되지 않는다. 재시도 횟수·시간 한도가 적용되지 않는다.
+
+### 권장안
+
+**ReviewUnit 항목 4 MiB와 `maxAcceptedPayloadBytes` 52,428,800은 유지하고, 보충 행의 항목 한도만 8 MiB로 올린다.**
+V1으로 처리되던 한 포지션(9,844건까지)이 V2에서 한도에 걸리지 않게 하기 위해서다. 보충 행은 9,844건에서 약 6.3 MB로
+계산되며 이 크기를 실행하지는 않았다.
+
+이 값 변경과 V2 켜기는 **참조 검사 네 개를 크기에 선형인 SQL로 바꾸고 이 harness로 다시 측정한 뒤**에 한다. 지금 값만
+올리면 검증이 lease를 넘는 범위가 넓어진다.
+
+## 환경
+
+| 항목 | 값 |
+|---|---|
+| OS·장비 | Windows 11 Home 10.0.26300, i5-1340P(12C/16T), RAM 15.6 GB |
+| Go | 1.27.4, source `9f638a8`(`60ac825`와 production code가 같다) |
+| PostgreSQL | 17.6, 측정용으로 만든 loopback cluster의 `refinvest_integration`. 기본 설정(`shared_buffers` 128MB, `work_mem` 4MB, `jit` on, `fsync` on) |
+| Compute | `a1c3e52`의 Python을 `-B`로 실행해 입력에서 결과 byte를 생성. HTTP는 test의 로컬 TLS fake |
+| 조건 | 동시 실행 없음. 따로 적지 않으면 한 번씩 측정 |
+
+## 재현
+
+측정 test는 [`normalization_size_measure_test.go`](../internal/modules/tradingrecord/tests/integration/importcreate/normalization_size_measure_test.go),
+입력 생성은 [`generate_sized_import.py`](../internal/modules/tradingrecord/tests/integration/importcreate/testdata/generate_sized_import.py)다.
+`TRADING_REVIEW_MEASURE_NORMALIZATION_SIZE=1`이 없으면 모두 skip한다.
+
+```text
+TRADING_REVIEW_MEASURE_NORMALIZATION_SIZE=1
+TRADING_REVIEW_TEST_DATABASE_URL=<loopback refinvest_integration>
+TRADING_REVIEW_COMPUTE_DIR=<Compute checkout>
+TRADING_REVIEW_MEASURE_SHAPES=1x1000,100x10        # <ReviewUnit 수>x<unit당 allocation 수>
+
+go test -count=1 -timeout=60m -v -run <test> ./internal/modules/tradingrecord/tests/integration/importcreate/
+```
+
+| test | 재는 것 | 추가 입력 |
+|---|---|---|
+| `TestNormalizationResultSizeParser` | byte, token, 항목 크기, parse 시간. DB 불필요 | |
+| `TestNormalizationResultSizePublication` | 현재 code로 수신부터 발행까지의 구간별 시간과 검사별 시간 | `..._ROUNDS`, `..._VERSIONS`, `..._NESTLOOP=off` |
+| `TestNormalizationResultSizePlans` | staged 통계가 없을 때와 있을 때의 검사 시간·실행 계획 | `..._VARIANTS`, `..._PLAN_TEXT=1` |
+| `TestNormalizationResultSizeCandidate` | 후보 검사 SQL의 시간 | `..._STAGE_BUDGET=90s`, `..._CHECK`, `..._NESTLOOP=off`, `..._PLAN_TEXT=1` |
+| `TestNormalizationResultSizeBeyondLimit` | 항목 한도를 넘을 때 종료까지의 동작 | |
+| `TestNormalizationResultSizeBeyondLease` | tick이 lease를 넘을 때의 동작 | `..._LEASE=10s` |
+
+생성 입력은 unit마다 long 포지션 하나다. 1 수량 매수를 (allocation − 1)번 하고 마지막에 한 번에 판다. 체결마다
+수수료가 있고 시각이 다르다. 실제 자료의 분포를 재현한 것은 아니다. 발행 test의 schema에는 Core V5·V7·V23의 조회
+index를 더했다.
+
+## 현재 설정된 한도
+
+| 한도 | 값 | 위치 |
+|---|---|---|
+| 항목 하나(ReviewUnit, 보충 행) | 4 MiB. 값마다 (이름 길이+1)+(값 길이+1)을 더한 크기 | Go parser 상수 |
+| token 수, 문자열, depth | 5,000,000 / 1 MiB / 64 | Go parser 상수 |
+| `maxAcceptedPayloadBytes` | 필수 시작 설정. integration 값 52,428,800. Run의 delivery 정책에 고정 | API 설정 |
+| result lease(= result tick의 deadline) | 기본 15분, request timeout의 45배 이상 | Worker 설정 |
+| 재시도 | 5회, 30분, 2초~1분, full jitter | Run에 고정 |
+
+## parser 한도
+
+| ReviewUnit 1개의 allocation | V1 | V2 |
+|---|---|---|
+| 6,512 | 통과(19.8 MB) | 통과(24.4 MB, 보충 행 4,193,969) |
+| 6,513 | 통과 | 거절(보충 행 4,194,613) |
+| 9,844 | 통과(30.0 MB, unit 4,194,243) | 거절 |
+| 9,845 | 거절(unit 4,194,669) | 거절 |
+
+- 항목 크기는 allocation당 ReviewUnit 426, 보충 행 644 byte씩 는다.
+- payload는 allocation당 V1 약 3.0~3.1 KB, V2 약 3.7~3.8 KB다. 50 MiB는 V1 약 17,000건, V2 약 13,900건이다(외삽).
+- 50 MiB 안에서는 token 한도에 먼저 닿지 않는다. 6,512건의 V2가 154만 token이다.
+- parse는 6,512건에서 약 0.15초, parse와 canonical 계산까지 약 0.6초다.
+
+## 현재 code의 수신·검증·발행 시간
+
+기본 planner, ms. `stage`는 staging, `verify`는 저장 행 재검증과 참조 검사, `publishTx`는 발행 transaction,
+`bookLock`은 Book `FOR UPDATE`부터 commit까지다. 모두 `PUBLISHED`·`ACCEPTED`였고 행 수를 확인했다.
+
+| unit × allocation | 쌍 | tick | stage | verify | publishTx | bookLock |
+|---|---|---|---|---|---|---|
+| 1×500 | V1 | 4,002 | 1,759 | 1,117 | 769 | 764 |
+| 1×500 | V2 | 7,672 | 1,971 | 4,526 | 734 | 729 |
+| 1×1000 | V1 | 8,012 | 3,524 | 2,620 | 1,396 | 1,390 |
+| 1×1000 | V2 | 10,417 | 1,247 | 7,339 | 1,509 | 1,504 |
+| 1×2000 | V1 | 7,156 | 2,731 | 3,108 | 1,108 | 1,106 |
+| 1×2000 | V2 | 26,941 | 2,832 | 22,786 | 1,089 | 1,087 |
+| 1×4000 | V1 | 17,695 | 5,059 | 10,596 | 1,766 | 1,765 |
+| 1×4000 | V2 | 78,737 | 5,327 | 71,276 | 1,820 | 1,819 |
+| 1×6512 | V1 | 52,573 | 16,610 | 29,039 | 5,807 | 5,805 |
+| 1×6512 | V2 | 622,707 | 17,796 | 601,005 | 2,571 | 2,569 |
+| 40×100 | V1 | 38,436 | 10,269 | 23,571 | 3,740 | 3,737 |
+| 40×100 | V2 | 226,616 | 11,425 | 210,653 | 3,660 | 3,655 |
+| 1000×4 | V1 | 39,136 | 13,865 | 19,855 | 4,423 | 4,415 |
+| 1000×4 | V2 | 212,340 | 14,730 | 194,368 | 1,945 | 1,943 |
+
+- V2와 V1의 차이는 거의 전부 `verify`다. staging과 발행 문장은 크기에 비례하고 발행 transaction과 Book 잠금은 V1과
+  V2가 비슷하다. 표의 범위(6,512건 이하)에서 Book 잠금은 6초 이내였다. 아래 `enable_nestloop=off` 실행의
+  137×100 V1(13,700건)은 `publishTx`와 `bookLock`이 14.3초였다.
+- staged 행은 방금 넣은 것이라 planner 통계가 없다. 실행 중 autovacuum의 analyze가 끼면 시간이 크게 달라져, 같은 모양도
+  실행 순서에 따라 값이 흔들린다(1×2000 V1이 다른 실행에서는 3.5초였다).
+
+### 느린 검사
+
+| 검사 | 적용 | 대표 시간 | 원인(1×1000의 `EXPLAIN ANALYZE`) |
+|---|---|---|---|
+| `evidence.recordSnapshot` | V1·V2 | 1×6512 22.9초 | 통계가 없으면 record와 snapshot의 nested loop. 약 150만 행을 버린다. |
+| `supplement.unitEvidence` | V2 | 1×4000 54.7초, 1×6512 382초 | 근거 행마다 ReviewUnit jsonb 전체를 다시 푼다. 통계가 있어도 2.5초다. |
+| `supplement.threeRecords` | V2 | 1×6512 215초 | `allocationId` 비교마다 allocation 배열을 다시 펼친다. |
+| `supplement.currencies` | V2 | 40×100 99초, 1000×4 63초 | unit이 많을 때 느리다. |
+
+통계를 만들지 못하게 한 최악의 조건(autovacuum off)에서 `verify`는 1×1000이 V1 2.6초·V2 15.9초, 1×4000이 V1 10.2초·
+V2 301초였다.
+
+### planner 설정만 바꾸는 것은 해결이 아니다
+
+수신 connection에 `enable_nestloop=off`를 걸면 작은 결과는 빨라지지만 큰 결과에서는 다른 검사가 느려진다. 1×6512 V2는
+`supplement.currencies`가 412초, `supplement.threeRecords`가 427초가 돼 900초 lease 안에 끝나지 않았다. 137×100 V2
+(51.7 MB)도 900초를 넘겼다. 같은 설정의 137×100 V1(42.2 MB)은 121초에 발행됐다(`stage` 45초, `verify` 60초,
+`publishTx` 14초).
+
+## 후보 검사 SQL
+
+test 안의 대체 SQL 네 개(`sizedRewrites`)로 저장 문서를 한 번만 펼치게 하고, `enable_nestloop=off`에서 나머지 검사와
+함께 실행했다. **production에 넣지 않았고, 잘못된 결과를 거절하는지는 확인하지 않았다.** 정상 자료에서 거절하지 않는
+것과 시간만 확인했다. 현재 검사가 stage를 끝내기 전에 claim을 취소하고, 남은 stage(통계 없음)에 실행했다.
+
+| unit × allocation | 지금의 V2 `verify` | 후보의 검사 13개 합계 | 후보에서 가장 느린 검사 |
+|---|---|---|---|
+| 1×4000 | 71초 | 0.5초 | `supplement.threeRecords` 0.23초 |
+| 1000×4 | 194초 | 4.7초 | `evidence.matches` 4.1초 |
+| 40×100 | 211초 | 0.4초 | `evidence.matches` 0.13초 |
+| 1×6512 | 601초 | 1.1초 | `supplement.threeRecords` 0.26초 |
+| 137×100 | 900초 초과 | 3.4초 | `evidence.matches` 1.4초 |
+
+`지금의 V2 verify`는 앞 절의 값이며 Go 재계산을 포함해 후보 합계와 범위가 같지 않다.
+
+- 합계의 대부분이 `evidence.matches`(현재 SQL)인 모양이 있다. lease에 비해 작지만 unit이 많을 때 느려진다.
+- planner 설정 없이는 후보도 충분하지 않다. 통계가 없으면 `evidence.allocationRecord`(137×100에서 11초)와
+  `supplement.threeRecords`가 nested loop를 고른다. 후보를 쓸 때는 검사 transaction의 planner 설정이나 staged 통계가
+  함께 필요하다.
+- `supplement.threeRecords`의 처음 후보는 근거 배열을 lateral로 펼친 뒤 join해 1×6,512에서 120초 안에 끝나지 않았다.
+  배열을 먼저 펼친 materialized CTE로 바꾼 것이 위 값이다. 새 SQL은 최대 크기에서 계획을 확인해야 한다.
+- 검사 밖에도 시간이 있다. `enable_nestloop=off`의 137×100 V1은 `verify` 59.7초 가운데 참조 검사가 약 4초였다. 나머지는
+  Go 재계산과 staged page 조회(record 41,237행 한 번에 2.9초)이며 나눠 재지 않았다.
+
+## 한도를 넘을 때 지금의 동작
+
+| 상황 | 결과 |
+|---|---|
+| 1×6513 V1 | 발행 |
+| 1×6513 V2 | 5번 다시 download하고 매번 staging 전에 거절. 5번째에 `TERMINAL_FAILURE`, Session `PROCESSING_FAILED`, `TEMPORARY_DEPENDENCY_FAILURE`, `retryable=false`, `userAction=WAIT_FOR_RECOVERY` |
+| 1×9845 V1 | 같은 종료. 매번 29,500개 항목을 staging한 뒤 버린다(시도당 3초대). |
+| 1×9845 V2 | 같은 종료(시도당 0.3~0.4초) |
+| payload가 `maxAcceptedPayloadBytes` 초과 | download 전에 `RESULT_PAYLOAD_LIMIT_EXCEEDED`. [기존 test](NORMALIZATION_RESULT_VERIFICATION.md)의 범위다. Compute가 먼저 거절한다는 것은 code로만 확인했다. |
+
+항목 한도 초과는 다시 받아도 같으므로 재시도가 결과를 바꾸지 않는다. 사용자에게는 일시 장애로 보인다.
+
+## lease를 넘을 때
+
+lease를 10초로 줄여 1×2000을 실행했다. V1은 3.5초에 발행됐다. V2는 세 번의 claim이 각각 10초에 취소됐고, 매번 dispatch
+`RESULT_READY`, Session `VALIDATING`, 실패 code 없음, staging 8,020행 유지였다. download는 처음 한 번뿐이고 다시 선점하면
+검증만 반복한다. `result_attempt_count`는 늘지만 재시도 한도는 실패를 기록할 때만 확인한다.
+
+따라서 lease 안에 검증할 수 없는 결과는 끝나지 않고 반복된다. 선점 순서를 바꾸는 값도 기록되지 않으므로 뒤의 결과가
+밀릴 수 있다. 반복의 무한함과 다른 결과의 지연은 code를 읽은 추론이며 실행하지 않았다.
+
+## 확인하지 않은 것
+
+- 동시 수신, 여러 Worker, 삭제와의 동시 실행. heap·disk 사용량(`NWR-A17`).
+- Linux, `-race`, 운영과 같은 DB 설정·장비, 실제 Compute HTTP.
+- 6,512건을 넘는 V2의 발행 transaction과 8 MiB 보충 행.
+- 후보 SQL의 거절 동작. 정본 `invalidCases`와 `NV2-A08`을 다시 실행해야 한다.
+- 첫 계획 측정의 V1 실행 하나가 `TEMPORARY_DEPENDENCY_FAILURE`(staged 0행)로 한 번 끝났다. 다시 실행해 통과했고
+  원인은 확인하지 못했다.
