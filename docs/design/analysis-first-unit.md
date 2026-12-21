@@ -7,7 +7,8 @@
 서비스나 test를 실행하지 않았다.
 
 후속(2026-12-21): F1을 격리 구현했다. 결과와 남은 한계는 [F1 검증 기록](../../engineering/ANALYSIS_INPUT_VERIFICATION.md)에 있다.
-F1-A04는 실패다(Compute `a1c3e52`의 입력 검증이 거절). 아래 조사 내용은 구현 전 source 기준이다.
+F1-A04는 Compute `a1c3e52`에서 실패하고 아직 merge되지 않은 수정 commit `644f2f4`에서 통과한다(2026-12-22).
+아래 조사 내용은 구현 전 source 기준이다.
 
 ## 결론
 
