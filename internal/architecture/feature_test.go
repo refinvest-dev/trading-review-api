@@ -1,0 +1,158 @@
+package architecture_test
+
+import (
+	"strings"
+	"testing"
+)
+
+// moduleFolders are the module directories that are not feature packages (ADR-0008).
+var moduleFolders = map[string]bool{
+	"contract": true,
+	"internal": true,
+	"tests":    true,
+	"testdata": true,
+}
+
+// featureOf returns the feature directory of a package below internal/modules/<module>/ and the rest of
+// its path. Both are empty for the module root, its contracts and its shared internal packages.
+func featureOf(directory string) (feature, rest string) {
+	parts := strings.SplitN(directory, "/", 5)
+	if len(parts) < 4 || parts[0] != "internal" || parts[1] != "modules" || moduleFolders[parts[3]] {
+		return "", ""
+	}
+	feature = strings.Join(parts[:4], "/")
+	if len(parts) == 5 {
+		rest = parts[4]
+	}
+	return feature, rest
+}
+
+// featureViolations checks the feature packages of ADR-0008. The compiler already keeps
+// <feature>/internal private; these rules cover the directions that the compiler accepts.
+func featureViolations(path, local string) []string {
+	var found []string
+
+	directory := path[:strings.LastIndex(path, "/")]
+	source, sourceRest := featureOf(directory)
+	target, targetRest := featureOf(local)
+
+	if source != "" && sourceRest != "" && sourceRest != "internal" && !strings.HasPrefix(sourceRest, "internal/") {
+		found = append(found, "feature exposes a second public package")
+	}
+
+	if target != "" && targetRest == "" {
+		root := target[:strings.LastIndex(target, "/")]
+		composition := root + "/internal/composition"
+		if directory != root &&
+			directory != composition && !strings.HasPrefix(directory, composition+"/") &&
+			directory != "internal/bootstrap" && !strings.HasPrefix(directory, "internal/bootstrap/") {
+			found = append(found, "feature assembly imported outside composition")
+		}
+	}
+
+	if source == "" {
+		return found
+	}
+
+	root := source[:strings.LastIndex(source, "/")]
+	switch {
+	case local == root:
+		found = append(found, "feature imports its module root")
+	case local == root+"/internal/composition" || strings.HasPrefix(local, root+"/internal/composition/"):
+		found = append(found, "feature imports module composition")
+	case local == "internal/bootstrap" || strings.HasPrefix(local, "internal/bootstrap/"):
+		found = append(found, "feature imports bootstrap")
+	case strings.HasPrefix(local+"/", root+"/internal/application/"):
+		found = append(found, "feature imports another capability's application")
+	case strings.HasPrefix(local, "internal/modules/") && !strings.HasPrefix(local, root+"/") &&
+		!strings.Contains(local, "/contract/"):
+		found = append(found, "feature imports another module implementation")
+	}
+
+	return found
+}
+
+func TestFeatureImportsRejectReverseDependencies(t *testing.T) {
+	const (
+		root    = "internal/modules/tradingrecord/"
+		feature = root + "deletion/"
+		private = feature + "internal/"
+	)
+
+	for _, tc := range []struct{ name, path, dependency, want string }{
+		{"assembly to module root", feature + "book.go", "internal/modules/tradingrecord", "feature imports its module root"},
+		{"adapter to module root", private + "adapter/postgres/bookdeletion/store.go", "internal/modules/tradingrecord", "feature imports its module root"},
+		{"assembly to module composition", feature + "book.go", root + "internal/composition", "feature imports module composition"},
+		{"adapter to module composition", private + "adapter/compute/client.go", root + "internal/composition", "feature imports module composition"},
+		{"assembly to bootstrap", feature + "book.go", "internal/bootstrap", "feature imports bootstrap"},
+		{"assembly to unmoved application", feature + "artifact.go", root + "internal/application/importing", "feature imports another capability's application"},
+		{"assembly to another feature", feature + "book.go", root + "account", "feature assembly imported outside composition"},
+		{"implementation to its own assembly", private + "adapter/http/rawdelete/handler.go", root + "deletion", "feature assembly imported outside composition"},
+		{"shared internal to feature", root + "internal/bookscope/locks.go", root + "deletion", "feature assembly imported outside composition"},
+		{"analysis to record feature", "internal/modules/analysis/internal/adapter/outbound/postgres/bookdeletion/store.go", root + "deletion", "feature assembly imported outside composition"},
+		{"analysis composition to record feature", "internal/modules/analysis/internal/composition/deletion.go", root + "deletion", "feature assembly imported outside composition"},
+		{"workflow to feature", "internal/workflow/application/deletion/book.go", root + "deletion", "feature assembly imported outside composition"},
+		{"assembly to another module", feature + "book.go", "internal/modules/other", "feature imports another module implementation"},
+		{"assembly to analysis contract", feature + "book.go", "internal/modules/analysis/contract/analyticsinput", "record imports analysis"},
+		{"bootstrap to feature implementation", "internal/bootstrap/book_deletion.go", private + "application/bookdeletion", "bootstrap imports nested module internal"},
+		{"domain outside internal", feature + "domain/request.go", "time", "feature exposes a second public package"},
+		{"feature domain to its port", private + "domain/request.go", private + "port", "domain imports non-domain module code"},
+		{"feature domain to another feature domain", private + "domain/request.go", root + "account/internal/domain", "domain imports non-domain module code"},
+		{"feature application to its adapter", private + "application/bookdeletion/admit.go", private + "adapter/postgres/bookdeletion", "business layer imports infrastructure"},
+		{"feature application to pgx", private + "application/bookdeletion/admit.go", "github.com/jackc/pgx/v5", "business layer imports infrastructure"},
+		{"feature port to database", private + "port/book.go", "internal/platform/database", "business layer imports infrastructure"},
+		{"contract to feature", root + "contract/bookdelete/delete.go", root + "deletion", "contract imports implementation or external SDK"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := violations(tc.path, []string{importPath(tc.dependency)})
+			for _, violation := range got {
+				if violation == tc.want {
+					return
+				}
+			}
+			t.Fatalf("%s -> %s: want %q, got %v", tc.path, tc.dependency, tc.want, got)
+		})
+	}
+}
+
+func TestFeatureImportsAllowOwnedAssembly(t *testing.T) {
+	const (
+		root    = "internal/modules/tradingrecord/"
+		feature = root + "deletion/"
+		private = feature + "internal/"
+	)
+
+	for _, tc := range []struct{ name, path, dependency string }{
+		{"bootstrap to feature", "internal/bootstrap/book_deletion.go", root + "deletion"},
+		{"module root to feature", root + "book_deletion.go", root + "deletion"},
+		{"module composition to feature", root + "internal/composition/owner_admission.go", root + "deletion"},
+		{"assembly to its application", feature + "book.go", private + "application/bookdeletion"},
+		{"assembly to its adapter", feature + "book.go", private + "adapter/postgres/bookdeletion"},
+		{"assembly to shared adapter", feature + "storage.go", root + "internal/adapter/outbound/storage/rawlocal"},
+		{"assembly to shared domain", feature + "storage.go", root + "internal/domain/importing"},
+		{"assembly to contract", feature + "book.go", root + "contract/bookdelete"},
+		{"assembly to runner", feature + "artifact.go", "internal/platform/database"},
+		{"application to its port", private + "application/bookdeletion/admit.go", private + "port"},
+		{"application to shared domain", private + "application/bookdeletion/admit.go", root + "internal/domain/book"},
+		{"application to its private helper", private + "application/bookdeletion/admit.go", private + "application/internal/receipt"},
+		{"application to its domain", private + "application/admit.go", private + "domain"},
+		{"domain to its own domain", private + "domain/request/request.go", private + "domain/state"},
+		{"domain to shared domain", private + "domain/request.go", root + "internal/domain/account"},
+		{"adapter to shared adapter", private + "adapter/postgres/bookdeletion/store.go", root + "internal/adapter/outbound/postgres/bookscope"},
+		{"adapter to sibling adapter", private + "adapter/postgres/bookdeletion/store.go", private + "adapter/postgres/deletionworkset"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := violations(tc.path, []string{importPath(tc.dependency)}); len(got) != 0 {
+				t.Fatalf("allowed dependency rejected: %s -> %s: %v", tc.path, tc.dependency, got)
+			}
+		})
+	}
+}
+
+// importPath expands repository packages; standard library and SDK paths are used as written.
+func importPath(dependency string) string {
+	if strings.HasPrefix(dependency, "internal/") {
+		return module + dependency
+	}
+	return dependency
+}
