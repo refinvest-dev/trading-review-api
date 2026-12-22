@@ -63,6 +63,9 @@ tradingrecord/
 6. root 공개 API가 커지면 `account.go`, `book.go`처럼 공개 표면만 분리한다. 모든 코드를 한 module.go에 몰거나 operation별 root wiring을 늘리지 않는다.
 7. `composition`이 이미 역할을 표현하므로 내부 파일은 `account.go`를 기본으로 한다. `account_list_wiring.go` 같은 이름을 자동 생성하지 않는다.
 
+위 기준은 `internal/composition`에 남은 기능에 적용한다. [ADR-0008](../adr/0008-feature-packages-within-a-module.md)의 기능 package는 자기 공개 package에서 직접 조립하고
+root나 `internal/composition`에 전달 함수를 두지 않는다. 여러 기능을 묶는 HTTP admission 같은 조립은 계속 root와 `internal/composition`이 맡는다.
+
 기존 `ownerquery`는 Account/Book을 함께 다루는 실제 capability와 Tx별 수명 때문에 별도 조립 책임이다. SQL SELECT나 `list`라는 명칭만으로 분리하지 않는다.
 파일 수/줄 수는 검토 신호이며 hard limit이 아니다. 큰 거대 파일과 과도한 operation별 파일 분리 모두 피한다.
 
@@ -76,6 +79,11 @@ tradingrecord/
 금지: internal/composition → 자기 root 또는 bootstrap
 금지: domain/application/port/contract/adapter → internal/composition
 금지: 외부 bootstrap → 모듈 internal/composition
+
+기능 package(ADR-0008)
+허용: bootstrap·자기 모듈 root·internal/composition → 기능 package → 자기 internal
+금지: 기능 package → 자기 모듈 root·internal/composition·bootstrap
+금지: 다른 기능·업무 모듈·Workflow → 기능 package
 ```
 
 Go에서 다른 package의 타입에 메서드를 추가할 수 없으므로 기존 Module 메서드를 단순히 하위 폴더로 이동하지 않는다.

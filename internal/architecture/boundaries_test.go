@@ -56,9 +56,15 @@ func violations(path string, imports []string) []string {
 			found = append(found, "business layer imports infrastructure")
 		}
 
+		found = append(found, featureViolations(path, local)...)
+
 		parts := strings.Split(path, "/")
 		if len(parts) > 3 && strings.HasPrefix(path, "internal/modules/") {
 			self := "internal/modules/" + parts[2] + "/"
+			owner := self // the feature that owns this file, or its module
+			if feature, _ := featureOf(strings.Join(parts[:len(parts)-1], "/")); feature != "" {
+				owner = feature + "/"
+			}
 
 			composition := self + "internal/composition/"
 			inComposition := strings.HasPrefix(path, composition)
@@ -83,7 +89,8 @@ func violations(path string, imports []string) []string {
 
 			if strings.Contains(path, "/domain/") &&
 				strings.HasPrefix(name, module) &&
-				!strings.HasPrefix(local, self+"internal/domain/") && !pureTechnology[local] {
+				!strings.HasPrefix(local+"/", self+"internal/domain/") &&
+				!strings.HasPrefix(local+"/", owner+"internal/domain/") && !pureTechnology[local] {
 				found = append(found, "domain imports non-domain module code")
 			}
 			if strings.Contains(path, "/contract/") &&
@@ -91,13 +98,13 @@ func violations(path string, imports []string) []string {
 				!strings.HasPrefix(name, module+self+"contract/") {
 				found = append(found, "contract imports implementation or external SDK")
 			}
-			application := self + "internal/application/"
+			application := owner + "internal/application/"
 			usesPrivateApplicationHelper := strings.HasPrefix(path, application) &&
 				strings.HasPrefix(local, application+"internal/")
 			if business && !usesPrivateApplicationHelper &&
 				strings.HasPrefix(local, "internal/modules/") &&
-				!strings.Contains(local, "/domain/") &&
-				!strings.Contains(local, "/port/") &&
+				!strings.Contains(local+"/", "/domain/") &&
+				!strings.Contains(local+"/", "/port/") &&
 				!strings.Contains(local, "/contract/") {
 				found = append(found, "business layer imports module composition or implementation")
 			}
@@ -125,6 +132,7 @@ func TestProductionDirectImportsStayWithinBoundaries(t *testing.T) {
 
 		if entry.IsDir() {
 			if entry.Name() == ".git" ||
+				entry.Name() == ".claude" || // local worktrees are other checkouts
 				entry.Name() == "experiments" ||
 				entry.Name() == "vendor" ||
 				entry.Name() == "testsupport" ||

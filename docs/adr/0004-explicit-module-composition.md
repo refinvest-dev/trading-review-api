@@ -4,6 +4,8 @@
 Go 기술 결정이며 Context 제품 정책·wire·DB 소유권은 변경하지 않는다. 정책 채택 당시에는 문서만 반영했고 후속 [기존 조립 이전/회귀](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)에서 현재 tradingrecord에 적용했다.
 상세 규칙은 [모듈 조립](../architecture/09-composition.md), 파일 기준은 [package 구성](../architecture/22-package-organization.md), 현재 사실은 [검토 기록](../../engineering/COMPOSITION_POLICY_REVIEW.md)을 따른다.
 
+후속 [ADR-0008](0008-feature-packages-within-a-module.md)은 업무 모듈 안의 기능 package에 한해 조립 위치(결정 2·3·7)를 넓힌다. 나머지 결정은 유지한다.
+
 ## 문제
 
 채택 전 tradingrecord root의 `account_wiring.go`는 Account 전체가 아니라 생성만 조립하고, 목록은 `account_list_wiring.go`에 있다.

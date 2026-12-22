@@ -5,7 +5,9 @@
 
 ## 깊이·크기의 기본 기준
 
-업무 모듈 → 계층 → 응집된 기능을 기본으로 한다. 계층 아래에는 기능 package 하나를 우선 두며
+업무 모듈 → 계층 → 응집된 기능을 기본으로 한다. [ADR-0008](../adr/0008-feature-packages-within-a-module.md)이 적용된 기능은 업무 모듈 → 기능 → 계층 순서로 둔다.
+현재 적용 대상은 `tradingrecord/deletion` 시범뿐이며 다른 기능을 임의로 옮기지 않는다.
+계층 아래에는 기능 package 하나를 우선 두며
 `application/account/create/service`처럼 operation/타입마다 디렉토리를 덧붙이지 않는다.
 같은 업무 대상의 유스케이스는 하나의 Application package에 모으고, 생성·단건 조회·목록 조회는 `create.go`, `get.go`, `list.go`로 구분한다. 현재 Account와 Book에 이 기준을 적용한다.
 삭제 접수처럼 별도의 요청 상태와 receipt를 다루는 흐름은 `application/bookdeletion`처럼 자체 package에 둔다. 여러 모듈이 참여하는 삭제 조율은 `workflow/application/deletion`이 맡는다.
@@ -117,6 +119,7 @@ leaf package는 실제 cycle 원인을 검토한 뒤 도입한다. common/util/s
 
 - 파일은 create.go·store.go처럼 package 안의 책임을 표현한다. 관련 Command/Result/오류마다 파일을 강제하지 않는다.
 - [ADR-0004](../adr/0004-explicit-module-composition.md)에 따라 module.go/root는 공개 조립 API, 자기 internal/composition은 상세 연결을 담당한다. 계층마다 Module을 만들지 않는다.
+- [ADR-0008](../adr/0008-feature-packages-within-a-module.md)의 기능 package는 root와 composition을 거치지 않고 자기 공개 package에서 조립한다. `module.go`는 업무 모듈 root에만 둔다.
 - composition 파일은 account.go·book.go처럼 기능별로 묶고 Create/List/Get마다 나누지 않는다. 별도 책임이 커질 때 import_admission.go·import_execution.go로 분리한다.
 - root 공개 표면이 커지면 account.go·book.go로 나눌 수 있지만 상세 wiring은 내부에 둔다. 단일 거대 module.go·operation별 root wiring은 강제하지 않는다.
 - package는 짧은 소문자 단어를 쓴다. domain/book에서 book.Book과 book.New를 사용한다.

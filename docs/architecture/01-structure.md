@@ -63,6 +63,19 @@ Go 식별자는 외부에 노출되므로 root package를 composition API로만 
 Account/Book/Import별 파일을 기본으로 하며 현재 tradingrecord의 root/내부 조립은 [이전/회귀 기록](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)에 따라 적용했다. 다른 목표 폴더를 모두 생성한 것은 아니다.
 중첩 internal은 모듈 외 접근을 제한하지만 같은 모듈 내 계층 역전은 별도 검사해야 한다.
 
+### 모듈 안의 기능 package
+
+[ADR-0008](../adr/0008-feature-packages-within-a-module.md)은 `tradingrecord/deletion`부터 아래 배치를 시범 적용한다. 위 계층별 배치는 옮기지 않은 기능에 계속 적용한다.
+
+```text
+tradingrecord/
+  deletion/                    # 공개 조립 package. module.go를 두지 않음
+    internal/{application,port,adapter}/
+  internal/                    # 옮기지 않은 기능과 둘 이상의 기능이 쓰는 코드
+```
+
+기능 package는 업무 모듈이 아니며 같은 Tx·Guard를 공유한다. 이 규칙만으로 폴더를 미리 만들지 않는다.
+
 ## 기능 파일 배치 예시
 
 | 변경 | 위치 예시 |
