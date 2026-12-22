@@ -86,7 +86,7 @@ type AccountPage struct {
 ## SQL 우선안과 확인할 경계
 
 아래는 착수 당시 파라미터·관계·조건·빈 페이지 행을 드러낸 **설명용 SQL 후보**다. $1은 owner, $2는 offset, $3은 limit다.
-이후 [실제 Reader SQL](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/list_accounts.go)에 isolation 확인/typed scan을 포함해 구현·격리 검증했다. migration SQL은 아니며 MATERIALIZED/inline·index/query 비용의 부하/실행 계획 수용은 남아 있다.
+이후 [실제 Reader SQL](../../internal/modules/tradingrecord/ownerread/internal/adapter/postgres/list_accounts.go)에 isolation 확인/typed scan을 포함해 구현·격리 검증했다. migration SQL은 아니며 MATERIALIZED/inline·index/query 비용의 부하/실행 계획 수용은 남아 있다.
 
 ```sql
 WITH visible AS (
@@ -131,10 +131,10 @@ ORDER BY p.created_at DESC, p.id DESC;
 | 위치 | 책임 |
 |---|---|
 | contract/ownerquery/list_accounts.go | Query·AccountPage; 기존 단건 projection 재사용 |
-| internal/application/account/list.go | 입력/권위·작은 Reader 호출·페이지 검증. 주 실행 흐름을 private helper보다 먼저 배치 |
-| internal/port/outbound/persistence/account_list.go | 소비자 전용 목록 Reader·결과 계약 |
-| internal/adapter/outbound/postgres/ownerquery/list_accounts.go | 같은 statement SQL·bounded scan·NULL/오류/자원 수명 |
-| root account.go → internal/composition/account.go | Runner/scope·필수 권위 능력과 작은 실행 함수 조립 |
+| ownerread/internal/application/account/list.go | 입력/권위·작은 Reader 호출·페이지 검증. 주 실행 흐름을 private helper보다 먼저 배치 |
+| ownerread/internal/port/account_list.go | 소비자 전용 목록 Reader·결과 계약 |
+| ownerread/internal/adapter/postgres/list_accounts.go | 같은 statement SQL·bounded scan·NULL/오류/자원 수명 |
+| ownerread/list.go | Runner/scope·필수 권위 능력과 작은 실행 함수 조립 |
 | 대상 옆의 *_test.go / tests/integration/accountlist | 순수 입력·결과 검증 / 실제 PostgreSQL·조립·snapshot/취소 |
 
 파일별 layer Module 객체나 `list/service/impl` 디렉터리를 추가하지 않는다. 선언·변수명·package 기준은

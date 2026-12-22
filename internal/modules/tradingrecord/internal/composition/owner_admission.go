@@ -1,3 +1,4 @@
+// Package composition connects module implementations; business code consumes ports and contracts.
 package composition
 
 import (
@@ -26,8 +27,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
 	createhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/accountcreate"
 	bookhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate"
-	ownerhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -183,7 +184,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		}
 	}
 
-	inputs := ownerhttp.Options{Timeout: o.RequestTimeout}
+	inputs := ownerread.HTTPOptions{Timeout: o.RequestTimeout}
 	if o.Account != nil {
 		inputs.Account, inputs.Book = gate.AccountInput, gate.BookInput
 	}
@@ -194,7 +195,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		inputs.ListBooks = gate.ListBooksInput
 	}
 	if inputs.Account != nil || inputs.ListAccounts != nil || inputs.ListBooks != nil {
-		fallback, err = ownerhttp.New(inputs)
+		fallback, err = ownerread.NewHTTP(inputs)
 		if err != nil {
 			close()
 			return nil, nil, err

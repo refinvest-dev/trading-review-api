@@ -11,13 +11,13 @@
 | 영역 | 확인한 현재 코드 | 후속 변경 경계 |
 |---|---|---|
 | Query/Result | [ListAccountsQuery/AccountPage](../../internal/modules/tradingrecord/contract/ownerquery/list_accounts.go)의 int64 page·int32 size·int64 total | 내부 page를 축소하지 않고 확정 HTTP 범위만 검증 |
-| Application | [Account 목록 유스케이스](../../internal/modules/tradingrecord/internal/application/account/list.go)의 owner/page/offset·필수 권위·동일 Tx | 검증된 Member만 전달. JWT/HTTP type을 Domain/Application에 넣지 않음 |
-| DB | [Reader](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/list_accounts.go)의 동일 statement items/total·Account tombstone 제외 | 기존 read SQL/Tx 경계 유지. 전체 삭제 writer/부하 수용은 별도 |
+| Application | [Account 목록 유스케이스](../../internal/modules/tradingrecord/ownerread/internal/application/account/list.go)의 owner/page/offset·필수 권위·동일 Tx | 검증된 Member만 전달. JWT/HTTP type을 Domain/Application에 넣지 않음 |
+| DB | [Reader](../../internal/modules/tradingrecord/ownerread/internal/adapter/postgres/list_accounts.go)의 동일 statement items/total·Account tombstone 제외 | 기존 read SQL/Tx 경계 유지. 전체 삭제 writer/부하 수용은 별도 |
 | ingress | [Gate](../../internal/modules/tradingrecord/internal/adapter/inbound/delegation/gate.go)의 ReadAllowed·단건 두 함수 | 목록용 명시 operation 허용은 미지정 false. read flag 상속 금지 |
 | token | [profile](../../internal/modules/tradingrecord/internal/adapter/inbound/delegation/profile.go)의 고정 audience/scope | route가 선택한 pair와 일치하는 검증. arbitrary profile을 caller 인자로 신뢰하지 않음 |
 | authority | [Expected](../../internal/modules/tradingrecord/internal/port/outbound/authority/check.go)·[client](../../internal/modules/tradingrecord/internal/adapter/outbound/coreauthority/client.go)·[reply](../../internal/modules/tradingrecord/internal/adapter/outbound/coreauthority/reply.go)의 단건 pair | 검증한 typed profile을 binding에 보존. 원 authority endpoint/request 구조 유지 |
-| HTTP | [Handler](../../internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery/handler.go)·[response](../../internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery/response.go)는 단건 shape/16KiB | 목록 DTO/array/본문 상한을 분리하고 단건 회귀 |
-| 조립 | [Account 공개 API](../../internal/modules/tradingrecord/account.go)와 [internal composition](../../internal/modules/tradingrecord/internal/composition/ownerquery.go) | 공개 facade→private 조립 원칙. List마다 별도 composition tree를 만들지 않음 |
+| HTTP | [Handler](../../internal/modules/tradingrecord/ownerread/internal/adapter/http/ownerquery/handler.go)·[response](../../internal/modules/tradingrecord/ownerread/internal/adapter/http/ownerquery/response.go)는 단건 shape/16KiB | 목록 DTO/array/본문 상한을 분리하고 단건 회귀 |
+| 조립 | [Account·Book 조회의 공개 조립](../../internal/modules/tradingrecord/ownerread/list.go) | 공개 facade→private 조립 원칙. List마다 별도 composition tree를 만들지 않음 |
 
 Core `5ed414e45c595c93078b465feaeccc9ac72695bc`의 Controller 목록은 여전히 legacy 경로다.
 public page/size는 Int, total은 Long이며 shared OpenAPI page parameter는 범위가 덜 구체적이다.
@@ -58,7 +58,7 @@ ID string과 total int64를 Go/Core에서 무손실 전달하며 page/size echo�
 browser total precision을 현재 wire의 int64 선언만으로 보장하지 않는다. 새 Web consumer는 별도 근거를 확보한다.
 
 확정 목록 cap은2MiB, item 하나는 현재 단건16KiB encoded JSON 한계, 최대100개다. 단건16KiB를 전역 확대하지 않는다.
-현재 [단건 writeResult](../../internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery/response.go)는 새 배열을 처리하지 않는다.
+현재 [단건 writeResult](../../internal/modules/tradingrecord/ownerread/internal/adapter/http/ownerquery/response.go)는 새 배열을 처리하지 않는다.
 각 항목의 raw 값/UTF-8·JSON 크기와 누적 크기를 제한하고 전체 성공 body 검증 후200을 쓴다.
 후속 Core decoder는 depth/array/token/string/전체 bytes를 제한하고 header/stream 거절 시 subscription을 취소한다.
 기존 [Main body 검증](https://github.com/refinvest-dev/core-api/blob/5ed414e45c595c93078b465feaeccc9ac72695bc/engineering/OWNER_QUERY_TRANSPORT_VERIFICATION.md)을 목록 성공 증거로 사용하지 않는다.

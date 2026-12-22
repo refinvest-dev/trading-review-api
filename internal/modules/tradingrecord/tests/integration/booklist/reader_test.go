@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -109,11 +109,9 @@ func TestBookListParentGuardsEvenForEmptyOrFarPages(t *testing.T) {
 func TestBookListAuthorityScopeAndIsolation(t *testing.T) {
 	h := setup(t)
 	calls := 0
-	execute, err := h.module.NewBookLister(h.runner, tradingrecord.BookListOptions{
-		AuthorizeOwner: func(ctx context.Context, id string) error {
-			calls++
-			return allowFixtureOwner(ctx, id)
-		},
+	execute, err := ownerread.NewBookLister(h.pool, h.runner, func(ctx context.Context, id string) error {
+		calls++
+		return allowFixtureOwner(ctx, id)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -129,31 +127,30 @@ func TestBookListAuthorityScopeAndIsolation(t *testing.T) {
 		t.Fatal("authority not checked each time")
 	}
 
-	if _, err := h.module.NewBookLister(h.runner, tradingrecord.BookListOptions{}); !errors.Is(err, query.ErrUnavailable) {
+	if _, err := ownerread.NewBookLister(h.pool, h.runner, nil); !errors.Is(err, query.ErrUnavailable) {
 		t.Fatal("default allow", err)
 	}
 
-	if _, err := h.module.NewBookLister(nil, tradingrecord.BookListOptions{AuthorizeOwner: allowFixtureOwner}); !errors.Is(err, query.ErrUnavailable) {
+	if _, err := ownerread.NewBookLister(h.pool, nil, allowFixtureOwner); !errors.Is(err, query.ErrUnavailable) {
 		t.Fatal(err)
 	}
 
-	var absent *tradingrecord.Module
-	if _, err := absent.NewBookLister(h.runner, tradingrecord.BookListOptions{AuthorizeOwner: allowFixtureOwner}); !errors.Is(err, query.ErrUnavailable) {
+	if _, err := ownerread.NewBookLister(nil, h.runner, allowFixtureOwner); !errors.Is(err, query.ErrUnavailable) {
 		t.Fatal(err)
 	}
 
-	read := func(r *adapter.Reader) error {
+	read := func(r *testsupport.Reader) error {
 		_, err := r.ListBooks(h.ctx, account.OwnerID(owner), account.ID(parentID), 0, 20)
 		return err
 	}
-	if err := read(adapter.New(h.pool, nil)); !errors.Is(err, database.ErrNoTx) {
+	if err := read(testsupport.NewReader(h.pool, nil)); !errors.Is(err, database.ErrNoTx) {
 		t.Fatal(err)
 	}
 
 	var saved *database.Scope
 	err = h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
 		saved = scope
-		if err := read(adapter.New(h.other, scope)); !errors.Is(err, database.ErrForeignPool) {
+		if err := read(testsupport.NewReader(h.other, scope)); !errors.Is(err, database.ErrForeignPool) {
 			t.Fatal(err)
 		}
 
@@ -168,7 +165,7 @@ func TestBookListAuthorityScopeAndIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := read(adapter.New(h.pool, saved)); !errors.Is(err, database.ErrClosed) {
+	if err := read(testsupport.NewReader(h.pool, saved)); !errors.Is(err, database.ErrClosed) {
 		t.Fatal(err)
 	}
 
@@ -178,7 +175,9 @@ func TestBookListAuthorityScopeAndIsolation(t *testing.T) {
 			CleanupTimeout: time.Second,
 			ObserveCleanup: func(error) {},
 		})
-		err := runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error { return read(adapter.New(h.pool, scope)) })
+		err := runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
+			return read(testsupport.NewReader(h.pool, scope))
+		})
 		if !errors.Is(err, query.ErrUnavailable) {
 			t.Fatal("unsupported isolation", err)
 		}
@@ -205,7 +204,7 @@ func TestBookListRejectsDamageAndCommitFailure(t *testing.T) {
 				})
 			}
 
-			result, err := service.Execute(h.ctx, request(0, 20))
+			result, err := service(h.ctx, request(0, 20))
 			if err == nil || !reflect.DeepEqual(result, query.BookPage{}) {
 				t.Fatal("partial result", result, err)
 			}

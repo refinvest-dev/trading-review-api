@@ -10,14 +10,14 @@ import (
 	"time"
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/application/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
 type bookListReader struct {
-	read func(context.Context, account.OwnerID, account.ID, int64, int32) (persistence.BookListSnapshot, error)
+	read func(context.Context, account.OwnerID, account.ID, int64, int32) (port.BookListSnapshot, error)
 }
 
 func (r bookListReader) ListBooks(
@@ -26,12 +26,12 @@ func (r bookListReader) ListBooks(
 	parent account.ID,
 	offset int64,
 	size int32,
-) (persistence.BookListSnapshot, error) {
+) (port.BookListSnapshot, error) {
 	return r.read(ctx, owner, parent, offset, size)
 }
 
-func bookListItem(id int64) persistence.BookListItem {
-	return persistence.BookListItem{
+func bookListItem(id int64) port.BookListItem {
+	return port.BookListItem{
 		Scope: book.Scope{
 			ID:              book.ID(id),
 			AccountID:       11,
@@ -57,8 +57,8 @@ func bookListItem(id int64) persistence.BookListItem {
 	}
 }
 
-func bookListSnapshot() persistence.BookListSnapshot {
-	return persistence.BookListSnapshot{
+func bookListSnapshot() port.BookListSnapshot {
+	return port.BookListSnapshot{
 		ParentFound: true,
 		Parent: account.Scope{
 			ID:     11,
@@ -66,7 +66,7 @@ func bookListSnapshot() persistence.BookListSnapshot {
 			Venue:  "BINANCE",
 			Status: account.Active,
 		},
-		Items: []persistence.BookListItem{bookListItem(19)},
+		Items: []port.BookListItem{bookListItem(19)},
 		Total: 1,
 	}
 }
@@ -79,13 +79,13 @@ func bookListRequest() query.ListBooksQuery {
 	}
 }
 
-func bookListService(t *testing.T, snapshot persistence.BookListSnapshot) *app.Lister {
+func bookListService(t *testing.T, snapshot port.BookListSnapshot) *app.Lister {
 	t.Helper()
 
 	s, err := app.NewLister(
-		func(ctx context.Context, fn func(context.Context, persistence.BookListReader) error) error {
+		func(ctx context.Context, fn func(context.Context, port.BookListReader) error) error {
 			reader := bookListReader{
-				read: func(context.Context, account.OwnerID, account.ID, int64, int32) (persistence.BookListSnapshot, error) {
+				read: func(context.Context, account.OwnerID, account.ID, int64, int32) (port.BookListSnapshot, error) {
 					return snapshot, nil
 				},
 			}
@@ -134,7 +134,7 @@ func TestListBooksRejectsInvalidInputBeforeAuthority(t *testing.T) {
 			}
 
 			s, _ := app.NewLister(
-				func(context.Context, func(context.Context, persistence.BookListReader) error) error {
+				func(context.Context, func(context.Context, port.BookListReader) error) error {
 					t.Fatal("invalid input reached Tx")
 					return nil
 				},
@@ -332,7 +332,7 @@ func TestListBooksFailureSuppressesResult(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 
-			run := persistence.BookListTx(func(ctx context.Context, fn func(context.Context, persistence.BookListReader) error) error {
+			run := port.BookListTx(func(ctx context.Context, fn func(context.Context, port.BookListReader) error) error {
 				if mode == "authority" || mode == "authority cancels" || mode == "cancelled" {
 					t.Fatal("rejected authority/context reached Tx")
 				}
@@ -341,7 +341,7 @@ func TestListBooksFailureSuppressesResult(t *testing.T) {
 				}
 
 				reader := bookListReader{
-					read: func(context.Context, account.OwnerID, account.ID, int64, int32) (persistence.BookListSnapshot, error) {
+					read: func(context.Context, account.OwnerID, account.ID, int64, int32) (port.BookListSnapshot, error) {
 						if mode == "reader" {
 							return bookListSnapshot(), marker
 						}

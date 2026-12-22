@@ -7,19 +7,19 @@ import (
 	"strconv"
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/internal/ownerread"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/application/internal/ownerread"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
 type Lister struct {
-	withTx    persistence.BookListTx
+	withTx    port.BookListTx
 	authorize func(context.Context, account.OwnerID) error
 }
 
 func NewLister(
-	withTx persistence.BookListTx,
+	withTx port.BookListTx,
 	authorize func(context.Context, account.OwnerID) error,
 ) (*Lister, error) {
 	if withTx == nil || authorize == nil {
@@ -66,7 +66,7 @@ func (s *Lister) Execute(ctx context.Context, request query.ListBooksQuery) (que
 	offset := request.Page * int64(request.Size)
 	var result query.BookPage
 
-	err = s.withTx(ctx, func(ctx context.Context, reader persistence.BookListReader) error {
+	err = s.withTx(ctx, func(ctx context.Context, reader port.BookListReader) error {
 		if reader == nil {
 			return query.ErrUnavailable
 		}
@@ -111,7 +111,7 @@ func (s *Lister) Execute(ctx context.Context, request query.ListBooksQuery) (que
 }
 
 func bookListItems(
-	snapshot persistence.BookListSnapshot,
+	snapshot port.BookListSnapshot,
 	owner account.OwnerID,
 	offset int64,
 	size int32,

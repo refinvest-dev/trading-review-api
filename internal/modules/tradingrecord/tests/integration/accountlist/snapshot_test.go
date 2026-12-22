@@ -41,7 +41,7 @@ func startRead(t *testing.T, h *harness, ctx context.Context) runningRead {
 	go func() {
 		defer close(done)
 
-		page, err := service.Execute(ctx, request(0, 20))
+		page, err := service(ctx, request(0, 20))
 		result <- readCompletion{page, err}
 	}()
 	return runningRead{result, done, pid}

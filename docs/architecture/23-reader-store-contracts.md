@@ -33,7 +33,7 @@ command 불변식/Guard를 우회하지 않는다. read projection을 일부 참
 
 ## 현재 PostgreSQL 구현의 분리 이유
 
-`postgres/ownerquery`는 Account와 Book의 owner-filtered projection·parent/삭제 Guard snapshot을 함께 제공한다.
+`ownerread/internal/adapter/postgres`는 Account와 Book의 owner-filtered projection·parent/삭제 Guard snapshot을 함께 제공한다.
 `postgres/account`는 현재 Account 생성의 claim·Aggregate Load/Insert·mapping 완료를 담당한다.
 두 package 모두 PostgreSQL 구현이며 ownerquery가 별도 인증 모듈·별도 업무 Aggregate·read DB인 것은 아니다.
 
@@ -49,7 +49,7 @@ row mapper·관계 모델을 공유하는 것이 적절하면 같은 `postgres/a
 ReadOnlyRepository/WriteOnlyRepository라는 이름은 기본으로 사용하지 않는다.
 
 다음은 책임을 보여 주는 **계약 예시**다. Book Aggregate/View/Page/Query의 일부 타입·실제 필드는 생략했다.
-현재 production OwnerReader나 Module.Bind의 signature를 바꾸는 코드가 아니다.
+현재 production OwnerReader나 ownerread.Bind의 signature를 바꾸는 코드가 아니다.
 
 ```go
 // Query-side: projection, no mutable Aggregate.

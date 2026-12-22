@@ -65,7 +65,7 @@ Account/Book/Import별 파일을 기본으로 하며 현재 tradingrecord의 roo
 
 ### 모듈 안의 기능 package
 
-[ADR-0008](../adr/0008-feature-packages-within-a-module.md)을 `tradingrecord`의 `deletion`·`normalization`·`importing`에 적용했다. 위 계층별 배치는 옮기지 않은 기능에 계속 적용한다.
+[ADR-0008](../adr/0008-feature-packages-within-a-module.md)을 `tradingrecord`의 `deletion`·`normalization`·`importing`·`ownerread`에 적용했다. 위 계층별 배치는 옮기지 않은 기능에 계속 적용한다.
 
 ```text
 tradingrecord/
@@ -75,6 +75,9 @@ tradingrecord/
     internal/{application,port,adapter}/
     testsupport/               # 테스트만 import
   importing/                   # Import 생성·검증·업로드·조회와 pin 공급 조립
+    internal/{application,port,adapter}/
+    testsupport/               # 테스트만 import
+  ownerread/                   # Account·Book 단건과 목록 조회
     internal/{application,port,adapter}/
     testsupport/               # 테스트만 import
   internal/                    # 옮기지 않은 기능과 둘 이상의 기능이 쓰는 코드

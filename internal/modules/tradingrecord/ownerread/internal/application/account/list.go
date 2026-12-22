@@ -8,16 +8,16 @@ import (
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
 type Lister struct {
-	withTx    persistence.AccountListTx
+	withTx    port.AccountListTx
 	authorize func(context.Context, account.OwnerID) error
 }
 
 func NewLister(
-	withTx persistence.AccountListTx,
+	withTx port.AccountListTx,
 	authorize func(context.Context, account.OwnerID) error,
 ) (*Lister, error) {
 	if withTx == nil || authorize == nil {
@@ -60,7 +60,7 @@ func (s *Lister) Execute(ctx context.Context, request query.ListAccountsQuery) (
 
 	offset := request.Page * int64(request.Size)
 	var result query.AccountPage
-	err = s.withTx(ctx, func(ctx context.Context, reader persistence.AccountListReader) error {
+	err = s.withTx(ctx, func(ctx context.Context, reader port.AccountListReader) error {
 		if reader == nil {
 			return query.ErrUnavailable
 		}
@@ -91,7 +91,7 @@ func (s *Lister) Execute(ctx context.Context, request query.ListAccountsQuery) (
 }
 
 func accountListItems(
-	snapshot persistence.AccountListSnapshot,
+	snapshot port.AccountListSnapshot,
 	owner account.OwnerID,
 	offset int64,
 	size int32,

@@ -1,4 +1,4 @@
-package ownerquery
+package postgres
 
 import (
 	"context"
@@ -10,10 +10,10 @@ import (
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
-var _ persistence.BookListReader = (*Reader)(nil)
+var _ port.BookListReader = (*Reader)(nil)
 
 const listBooksSQL = `
 WITH parent AS (
@@ -60,17 +60,17 @@ func (r *Reader) ListBooks(
 	parentID account.ID,
 	offset int64,
 	size int32,
-) (persistence.BookListSnapshot, error) {
+) (port.BookListSnapshot, error) {
 	if r == nil {
-		return persistence.BookListSnapshot{}, query.ErrUnavailable
+		return port.BookListSnapshot{}, query.ErrUnavailable
 	}
 
 	if owner <= 0 || parentID <= 0 || offset < 0 || size < 1 || size > 100 {
-		return persistence.BookListSnapshot{}, query.ErrInvalidArgument
+		return port.BookListSnapshot{}, query.ErrInvalidArgument
 	}
 
-	result := persistence.BookListSnapshot{
-		Items: make([]persistence.BookListItem, 0, int(size)),
+	result := port.BookListSnapshot{
+		Items: make([]port.BookListItem, 0, int(size)),
 	}
 
 	args := []any{int64(owner), int64(parentID), offset, size}
@@ -148,7 +148,7 @@ func (r *Reader) ListBooks(
 					Status:          string(row.Status),
 					CreatedAt:       row.CreatedAt,
 				}
-				result.Items = append(result.Items, persistence.BookListItem{Scope: scope, View: view})
+				result.Items = append(result.Items, port.BookListItem{Scope: scope, View: view})
 			}
 
 			seen = true
@@ -169,7 +169,7 @@ func (r *Reader) ListBooks(
 			err = errors.Join(cause, err)
 		}
 
-		return persistence.BookListSnapshot{}, errors.Join(query.ErrUnavailable, err)
+		return port.BookListSnapshot{}, errors.Join(query.ErrUnavailable, err)
 	}
 
 	return result, nil

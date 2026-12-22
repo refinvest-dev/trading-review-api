@@ -12,7 +12,7 @@
 | `importing.go` | 기존 Import 옵션/생성 진입점과 root ImportPinProfile 이름 유지. 이후 [importing package](../internal/modules/tradingrecord/importing/create.go)로 이동 |
 | [composition/account.go](../internal/modules/tradingrecord/internal/composition/account.go)·[book.go](../internal/modules/tradingrecord/internal/composition/book.go) | 기능별 생성 Store·목록 Reader와 Application·ID/권위·Tx/오류 연결 |
 | `composition/importing.go` | 기존 pin codec·명시 provider callback·ID/권위·Tx/안전한 오류 연결. 이후 같은 package로 이동 |
-| [composition/ownerquery.go](../internal/modules/tradingrecord/internal/composition/ownerquery.go) | 기존 실제 scope의 단건 Reader/Application binding |
+| `composition/ownerquery.go` | 기존 실제 scope의 단건 Reader/Application binding. 이후 [ownerread package](../internal/modules/tradingrecord/ownerread/query.go)로 이동 |
 
 기존 root의 operation별 wiring 5개를 제거하고 상세 연결은 내부 4개 파일로 묶었다. root는 module.go와 기능별 공개 표면 3개 파일이다.
 각 기능의 Command/Query·Store/Reader와 Tx 함수는 합치지 않았다. 별도 DI 프레임워크·범용 Deps/Repository·다른 업무 모듈은 만들지 않았다.

@@ -7,7 +7,7 @@
 
 ## 책임과 순서
 
-`adapter/inbound/http/ownerquery`가 두 exact path만 처리한다. 기본 ServeMux의 redirect/HEAD fallback을
+`ownerread/internal/adapter/http/ownerquery`가 두 exact path만 처리한다. 기본 ServeMux의 redirect/HEAD fallback을
 사용하지 않는다. unsupported method/route는 metadata를 실행하지 않고 404로 거절한다. HEAD는 body도 반환하지 않는다.
 모듈 root → 자기 composition → HTTP adapter + 기존 delegation gate + Core authority + query를 연결한다.
 bootstrap은 pool/Runner를 빌려 조립한 Handler와 owner-managed close만 반환한다.

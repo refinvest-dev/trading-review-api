@@ -7,13 +7,13 @@ import (
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
 func TestInvalidIDsNeverReachPersistence(t *testing.T) {
-	getter := NewGetter(func(context.Context, account.OwnerID, account.ID) (persistence.AccountSnapshot, error) {
+	getter := NewGetter(func(context.Context, account.OwnerID, account.ID) (port.AccountSnapshot, error) {
 		t.Fatal("invalid IDs used persistence")
-		return persistence.AccountSnapshot{}, nil
+		return port.AccountSnapshot{}, nil
 	})
 
 	for _, id := range []string{"", "0", "-1", "01", "+1", "9223372036854775808", "1.0", " 1"} {
@@ -26,7 +26,7 @@ func TestInvalidIDsNeverReachPersistence(t *testing.T) {
 }
 
 func TestInconsistentSnapshotNeverReturnsPayload(t *testing.T) {
-	snapshot := persistence.AccountSnapshot{
+	snapshot := port.AccountSnapshot{
 		Found: true,
 		Scope: account.Scope{
 			ID:     3,
@@ -36,7 +36,7 @@ func TestInconsistentSnapshotNeverReturnsPayload(t *testing.T) {
 		},
 		View: query.Account{DisplayName: "private"},
 	}
-	service := NewGetter(func(context.Context, account.OwnerID, account.ID) (persistence.AccountSnapshot, error) {
+	service := NewGetter(func(context.Context, account.OwnerID, account.ID) (port.AccountSnapshot, error) {
 		return snapshot, nil
 	})
 	view, err := service.Get(context.Background(), query.Request{OwnerID: "2", ResourceID: "3"})
