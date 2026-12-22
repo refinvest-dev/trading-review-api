@@ -73,8 +73,8 @@ handle은 pool 생성·보관·종료에 한정하며 SQL/업무 판단이나 bu
 [ADR-0004](../adr/0004-explicit-module-composition.md)를 현재 tradingrecord 조립에 적용했다. root 우회·내부 root 역참조·composition→bootstrap/다른 구현·adapter→composition의 직접 import 검사와 금지/허용 사례를 추가했다.
 [실제 이전/회귀](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)는 현재 검사 범위이며 모든 간접 graph/동적 호출을 증명하지 않는다.
 
-[ADR-0008](../adr/0008-feature-packages-within-a-module.md)의 기능 package 규칙은 금지/허용 사례로 검사한다. 현재 source에 기능 package가 없으므로 실제 기능의 이전·회귀를 증명하지 않는다.
-기능 `internal`의 외부 import는 Go 컴파일러가 거절하며 실제 package를 만드는 변경에서 negative fixture를 추가한다.
+[ADR-0008](../adr/0008-feature-packages-within-a-module.md)의 기능 package 규칙은 금지/허용 사례로 검사한다.
+기능 `internal`의 외부 import는 Go 컴파일러가 거절하며, 같은 모듈의 다른 package가 `deletion/internal`을 import하는 negative fixture로 확인한다.
 
 ## Go 인터페이스 허용 범위
 

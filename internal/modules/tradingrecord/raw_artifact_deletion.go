@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/composition"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -17,13 +18,13 @@ func NewRawArtifactDeletion(
 	runner *database.Runner,
 	lockMember func(context.Context, *database.Scope, int64, int64) error,
 ) (artifactdelete.Execute, error) {
-	return composition.NewRawArtifactDeletion(pool, runner, lockMember)
+	return deletion.NewRawArtifact(pool, runner, lockMember)
 }
 
 // LockRawArtifactDeletionMember takes the Auth-owned Member lock for Raw-only
 // DELETE in the supplied Tx. The function is created by Auth, not by this module.
 func (m *Module) LockRawArtifactDeletionMember(ctx context.Context, scope *database.Scope, owner, revision int64) error {
-	return composition.LockRawArtifactDeletionMember(ctx, m.pool, scope, owner, revision)
+	return deletion.LockRawArtifactMember(ctx, m.pool, scope, owner, revision)
 }
 
 // NewRawArtifactDeletionAuthorized prepares admission for an HTTP caller whose
@@ -32,7 +33,7 @@ func (m *Module) LockRawArtifactDeletionMember(ctx context.Context, scope *datab
 func NewRawArtifactDeletionAuthorized(
 	pool *pgxpool.Pool, runner *database.Runner, nextID func(context.Context) (int64, error),
 ) (artifactdelete.ExecuteAuthorized, error) {
-	return composition.NewRawArtifactDeletionAuthorized(pool, runner, nextID)
+	return deletion.NewRawArtifactAuthorized(pool, runner, nextID)
 }
 
 // NewRawArtifactDeletionHTTP prepares the isolated Raw-only DELETE handler with
@@ -44,7 +45,7 @@ func NewRawArtifactDeletionHTTP(options OwnerQueryAdmissionOptions, execute arti
 // NewRawArtifactDeletionExecution prepares the in-process execution steps.
 // Each step has its own transaction and can be used without an HTTP admission path.
 func NewRawArtifactDeletionExecution(pool *pgxpool.Pool, runner *database.Runner) (artifactdelete.Execution, error) {
-	return composition.NewRawArtifactDeletionExecution(pool, runner)
+	return deletion.NewRawArtifactExecution(pool, runner)
 }
 
 // PrepareRawArtifactNormalization connects one bounded Compute step. The caller
@@ -52,7 +53,7 @@ func NewRawArtifactDeletionExecution(pool *pgxpool.Pool, runner *database.Runner
 func PrepareRawArtifactNormalization(
 	pool *pgxpool.Pool, runner *database.Runner, options NormalizationDeletionOptions,
 ) (artifactdelete.ProcessNormalization, func(), error) {
-	return composition.PrepareRawArtifactNormalization(pool, runner, options)
+	return deletion.PrepareRawArtifactNormalization(pool, runner, options)
 }
 
 // PrepareRawArtifactCopies connects one bounded temporary-copy step to the
@@ -61,7 +62,7 @@ func PrepareRawArtifactNormalization(
 func PrepareRawArtifactCopies(
 	pool *pgxpool.Pool, runner *database.Runner, runRoot, coreRoot, goRoot, storageID string,
 ) (artifactdelete.ProcessCopies, func(), error) {
-	return composition.PrepareRawArtifactCopies(pool, runner, runRoot, coreRoot, goRoot, storageID)
+	return deletion.PrepareRawArtifactCopies(pool, runner, runRoot, coreRoot, goRoot, storageID)
 }
 
 // PrepareRawArtifactObjects connects the adopted original to the fenced Core
@@ -70,5 +71,5 @@ func PrepareRawArtifactCopies(
 func PrepareRawArtifactObjects(
 	pool *pgxpool.Pool, runner *database.Runner, coreRoot, goRoot, storageID string,
 ) (artifactdelete.ProcessRawObjects, func(), error) {
-	return composition.PrepareRawArtifactObjects(pool, runner, coreRoot, goRoot, storageID)
+	return deletion.PrepareRawArtifactObjects(pool, runner, coreRoot, goRoot, storageID)
 }

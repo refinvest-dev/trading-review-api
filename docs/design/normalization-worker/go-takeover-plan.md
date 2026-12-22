@@ -38,7 +38,7 @@ Go에 아직 없는 능력, 구현 순서, 전환 조건을 더한다. 검토안
 | Run·Dispatch 저장 | 접수 Insert만 있다 | claim·lease·CAS·counter |
 | 원본 읽기 | `adapter/outbound/storage/rawlocal`은 쓰기와 upload recovery만 있다. 복호화 읽기 API가 없다 | 크기·동시성이 제한된 복호화 읽기 |
 | 읽기 grant | 없다 | 발급 저장과 redemption HTTP |
-| Compute | 삭제 client(`adapter/outbound/compute/deletion`)만 있다 | 정규화 client |
+| Compute | 삭제 client(`deletion/internal/adapter/compute`)만 있다 | 정규화 client |
 | Worker 수명 | 삭제 Worker loop(`internal/bootstrap/deletion_loop.go`)가 있다 | 정규화용 Main 모드 |
 | 결과 수신·검증 | 없다 | 보호된 spool, strict streaming parser, 독립 검증 |
 | Ledger 발행·ACK | 없다(삭제의 inventory 읽기만 있다) | 원자 발행과 ACK outbox |

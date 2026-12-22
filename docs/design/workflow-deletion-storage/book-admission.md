@@ -97,10 +97,10 @@ ID를 쓰고, Record 소유 Reprocessing과 Analysis의 inventory를 확정한 �
 각 inventory는 고정한 논리 Run count와 같은 Tx에 해당 범위를 저장하는 함수를 함께 제공한다. 실제 빈 집합은
 저장 함수를 동반한 0으로 표현한다. 참여자가 없거나 count의 근거를 저장할 수 없으면 접수에 실패한다.
 
-[Record 저장](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookdeletion/write.go)은 기존
+[Record 저장](../../../internal/modules/tradingrecord/deletion/internal/adapter/postgres/bookdeletion/write.go)은 기존
 Core 테이블에 `REQUESTED` 요청, `REQUEST_TIME_SNAPSHOT` count, Book 상태·세대, tombstone과 원 키 매핑을 저장한다.
 요청·접근 차단 시각은 잠금 확보 후 PostgreSQL에서 정한다. 기존 backup due 계약의 30일을 유지한다.
-[Record workset](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookdeletion/workset.go)은
+[Record workset](../../../internal/modules/tradingrecord/deletion/internal/adapter/postgres/bookdeletion/workset.go)은
 Session·Artifact·Revision의 저장 개수를 원 count와 대조하고, Normalization의 현재·이전 attempt, dispatch,
 copy 범위를 보존한다. workset 표식은 영향 범위 고정을 뜻한다. Worker의 취소·grant 정리·실제 부재 검증과
 완료 checkpoint는 별도다. 이 경로는 외부 Compute·Object Storage를 호출하지 않는다.

@@ -5,7 +5,7 @@
 한 번의 호출은 현재 lease가 허용한 한 Run을 처리하거나, 대기 중인 Run이 없으면 `COMPUTE_RUNTIME` 체크포인트를
 확인한다. 처리된 Run receipt와 새 체크포인트는 각 결과를 저장하는 Tx에서 lease를 반환한다.
 
-[기존 Compute 클라이언트](../internal/modules/tradingrecord/internal/adapter/outbound/compute/deletion/client.go)의
+[기존 Compute 클라이언트](../internal/modules/tradingrecord/deletion/internal/adapter/compute/client.go)의
 HTTPS 전송과 응답 decoder를 Raw-only에서도 사용한다. `PUT /trading-review/normalization-runs/{id}/deletion`에
 job ID 대신 Run ID, Session ID, 불변 source generation, Raw-only 요청 ID와 generation을 보낸다.
 다섯 값이 정확히 결속된 `PENDING` 또는 `ABSENT`만 Raw-only 실행 Store에 넘긴다.
