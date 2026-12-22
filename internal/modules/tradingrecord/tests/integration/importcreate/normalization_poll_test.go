@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
 )
 
 // Core columns a poll outcome writes beyond the submit ones.
@@ -158,11 +158,7 @@ func newPollRigAdmitting(t *testing.T, pin domain.ResultPin, prepare ...func(*te
 
 	roots := x509.NewCertPool()
 	roots.AddCert(r.server.Certificate())
-	module, err := tradingrecord.New(r.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	poller, err := module.NewNormalizationPoller(r.runner, tradingrecord.NormalizationPollOptions{
+	poll, closePoll, err := normalization.NewPoller(r.pool, r.runner, normalization.PollOptions{
 		Grants: r.grants.Issue, ComputeOrigin: r.server.URL, ComputeRootCAs: roots,
 		Credential:     func(context.Context) (string, error) { return "test-internal-key", nil },
 		RequestTimeout: 5 * time.Second, Lease: 45 * time.Second, Interval: 5 * time.Second,
@@ -170,8 +166,8 @@ func newPollRigAdmitting(t *testing.T, pin domain.ResultPin, prepare ...func(*te
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(poller.Close)
-	r.poll = poller.Tick
+	t.Cleanup(closePoll)
+	r.poll = poll
 
 	r.mustTick(t, true)
 	return r

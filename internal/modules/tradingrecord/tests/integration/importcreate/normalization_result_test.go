@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
 )
 
 // The staging tables and result counter Core V5 to V7 add.
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS trading_normalization_staged_items (
     section_type varchar(40) NOT NULL, item_identity text NOT NULL, item_sha256 char(64) NOT NULL,
     item_json jsonb NOT NULL, item_sort_key text, PRIMARY KEY (run_id, section_type, item_identity));`
 
-const vectorPath = "../../../internal/adapter/outbound/compute/normalization/testdata/result-integrity-v1.json"
+const vectorPath = "../../../normalization/internal/adapter/compute/testdata/result-integrity-v1.json"
 
 type object = map[string]any
 
@@ -298,11 +298,7 @@ func newResultRigAdmitting(t *testing.T, pin domain.ResultPin, prepare ...func(*
 
 	roots := x509.NewCertPool()
 	roots.AddCert(r.server.Certificate())
-	module, err := tradingrecord.New(r.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	receiver, err := module.NewNormalizationReceiver(r.runner, tradingrecord.NormalizationResultOptions{
+	receive, closeReceive, err := normalization.NewReceiver(r.pool, r.runner, normalization.ResultOptions{
 		ComputeOrigin: r.server.URL, ComputeRootCAs: roots,
 		Credential:     func(context.Context) (string, error) { return "test-internal-key", nil },
 		RequestTimeout: 5 * time.Second, Lease: 5 * time.Minute, WorkspaceRoot: r.workspace,
@@ -310,9 +306,9 @@ func newResultRigAdmitting(t *testing.T, pin domain.ResultPin, prepare ...func(*
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(receiver.Close)
-	r.receive = receiver.Tick
-	acknowledger, err := module.NewNormalizationAcknowledger(tradingrecord.NormalizationAckOptions{
+	t.Cleanup(closeReceive)
+	r.receive = receive
+	acknowledge, closeAcknowledge, err := normalization.NewAcknowledger(r.pool, normalization.AckOptions{
 		ComputeOrigin: r.server.URL, ComputeRootCAs: roots,
 		Credential:     func(context.Context) (string, error) { return "test-internal-key", nil },
 		RequestTimeout: 5 * time.Second, Lease: time.Minute,
@@ -320,8 +316,8 @@ func newResultRigAdmitting(t *testing.T, pin domain.ResultPin, prepare ...func(*
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(acknowledger.Close)
-	r.deliver = acknowledger.Tick
+	t.Cleanup(closeAcknowledge)
+	r.deliver = acknowledge
 	r.due(t)
 	return r
 }

@@ -1,8 +1,9 @@
 # ADR-0008 — 업무 모듈 안의 기능 package
 
 상태: **시범 채택(2026-12-23)**. 구조 재검토 후 `tradingrecord`의 삭제 기능부터 적용하라는 사용자 요청에 따른다.
+삭제 시범 뒤 사용자 결정으로 [정규화까지 확대](#정규화-확대)했다.
 [ADR-0004](0004-explicit-module-composition.md)의 명시적 DI·자원/Tx 수명은 유지하고, 조립 위치와 폴더 기준만 넓힌다.
-이 문서는 규칙 채택이며 코드 이동의 완료 기록이 아니다. 다른 기능의 적용은 [시범 결과 판단](#시범-범위와-판단) 뒤에 정한다.
+이 문서는 규칙 채택이며 코드 이동의 완료 기록이 아니다. 나머지 기능의 적용은 [판단 기준](#시범-범위와-판단)을 다시 보고 정한다.
 
 ## 문제
 
@@ -24,6 +25,8 @@
 6. 둘 이상의 기능이 실제로 쓰는 코드만 `<module>/internal`에 둔다. 아직 옮기지 않은 기능의 domain·adapter도 현재 위치에서 사용한다.
    옮기지 않은 기능의 Application은 호출하지 않는다.
 7. 이전은 의존받지 않는 기능부터 한다. 이동 PR에는 동작 변경을 섞지 않는다.
+8. 여러 기능의 fixture를 함께 쓰는 통합 테스트가 기능의 `internal`을 직접 확인해야 하면 `<feature>/testsupport`에 필요한 함수만 연다.
+   실행 코드는 이 package를 import하지 않는다. 기능의 두 번째 공개 package는 이것만 허용한다.
 
 ```text
 tradingrecord/
@@ -56,15 +59,24 @@ tradingrecord/
 
 ## 시범 범위와 판단
 
-`deletion`만 옮긴다. Account/Book domain·`bookscope`·파일 저장소 adapter는 현재 위치를 유지한다.
+첫 시범은 `deletion`만 옮긴다. Account/Book domain·`bookscope`·파일 저장소 adapter는 현재 위치를 유지한다.
 SQL·잠금 순서·Tx 경계·오류·HTTP 동작·`contract`·Workflow는 바꾸지 않는다.
 
 - 계속: 삭제 변경이 주로 `deletion/`에서 끝나고, `internal`을 우회하려는 공개 타입이나 변환 코드가 거의 없다.
 - 중단: 공개 함수가 이전보다 늘거나, 나머지 domain을 숨기는 공유 타입·테스트 분리 비용이 이득보다 크다.
 
-중단해도 `deletion`만 분리된 상태는 이 규칙과 ADR-0004를 함께 만족한다.
+중단해도 일부 기능만 분리된 상태는 이 규칙과 ADR-0004를 함께 만족한다.
+
+### 정규화 확대
+
+삭제 시범의 파일 배치를 확인한 뒤 사용자가 다음 기능의 이전을 결정했다. 삭제의 공개 함수·타입은 32개에서 39개로 늘어 중단 신호에 해당했고,
+변경이 기능 안에서 끝나는지는 아직 확인하지 못했다. 이 상태를 알고 확대한 것이며 기준을 충족했다는 기록이 아니다.
+
+- 옮긴 것: dispatch·poll·수신/발행·ACK·cleanup·읽기 grant의 Application·Port·PostgreSQL/Compute adapter·grant HTTP handler와 조립.
+- 남긴 것: `internal/domain/normalization`은 Import 검증과 분석 revision 조회도 쓴다. 파일 저장소 adapter와 그 Port는 Import·삭제와 공유한다.
+- 공개 함수·타입은 root의 17개에서 12개로 줄었다. 통합 테스트용 `testsupport` 함수 2개는 따로 센다.
 
 ## 검사
 
-`internal/architecture`가 위 4~6번의 직접 import와 기능 `internal`의 계층 규칙을 금지/허용 사례로 검사한다.
+`internal/architecture`가 위 4~6번과 8번의 직접 import와 기능 `internal`의 계층 규칙을 금지/허용 사례로 검사한다.
 기능 `internal`의 외부 접근은 Go 컴파일러가 막는다. 간접 의존이나 업무 동작의 보존을 증명하는 검사는 아니다.

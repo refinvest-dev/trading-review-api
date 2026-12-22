@@ -51,7 +51,7 @@ parser만 실행한 경계다(`TestNormalizationResultSizeParser`).
 - 9,844건의 V2는 8 MiB의 76%, token 2,333,903개(한도의 47%), payload 50 MiB의 70%다.
 - 9,845건의 V2에서 걸리는 것은 ReviewUnit 4 MiB다. 보충 행은 8 MiB 안이다.
 - 두 항목 한도의 경계(정확히 한도는 통과, 1 byte 초과는 거절)는
-  [parser test](../internal/modules/tradingrecord/internal/adapter/outbound/compute/normalization/result_reader_test.go)가
+  [parser test](../internal/modules/tradingrecord/normalization/internal/adapter/compute/result_reader_test.go)가
   보충 행, 보충 `schemaVersion`, ReviewUnit, record로 고정한다.
 
 수신부터 ACK outbox까지다(`TestNormalizationResultSizePublication`, 기본 planner, ms, `1차 / 2차`). 열두 실행 모두

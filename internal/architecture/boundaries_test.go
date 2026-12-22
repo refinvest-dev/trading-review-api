@@ -27,7 +27,7 @@ func violations(path string, imports []string) []string {
 	for _, name := range imports {
 		local := strings.TrimPrefix(name, module)
 		if strings.HasPrefix(name, module+"experiments/") ||
-			strings.HasPrefix(name, module+"internal/testsupport/") ||
+			strings.HasPrefix(name, module) && strings.Contains(local+"/", "/testsupport/") ||
 			name == "testing" {
 			found = append(found, "runtime imports test/experiment support")
 			continue

@@ -14,12 +14,12 @@
 
 | 위치 | 내용 |
 |---|---|
-| [`application/normalization`](../internal/modules/tradingrecord/internal/application/normalization/receive.go) | 선점 → scope 확인 Tx → Tx 밖 descriptor 조회·download·parse → lease를 잠근 batch 저장 Tx → 재검증 → 상태 기록 Tx |
+| [`normalization/internal/application`](../internal/modules/tradingrecord/normalization/internal/application/receive.go) | 선점 → scope 확인 Tx → Tx 밖 descriptor 조회·download·parse → lease를 잠근 batch 저장 Tx → 재검증 → 상태 기록 Tx |
 | [`domain/normalization`](../internal/modules/tradingrecord/internal/domain/normalization/result.go) | 결과 정본 형식(ADR-066)과 저장 행의 재검증. V1만 |
-| [`postgres/normalization`](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/normalization/result.go) | `RESULT_READY` 선점, stage 저장·keyset 조회, 참조 무결성 확인 |
-| [`compute/normalization`](../internal/modules/tradingrecord/internal/adapter/outbound/compute/normalization/result_reader.go) | descriptor·payload 요청과 strict streaming parser |
+| [`adapter/postgres`](../internal/modules/tradingrecord/normalization/internal/adapter/postgres/result.go) | `RESULT_READY` 선점, stage 저장·keyset 조회, 참조 무결성 확인 |
+| [`adapter/compute`](../internal/modules/tradingrecord/normalization/internal/adapter/compute/result_reader.go) | descriptor·payload 요청과 strict streaming parser |
 | [Run workspace spool](../internal/modules/tradingrecord/internal/adapter/outbound/storage/workspace/result_spool.go) | 암호문 임시 파일. 삭제가 쓰는 Run lock을 공유 mode로 잡는다 |
-| [`NewNormalizationReceiver`](../internal/modules/tradingrecord/normalization_result.go) | tick 하나를 조립하는 공개 API |
+| [`normalization.NewReceiver`](../internal/modules/tradingrecord/normalization/result.go) | tick 하나를 조립하는 공개 API |
 
 stage의 형식(`STREAM_V2`, 정본 JSON 행, section hash, UTF-16 정렬 key)은 Core와 같다. 새 table이나 column은 없으며
 Core V5~V7의 staging table과 `result_attempt_count`를 쓴다.
@@ -57,7 +57,7 @@ Core V5~V7의 staging table과 `result_attempt_count`를 쓴다.
 
 단위 test:
 [정본 형식](../internal/modules/tradingrecord/internal/domain/normalization/result_canonical_test.go),
-[Compute oracle vector의 parse·재검증과 변조 거절](../internal/modules/tradingrecord/internal/adapter/outbound/compute/normalization/result_reader_test.go),
+[Compute oracle vector의 parse·재검증과 변조 거절](../internal/modules/tradingrecord/normalization/internal/adapter/compute/result_reader_test.go),
 [spool의 암호문 저장과 삭제 lock](../internal/modules/tradingrecord/internal/adapter/outbound/storage/workspace/result_spool_test.go).
 
 vector는 Compute의 synthetic `result-integrity-v1.json`을 그대로 복사한 것이다.
@@ -122,7 +122,7 @@ hash가 같음을 확인한다. 정본 `invalidCases` 5개 중 행 안의 규칙
   통화는 Run에 고정한 instrument의 `settlementAsset`과도 비교한다. 뒤의 비교는 Core·Compute에 없어 Go만 더 엄격하다.
 - Summary record의 설명은 Core·Compute처럼 `summaryRecordId`가 그 record이고 그 unit을 가리키는 match 또는 issue를 요구한다.
 
-[reader 단위 test](../internal/modules/tradingrecord/internal/adapter/outbound/compute/normalization/result_reader_test.go)와
+[reader 단위 test](../internal/modules/tradingrecord/normalization/internal/adapter/compute/result_reader_test.go)와
 [PostgreSQL 통합 test](../internal/modules/tradingrecord/tests/integration/importcreate/normalization_result_v2_test.go)로 확인했다. 통합 test는 실제
 Receiver와 adapter를 조립하되 **선점 결과의 쌍만 V2로 바꾸고**, 선점 뒤 Run의 instrument 조건을 vector의 instrument로
 바꾼다. 전환 잠금으로 발행은 막는다.

@@ -20,12 +20,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
 )
 
 // Core V3 columns of the grant table.
@@ -46,7 +46,7 @@ CREATE TABLE trading_artifact_read_grants (
 
 type grantRig struct {
 	validateRig
-	grants  tradingrecord.ArtifactGrants
+	grants  normalization.Grants
 	command artifactgrant.IssueCommand
 	payload []byte
 	root    string
@@ -135,11 +135,7 @@ func newGrantRigAdmitting(t *testing.T, pin domain.ResultPin) grantRig {
 		t.Fatal(err)
 	}
 
-	module, err := tradingrecord.New(r.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r.grants, err = module.NewArtifactGrants(r.runner, tradingrecord.ArtifactGrantOptions{
+	r.grants, err = normalization.NewGrants(r.pool, r.runner, normalization.GrantOptions{
 		Root: r.root, StorageID: writer.StorageID(), MaxConcurrent: 2, UnwrapDEK: unwrap,
 		TokenSecret: bytes.Repeat([]byte{6}, 32), BaseURL: "https://trading.internal", RequestTimeout: 10 * time.Second,
 	})
