@@ -14,7 +14,7 @@
 | [PostgreSQL Store](../../internal/modules/tradingrecord/importing/internal/adapter/postgres/store.go) | Session·native marker·Origin·archive·mapping을 동일 Scope/Tx로 저장. Complete의 원 binding 재검증 |
 | [origins.go](../../internal/modules/tradingrecord/importing/internal/adapter/postgres/origins.go) | digest 순 archive adoption·원 bytes 대조·Origin insert·inserted binding 비교 |
 | [receipt.go](../../internal/modules/tradingrecord/importing/internal/adapter/postgres/receipt.go) | 현재 Session 접근 검사·native marker/Origin·bounded 역사 metadata 조회 |
-| [DecodeNativeReceipt](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/receipt.go) | 원 pin hash·metadata SHA·선택 profile/evidence 참조 검증. actual terms payload/현재 provider 없이 읽기 |
+| [DecodeNativeReceipt](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/receipt.go) | 원 pin hash·metadata SHA·선택 profile/evidence 참조 검증. actual terms payload/현재 provider 없이 읽기 |
 | [공개 조립](../../internal/modules/tradingrecord/importing/create.go) | Options와 필수 probe budget을 받는 진입점. 실제 Store/Application·Prepare·Tx-bound scope와 내부 miss/오류 번역 |
 
 새 계층별 module.go·interface·타입별 directory를 만들지 않았다. Domain Session의 자체 업무 필드/New/Snapshot을 유지하며,

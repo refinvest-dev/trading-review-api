@@ -9,10 +9,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/importpins"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins"
+	pins "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
-	pins "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/strictjson"
 )

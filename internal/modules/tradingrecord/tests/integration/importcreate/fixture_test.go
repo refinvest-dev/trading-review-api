@@ -14,10 +14,8 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
-	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
 )
@@ -126,26 +124,10 @@ func profile(policy string) command.PinProfile {
 		DeletionPolicyVersion: p["deletionPolicyVersion"].(string), VersionSetJSON: selected["versionSetJSON"].(string),
 		ManifestJSON: manifestRaw, ApprovalEvidenceJSON: evidenceRaw, TermsSnapshotJSON: terms,
 		Origin: command.PinOrigin{
-			HashRule: pinport.NativeHashRule, ProfileID: profileID, ManifestSHA256: digest(manifestRaw),
+			HashRule: "TRADING_IMPORT_NORMALIZATION_PIN_HASH_V1", ProfileID: profileID, ManifestSHA256: digest(manifestRaw),
 			EvidenceSHA256: digest(evidenceRaw), TermsID: decode([]byte(terms))["snapshotID"].(string), TermsSHA256: digest(terms),
 		},
 	}
-}
-
-func selection(t *testing.T, p command.PinProfile) pinport.Selection {
-	t.Helper()
-	v, err := importpins.Decode(domain.Policy{
-		DataPolicyVersion:     p.DataPolicyVersion,
-		RetentionPolicy:       p.RetentionPolicy,
-		MaskingPolicyVersion:  p.MaskingPolicyVersion,
-		EvidenceRetention:     p.EvidenceRetention,
-		DeletionPolicyVersion: p.DeletionPolicyVersion,
-	}, p.VersionSetJSON)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return v
 }
 
 func (h *harness) options(t *testing.T) importing.CreationOptions {
@@ -203,7 +185,9 @@ func (s hookedStore) Complete(
 	return s.CreationStore.Complete(ctx, o, key, id, fp)
 }
 
-func (h *harness) application(t *testing.T, hook func() error, after func() error) *testsupport.Service {
+func (h *harness) application(
+	t *testing.T, hook func() error, after func() error,
+) func(context.Context, command.Command) (command.Result, error) {
 	t.Helper()
 	run := func(ctx context.Context, fn func(context.Context, testsupport.CreationStore) error) error {
 		err := h.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
@@ -222,7 +206,7 @@ func (h *harness) application(t *testing.T, hook func() error, after func() erro
 	}
 	s, err := testsupport.NewService(
 		run,
-		func(context.Context, *string) (pinport.PreparedSelection, error) {
+		func(context.Context, *string) (testsupport.PreparedPins, error) {
 			h.selected.Add(1)
 			return preparation(t, profile("TRADING_DATA_POLICY_V1")), nil
 		},
@@ -235,7 +219,7 @@ func (h *harness) application(t *testing.T, hook func() error, after func() erro
 		t.Fatal(err)
 	}
 
-	return s
+	return s.Execute
 }
 
 func count(t *testing.T, h *harness, table string) int {
@@ -253,21 +237,9 @@ func count(t *testing.T, h *harness, table string) int {
 	return n
 }
 
-func preparation(t *testing.T, p command.PinProfile) pinport.PreparedSelection {
+func preparation(t *testing.T, p command.PinProfile) testsupport.PreparedPins {
 	t.Helper()
-	values, err := pinport.NewPinnedValues(selection(t, p))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, err := pinport.NewArchiveInputs([]byte(p.ManifestJSON), []byte(p.ApprovalEvidenceJSON), []byte(p.TermsSnapshotJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
-	o := p.Origin
-	prepared, err := importpins.BindNative(values, pinport.NativeOrigin{
-		HashRule: o.HashRule, ManifestSHA256: o.ManifestSHA256, ProfileID: o.ProfileID,
-		EvidenceSHA256: o.EvidenceSHA256, TermsID: o.TermsID, TermsSHA256: o.TermsSHA256,
-	}, a)
+	prepared, err := testsupport.PreparePins(p)
 	if err != nil {
 		t.Fatal(err)
 	}

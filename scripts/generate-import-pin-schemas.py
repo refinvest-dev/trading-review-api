@@ -4,7 +4,7 @@ import argparse
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-DEST = ROOT / 'internal/modules/tradingrecord/internal/adapter/outbound/importpins/supply_schema_gen.go'
+DEST = ROOT / 'internal/modules/tradingrecord/importing/internal/adapter/importpins/supply_schema_gen.go'
 
 
 def generated(formatter='gofmt'):

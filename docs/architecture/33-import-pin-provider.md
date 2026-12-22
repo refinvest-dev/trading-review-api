@@ -19,10 +19,10 @@
 |---|---|
 | [공개 조립 pins.go](../../internal/modules/tradingrecord/importing/pins.go) | PinSupplyOptions와 NewPinResolver 공개. 검증한 provider의 Resolve 함수 반환. 실패 시 resolver 없음; 안전한 기존 오류로 번역 |
 | [공개 값](../../internal/modules/tradingrecord/contract/importcreate/pin_supply.go) | 측정 build와 support 검증 tuple. Domain/SQL/Schema SDK 타입은 노출하지 않음 |
-| [provider.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/provider.go) | 전체 준비·외부 신뢰 입력·독립 report 검증·불변 policy 선택 |
-| [supply_bundle.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/supply_bundle.go) | 제한된 SHA→bytes 읽기, 전체 profile closure·build·Native binding·archive 공유 |
-| [supply_json.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/supply_json.go) | strict JSON/자원 검사와 고정 JSON Schema 검증 |
-| [supply_terms.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/supply_terms.go) | actual descriptor·양수 decimal·snapshot 간 같은 instrument/version의 8-field 일치 |
+| [provider.go](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/provider.go) | 전체 준비·외부 신뢰 입력·독립 report 검증·불변 policy 선택 |
+| [supply_bundle.go](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/supply_bundle.go) | 제한된 SHA→bytes 읽기, 전체 profile closure·build·Native binding·archive 공유 |
+| [supply_json.go](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/supply_json.go) | strict JSON/자원 검사와 고정 JSON Schema 검증 |
+| [supply_terms.go](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/supply_terms.go) | actual descriptor·양수 decimal·snapshot 간 같은 instrument/version의 8-field 일치 |
 
 기존 importpins package 안에서 책임별 파일로 나눴다. Domain/Application에 file loader나 공급 SDK를 넣지 않으며
 새 계층별 module.go·일반 DI container·CRUD Port를 만들지 않는다. Tx Runner/Store/SQL은 변경하지 않는다.
@@ -54,7 +54,7 @@ hot reload·current catalog 재선택·Create마다 Compute 지원 질의는 추
 ## Schema와 identity
 
 기술 shape의 정본은 docs/design의 네 V1 JSON Schema다. [생성 script](../../scripts/generate-import-pin-schemas.py)가
-[정적 Go 데이터](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/supply_schema_gen.go)를 만들며 runtime은
+[정적 Go 데이터](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/supply_schema_gen.go)를 만들며 runtime은
 repository 파일·Python을 읽지 않는다. `python -B scripts/generate-import-pin-schemas.py --check`와 Go 단위 검사가 drift를 검출한다.
 배포 승인 artifact 자체를 실행 binary에 embed하지 않는다. evidence가 그 binary SHA를 참조하면 순환 commitment가 생긴다.
 

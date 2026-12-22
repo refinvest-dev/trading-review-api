@@ -109,7 +109,7 @@ func TestParentDeleteWaitsForCreationAndBlocksReplay(t *testing.T) {
 	go func() {
 		defer close(createDone)
 
-		_, err := s.Execute(h.ctx, request())
+		_, err := s(h.ctx, request())
 		created <- err
 	}()
 

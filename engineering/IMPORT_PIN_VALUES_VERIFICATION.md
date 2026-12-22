@@ -30,6 +30,8 @@ go test -run=^$ -fuzz=FuzzVerify -fuzztime=10s -parallel=2 ./internal/modules/tr
 go test -run=^$ -fuzz=FuzzBindNative -fuzztime=10s -parallel=2 ./internal/modules/tradingrecord/internal/adapter/outbound/importpins
 ```
 
+위 경로는 실행 당시 기준이다. 현재 package는 `tradingrecord/importing/internal/{adapter,port}/importpins`에 있다.
+
 최종 **175 test/subtest pass, fail/skip 0**: Port 16, identity 110, Adapter(기존 codec 회귀/새 binding/fuzz seed 포함) 49.
 format·architecture·build·전체 vet도 통과했다. 첫 162 pass 뒤 초기 Native 생성 제약/속성 seed·자원 오류 분류를 보완했고 최종 재실행도 실패/skip 없이 통과했다.
 identity fuzz는 10초/2 worker 요청에서 6535회, 마지막 binding fuzz는 22159회 실행을 관측했고 실패가 없었다. 실제 elapsed는 worker 종료/정리를 포함한다.

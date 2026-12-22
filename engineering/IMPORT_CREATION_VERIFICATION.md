@@ -35,7 +35,7 @@ test/subtest 합계이며 서로 겹치는 suite를 더해 고유 시나리오 �
 재현 명령(저장소 root, 안전한 전용 DB URL과 `TRADING_REVIEW_REQUIRE_DB=1`을 환경에서 공급):
 
 ```powershell
-go test -count=1 -timeout=90s ./internal/modules/tradingrecord/internal/application/importing ./internal/modules/tradingrecord/internal/adapter/outbound/importpins ./internal/modules/tradingrecord/internal/domain/... ./internal/architecture
+go test -count=1 -timeout=90s ./internal/modules/tradingrecord/importing/internal/application ./internal/modules/tradingrecord/importing/internal/adapter/importpins ./internal/modules/tradingrecord/internal/domain/... ./internal/architecture
 go test -p 1 -count=1 -timeout=3m ./internal/modules/tradingrecord/tests/integration/importcreate
 go build ./cmd/...
 go vet ./...

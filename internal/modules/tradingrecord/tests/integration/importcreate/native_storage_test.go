@@ -80,7 +80,7 @@ CREATE TRIGGER fail_native_step AFTER INSERT ON `+table+` FOR EACH ROW EXECUTE F
 					t.Fatal(err)
 				}
 			}
-			result, err := h.application(t, hook, nil).Execute(h.ctx, request())
+			result, err := h.application(t, hook, nil)(h.ctx, request())
 			if err == nil || result.SessionID != "" || errors.Is(err, database.ErrCommitUnknown) {
 				t.Fatalf("known failure exposed result/UNKNOWN: %v", err)
 			}
@@ -97,7 +97,7 @@ func TestNativeSharedArchivesSurviveFailedNewBinding(t *testing.T) {
 	}
 	cmd := request()
 	cmd.Key = "failed-second-binding"
-	if result, err := h.application(t, func() error { return command.ErrUnavailable }, nil).Execute(h.ctx, cmd); err == nil || result.SessionID != "" {
+	if result, err := h.application(t, func() error { return command.ErrUnavailable }, nil)(h.ctx, cmd); err == nil || result.SessionID != "" {
 		t.Fatal("injected new binding failure was ignored")
 	}
 	nativeCounts(t, h, 1, 3)
