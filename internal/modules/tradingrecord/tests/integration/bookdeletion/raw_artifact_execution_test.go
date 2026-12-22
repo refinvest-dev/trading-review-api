@@ -7,15 +7,15 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
 func (f fixture) rawExecution(t *testing.T) artifactdelete.Execution {
 	t.Helper()
-	execute, err := tradingrecord.NewRawArtifactDeletionExecution(f.db.Pool, f.runner)
+	execute, err := recorddeletion.NewRawArtifactExecution(f.db.Pool, f.runner)
 	if err != nil {
 		t.Fatal(err)
 	}

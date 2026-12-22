@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
@@ -259,22 +259,22 @@ func accountCopyFiles(t *testing.T, original string) (deletion.AccountBookCopyEf
 		writeSessionCopyFile(t, name, "fixture")
 	}
 
-	run, closeRun, err := tradingrecord.PrepareRunCopyPurge(runs)
+	run, closeRun, err := recorddeletion.PrepareRunCopyPurge(runs)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(closeRun)
-	session, closeSession, err := tradingrecord.PrepareSessionCopyPurge(core, native, sessionCopyStorageID)
+	session, closeSession, err := recorddeletion.PrepareSessionCopyPurge(core, native, sessionCopyStorageID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(closeSession)
-	artifact, closeArtifact, err := tradingrecord.PrepareArtifactCopyPurge(core, native, sessionCopyStorageID)
+	artifact, closeArtifact, err := recorddeletion.PrepareArtifactCopyPurge(core, native, sessionCopyStorageID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(closeArtifact)
-	legacy, closeLegacy, err := tradingrecord.PrepareLegacyCopyPurge(tradingrecord.LegacyCopyOptions{
+	legacy, closeLegacy, err := recorddeletion.PrepareLegacyCopyPurge(recorddeletion.LegacyCopyOptions{
 		RevisionArtifactRoot: revisions, CoreWorkspaceRoot: runs, CoreResultTempRoots: []string{temp},
 	})
 	if err != nil {

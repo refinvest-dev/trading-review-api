@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 )
 
 // finishCopies drives every copy that the current claim may purge and returns
@@ -253,7 +253,7 @@ func TestRawArtifactCopyFilesAreRemovedUnderTheirFencesAndKeepOtherInputs(t *tes
 		writeSessionCopyFile(t, name, "fixture")
 	}
 
-	process, closeFiles, err := tradingrecord.PrepareRawArtifactCopies(f.db.Pool, f.runner, runs, core, native, sessionCopyStorageID)
+	process, closeFiles, err := recorddeletion.PrepareRawArtifactCopies(f.db.Pool, f.runner, runs, core, native, sessionCopyStorageID)
 	if err != nil {
 		t.Fatal(err)
 	}

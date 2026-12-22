@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
@@ -15,29 +15,24 @@ import (
 // NewBookDeletionWorker prepares in-process execution using a borrowed pool and Runner.
 func NewBookDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*deletion.BookWorker, error) {
 	return newScopedDeletionWorker(pool, runner,
-		(*tradingrecord.Module).BindBookDeletionExecution, (*analysis.Module).BindEmptyBookDeletion)
+		recorddeletion.BindBookExecution, (*analysis.Module).BindEmptyBookDeletion)
 }
 
 // NewSessionDeletionWorker prepares execution of admitted ImportSession
 // deletions. It runs the Book steps over one Session of a Book that stays.
 func NewSessionDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*deletion.BookWorker, error) {
 	return newScopedDeletionWorker(pool, runner,
-		(*tradingrecord.Module).BindSessionDeletionExecution, (*analysis.Module).BindEmptySessionDeletion)
+		recorddeletion.BindSessionExecution, (*analysis.Module).BindEmptySessionDeletion)
 }
 
 func newScopedDeletionWorker(
 	pool *pgxpool.Pool,
 	runner *database.Runner,
-	bindRecord func(*tradingrecord.Module, *database.Scope) bookdelete.Execution,
+	bindRecord func(*pgxpool.Pool, *database.Scope) bookdelete.Execution,
 	bindAnalysis func(*analysis.Module, *database.Scope) func(context.Context, bookdelete.Lease) error,
 ) (*deletion.BookWorker, error) {
 	if pool == nil || runner == nil {
 		return nil, bookdelete.ErrUnavailable
-	}
-
-	records, err := tradingrecord.New(pool)
-	if err != nil {
-		return nil, err
 	}
 
 	analyses, err := analysis.New(pool)
@@ -47,14 +42,14 @@ func newScopedDeletionWorker(
 
 	withTx := func(ctx context.Context, execute func(context.Context, bookdelete.Execution) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			return execute(ctx, bindRecord(records, scope))
+			return execute(ctx, bindRecord(pool, scope))
 		})
 		return bookExecutionError(err)
 	}
 	withCompletionTx := func(ctx context.Context, complete func(context.Context, deletion.BookCompletionParticipants) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return complete(ctx, deletion.BookCompletionParticipants{
-				CompleteRecord:      bindRecord(records, scope).Complete,
+				CompleteRecord:      bindRecord(pool, scope).Complete,
 				VerifyAnalysisEmpty: bindAnalysis(analyses, scope),
 			})
 		})
@@ -82,13 +77,13 @@ func bookExecutionError(err error) error {
 // PrepareBookNormalizationWorker prepares one-item execution and a close
 // function for the Compute client. The caller owns process scheduling.
 func PrepareBookNormalizationWorker(
-	pool *pgxpool.Pool, runner *database.Runner, options tradingrecord.NormalizationDeletionOptions,
+	pool *pgxpool.Pool, runner *database.Runner, options recorddeletion.NormalizationOptions,
 ) (func(context.Context, bookdelete.Lease) (bookdelete.NormalizationResult, error), func(), error) {
 	worker, err := NewBookDeletionWorker(pool, runner)
 	if err != nil {
 		return nil, nil, err
 	}
-	purge, closeClient, err := tradingrecord.PrepareNormalizationDeletion(options)
+	purge, closeClient, err := recorddeletion.PrepareNormalizationPurge(options)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -106,7 +101,7 @@ func PrepareBookRunCopyWorker(
 	if err != nil {
 		return nil, nil, err
 	}
-	purge, closeWorkspace, err := tradingrecord.PrepareRunCopyPurge(root)
+	purge, closeWorkspace, err := recorddeletion.PrepareRunCopyPurge(root)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -124,7 +119,7 @@ func PrepareBookSessionCopyWorker(
 	if err != nil {
 		return nil, nil, err
 	}
-	purge, closeFiles, err := tradingrecord.PrepareSessionCopyPurge(coreRoot, goRoot, storageID)
+	purge, closeFiles, err := recorddeletion.PrepareSessionCopyPurge(coreRoot, goRoot, storageID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -142,7 +137,7 @@ func PrepareBookArtifactCopyWorker(
 	if err != nil {
 		return nil, nil, err
 	}
-	purge, closeFiles, err := tradingrecord.PrepareArtifactCopyPurge(coreRoot, goRoot, storageID)
+	purge, closeFiles, err := recorddeletion.PrepareArtifactCopyPurge(coreRoot, goRoot, storageID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -154,13 +149,13 @@ func PrepareBookArtifactCopyWorker(
 // PrepareBookLegacyCopyWorker uses the handed-over Core artifact and spool
 // roots. The caller owns writer drain, root inventory and scheduling.
 func PrepareBookLegacyCopyWorker(
-	pool *pgxpool.Pool, runner *database.Runner, options tradingrecord.LegacyCopyOptions,
+	pool *pgxpool.Pool, runner *database.Runner, options recorddeletion.LegacyCopyOptions,
 ) (func(context.Context, bookdelete.Lease) (bookdelete.CopyResult, error), func(), error) {
 	worker, err := NewBookDeletionWorker(pool, runner)
 	if err != nil {
 		return nil, nil, err
 	}
-	purge, closeFiles, err := tradingrecord.PrepareLegacyCopyPurge(options)
+	purge, closeFiles, err := recorddeletion.PrepareLegacyCopyPurge(options)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -178,7 +173,7 @@ func PrepareBookRawObjectWorker(
 	if err != nil {
 		return nil, nil, err
 	}
-	purge, closeFiles, err := tradingrecord.PrepareRawObjectPurge(coreRoot, goRoot, storageID)
+	purge, closeFiles, err := recorddeletion.PrepareRawObjectPurge(coreRoot, goRoot, storageID)
 	if err != nil {
 		return nil, nil, err
 	}

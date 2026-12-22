@@ -8,6 +8,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -31,7 +32,7 @@ func newRawArtifactDeletionExecute(
 	if pool == nil || runner == nil || nextID == nil {
 		return nil, owneradmission.ErrConfig
 	}
-	execute, err := tradingrecord.NewRawArtifactDeletionAuthorized(pool, runner, nextID)
+	execute, err := recorddeletion.NewRawArtifactAuthorized(pool, runner, nextID)
 	if err != nil {
 		return nil, owneradmission.ErrConfig
 	}

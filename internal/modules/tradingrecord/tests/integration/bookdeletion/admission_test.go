@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/bookdeletion"
@@ -27,7 +27,6 @@ const (
 type fixture struct {
 	context context.Context
 	db      postgres.Database
-	module  *tradingrecord.Module
 	runner  *database.Runner
 
 	// purgeRaw replaces the storage effect of the raw step; nil reports absence.
@@ -59,10 +58,6 @@ CREATE TABLE trading_idempotency (
 func bindFixture(t *testing.T, ctx context.Context, db postgres.Database) fixture {
 	t.Helper()
 
-	module, err := tradingrecord.New(db.Pool)
-	if err != nil {
-		t.Fatal(err)
-	}
 	runner, err := database.NewRunner(db.Pool, database.Options{
 		CleanupTimeout: 3 * time.Second,
 		ObserveCleanup: func(error) { t.Error("Book deletion transaction cleanup failed") },
@@ -71,7 +66,7 @@ func bindFixture(t *testing.T, ctx context.Context, db postgres.Database) fixtur
 		t.Fatal(err)
 	}
 
-	return fixture{context: ctx, db: db, module: module, runner: runner}
+	return fixture{context: ctx, db: db, runner: runner}
 }
 
 func (f fixture) exec(t *testing.T, query string, args ...any) {
@@ -100,7 +95,7 @@ func (f fixture) replay(cmd bookdelete.Command) (*bookdelete.Receipt, error) {
 	var receipt *bookdelete.Receipt
 	err := f.runner.Run(f.context, func(ctx context.Context, scope *database.Scope) error {
 		var err error
-		receipt, err = f.module.BindBookDeletion(scope).Replay(ctx, cmd)
+		receipt, err = recorddeletion.BindBook(f.db.Pool, scope).Replay(ctx, cmd)
 		return err
 	})
 	return receipt, err
@@ -110,7 +105,7 @@ func (f fixture) target(owner, book string) (bookdelete.Target, error) {
 	var target bookdelete.Target
 	err := f.runner.Run(f.context, func(ctx context.Context, scope *database.Scope) error {
 		var err error
-		target, err = f.module.BindBookDeletion(scope).LockTarget(ctx, owner, book)
+		target, err = recorddeletion.BindBook(f.db.Pool, scope).LockTarget(ctx, owner, book)
 		return err
 	})
 	return target, err
@@ -220,7 +215,7 @@ func TestLockTargetAllowsArchiveAndProtectsScope(t *testing.T) {
 	if _, err := f.target(ownerID, bookID); !errors.Is(err, bookdelete.ErrDeleted) {
 		t.Fatalf("retained tombstone missed: %v", err)
 	}
-	if _, err := f.module.BindBookDeletion(nil).LockTarget(f.context, ownerID, bookID); !errors.Is(err, bookdelete.ErrUnavailable) {
+	if _, err := recorddeletion.BindBook(f.db.Pool, nil).LockTarget(f.context, ownerID, bookID); !errors.Is(err, bookdelete.ErrUnavailable) {
 		t.Fatalf("missing transaction used a pool fallback: %v", err)
 	}
 }

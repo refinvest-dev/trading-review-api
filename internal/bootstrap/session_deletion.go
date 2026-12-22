@@ -7,8 +7,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
@@ -25,10 +25,6 @@ func NewSessionDeletionAdmission(
 		return nil, sessiondelete.ErrUnavailable
 	}
 
-	records, err := tradingrecord.New(pool)
-	if err != nil {
-		return nil, sessiondelete.ErrUnavailable
-	}
 	analyses, err := analysis.New(pool)
 	if err != nil {
 		return nil, sessiondelete.ErrUnavailable
@@ -40,8 +36,8 @@ func NewSessionDeletionAdmission(
 				LockMemberAuthority: func(ctx context.Context, owner, revision int64) error {
 					return sessionAuthorityError(lockMember(ctx, scope, owner, revision))
 				},
-				Record:              records.BindSessionDeletion(scope),
-				CaptureReprocessing: records.BindReprocessingSessionInventory(scope),
+				Record:              recorddeletion.BindSession(pool, scope),
+				CaptureReprocessing: recorddeletion.BindReprocessingSessionInventory(pool, scope),
 				CaptureAnalysis:     analyses.BindSessionInventory(scope),
 			})
 		})

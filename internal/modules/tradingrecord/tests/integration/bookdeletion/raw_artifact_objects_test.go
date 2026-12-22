@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 )
 
 const rawOriginalID = "00000000-0000-4000-8000-0000000002a1"
@@ -107,7 +107,7 @@ func TestRawArtifactOriginalIsRemovedOnlyForItsLocatorAndKeepsTheSourceRow(t *te
 	sibling := filepath.Join(core, "objects", "00000000-0000-4000-8000-0000000002a2")
 	writeSessionCopyFile(t, original, "fixture")
 	writeSessionCopyFile(t, sibling, "fixture")
-	process, closeFiles, err := tradingrecord.PrepareRawArtifactObjects(f.db.Pool, f.runner, core, native, sessionCopyStorageID)
+	process, closeFiles, err := recorddeletion.PrepareRawArtifactObjects(f.db.Pool, f.runner, core, native, sessionCopyStorageID)
 	if err != nil {
 		t.Fatal(err)
 	}

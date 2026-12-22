@@ -1,7 +1,7 @@
 # Raw-only 삭제의 객체 단계와 RAW_OBJECTS 검증
 
 [임시 사본 증거](RAW_ARTIFACT_DELETION_COPIES_VERIFICATION.md) 뒤의 단계를
-[격리 실행 진입점](../internal/modules/tradingrecord/raw_artifact_deletion.go)에 연결했다.
+[격리 실행 진입점](../internal/modules/tradingrecord/deletion/artifact.go)에 연결했다.
 각 단계는 별도 PostgreSQL Tx이며 결과를 저장하는 Tx가 lease를 반환한다.
 
 | 단계 | 판정 |

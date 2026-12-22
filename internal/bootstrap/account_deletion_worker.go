@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
@@ -19,10 +19,6 @@ func NewAccountDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*del
 		return nil, accountdelete.ErrUnavailable
 	}
 
-	record, err := tradingrecord.New(pool)
-	if err != nil {
-		return nil, accountdelete.ErrUnavailable
-	}
 	analyses, err := analysis.New(pool)
 	if err != nil {
 		return nil, accountdelete.ErrUnavailable
@@ -30,16 +26,16 @@ func NewAccountDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*del
 
 	withTx := func(ctx context.Context, fn func(context.Context, accountdelete.Execution) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			return fn(ctx, record.BindAccountDeletionExecution(scope))
+			return fn(ctx, recorddeletion.BindAccountExecution(pool, scope))
 		})
 		return accountWorkerCommitError(err)
 	}
 	withParticipantsTx := func(ctx context.Context, fn func(context.Context, deletion.AccountDeletionParticipants) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			execution := record.BindAccountDeletionExecution(scope)
+			execution := recorddeletion.BindAccountExecution(pool, scope)
 			return fn(ctx, deletion.AccountDeletionParticipants{
-				Dependency:                 record.BindAccountBookDependencyVerification(scope),
-				VerifyRecord:               record.BindCompletedBookVerification(scope),
+				Dependency:                 recorddeletion.BindAccountBookDependencyVerification(pool, scope),
+				VerifyRecord:               recorddeletion.BindCompletedBookVerification(pool, scope),
 				VerifyAnalysis:             analyses.BindCompletedBookVerification(scope),
 				VerifyEmptyAccountAnalysis: analyses.BindEmptyAccountDeletion(scope),
 				PurgePrimary:               execution.PurgePrimary,

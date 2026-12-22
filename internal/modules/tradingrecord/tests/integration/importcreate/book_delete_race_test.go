@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/bookdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
@@ -195,16 +195,11 @@ func deleteCommand() bookdelete.Command {
 
 func (h *harness) bookDeleteRunner(t *testing.T, afterRecord func(context.Context, *database.Scope) error) deletion.RunBookAdmission {
 	t.Helper()
-	record, err := tradingrecord.New(h.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	return func(ctx context.Context, fn func(context.Context, deletion.BookParticipants) error) error {
 		return h.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			analysis := bookdeletion.CaptureRelated(h.pool, scope, "ANALYSIS")
 			return fn(ctx, deletion.BookParticipants{
-				Record:              record.BindBookDeletion(scope),
+				Record:              recorddeletion.BindBook(h.pool, scope),
 				CaptureReprocessing: bookdeletion.CaptureRelated(h.pool, scope, "REPROCESSING"),
 				CaptureAnalysis: func(ctx context.Context, cmd bookdelete.Command, target bookdelete.Target) (bookdelete.BookInventory, error) {
 					inventory, err := analysis(ctx, cmd, target)

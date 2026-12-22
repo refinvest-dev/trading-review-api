@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/refinvest-dev/trading-review-api/internal/bootstrap"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 )
 
 const firstRevision = "00000000-0000-0000-0000-000000000501"
@@ -24,7 +24,7 @@ func TestBookLegacyCopyRecordsRevisionAndAllPreparedSpools(t *testing.T) {
 	}
 	f := setupBookWorker(t)
 	worker, lease := claimRuntimePlan(t, f)
-	options := tradingrecord.LegacyCopyOptions{
+	options := recorddeletion.LegacyCopyOptions{
 		RevisionArtifactRoot: t.TempDir(),
 		CoreWorkspaceRoot:    t.TempDir(),
 		CoreResultTempRoots:  []string{t.TempDir(), t.TempDir()},

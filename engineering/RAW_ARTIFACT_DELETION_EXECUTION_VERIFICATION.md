@@ -2,7 +2,7 @@
 
 [Raw-only Worker 설계](../docs/design/workflow-deletion-storage/raw-artifact-execution.md)의 요청 선점, 취소 단계 전이,
 Normalization 결과 저장, `COMPUTE_RUNTIME` 체크포인트를
-[격리 실행 진입점](../internal/modules/tradingrecord/raw_artifact_deletion.go)에 연결했다.
+[격리 실행 진입점](../internal/modules/tradingrecord/deletion/artifact.go)에 연결했다.
 각 메서드는 [기존 Runner](../internal/platform/database/runner.go)로 한 PostgreSQL Tx를 끝낸 뒤 결과를 반환한다.
 
 ## 선점과 재시작

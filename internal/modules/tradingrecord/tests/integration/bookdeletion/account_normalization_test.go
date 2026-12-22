@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
@@ -235,7 +235,7 @@ func prepareAccountNormalizationClient(t *testing.T, handler http.HandlerFunc) b
 	t.Cleanup(server.Close)
 	roots := x509.NewCertPool()
 	roots.AddCert(server.Certificate())
-	purge, closeClient, err := tradingrecord.PrepareNormalizationDeletion(tradingrecord.NormalizationDeletionOptions{
+	purge, closeClient, err := recorddeletion.PrepareNormalizationPurge(recorddeletion.NormalizationOptions{
 		Origin: server.URL, RootCAs: roots, Timeout: 3 * time.Second,
 		Credential: func(context.Context) (string, error) { return "local-fixture-key", nil },
 	})

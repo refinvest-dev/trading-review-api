@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 )
 
 func TestRawArtifactNormalizationUsesBoundComputeReceipts(t *testing.T) {
@@ -105,8 +105,8 @@ WHERE id=$1`, rawRequestID); err != nil {
 	defer server.Close()
 	roots := x509.NewCertPool()
 	roots.AddCert(server.Certificate())
-	process, closeClient, err := tradingrecord.PrepareRawArtifactNormalization(f.db.Pool, f.runner,
-		tradingrecord.NormalizationDeletionOptions{
+	process, closeClient, err := recorddeletion.PrepareRawArtifactNormalization(f.db.Pool, f.runner,
+		recorddeletion.NormalizationOptions{
 			Origin: server.URL, RootCAs: roots, Timeout: 5 * time.Second,
 			Credential: func(context.Context) (string, error) { return "fixture-compute-key", nil },
 		})

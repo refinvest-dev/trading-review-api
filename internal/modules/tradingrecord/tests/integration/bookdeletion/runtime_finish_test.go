@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/bootstrap"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 )
 
 type runNormalization func(context.Context, bookdelete.Lease) (bookdelete.NormalizationResult, error)
@@ -25,7 +25,7 @@ func prepareNormalization(t *testing.T, f fixture, handler http.HandlerFunc) run
 	t.Cleanup(server.Close)
 	roots := x509.NewCertPool()
 	roots.AddCert(server.Certificate())
-	run, closeClient, err := bootstrap.PrepareBookNormalizationWorker(f.db.Pool, f.runner, tradingrecord.NormalizationDeletionOptions{
+	run, closeClient, err := bootstrap.PrepareBookNormalizationWorker(f.db.Pool, f.runner, recorddeletion.NormalizationOptions{
 		Origin: server.URL, RootCAs: roots, Timeout: 3 * time.Second,
 		Credential: func(context.Context) (string, error) { return "local-fixture-key", nil },
 	})

@@ -9,6 +9,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
@@ -58,10 +59,6 @@ func bookDeletionTransaction(pool *pgxpool.Pool, runner *database.Runner) (delet
 		return nil, bookdelete.ErrUnavailable
 	}
 
-	records, err := tradingrecord.New(pool)
-	if err != nil {
-		return nil, err
-	}
 	analyses, err := analysis.New(pool)
 	if err != nil {
 		return nil, err
@@ -70,8 +67,8 @@ func bookDeletionTransaction(pool *pgxpool.Pool, runner *database.Runner) (delet
 	return func(ctx context.Context, admit func(context.Context, deletion.BookParticipants) error) error {
 		return runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return admit(ctx, deletion.BookParticipants{
-				Record:              records.BindBookDeletion(scope),
-				CaptureReprocessing: records.BindReprocessingBookInventory(scope),
+				Record:              recorddeletion.BindBook(pool, scope),
+				CaptureReprocessing: recorddeletion.BindReprocessingBookInventory(pool, scope),
 				CaptureAnalysis:     analyses.BindBookInventory(scope),
 			})
 		})

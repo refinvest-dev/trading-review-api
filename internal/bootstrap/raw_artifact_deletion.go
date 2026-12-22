@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
@@ -15,7 +15,7 @@ import (
 func prepareRawArtifactDeletionLoop(
 	ctx context.Context, pool *pgxpool.Pool, runner *database.Runner, settings config.DeletionWorker,
 ) (*deletionLoop, error) {
-	execute, err := tradingrecord.NewRawArtifactDeletionExecution(pool, runner)
+	execute, err := recorddeletion.NewRawArtifactExecution(pool, runner)
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func prepareRawArtifactDeletionLoop(
 		}
 	}()
 
-	normalize, closeStep, err := tradingrecord.PrepareRawArtifactNormalization(pool, runner, tradingrecord.NormalizationDeletionOptions{
+	normalize, closeStep, err := recorddeletion.PrepareRawArtifactNormalization(pool, runner, recorddeletion.NormalizationOptions{
 		Origin: settings.ComputeOrigin, RootCAs: roots, Timeout: settings.ComputeTimeout,
 		Credential: func(context.Context) (string, error) { return settings.ComputeKey, nil },
 	})
@@ -45,13 +45,13 @@ func prepareRawArtifactDeletionLoop(
 		return nil, err
 	}
 	closes = append(closes, closeStep)
-	copies, closeStep, err := tradingrecord.PrepareRawArtifactCopies(
+	copies, closeStep, err := recorddeletion.PrepareRawArtifactCopies(
 		pool, runner, settings.CoreWorkspaceRoot, settings.CoreRawRoot, settings.GoRawRoot, settings.StorageID)
 	if err != nil {
 		return nil, err
 	}
 	closes = append(closes, closeStep)
-	objects, closeStep, err := tradingrecord.PrepareRawArtifactObjects(
+	objects, closeStep, err := recorddeletion.PrepareRawArtifactObjects(
 		pool, runner, settings.CoreRawRoot, settings.GoRawRoot, settings.StorageID)
 	if err != nil {
 		return nil, err

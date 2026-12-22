@@ -6,9 +6,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/bookdeletion"
 )
@@ -75,7 +75,7 @@ func (r validateRig) withRawDelete(t *testing.T) artifactdelete.Execute {
 		}
 	}
 
-	execute, err := tradingrecord.NewRawArtifactDeletion(r.pool, r.runner, r.lockRawMember)
+	execute, err := recorddeletion.NewRawArtifact(r.pool, r.runner, r.lockRawMember)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 )
 
 // withKeyColumns gives the target Artifact the key values that the terminal
@@ -37,7 +37,7 @@ func (f fixture) removeAfterProof(t *testing.T, execute artifactdelete.Execution
 
 	core, native := prepareRawDeleteRoots(t, false)
 	writeSessionCopyFile(t, core+"/"+rawOriginalKey, "fixture")
-	process, closeFiles, err := tradingrecord.PrepareRawArtifactObjects(f.db.Pool, f.runner, core, native, sessionCopyStorageID)
+	process, closeFiles, err := recorddeletion.PrepareRawArtifactObjects(f.db.Pool, f.runner, core, native, sessionCopyStorageID)
 	if err != nil {
 		t.Fatal(err)
 	}

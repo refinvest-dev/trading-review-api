@@ -8,6 +8,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -31,11 +32,9 @@ func newSessionDeletionExecute(
 	if pool == nil || runner == nil || nextID == nil {
 		return nil, owneradmission.ErrConfig
 	}
-	records, err := tradingrecord.New(pool)
-	if err != nil {
-		return nil, owneradmission.ErrConfig
-	}
-	execute, err := NewSessionDeletionAdmission(pool, runner, records.LockSessionDeletionMember, nextID)
+	execute, err := NewSessionDeletionAdmission(pool, runner, func(ctx context.Context, scope *database.Scope, owner, revision int64) error {
+		return recorddeletion.LockSessionMember(ctx, pool, scope, owner, revision)
+	}, nextID)
 	if err != nil {
 		return nil, owneradmission.ErrConfig
 	}

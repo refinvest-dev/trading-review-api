@@ -1,7 +1,7 @@
 # Raw-only Compute 정규화 삭제 연동 검증
 
 [Raw-only 실행 Store](RAW_ARTIFACT_DELETION_EXECUTION_VERIFICATION.md)에
-[격리 Compute 실행 진입점](../internal/modules/tradingrecord/raw_artifact_deletion.go)을 연결했다.
+[격리 Compute 실행 진입점](../internal/modules/tradingrecord/deletion/artifact.go)을 연결했다.
 한 번의 호출은 현재 lease가 허용한 한 Run을 처리하거나, 대기 중인 Run이 없으면 `COMPUTE_RUNTIME` 체크포인트를
 확인한다. 처리된 Run receipt와 새 체크포인트는 각 결과를 저장하는 Tx에서 lease를 반환한다.
 
