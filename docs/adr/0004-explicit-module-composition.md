@@ -32,8 +32,8 @@ Book도 같은 형태다. 기능별/operation별 파일 기준이 섞여 있어 
 ```text
 bootstrap
   → tradingrecord root: 공개 조립 API
-      → internal/composition/book.go: Book 생성 연결
-      → account/(ADR-0008 기능 package): Account 생성 연결
+      → internal/composition/*_admission.go: 위임·권위 확인과 HTTP 연결
+      → account/, book/(ADR-0008 기능 package): Account·Book 생성 연결
       → importing/(ADR-0008 기능 package): Import 관련 연결
       → ownerread/(ADR-0008 기능 package): Account/Book 단건·목록 조회 연결
 ```

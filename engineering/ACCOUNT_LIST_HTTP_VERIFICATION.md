@@ -10,7 +10,7 @@
 
 - [공개 모듈 API](../internal/modules/tradingrecord/owner_admission.go)의 `Module.NewAccountListAdmission`과 `NewAccountListHTTP`를 별도로 제공한다.
   기존 metadata `Queries`를 확대하지 않고 작은 `owneradmission.AccountLister`를 반환한다. HTTP handler는 목록 경로 하나만 제공한다.
-- [private composition](../internal/modules/tradingrecord/internal/composition/account_list_admission.go)은 빌린 pool/Runner와 기존 ListAccounts를 연결한다.
+- [private composition](../internal/modules/tradingrecord/internal/composition/list_admission.go)은 빌린 pool/Runner와 기존 ListAccounts를 연결한다.
   Gate의 service credential→RS256/고정 profile/actor→별도 caller permission→현재 authority→query decode 순서를 통과한 owner만 소비한다.
 - Application의 필수 authorize 함수를 제거하지 않는다. private consumer가 매 호출마다 검증된 owner에 묶인 짧은 authorize closure와 Application service를 만든다.
   closure는 현재 context와 owner 일치를 검사하며 외부에 공개하거나 저장하지 않는다. 원격 authority는 요청당 한 번, 업무 DB Tx 밖에서 호출한다.

@@ -1,7 +1,7 @@
 # CreateBook 전용 위임과 내부 POST 검증
 
 [Context ADR-090](https://github.com/refinvest-dev/context/blob/d0a91535e630033ca3559d411625ca9f2836b2d2/docs/TRADING_REVIEW_CREATE_BOOK_POLICY.md)의
-`POST /internal/trading-review/v1/accounts/{accountId}/books`를 [모듈의 명시 조립](../internal/modules/tradingrecord/book_create_http.go)에서 준비한다.
+`POST /internal/trading-review/v1/accounts/{accountId}/books`를 [모듈의 명시 조립](../internal/modules/tradingrecord/owner_admission.go)에서 준비한다.
 승인된 Member revision은 [현재 저장 트랜잭션](BOOK_CREATION_AUTHORITY_RECOVERY_VERIFICATION.md)으로 전달한다.
 
 ## 인증과 요청 경계
@@ -14,7 +14,7 @@
 
 - 신규·재호출 `201`은 `id`, `tradingAccountId`, `venue`, `productFamily`, `positionMode`, `settlementAsset`, `reviewTimezone`, `status`, `createdAt`의 9개 필드를 반환한다. 응답 Account ID를 요청 경로와 대조한다. 시간은 저장된 UTC instant이고 레거시 timezone은 저장된 값이다.
 - 오류는 `code/message/traceId/retryable`과 `no-store`를 사용한다. 확인된 커밋 미확정은 요청 deadline과 겹쳐도 `503 CREATE_BOOK_OUTCOME_UNKNOWN`와 지정 메시지를 유지한다.
-- [HTTP 입력·출력 테스트](../internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate/handler_test.go)는 경로·UTF-16·strict JSON·오류 registry를 검사한다.
+- [HTTP 입력·출력 테스트](../internal/modules/tradingrecord/book/internal/adapter/http/bookcreate/handler_test.go)는 경로·UTF-16·strict JSON·오류 registry를 검사한다.
 - [TLS·PostgreSQL 테스트](../internal/modules/tradingrecord/tests/integration/bookcreate/http_test.go)는 실제 RS256·서비스 자격, 권위 TLS fixture, Member 잠금 SQL을 지나 생성과 재호출을 검증한다. Account 생성 및 읽기 scope, 다른 actor·authority reply와 revision을 거절하고 `404/409/410/422/500`을 확인한다. 실제 `COMMIT` 응답을 숨긴 `503` 뒤 새 HTTPS 요청에서 원 ID와 한 건의 멱등 매핑을 확인한다.
 
 [Go Main 선택과 수명](BOOK_CREATION_RUNTIME_VERIFICATION.md)과 [Core 공개 중계](https://github.com/refinvest-dev/core-api/pull/172)를 연결했다. 운영의 Auth 함수 설치·권위 operation 활성화·DB 이관은 별도다.

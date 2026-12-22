@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	record "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	bookcreation "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/testsupport"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -23,9 +23,8 @@ func TestBookModuleUsesDurableIDAndStoredMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m, _ := record.New(h.pool)
 	allocations, checks := 0, 0
-	options := record.BookCreationOptions{
+	options := bookcreation.CreationOptions{
 		NextID: func(ctx context.Context) (int64, error) {
 			allocations++
 			return generator.Next(ctx)
@@ -40,7 +39,7 @@ func TestBookModuleUsesDurableIDAndStoredMetadata(t *testing.T) {
 			return 1, nil
 		},
 	}
-	create, err := m.NewBookCreator(h.runner, options)
+	create, err := bookcreation.NewCreator(h.pool, h.runner, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +87,7 @@ func TestBookModuleUsesDurableIDAndStoredMetadata(t *testing.T) {
 
 	denied := errors.New("fixture authority denied")
 	options.AuthorizeOwner = func(context.Context, string) (int64, error) { return 0, denied }
-	blocked, _ := m.NewBookCreator(h.runner, options)
+	blocked, _ := bookcreation.NewCreator(h.pool, h.runner, options)
 	if r, err := blocked(h.ctx, request()); !errors.Is(err, denied) ||
 		r != (command.Result{}) ||
 		allocations != 1 {
@@ -96,7 +95,7 @@ func TestBookModuleUsesDurableIDAndStoredMetadata(t *testing.T) {
 	}
 
 	options.AuthorizeOwner = nil
-	if _, err := m.NewBookCreator(h.runner, options); !errors.Is(err, command.ErrUnavailable) {
+	if _, err := bookcreation.NewCreator(h.pool, h.runner, options); !errors.Is(err, command.ErrUnavailable) {
 		t.Fatal(err)
 	}
 }
@@ -267,8 +266,7 @@ func TestBookNamespaceAndFinalParentRecheck(t *testing.T) {
 		t.Fatal("namespace convergence failed")
 	}
 	// A separate committed writer runs during ID allocation, after the preflight has released its Tx.
-	m, _ := record.New(h.pool)
-	create, _ := m.NewBookCreator(h.runner, record.BookCreationOptions{
+	create, _ := bookcreation.NewCreator(h.pool, h.runner, bookcreation.CreationOptions{
 		NextID: func(ctx context.Context) (int64, error) {
 			_, err := h.other.Exec(ctx, "UPDATE trading_accounts SET status='DELETION_PENDING',deletion_generation=1 WHERE id=$1", parentID)
 			return h.ids.Add(1), err
@@ -405,7 +403,7 @@ VALUES(1001,$1,$2,'BINANCE','collision','LINEAR_PERPETUAL','ONE_WAY','USDT','UTC
 
 func TestBookStoreRejectsInvalidScopes(t *testing.T) {
 	h := setup(t)
-	check := func(s *adapter.Store, want error) {
+	check := func(s *testsupport.Store, want error) {
 		t.Helper()
 		if _, err := s.Lookup(h.ctx, account.OwnerID(owner), "key"); !errors.Is(err, want) {
 			t.Fatal(err)
@@ -431,11 +429,11 @@ func TestBookStoreRejectsInvalidScopes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	check(adapter.New(h.pool, nil), database.ErrNoTx)
-	var retained *adapter.Store
+	check(testsupport.NewStore(h.pool, nil), database.ErrNoTx)
+	var retained *testsupport.Store
 	err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-		retained = adapter.New(h.pool, scope)
-		check(adapter.New(h.other, scope), database.ErrForeignPool)
+		retained = testsupport.NewStore(h.pool, scope)
+		check(testsupport.NewStore(h.other, scope), database.ErrForeignPool)
 		return h.runner.Run(ctx, func(context.Context, *database.Scope) error {
 			t.Error("nested callback ran")
 			return nil
@@ -475,7 +473,7 @@ func TestBookInsertChecksCurrentParentWithoutApplication(t *testing.T) {
 
 	h.exec(t, "UPDATE trading_accounts SET status='ARCHIVED' WHERE id=$1", parentID)
 	err = h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-		_, err := adapter.New(h.pool, scope).Insert(ctx, child)
+		_, err := testsupport.NewStore(h.pool, scope).Insert(ctx, child)
 		return err
 	})
 	if !errors.Is(err, command.ErrDeleted) {

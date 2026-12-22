@@ -8,7 +8,7 @@
 - [공개 모듈 API](../internal/modules/tradingrecord/owner_admission.go)의 Module.NewBookListAdmission/NewBookListHTTP를 제공한다.
   owneradmission.BookListQuery는 parent/page/size만 받으며 owner는 service credential·RS256·actor/profile·현재 authority를 통과한 Member에서 얻는다.
   기존 metadata Queries/AccountLister를 확대하지 않고 작은 BookLister를 별도로 제공한다.
-- [private composition](../internal/modules/tradingrecord/internal/composition/book_list_admission.go)은 기존 ListBooks Query/Application/Tx-bound Reader와 빌린 pool/Runner를 연결한다.
+- [private composition](../internal/modules/tradingrecord/internal/composition/list_admission.go)은 기존 ListBooks Query/Application/Tx-bound Reader와 빌린 pool/Runner를 연결한다.
   원격 authority는 resource Tx 밖에서 요청마다 한 번 호출한다. private request-local authorize closure는 검증 owner와 현재 context만 확인하며 전역 allow/Context 서비스 lookup을 만들지 않는다.
 - [BookListProfile](../internal/modules/tradingrecord/internal/port/outbound/authority/profile.go)은 서버 메서드가 선택한다.
   기존 audience·JWT9개 claim·authority POST request/binding을 유지하고 exact Book scope·ListBooksAllowed를 분리한다.

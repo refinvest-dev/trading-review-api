@@ -43,14 +43,16 @@ tradingrecord/
   contract/
   internal/
     composition/
-      book.go                  # Book 생성의 실제 조립
+      owner_admission.go       # 위임·권위 확인과 HTTP 경로 선택
+      create_admission.go      # 생성 요청과 authority revision 연결
+      list_admission.go        # 목록 요청과 확인된 owner 연결
     domain/
     application/
     port/
     adapter/
 ```
 
-삭제·정규화·Import·Account 생성과 Account/Book 조회의 조립은 [ADR-0008](../adr/0008-feature-packages-within-a-module.md)의 기능 package가 소유한다.
+삭제·정규화·Import·Account/Book 생성과 조회의 조립은 [ADR-0008](../adr/0008-feature-packages-within-a-module.md)의 기능 package가 소유한다.
 표시는 목표 소유권이다. 이번에 빈 package/파일을 생성하지 않는다. Analysis에도 실제 조립을 구현할 때 같은 기준을 적용한다.
 
 1. 첫 파일 분리는 **응집된 업무 책임**을 따른다. Account/Book/Import를 기본 단위로 하고 Create/List마다 파일을 만들지 않는다.
@@ -179,8 +181,8 @@ HTTP/Worker는 같은 Application 규칙을 거치며 Worker가 Repository를 �
 
 ## 현재 코드와 전환 검증
 
-현재 root는 module.go·book.go 등의 공개 표면이며 Book 생성의 실제 연결은 internal/composition의 book.go에 있다.
-삭제·정규화·Import·조회·Account 생성 조립은 공개 package `tradingrecord/deletion`·`tradingrecord/normalization`·`tradingrecord/importing`·`tradingrecord/ownerread`·`tradingrecord/account`에 있다. bootstrap이 직접 호출하며, 요청별 authority revision이 필요한 Account 생성은 internal/composition이 호출한다. 위임·권위 확인과 결합하는 HTTP 생성자는 root의 owner_admission.go와 internal/composition에 남는다.
+현재 root는 module.go·owner_admission.go·analytics_revision.go다. internal/composition은 이들의 위임·권위 연결과 revision 조회 조립만 맡는다.
+삭제·정규화·Import·조회·생성 조립은 공개 package `tradingrecord/deletion`·`tradingrecord/normalization`·`tradingrecord/importing`·`tradingrecord/ownerread`·`tradingrecord/account`·`tradingrecord/book`에 있다. bootstrap이 직접 호출하며, 요청별 authority revision이 필요한 Account/Book 생성은 internal/composition이 호출한다. 위임·권위 확인과 결합하는 HTTP 생성자는 root의 owner_admission.go와 internal/composition에 남는다.
 `workflow/application/deletion`과 package 이름이 같으므로 기록 쪽은 `recorddeletion` alias로 import한다.
 기존 생성 Options와 호출을 유지한다. Import pin 값은 공개 importcreate.PinProfile/PinOrigin을 직접 쓴다. Native archive 필드와 필수 ReplayProbeTimeout도 유지한다. 내부 구현 타입을 공개한 것이 아니다.
 원래 command Store/Reader·Tx별 binding·ID/권위/pin·오류 분류는 유지하며 도구/route/job·DB를 추가하지 않았다.

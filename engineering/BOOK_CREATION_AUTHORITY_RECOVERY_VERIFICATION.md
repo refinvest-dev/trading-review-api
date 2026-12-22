@@ -1,11 +1,11 @@
 # CreateBook 권한·레거시 재호출·커밋 복구 검증
 
 [Context ADR-090](https://github.com/refinvest-dev/context/blob/d0a91535e630033ca3559d411625ca9f2836b2d2/docs/TRADING_REVIEW_CREATE_BOOK_POLICY.md)의
-CB-P02~04를 [기존 CreateBook 저장 경로](BOOK_CREATION_VERIFICATION.md)에 연결했다. 검증은 일반 `NewBookCreator`와 격리 PostgreSQL을 사용한다. 새 HTTP·Main 조립은 후속이다.
+CB-P02~04를 [기존 CreateBook 저장 경로](BOOK_CREATION_VERIFICATION.md)에 연결했다. 검증은 일반 `NewBookCreator`(현재 `book.NewCreator`)와 격리 PostgreSQL을 사용한다. 새 HTTP·Main 조립은 후속이다.
 
 ## 권한과 잠금
 
-`BookCreationOptions.AuthorizeOwner`는 업무 트랜잭션 밖에서 한 번 호출하며 양수의 승인 revision을 반환한다.
+`BookCreationOptions.AuthorizeOwner`(현재 `book.CreationOptions`)는 업무 트랜잭션 밖에서 한 번 호출하며 양수의 승인 revision을 반환한다.
 Go는 재호출을 결정하는 트랜잭션과 신규 요청의 최종 트랜잭션 모두에서 **Member → 멱등 키 → 상위 Account → 기존 Book** 순서로 확인한다.
 선행 조회에 Book이 없으면 업무 트랜잭션을 종료한 뒤 ID를 발급하고, 최종 트랜잭션에서 같은 권한 revision과 키를 재검사한다.
 

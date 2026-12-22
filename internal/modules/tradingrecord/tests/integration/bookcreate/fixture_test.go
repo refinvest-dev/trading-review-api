@@ -7,12 +7,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/testsupport"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/book"
-	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
 )
@@ -82,7 +80,7 @@ VALUES(9007199254740993,9007199254740993,'BINANCE','fixture parent','ACTIVE','20
 }
 
 type hookedStore struct {
-	persistence.BookCreationStore
+	testsupport.CreationStore
 	hook func(string) error
 }
 
@@ -90,22 +88,22 @@ func (s hookedStore) LockOwnerAuthority(ctx context.Context, owner account.Owner
 	if err := s.hook("before authority"); err != nil {
 		return err
 	}
-	return s.BookCreationStore.LockOwnerAuthority(ctx, owner, revision)
+	return s.CreationStore.LockOwnerAuthority(ctx, owner, revision)
 }
 
 func (s hookedStore) LoadReplayByID(ctx context.Context, owner account.OwnerID, id book.ID) (book.Snapshot, error) {
 	if err := s.hook("before replay"); err != nil {
 		return book.Snapshot{}, err
 	}
-	return s.BookCreationStore.LoadReplayByID(ctx, owner, id)
+	return s.CreationStore.LoadReplayByID(ctx, owner, id)
 }
 
-func (s hookedStore) Claim(ctx context.Context, o account.OwnerID, key, fp string) (persistence.BookCreationClaim, error) {
+func (s hookedStore) Claim(ctx context.Context, o account.OwnerID, key, fp string) (testsupport.CreationClaim, error) {
 	if err := s.hook("before claim"); err != nil {
-		return persistence.BookCreationClaim{}, err
+		return testsupport.CreationClaim{}, err
 	}
 
-	claim, err := s.BookCreationStore.Claim(ctx, o, key, fp)
+	claim, err := s.CreationStore.Claim(ctx, o, key, fp)
 	if err == nil && claim.New {
 		err = s.hook("claim")
 	}
@@ -118,7 +116,7 @@ func (s hookedStore) LoadParentByID(ctx context.Context, o account.OwnerID, id a
 		return nil, err
 	}
 
-	p, err := s.BookCreationStore.LoadParentByID(ctx, o, id)
+	p, err := s.CreationStore.LoadParentByID(ctx, o, id)
 	if err == nil {
 		err = s.hook("parent")
 	}
@@ -127,7 +125,7 @@ func (s hookedStore) LoadParentByID(ctx context.Context, o account.OwnerID, id a
 }
 
 func (s hookedStore) Insert(ctx context.Context, b *book.Book) (*book.Book, error) {
-	saved, err := s.BookCreationStore.Insert(ctx, b)
+	saved, err := s.CreationStore.Insert(ctx, b)
 	if err == nil {
 		err = s.hook("insert")
 	}
@@ -140,18 +138,18 @@ func (s hookedStore) Complete(ctx context.Context, o account.OwnerID, key string
 		return err
 	}
 
-	if err := s.BookCreationStore.Complete(ctx, o, key, id); err != nil {
+	if err := s.CreationStore.Complete(ctx, o, key, id); err != nil {
 		return err
 	}
 
 	return s.hook("complete")
 }
 
-func (h *harness) service(t *testing.T, hook func(context.Context, *database.Scope, string) error) *app.Service {
+func (h *harness) service(t *testing.T, hook func(context.Context, *database.Scope, string) error) *testsupport.Service {
 	t.Helper()
-	tx := func(ctx context.Context, fn func(context.Context, persistence.BookCreationStore) error) error {
+	tx := func(ctx context.Context, fn func(context.Context, testsupport.CreationStore) error) error {
 		return h.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			var store persistence.BookCreationStore = adapter.New(h.pool, scope)
+			var store testsupport.CreationStore = testsupport.NewStore(h.pool, scope)
 			if hook != nil {
 				store = hookedStore{store, func(event string) error { return hook(ctx, scope, event) }}
 			}
@@ -159,7 +157,7 @@ func (h *harness) service(t *testing.T, hook func(context.Context, *database.Sco
 			return fn(ctx, store)
 		})
 	}
-	s, err := app.New(
+	s, err := testsupport.NewService(
 		tx,
 		func(context.Context) (book.ID, error) { return book.ID(h.ids.Add(1)), nil },
 		func() time.Time { return metadata },

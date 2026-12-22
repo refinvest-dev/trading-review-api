@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
@@ -26,7 +27,6 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
-	bookhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -106,7 +106,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		fallback = createAccount
 	}
 	if o.CreateBook != nil {
-		createBook = bookhttp.New(gate.CreateBookInput, o.RequestTimeout)
+		createBook = book.NewCreateHTTP(gate.CreateBookInput, o.RequestTimeout)
 		if fallback == nil {
 			fallback = createBook
 		}
@@ -210,7 +210,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		switch {
 		case createAccount != nil && account.MatchesCreate(r):
 			createAccount.ServeHTTP(w, r)
-		case createBook != nil && bookhttp.Matches(r):
+		case createBook != nil && book.MatchesCreate(r):
 			createBook.ServeHTTP(w, r)
 		case deleteBook != nil && deletion.MatchesBook(r):
 			deleteBook.ServeHTTP(w, r)

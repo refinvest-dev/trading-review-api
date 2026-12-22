@@ -4,7 +4,7 @@
 module.go·순수 소유권/lifecycle 정책·조회 Use Case·PostgreSQL adapter·Tx bridge를 구현했다.
 공개 HTTP, 사용자 인증, 생성/수정/삭제 command, migration은 연결하지 않았다.
 
-후속 [ListAccounts 격리 구현](../../engineering/ACCOUNT_LIST_VERIFICATION.md)은 목록 전용 Reader와 Scope.ReadRows를 사용한다. 단건과 목록 유스케이스는 각각 업무 대상의 `application/account`와 `application/book`에 있다. 아래 단건의 과거 범위와 현재 전체 구현을 구분하며 [현재 상태](../../engineering/IMPLEMENTATION_STATUS.md)를 따른다.
+후속 [ListAccounts 격리 구현](../../engineering/ACCOUNT_LIST_VERIFICATION.md)은 목록 전용 Reader와 Scope.ReadRows를 사용한다. 단건과 목록 유스케이스는 각각 `ownerread/internal`의 `application/account`와 `application/book`에 있다. 아래 단건의 과거 범위와 현재 전체 구현을 구분하며 [현재 상태](../../engineering/IMPLEMENTATION_STATUS.md)를 따른다.
 
 ## 범위와 정본
 

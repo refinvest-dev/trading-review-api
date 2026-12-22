@@ -1,4 +1,4 @@
-package book
+package application
 
 import (
 	"context"
@@ -6,22 +6,22 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 )
 
 type Service struct {
-	withTx    persistence.BookCreationTx
+	withTx    port.BookCreationTx
 	nextID    func(context.Context) (book.ID, error)
 	now       func() time.Time
 	authorize func(context.Context, account.OwnerID) (int64, error)
 }
 
 func New(
-	withTx persistence.BookCreationTx,
+	withTx port.BookCreationTx,
 	nextID func(context.Context) (book.ID, error),
 	now func() time.Time,
 	authorize func(context.Context, account.OwnerID) (int64, error),
@@ -83,7 +83,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 	requestFingerprint := fingerprint(cmd)
 	var result command.Result
 	var replayed bool
-	err = s.withTx(ctx, func(ctx context.Context, store persistence.BookCreationStore) error {
+	err = s.withTx(ctx, func(ctx context.Context, store port.BookCreationStore) error {
 		if err := store.LockOwnerAuthority(ctx, owner, revision); err != nil {
 			return err
 		}
@@ -128,7 +128,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 	}
 
 	createdAt := s.now()
-	err = s.withTx(ctx, func(ctx context.Context, store persistence.BookCreationStore) error {
+	err = s.withTx(ctx, func(ctx context.Context, store port.BookCreationStore) error {
 		if err := store.LockOwnerAuthority(ctx, owner, revision); err != nil {
 			return err
 		}
@@ -150,7 +150,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 
 func createOrReplay(
 	ctx context.Context,
-	store persistence.BookCreationStore,
+	store port.BookCreationStore,
 	owner account.OwnerID,
 	parentID account.ID,
 	cmd command.Command,
@@ -232,7 +232,7 @@ func validateInserted(
 
 func loadParent(
 	ctx context.Context,
-	store persistence.BookCreationStore,
+	store port.BookCreationStore,
 	owner account.OwnerID,
 	id account.ID,
 ) (*account.Account, error) {
@@ -254,10 +254,10 @@ func loadParent(
 
 func replay(
 	ctx context.Context,
-	store persistence.BookCreationStore,
+	store port.BookCreationStore,
 	owner account.OwnerID,
 	parentID account.ID,
-	claim persistence.BookCreationClaim,
+	claim port.BookCreationClaim,
 	requestFingerprint, reviewTimezone string,
 ) (command.Result, error) {
 	if claim.BookID <= 0 || !validFingerprint(claim.Fingerprint) {

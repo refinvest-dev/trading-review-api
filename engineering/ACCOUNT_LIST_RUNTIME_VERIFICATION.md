@@ -18,7 +18,7 @@
 선택과 권한은 별개이며 기존 readAllowed를 목록에 상속하지 않는다. 목록 consumer 없이 목록 권한만 켜는 구성도 Gate가 거절한다.
 기존 두 GET 파일은 그대로 metadata-only다. 새 필드를 담은 파일은 이전 binary의 closed decoder와 호환되지 않으므로 파일과 build를 함께 관리한다.
 
-[bootstrap](../internal/bootstrap/owner_admission.go)→[모듈 root](../internal/modules/tradingrecord/owner_admission.go)→[private composition](../internal/modules/tradingrecord/internal/composition/account_list_admission.go)에서 선택한 callback만 하나의 Gate에 연결한다.
+[bootstrap](../internal/bootstrap/owner_admission.go)→[모듈 root](../internal/modules/tradingrecord/owner_admission.go)→[private composition](../internal/modules/tradingrecord/internal/composition/list_admission.go)에서 선택한 callback만 하나의 Gate에 연결한다.
 metadata/list가 **동일 Gate·Core authority client·maxInFlight window**를 사용한다. 목록은 authority를 Tx 밖에서 한 번 확인한 뒤 검증 owner에 묶인 Application/Reader로 실제 PostgreSQL을 조회한다.
 요청마다 trust 파일을 읽거나 default-allow authorization을 만들지 않는다. 기존 listener admission 중단→drain/handler join→Gate/client 종료→pool 종료 순서를 재사용한다.
 Worker는 standby를 유지한다. `/readyz`의 기술 DB probe 성공을 권한·schema/운영 활성화 증거로 사용하지 않는다.

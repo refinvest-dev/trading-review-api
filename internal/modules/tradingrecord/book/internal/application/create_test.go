@@ -1,4 +1,4 @@
-package book
+package application
 
 import (
 	"context"
@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 )
 
 var instant = time.Date(2026, 1, 1, 0, 0, 0, 123456000, time.UTC)
@@ -29,7 +29,7 @@ func input() command.Command {
 }
 
 type fakeStore struct {
-	lookup, claim       persistence.BookCreationClaim
+	lookup, claim       port.BookCreationClaim
 	parent              *account.Account
 	existing            book.Snapshot
 	parentErr, writeErr error
@@ -45,12 +45,12 @@ func (f *fakeStore) LockOwnerAuthority(_ context.Context, owner account.OwnerID,
 	return f.authorityErr
 }
 
-func (f *fakeStore) Lookup(context.Context, account.OwnerID, string) (persistence.BookCreationClaim, error) {
+func (f *fakeStore) Lookup(context.Context, account.OwnerID, string) (port.BookCreationClaim, error) {
 	f.calls = append(f.calls, "lookup")
 	return f.lookup, nil
 }
 
-func (f *fakeStore) Claim(context.Context, account.OwnerID, string, string) (persistence.BookCreationClaim, error) {
+func (f *fakeStore) Claim(context.Context, account.OwnerID, string, string) (port.BookCreationClaim, error) {
 	f.calls = append(f.calls, "claim")
 	return f.claim, nil
 }
@@ -109,8 +109,8 @@ func fixture(t *testing.T) *fakeStore {
 	}
 
 	return &fakeStore{
-		lookup:   persistence.BookCreationClaim{New: true},
-		claim:    persistence.BookCreationClaim{New: true},
+		lookup:   port.BookCreationClaim{New: true},
+		claim:    port.BookCreationClaim{New: true},
 		parent:   parent,
 		existing: snapshot,
 	}
@@ -119,7 +119,7 @@ func fixture(t *testing.T) *fakeStore {
 func service(t *testing.T, f *fakeStore) (*Service, *int) {
 	t.Helper()
 	ids := 0
-	s, err := New(func(ctx context.Context, fn func(context.Context, persistence.BookCreationStore) error) error {
+	s, err := New(func(ctx context.Context, fn func(context.Context, port.BookCreationStore) error) error {
 		return fn(ctx, f)
 	},
 		func(context.Context) (book.ID, error) {
@@ -176,7 +176,7 @@ func TestBookCreationSequenceAndCommitResult(t *testing.T) {
 
 			calls := 0
 			original := s.withTx
-			s.withTx = func(ctx context.Context, fn func(context.Context, persistence.BookCreationStore) error) error {
+			s.withTx = func(ctx context.Context, fn func(context.Context, port.BookCreationStore) error) error {
 				calls++
 				if err := original(ctx, fn); err != nil {
 					return err
@@ -244,7 +244,7 @@ func TestBookReplayRevalidatesParentAndBook(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			f := fixture(t)
 			s, ids := service(t, f)
-			f.lookup = persistence.BookCreationClaim{BookID: 21, Fingerprint: fingerprint(input())}
+			f.lookup = port.BookCreationClaim{BookID: 21, Fingerprint: fingerprint(input())}
 			want := error(nil)
 			cmd := input()
 
@@ -320,7 +320,7 @@ func TestBookReplayRevalidatesParentAndBook(t *testing.T) {
 func TestBookRaceLoserUsesOriginalIdentity(t *testing.T) {
 	f := fixture(t)
 	s, ids := service(t, f)
-	f.claim = persistence.BookCreationClaim{BookID: 21, Fingerprint: fingerprint(input())}
+	f.claim = port.BookCreationClaim{BookID: 21, Fingerprint: fingerprint(input())}
 	result, err := s.Execute(context.Background(), input())
 	if err != nil ||
 		result.ID != "21" ||
