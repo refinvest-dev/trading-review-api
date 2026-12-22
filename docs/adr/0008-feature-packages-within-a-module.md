@@ -1,0 +1,70 @@
+# ADR-0008 — 업무 모듈 안의 기능 package
+
+상태: **시범 채택(2026-12-23)**. 구조 재검토 후 `tradingrecord`의 삭제 기능부터 적용하라는 사용자 요청에 따른다.
+[ADR-0004](0004-explicit-module-composition.md)의 명시적 DI·자원/Tx 수명은 유지하고, 조립 위치와 폴더 기준만 넓힌다.
+이 문서는 규칙 채택이며 코드 이동의 완료 기록이 아니다. 다른 기능의 적용은 [시범 결과 판단](#시범-범위와-판단) 뒤에 정한다.
+
+## 문제
+
+- `tradingrecord` root에 operation별 공개 파일 22개, `internal/composition`에 43개가 평면으로 쌓였다. root 파일 대부분은 composition으로 전달만 한다.
+- 한 기능의 코드가 `application`·`port`·`adapter`·`composition`에 흩어져 변경 범위를 찾기 어렵다.
+- Go의 중첩 `internal`은 모듈 밖만 막는다. 같은 모듈 안에서는 다른 기능의 SQL이나 Application을 import해도 컴파일된다.
+
+## 결정
+
+1. 업무 모듈은 `tradingrecord`와 `analysis` 둘로 유지한다. 기능 package는 모듈이 아니며 `module.go`를 두지 않는다.
+   Account·Book·Import·정규화·삭제는 같은 Tx와 Guard를 공유하므로 독립 모듈로 나누지 않는다.
+2. 기능은 `<module>/<feature>/`에 공개 조립 package 하나를 두고, 구현은 `<feature>/internal/{domain,application,port,adapter}`에 둔다.
+   실제로 필요한 계층만 만든다.
+3. 공개 조립 package는 Options와 생성/binding 함수를 제공하고 자기 `internal`을 직접 연결한다. 세부 연결은 unexported로 두며
+   root나 `internal/composition`을 거치는 전달 함수를 새로 만들지 않는다. pool/Runner/Scope는 인자로 빌려 쓰고 닫지 않는다.
+4. 공개 조립 package를 import할 수 있는 곳은 `bootstrap`·자기 모듈 root·자기 모듈 `internal/composition`뿐이다.
+   다른 업무 모듈과 Workflow는 계속 `contract`만 사용한다. 기능끼리 서로의 공개 package를 import하지 않는다.
+5. 기능 package는 모듈 root·`internal/composition`·`bootstrap`을 import하지 않는다. 여러 기능을 묶는 조립은 root와 `internal/composition`이 맡는다.
+6. 둘 이상의 기능이 실제로 쓰는 코드만 `<module>/internal`에 둔다. 아직 옮기지 않은 기능의 domain·adapter도 현재 위치에서 사용한다.
+   옮기지 않은 기능의 Application은 호출하지 않는다.
+7. 이전은 의존받지 않는 기능부터 한다. 이동 PR에는 동작 변경을 섞지 않는다.
+
+```text
+tradingrecord/
+  module.go                  # Module과 여러 기능을 묶는 공개 조립
+  deletion/                  # 기능의 공개 조립 package
+    book.go
+    internal/
+      application/  port/  adapter/
+  contract/                  # 다른 모듈·Workflow가 쓰는 계약
+  internal/                  # 아직 옮기지 않은 기능과 공유 코드
+```
+
+## ADR-0004와의 관계
+
+| ADR-0004 | 기능 package에서의 적용 |
+|---|---|
+| 상세 연결은 자기 `internal/composition`에 둔다 | 기능 package가 자기 연결을 직접 소유한다. 옮기지 않은 기능은 기존 규칙을 유지한다 |
+| 별도 공개 조립 package를 두지 않는다 | 채택 당시 root 하나로 충분했다. 이후 root와 composition이 커져 기능별 공개 package를 허용한다 |
+| root → composition → Application/Adapter 방향 | 유지. `bootstrap`/root/composition → 기능 package → 자기 `internal` 방향을 추가한다 |
+| 명시적 생성자·Tx-bound capability·자원 소유 | 변경 없음 |
+
+## 대안
+
+| 대안 | 판단 |
+|---|---|
+| root 파일만 병합 | 파일 수는 줄지만 기능 코드는 계속 흩어진다 |
+| Account·Book 등을 독립 모듈로 분리 | 발행·삭제가 여러 테이블을 한 Tx에서 바꾸므로 계약과 Tx 연결만 늘어난다 |
+| `<module>/internal/<feature>`로만 묶기 | 응집도는 얻지만 기능 사이의 은닉은 테스트에만 의존한다. 시범 비용이 크면 다시 검토한다 |
+| domain을 기능의 `internal` 밖에 공개 | 필요한 ID·상태 규칙보다 넓게 열린다. 공유할 값만 `<module>/internal`로 분리한다 |
+
+## 시범 범위와 판단
+
+`deletion`만 옮긴다. Account/Book domain·`bookscope`·파일 저장소 adapter는 현재 위치를 유지한다.
+SQL·잠금 순서·Tx 경계·오류·HTTP 동작·`contract`·Workflow는 바꾸지 않는다.
+
+- 계속: 삭제 변경이 주로 `deletion/`에서 끝나고, `internal`을 우회하려는 공개 타입이나 변환 코드가 거의 없다.
+- 중단: 공개 함수가 이전보다 늘거나, 나머지 domain을 숨기는 공유 타입·테스트 분리 비용이 이득보다 크다.
+
+중단해도 `deletion`만 분리된 상태는 이 규칙과 ADR-0004를 함께 만족한다.
+
+## 검사
+
+`internal/architecture`가 위 4~6번의 직접 import와 기능 `internal`의 계층 규칙을 금지/허용 사례로 검사한다.
+기능 `internal`의 외부 접근은 Go 컴파일러가 막는다. 간접 의존이나 업무 동작의 보존을 증명하는 검사는 아니다.

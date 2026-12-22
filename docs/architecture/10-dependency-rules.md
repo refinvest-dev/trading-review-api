@@ -12,9 +12,11 @@ module.go는 조립 코드이며 계층 의존성을 선언/강제하는 빌드 
 | 출발 | 허용 대상 |
 |---|---|
 | cmd | bootstrap, 진입에 필요한 표준 라이브러리 |
-| bootstrap | 모듈/workflow root composition, public contract, platform, 자원 소유/종료용 SDK handle |
-| 모듈 root | 자기 internal/composition, 자기 contract, public 상대 contract(Analysis만 Record), platform·조립 기술. 자기 application/adapter/domain/port 직접 import 금지 |
-| 자기 internal/composition | 자기 domain/port/application/adapter/contract·platform/필요 SDK·허용된 상대 public contract. 자기 root/bootstrap 금지 |
+| bootstrap | 모듈/workflow root composition, 기능 package의 공개 조립 API, public contract, platform, 자원 소유/종료용 SDK handle |
+| 모듈 root | 자기 internal/composition, 자기 기능 package, 자기 contract, public 상대 contract(Analysis만 Record), platform·조립 기술. 자기 application/adapter/domain/port 직접 import 금지 |
+| 자기 internal/composition | 자기 domain/port/application/adapter/contract·자기 모듈의 기능 package·platform/필요 SDK·허용된 상대 public contract. 자기 root/bootstrap 금지 |
+| 기능 package | 자기 `<feature>/internal`, 자기 모듈 contract와 `<module>/internal`의 domain/port/adapter·공유 package, platform/필요 SDK. 모듈 root·composition·bootstrap·다른 기능·옮기지 않은 application 금지 |
+| 기능 internal의 각 계층 | 아래 같은 계층의 규칙. `자기`는 자기 기능과 `<module>/internal`을 뜻한다. 자기 공개 package 금지 |
 | domain | 표준 순수 라이브러리, 자기 모듈 domain의 비순환 타입 |
 | port | 자기 domain, 자기 port의 작은 공용 모델, contract 직접 사용을 선택한 DTO |
 | application | 자기 domain/port, 자기 contract, 허용된 상대 contract |
@@ -48,6 +50,8 @@ I/O 부재를 검토한 명시 allowlist로 관리한다. application의 공통 
 | contract DTO→내부 Aggregate alias | 내부 타입 유출 | 명시적 projection 복사 |
 | 업무 코드→모듈 root Module handle | 모든 기능 접근 가능 | 작은 public contract 주입 |
 | domain/application/port/contract/adapter→composition | 조립 의존 역전·내부 객체 탐색 | 소비자 Port/함수 주입 |
+| 기능 package→모듈 root/composition/bootstrap | 조립 역참조·순환 | 필요한 의존성을 인자로 전달 |
+| 다른 기능·Analysis·Workflow→기능 package | 조립 API가 업무 계약이 됨 | contract 사용 또는 상위에서 함수 주입 |
 | composition→자기 root/bootstrap | 순환 import·소유 책임 역전 | root에서 내부 함수에 필요한 의존성만 전달 |
 
 ## 리뷰에서 확인할 항목
@@ -68,6 +72,9 @@ handle은 pool 생성·보관·종료에 한정하며 SQL/업무 판단이나 bu
 
 [ADR-0004](../adr/0004-explicit-module-composition.md)를 현재 tradingrecord 조립에 적용했다. root 우회·내부 root 역참조·composition→bootstrap/다른 구현·adapter→composition의 직접 import 검사와 금지/허용 사례를 추가했다.
 [실제 이전/회귀](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)는 현재 검사 범위이며 모든 간접 graph/동적 호출을 증명하지 않는다.
+
+[ADR-0008](../adr/0008-feature-packages-within-a-module.md)의 기능 package 규칙은 금지/허용 사례로 검사한다. 현재 source에 기능 package가 없으므로 실제 기능의 이전·회귀를 증명하지 않는다.
+기능 `internal`의 외부 import는 Go 컴파일러가 거절하며 실제 package를 만드는 변경에서 negative fixture를 추가한다.
 
 ## Go 인터페이스 허용 범위
 
