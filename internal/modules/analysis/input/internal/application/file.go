@@ -1,4 +1,4 @@
-package analyticsinput
+package application
 
 import (
 	"crypto/sha256"
@@ -8,7 +8,7 @@ import (
 	"io"
 
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/analyticsinput"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain/analyticsinput"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/input/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 

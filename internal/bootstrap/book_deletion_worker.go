@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis"
+	analysisdeletion "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -15,29 +15,24 @@ import (
 // NewBookDeletionWorker prepares in-process execution using a borrowed pool and Runner.
 func NewBookDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*deletion.BookWorker, error) {
 	return newScopedDeletionWorker(pool, runner,
-		recorddeletion.BindBookExecution, (*analysis.Module).BindEmptyBookDeletion)
+		recorddeletion.BindBookExecution, analysisdeletion.BindEmptyBook)
 }
 
 // NewSessionDeletionWorker prepares execution of admitted ImportSession
 // deletions. It runs the Book steps over one Session of a Book that stays.
 func NewSessionDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*deletion.BookWorker, error) {
 	return newScopedDeletionWorker(pool, runner,
-		recorddeletion.BindSessionExecution, (*analysis.Module).BindEmptySessionDeletion)
+		recorddeletion.BindSessionExecution, analysisdeletion.BindEmptySession)
 }
 
 func newScopedDeletionWorker(
 	pool *pgxpool.Pool,
 	runner *database.Runner,
 	bindRecord func(*pgxpool.Pool, *database.Scope) bookdelete.Execution,
-	bindAnalysis func(*analysis.Module, *database.Scope) func(context.Context, bookdelete.Lease) error,
+	bindAnalysis func(*pgxpool.Pool, *database.Scope) func(context.Context, bookdelete.Lease) error,
 ) (*deletion.BookWorker, error) {
 	if pool == nil || runner == nil {
 		return nil, bookdelete.ErrUnavailable
-	}
-
-	analyses, err := analysis.New(pool)
-	if err != nil {
-		return nil, err
 	}
 
 	withTx := func(ctx context.Context, execute func(context.Context, bookdelete.Execution) error) error {
@@ -50,7 +45,7 @@ func newScopedDeletionWorker(
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return complete(ctx, deletion.BookCompletionParticipants{
 				CompleteRecord:      bindRecord(pool, scope).Complete,
-				VerifyAnalysisEmpty: bindAnalysis(analyses, scope),
+				VerifyAnalysisEmpty: bindAnalysis(pool, scope),
 			})
 		})
 		return bookExecutionError(err)

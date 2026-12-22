@@ -16,9 +16,9 @@ V2 선택도 켜지 않았다. 테스트가 V2 pin으로 Revision을 만든다.
 | [`contract/analyticsrevision`](../internal/modules/tradingrecord/contract/analyticsrevision/revision.go) | 발행 V2 Revision의 header·record·근거 참조·engine input을 page로 읽는 공개 contract |
 | [`application/analyticsrevision`](../internal/modules/tradingrecord/internal/application/analyticsrevision/reader.go)·[PostgreSQL Reader](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/analyticsrevision/reader.go) | page 하나가 Tx 하나. 매 statement에서 owner·활성 Account/Book·ACCEPTED Session·삭제 대기·tombstone 확인 |
 | [`NewAnalyticsRevisionReader`](../internal/modules/tradingrecord/analytics_revision.go) | Record 쪽 조립 API |
-| [`domain/analyticsinput`](../internal/modules/analysis/internal/domain/analyticsinput/identity.go) | `InternalAnalysisConfig`·`InternalAnalyticsVersionSet`·`AnalyticsInputIdentityV1` |
-| [`application/analyticsinput`](../internal/modules/analysis/internal/application/analyticsinput/build.go) | 두 파일을 쓰면서 size·SHA-256 계산, Revision의 hash·count 재검증 |
-| [`NewAnalyticsInputBuilder`](../internal/modules/analysis/analytics_input.go)·[`contract/analyticsinput`](../internal/modules/analysis/contract/analyticsinput/input.go) | Analysis 쪽 조립·공개 타입 |
+| [`input/internal/domain`](../internal/modules/analysis/input/internal/domain/identity.go) | `InternalAnalysisConfig`·`InternalAnalyticsVersionSet`·`AnalyticsInputIdentityV1` |
+| [`input/internal/application`](../internal/modules/analysis/input/internal/application/build.go) | 두 파일을 쓰면서 size·SHA-256 계산, Revision의 hash·count 재검증 |
+| [`input.NewBuilder`](../internal/modules/analysis/input/input.go)·[`contract/analyticsinput`](../internal/modules/analysis/contract/analyticsinput/input.go) | Analysis 쪽 조립·공개 타입 |
 
 ## 규칙
 
@@ -43,8 +43,8 @@ V2 선택도 켜지 않았다. 테스트가 V2 pin으로 Revision을 만든다.
 
 | ID | 판정 | 증거 |
 |---|---|---|
-| F1-A01 | 통과 | [`TestAnalyticsInputReproducesTheFixedVector`](../internal/modules/analysis/analytics_input_test.go): 고정 vector의 config hash·input hash·두 파일의 size·SHA-256이 같다. vector의 표본을 Revision 읽기 대역으로 공급했고, 정본에 없는 보충 section hash는 테스트가 계산했다 |
-| F1-A02 | 통과 | [`TestParseConfigRefusesEveryOtherShape`](../internal/modules/analysis/internal/domain/analyticsinput/config_test.go): 모든 깊이의 누락·null·추가, minimum 0·음수·소수·문자열·안전 범위 초과, 기간·timezone·enum·중복 property. VersionSet도 같은 방식 |
+| F1-A01 | 통과 | [`TestAnalyticsInputReproducesTheFixedVector`](../internal/modules/analysis/input/input_test.go): 고정 vector의 config hash·input hash·두 파일의 size·SHA-256이 같다. vector의 표본을 Revision 읽기 대역으로 공급했고, 정본에 없는 보충 section hash는 테스트가 계산했다 |
+| F1-A02 | 통과 | [`TestParseConfigRefusesEveryOtherShape`](../internal/modules/analysis/input/internal/domain/config_test.go): 모든 깊이의 누락·null·추가, minimum 0·음수·소수·문자열·안전 범위 초과, 기간·timezone·enum·중복 property. VersionSet도 같은 방식 |
 | F1-A03 | 통과 | [통합 테스트](../internal/modules/tradingrecord/tests/integration/importcreate/analytics_input_test.go): Compute serializer가 쓴 payload를 Go가 V2로 발행(record 7, 근거 snapshot 3, ReviewUnit 1). 파일에서 두 hash를 다시 계산해 저장 값과 같고, record는 `recordId` 순이며 수가 count·Revision 구성원 수와 같다 |
 | F1-A04 | `4da0c9a` 통과(`a1c3e52`는 실패) | 아래 [F1-A04](#f1-a04-compute-입력-검증) |
 | F1-A05 | 통과 | V1 Revision, record·manifest·보충 행 변조, 보충 행 삭제, 다른 owner, 없는 Revision, Account·Book 비활성/삭제 대기, Session 비승인/삭제 대기, tombstone 3종을 거절한다. 각 상태를 읽기 전·첫 record page 뒤·마지막 page 뒤에 적용해도 결과가 없다 |
@@ -94,7 +94,7 @@ Go는 값을 바꿔 맞추지 않는다. 확인한 것은 Compute의 검증·계
 Run을 Compute에 보내기 전에 이름을 바꿔 발행 code가 Revision에 옮기게 하고, 파일의 이름을 테스트가 확인한다.
 
 통합 테스트는 V2 발행 fixture를 그대로 쓰려고 tradingrecord의 테스트 package에 두었고, 테스트 code에서만
-`analysis`를 import한다. production code의 `tradingrecord → analysis` 금지는 그대로다(경계 검사는 `_test.go`를 보지 않는다).
+`analysis/input`을 import한다. production code의 `tradingrecord → analysis` 금지는 그대로다(경계 검사는 `_test.go`를 보지 않는다).
 통합 테스트의 import profile은 합성 schema 이름을 고정하므로 분석 입력 테스트만 위 방식으로 이름을 바꾼다.
 
 ### 저장소 검사

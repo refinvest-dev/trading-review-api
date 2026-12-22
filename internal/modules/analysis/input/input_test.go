@@ -1,4 +1,4 @@
-package analysis_test
+package input_test
 
 import (
 	"bytes"
@@ -10,8 +10,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/analyticsinput"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/input"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analyticsrevision"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
@@ -159,7 +159,7 @@ func load(t *testing.T) (vector, published, analyticsinput.Command) {
 
 func builder(t *testing.T, reader analyticsrevision.Reader) analyticsinput.Build {
 	t.Helper()
-	build, err := analysis.NewAnalyticsInputBuilder(reader, analysis.AnalyticsInputOptions{})
+	build, err := input.NewBuilder(reader, input.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,11 +229,11 @@ func TestAnalyticsInputIsNotReportedForAFailedWrite(t *testing.T) {
 func TestAnalyticsInputBuilderRefusesAnUnusableSetup(t *testing.T) {
 	_, reader, _ := load(t)
 	for name, size := range map[string]int{"negative": -1, "too large": analyticsrevision.MaxPageSize + 1} {
-		if _, err := analysis.NewAnalyticsInputBuilder(reader, analysis.AnalyticsInputOptions{PageSize: size}); err == nil {
+		if _, err := input.NewBuilder(reader, input.Options{PageSize: size}); err == nil {
 			t.Error(name)
 		}
 	}
-	if _, err := analysis.NewAnalyticsInputBuilder(nil, analysis.AnalyticsInputOptions{}); err == nil {
+	if _, err := input.NewBuilder(nil, input.Options{}); err == nil {
 		t.Error("no reader")
 	}
 }

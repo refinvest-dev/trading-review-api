@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/analyticsinput"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/input"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analyticsrevision"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
@@ -21,7 +21,7 @@ import (
 
 // F1 of docs/design/analysis-first-unit.md on Revisions this service published itself.
 
-const analysisVectorPath = "../../../../analysis/testdata/input-identity-v1.json"
+const analysisVectorPath = "../../../../analysis/input/testdata/input-identity-v1.json"
 
 // analysisArtifactDir keeps the built files when set, so Compute's input validation can read them.
 const analysisArtifactDir = "TRADING_REVIEW_ANALYSIS_ARTIFACT_DIR"
@@ -110,7 +110,7 @@ func buildAnalysis(t *testing.T, ctx context.Context, reader analyticsrevision.R
 	command analyticsinput.Command, ledger *bytes.Buffer,
 ) (analysisFiles, error) {
 	t.Helper()
-	build, err := analysis.NewAnalyticsInputBuilder(reader, analysis.AnalyticsInputOptions{PageSize: size})
+	build, err := input.NewBuilder(reader, input.Options{PageSize: size})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis"
+	analysisdeletion "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
@@ -59,17 +59,12 @@ func bookDeletionTransaction(pool *pgxpool.Pool, runner *database.Runner) (delet
 		return nil, bookdelete.ErrUnavailable
 	}
 
-	analyses, err := analysis.New(pool)
-	if err != nil {
-		return nil, err
-	}
-
 	return func(ctx context.Context, admit func(context.Context, deletion.BookParticipants) error) error {
 		return runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return admit(ctx, deletion.BookParticipants{
 				Record:              recorddeletion.BindBook(pool, scope),
 				CaptureReprocessing: recorddeletion.BindReprocessingBookInventory(pool, scope),
-				CaptureAnalysis:     analyses.BindBookInventory(scope),
+				CaptureAnalysis:     analysisdeletion.BindBookInventory(pool, scope),
 			})
 		})
 	}, nil

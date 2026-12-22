@@ -1,4 +1,4 @@
-package analyticsinput
+package domain
 
 import (
 	"encoding/json"

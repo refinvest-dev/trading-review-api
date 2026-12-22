@@ -1,6 +1,6 @@
-// Package analyticsinput writes the two input files of an analysis from a published Revision and
+// Package application writes the two input files of an analysis from a published Revision and
 // verifies the Revision's own hashes and counts while it writes them.
-package analyticsinput
+package application
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"io"
 
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/analyticsinput"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain/analyticsinput"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/input/internal/domain"
 	revision "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analyticsrevision"
 )
 

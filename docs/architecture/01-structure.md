@@ -65,7 +65,7 @@ Account/Book/Import별 파일을 기본으로 하며 현재 tradingrecord의 roo
 
 ### 모듈 안의 기능 package
 
-[ADR-0008](../adr/0008-feature-packages-within-a-module.md)을 `tradingrecord`의 `deletion`·`normalization`·`importing`·`ownerread`·`account`·`book`에 적용했다. 위 계층별 배치는 옮기지 않은 기능에 계속 적용한다.
+[ADR-0008](../adr/0008-feature-packages-within-a-module.md)을 `tradingrecord`의 `deletion`·`normalization`·`importing`·`ownerread`·`account`·`book`과 `analysis`의 `deletion`·`input`에 적용했다. 위 계층별 배치는 옮기지 않은 기능에 계속 적용한다.
 
 ```text
 tradingrecord/
@@ -87,7 +87,15 @@ tradingrecord/
     internal/{application,port,adapter}/
     testsupport/               # 테스트만 import
   internal/                    # 둘 이상의 기능이 쓰는 코드와 admission 조립
+analysis/
+  contract/
+  deletion/                    # Account·Book·ImportSession 삭제의 Analysis 참여
+    internal/adapter/postgres/
+  input/                       # 분석 입력 파일과 identity 생성
+    internal/{domain,application}/
 ```
+
+`analysis`에는 지금 root package와 `internal`이 없다. 여러 기능을 묶는 조립이나 둘 이상의 기능이 쓰는 코드가 생길 때 만든다.
 
 기능 package는 업무 모듈이 아니며 같은 Tx·Guard를 공유한다. 이 규칙만으로 폴더를 미리 만들지 않는다.
 
