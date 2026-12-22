@@ -10,7 +10,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -23,18 +23,18 @@ type Store struct {
 	kind  *kind
 }
 
-var _ persistence.BookDeletionStore = (*Store)(nil)
+var _ deletion.BookDeletionStore = (*Store)(nil)
 
 func New(pool *pgxpool.Pool, scope *database.Scope) *Store {
 	return &Store{pool: pool, scope: scope, kind: &bookKind}
 }
 
-func (s *Store) LockExistingKey(ctx context.Context, owner account.OwnerID, key string) (*persistence.BookDeletionMapping, error) {
+func (s *Store) LockExistingKey(ctx context.Context, owner account.OwnerID, key string) (*deletion.BookDeletionMapping, error) {
 	if err := s.requireReadCommitted(ctx); err != nil {
 		return nil, err
 	}
 
-	var mapping persistence.BookDeletionMapping
+	var mapping deletion.BookDeletionMapping
 	var id *int64
 	err := s.scope.Scan(ctx, s.pool, `SELECT resource_id,payload_fingerprint FROM trading_idempotency
 WHERE owner_member_id=$1 AND operation_id='deleteTradingBook' AND request_key=$2 FOR UPDATE`,

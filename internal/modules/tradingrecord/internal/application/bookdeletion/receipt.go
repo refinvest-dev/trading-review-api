@@ -3,12 +3,12 @@ package bookdeletion
 import (
 	"regexp"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 )
 
 var safeFailureCode = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,79}$`)
 
-func validReceipt(r persistence.BookDeletionReceipt) bool {
+func validReceipt(r deletion.BookDeletionReceipt) bool {
 	if r.TargetType != "TRADING_BOOK" || r.RequestedScope != "BOOK_SUBTREE" || r.Generation <= 0 || !r.CheckpointsValid {
 		return false
 	}

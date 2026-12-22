@@ -6,10 +6,10 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/deletionworkset"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 )
 
-func (s *Store) captureWorkset(ctx context.Context, request persistence.NewBookDeletion, expected recordCounts, requestedAt time.Time) error {
+func (s *Store) captureWorkset(ctx context.Context, request deletion.NewBookDeletion, expected recordCounts, requestedAt time.Time) error {
 	// Sessions with their own unfinished request stay counted in this request,
 	// while their work stays with that request.
 	delegated, err := deletionworkset.DelegateBookSessions(ctx, s.pool, s.scope, request.ID)

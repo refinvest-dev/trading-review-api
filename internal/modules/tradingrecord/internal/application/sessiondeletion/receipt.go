@@ -3,14 +3,14 @@ package sessiondeletion
 import (
 	"regexp"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 )
 
 var safeFailureCode = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,79}$`)
 
 // validReceipt accepts both scope spellings and keeps legacy partial counts as
 // they are. Exact counts are checked only for a request this code just stored.
-func validReceipt(r persistence.SessionDeletionReceipt) bool {
+func validReceipt(r deletion.SessionDeletionReceipt) bool {
 	if r.TargetType != "TRADING_IMPORT_SESSION" || r.Generation <= 0 || !r.CheckpointsValid ||
 		(r.RequestedScope != "IMPORT_SESSION_SUBTREE" && r.RequestedScope != "IMPORT_SUBTREE") {
 		return false

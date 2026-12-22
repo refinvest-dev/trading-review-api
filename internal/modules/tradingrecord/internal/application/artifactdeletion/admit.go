@@ -1,17 +1,18 @@
-package importing
+package artifactdeletion
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"strconv"
 	"strings"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 )
 
-type RawArtifactDeletionTx func(context.Context, int64, int64, func(context.Context, persistence.RawArtifactDeletionStore) error) error
+type RawArtifactDeletionTx func(context.Context, int64, int64, func(context.Context, deletion.RawArtifactDeletionStore) error) error
 
 func NewRawArtifactDeletion(run RawArtifactDeletionTx) artifactdelete.Execute {
 	return func(ctx context.Context, cmd artifactdelete.Command, revision, requestID int64) (artifactdelete.Receipt, error) {
@@ -26,7 +27,7 @@ func NewRawArtifactDeletion(run RawArtifactDeletionTx) artifactdelete.Execute {
 		}
 
 		var result artifactdelete.Receipt
-		err := run(ctx, cmd.OwnerID, revision, func(ctx context.Context, store persistence.RawArtifactDeletionStore) error {
+		err := run(ctx, cmd.OwnerID, revision, func(ctx context.Context, store deletion.RawArtifactDeletionStore) error {
 			var err error
 			result, err = admitRawArtifactDeletion(ctx, store, cmd, requestID)
 			return err
@@ -66,8 +67,8 @@ func WithPreparedRequestID(
 	}
 }
 
-func admitRawArtifactDeletion(ctx context.Context, store persistence.RawArtifactDeletionStore, cmd artifactdelete.Command, requestID int64) (artifactdelete.Receipt, error) {
-	fingerprint := framedFingerprint(strconv.FormatInt(cmd.ArtifactID, 10))
+func admitRawArtifactDeletion(ctx context.Context, store deletion.RawArtifactDeletionStore, cmd artifactdelete.Command, requestID int64) (artifactdelete.Receipt, error) {
+	fingerprint := requestFingerprint(cmd.ArtifactID)
 	claim, err := store.Claim(ctx, cmd, fingerprint)
 	if err != nil {
 		return artifactdelete.Receipt{}, err
@@ -105,4 +106,12 @@ func admitRawArtifactDeletion(ctx context.Context, store persistence.RawArtifact
 	}
 
 	return store.LoadReceipt(ctx, cmd, requestID)
+}
+
+// requestFingerprint is stored with the operation key; changing it breaks replay
+// of accepted requests. It hashes the decimal byte length, a NUL, and the ID.
+func requestFingerprint(artifactID int64) string {
+	id := strconv.FormatInt(artifactID, 10)
+	digest := sha256.Sum256([]byte(strconv.Itoa(len(id)) + "\x00" + id))
+	return hex.EncodeToString(digest[:])
 }

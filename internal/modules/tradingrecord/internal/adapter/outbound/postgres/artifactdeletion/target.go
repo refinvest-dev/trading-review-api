@@ -10,11 +10,11 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 )
 
-func (s *Store) Resolve(ctx context.Context, cmd artifactdelete.Command) (persistence.RawArtifactDeletionTarget, *artifactdelete.Receipt, error) {
-	var target persistence.RawArtifactDeletionTarget
+func (s *Store) Resolve(ctx context.Context, cmd artifactdelete.Command) (deletion.RawArtifactDeletionTarget, *artifactdelete.Receipt, error) {
+	var target deletion.RawArtifactDeletionTarget
 	original, parent, err := s.findOriginal(ctx, cmd)
 	if err != nil {
 		return target, nil, err
@@ -63,7 +63,7 @@ WHERE a.id=$1 AND i.owner_member_id=$2`,
 	}
 
 	if err := s.lockLiveTarget(ctx, locks, cmd, &target); err != nil {
-		return persistence.RawArtifactDeletionTarget{}, nil, err
+		return deletion.RawArtifactDeletionTarget{}, nil, err
 	}
 
 	return target, nil, nil
@@ -91,15 +91,15 @@ WHERE r.owner_member_id=$1 AND r.target_type='TRADING_SOURCE_ARTIFACT' AND r.tar
 	return id, parent, nil
 }
 
-func (s *Store) existingReceipt(ctx context.Context, cmd artifactdelete.Command, id int64) (persistence.RawArtifactDeletionTarget, *artifactdelete.Receipt, error) {
+func (s *Store) existingReceipt(ctx context.Context, cmd artifactdelete.Command, id int64) (deletion.RawArtifactDeletionTarget, *artifactdelete.Receipt, error) {
 	receipt, err := s.LoadReceipt(ctx, cmd, id)
 	if err != nil {
-		return persistence.RawArtifactDeletionTarget{}, nil, err
+		return deletion.RawArtifactDeletionTarget{}, nil, err
 	}
-	return persistence.RawArtifactDeletionTarget{}, &receipt, nil
+	return deletion.RawArtifactDeletionTarget{}, &receipt, nil
 }
 
-func (s *Store) lockLiveTarget(ctx context.Context, locks bookscope.Locks, cmd artifactdelete.Command, target *persistence.RawArtifactDeletionTarget) error {
+func (s *Store) lockLiveTarget(ctx context.Context, locks bookscope.Locks, cmd artifactdelete.Command, target *deletion.RawArtifactDeletionTarget) error {
 	if target.SessionID <= 0 || target.BookID <= 0 || target.AccountID <= 0 {
 		return artifactdelete.ErrIntegrity
 	}

@@ -7,11 +7,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 )
 
-func (s *Store) LoadByID(ctx context.Context, owner account.OwnerID, id int64) (persistence.BookDeletionReceipt, error) {
-	var r persistence.BookDeletionReceipt
+func (s *Store) LoadByID(ctx context.Context, owner account.OwnerID, id int64) (deletion.BookDeletionReceipt, error) {
+	var r deletion.BookDeletionReceipt
 	// A single statement keeps progress and the request's immutable receipt in one snapshot.
 	err := s.scope.Scan(ctx, s.pool, `
 SELECT r.id, r.owner_member_id, r.target_type, r.target_id, r.requested_scope, r.deletion_generation, r.state,
@@ -32,10 +32,10 @@ WHERE r.id=$1 AND r.owner_member_id=$2`, []any{id, int64(owner)},
 		&r.VerifiedComponents, &r.CheckpointsValid,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return persistence.BookDeletionReceipt{}, bookdelete.ErrNotFound
+		return deletion.BookDeletionReceipt{}, bookdelete.ErrNotFound
 	}
 	if err != nil {
-		return persistence.BookDeletionReceipt{}, unavailable(err)
+		return deletion.BookDeletionReceipt{}, unavailable(err)
 	}
 	return r, nil
 }

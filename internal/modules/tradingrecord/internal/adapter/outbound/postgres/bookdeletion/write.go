@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 )
 
 type recordCounts struct {
@@ -14,7 +14,7 @@ type recordCounts struct {
 	revisions int64
 }
 
-func (s *Store) StoreNew(ctx context.Context, request persistence.NewBookDeletion) error {
+func (s *Store) StoreNew(ctx context.Context, request deletion.NewBookDeletion) error {
 	if err := s.requireReadCommitted(ctx); err != nil {
 		return err
 	}
@@ -43,7 +43,7 @@ VALUES ($1, 'deleteTradingBook', $2, $3, $4)`, int64(request.Owner), request.Key
 	return nil
 }
 
-func (s *Store) storeDeletionParent(ctx context.Context, request persistence.NewBookDeletion) error {
+func (s *Store) storeDeletionParent(ctx context.Context, request deletion.NewBookDeletion) error {
 	target := request.Target
 	_, err := s.scope.Exec(ctx, s.pool, `
 INSERT INTO trading_book_deletion_parents (request_id,owner_member_id,account_id,book_id,deletion_generation)
@@ -55,7 +55,7 @@ VALUES ($1,$2,$3,$4,$5)`, request.ID, int64(request.Owner), target.AccountID, ta
 	return nil
 }
 
-func (s *Store) insertRequest(ctx context.Context, request persistence.NewBookDeletion) (recordCounts, time.Time, error) {
+func (s *Store) insertRequest(ctx context.Context, request deletion.NewBookDeletion) (recordCounts, time.Time, error) {
 	var counts recordCounts
 	var requestedAt time.Time
 	err := s.scope.Scan(ctx, s.pool, `
@@ -88,7 +88,7 @@ RETURNING import_session_count, artifact_count, ledger_revision_count, requested
 	return counts, requestedAt, nil
 }
 
-func (s *Store) blockBook(ctx context.Context, request persistence.NewBookDeletion, requestedAt time.Time) error {
+func (s *Store) blockBook(ctx context.Context, request deletion.NewBookDeletion, requestedAt time.Time) error {
 	target := request.Target
 	updated, err := s.scope.Exec(ctx, s.pool, `
 UPDATE trading_books SET status='DELETION_PENDING', deletion_generation=deletion_generation+1,

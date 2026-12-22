@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -20,15 +20,15 @@ type Store struct {
 	scope *database.Scope
 }
 
-var _ persistence.SessionDeletionStore = (*Store)(nil)
+var _ deletion.SessionDeletionStore = (*Store)(nil)
 
 func New(pool *pgxpool.Pool, scope *database.Scope) *Store {
 	return &Store{pool: pool, scope: scope}
 }
 
-func (s *Store) Claim(ctx context.Context, cmd sessiondelete.Command, fingerprint string) (persistence.SessionDeletionClaim, error) {
+func (s *Store) Claim(ctx context.Context, cmd sessiondelete.Command, fingerprint string) (deletion.SessionDeletionClaim, error) {
 	if err := s.requireReadCommitted(ctx); err != nil {
-		return persistence.SessionDeletionClaim{}, err
+		return deletion.SessionDeletionClaim{}, err
 	}
 
 	count, err := s.scope.Exec(ctx, s.pool, `
@@ -36,20 +36,20 @@ INSERT INTO trading_idempotency (owner_member_id,operation_id,request_key,payloa
 VALUES ($1,$2,$3,$4)
 ON CONFLICT (owner_member_id,operation_id,request_key) DO NOTHING`, cmd.OwnerID, operation, cmd.Key, fingerprint)
 	if err != nil {
-		return persistence.SessionDeletionClaim{}, storageError(err)
+		return deletion.SessionDeletionClaim{}, storageError(err)
 	}
 	if count == 1 {
-		return persistence.SessionDeletionClaim{New: true}, nil
+		return deletion.SessionDeletionClaim{New: true}, nil
 	}
 
 	// A fresh READ COMMITTED statement sees the winning mapping after the unique-index wait.
-	var claim persistence.SessionDeletionClaim
+	var claim deletion.SessionDeletionClaim
 	err = s.scope.Scan(ctx, s.pool, `
 SELECT COALESCE(resource_id,0),payload_fingerprint FROM trading_idempotency
 WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 FOR UPDATE`,
 		[]any{cmd.OwnerID, operation, cmd.Key}, &claim.RequestID, &claim.Fingerprint)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return persistence.SessionDeletionClaim{}, sessiondelete.ErrIntegrity
+		return deletion.SessionDeletionClaim{}, sessiondelete.ErrIntegrity
 	}
 
 	return claim, storageError(err)
@@ -89,8 +89,8 @@ WHERE owner_member_id=$1 AND target_type='TRADING_IMPORT_SESSION' AND target_id=
 	return id, nil
 }
 
-func (s *Store) LoadByID(ctx context.Context, ownerID, requestID int64) (persistence.SessionDeletionReceipt, error) {
-	var r persistence.SessionDeletionReceipt
+func (s *Store) LoadByID(ctx context.Context, ownerID, requestID int64) (deletion.SessionDeletionReceipt, error) {
+	var r deletion.SessionDeletionReceipt
 	// A single statement keeps progress and the request's immutable receipt in one snapshot.
 	err := s.scope.Scan(ctx, s.pool, `
 SELECT r.id,r.owner_member_id,r.target_type,r.target_id,r.requested_scope,r.deletion_generation,r.state,
@@ -111,10 +111,10 @@ WHERE r.id=$1 AND r.owner_member_id=$2 AND r.remediation_of IS NULL`, []any{requ
 		&r.VerifiedComponents, &r.CheckpointsValid,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return persistence.SessionDeletionReceipt{}, sessiondelete.ErrNotFound
+		return deletion.SessionDeletionReceipt{}, sessiondelete.ErrNotFound
 	}
 	if err != nil {
-		return persistence.SessionDeletionReceipt{}, storageError(err)
+		return deletion.SessionDeletionReceipt{}, storageError(err)
 	}
 
 	return r, nil

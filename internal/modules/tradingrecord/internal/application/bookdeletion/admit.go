@@ -6,10 +6,10 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 )
 
-func storeNew(ctx context.Context, store persistence.BookDeletionStore, cmd bookdelete.Command, target bookdelete.Target, id int64, counts bookdelete.RelatedCounts) (bookdelete.Receipt, error) {
+func storeNew(ctx context.Context, store deletion.BookDeletionStore, cmd bookdelete.Command, target bookdelete.Target, id int64, counts bookdelete.RelatedCounts) (bookdelete.Receipt, error) {
 	if err := cmd.Validate(); err != nil {
 		return bookdelete.Receipt{}, err
 	}
@@ -21,7 +21,7 @@ func storeNew(ctx context.Context, store persistence.BookDeletionStore, cmd book
 		return bookdelete.Receipt{}, bookdelete.ErrIntegrity
 	}
 
-	request := persistence.NewBookDeletion{
+	request := deletion.NewBookDeletion{
 		ID: id, Owner: account.OwnerID(owner), Target: target,
 		Key: cmd.Key, Fingerprint: fingerprint(cmd.BookID), Counts: counts,
 	}

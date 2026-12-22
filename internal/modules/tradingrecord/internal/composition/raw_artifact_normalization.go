@@ -4,7 +4,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	compute "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/compute/deletion"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/artifactdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -20,5 +20,5 @@ func PrepareRawArtifactNormalization(
 		return nil, nil, artifactdelete.ErrNormalizationConfig
 	}
 
-	return importing.NewRawNormalizationStep(execution, client.PurgeRawArtifactRun), client.Close, nil
+	return artifactdeletion.NewRawNormalizationStep(execution, client.PurgeRawArtifactRun), client.Close, nil
 }

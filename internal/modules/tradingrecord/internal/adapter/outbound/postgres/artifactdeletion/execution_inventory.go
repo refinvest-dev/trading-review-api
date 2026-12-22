@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 )
 
 type runInventory struct {
@@ -17,7 +17,7 @@ type runInventory struct {
 	needsRecovery bool
 }
 
-func (s *Store) lockRuns(ctx context.Context, cmd artifactdelete.Command, target persistence.RawArtifactDeletionTarget) (runInventory, error) {
+func (s *Store) lockRuns(ctx context.Context, cmd artifactdelete.Command, target deletion.RawArtifactDeletionTarget) (runInventory, error) {
 	inventory := runInventory{affected: []string{}, unresolved: []string{}}
 	foundHead := false
 
