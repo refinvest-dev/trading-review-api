@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
@@ -20,7 +19,6 @@ type harness struct {
 	ctx         context.Context
 	pool, other *pgxpool.Pool
 	runner      *database.Runner
-	module      *tradingrecord.Module
 }
 
 const owner int64 = 9007199254740993
@@ -45,17 +43,11 @@ func setup(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 
-	module, err := tradingrecord.New(db.Pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	h := &harness{
 		ctx:    ctx,
 		pool:   db.Pool,
 		other:  db.Other,
 		runner: runner,
-		module: module,
 	}
 	h.exec(t, "UPDATE trading_accounts SET created_at=$1,updated_at=$1", metadata)
 	h.exec(t, "UPDATE trading_books SET created_at=$1,updated_at=$1", metadata)

@@ -1,4 +1,4 @@
-package book
+package application
 
 import (
 	"crypto/sha256"

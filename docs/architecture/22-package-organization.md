@@ -33,13 +33,13 @@ package 경계이므로 단순 탐색용 하위 폴더를 추가해도 접근성
 | outbound adapter | 구체 구현 기술/연동 대상→필요한 기능 | postgres/book, postgres/publication, compute, s3 |
 | contract | 다른 모듈이 실제 소비하는 작은 capability | ownerquery, revision, lifecycle |
 | platform | 업무 의미 없는 기술 책임 | database, computehttp, httpserver, config |
-| 자기 internal/composition | 응집된 업무 기능의 내부 조립 | account.go, book.go; 계층/operation마다 package 생성 없음 |
+| 자기 internal/composition | 응집된 업무 기능의 내부 조립 | create_admission.go, list_admission.go; 계층/operation마다 package 생성 없음 |
 
 `persistence`, `storage`는 역할이다. Port에는 필요한 능력을, Adapter에는 postgres/s3처럼 구현 대상을
 표현한다. compute/tradingrecord 같은 외부 시스템·모듈 경계 이름도 적절하다. worker는 실행 입력의 역할을
 나타낸다. 모든 directory를 vendor 제품명으로만 통일할 필요는 없다.
 
-목표 배치 예:
+계층별 배치 예(기능 package로 옮긴 코드는 같은 이름을 `<feature>/internal/` 아래에 둔다):
 
 ```text
 tradingrecord/internal/
@@ -120,7 +120,7 @@ leaf package는 실제 cycle 원인을 검토한 뒤 도입한다. common/util/s
 - 파일은 create.go·store.go처럼 package 안의 책임을 표현한다. 관련 Command/Result/오류마다 파일을 강제하지 않는다.
 - [ADR-0004](../adr/0004-explicit-module-composition.md)에 따라 module.go/root는 공개 조립 API, 자기 internal/composition은 상세 연결을 담당한다. 계층마다 Module을 만들지 않는다.
 - [ADR-0008](../adr/0008-feature-packages-within-a-module.md)의 기능 package는 root와 composition을 거치지 않고 자기 공개 package에서 조립한다. `module.go`는 업무 모듈 root에만 둔다.
-- composition 파일은 account.go·book.go처럼 기능별로 묶고 Create/List/Get마다 나누지 않는다. 별도 책임이 커질 때 import_admission.go·import_execution.go로 분리한다.
+- composition 파일은 응집된 책임별로 묶고 대상과 동작의 조합마다 나누지 않는다. 별도 책임이 커질 때 import_admission.go·import_execution.go로 분리한다.
 - root 공개 표면이 커지면 account.go·book.go로 나눌 수 있지만 상세 wiring은 내부에 둔다. 단일 거대 module.go·operation별 root wiring은 강제하지 않는다.
 - package는 짧은 소문자 단어를 쓴다. domain/book에서 book.Book과 book.New를 사용한다.
 - 다른 계층의 book package를 같이 import하면 domainbook/bookapp/bookhttp 등 필요한 alias로 구분한다.
@@ -140,8 +140,8 @@ leaf package는 실제 cycle 원인을 검토한 뒤 도입한다. common/util/s
 
 ## 현재 코드와 적용 범위
 
-현재 Account 생성의 PostgreSQL 구현은 `account/internal/adapter/postgres`, 조회는 `ownerread/internal/adapter/postgres`다. 옮기지 않은 기능은 `adapter/outbound/postgres/<대상>`에 둔다.
-Port는 저장 능력을 정의한다. Account 생성은 `account`가, Book 생성은 모듈 root와 `internal/composition`이 Store와 Application을 연결한다. 단건 `Queries`와 목록은 `ownerread`가 Reader와 각 Application을 연결한다.
+현재 Account/Book 생성의 PostgreSQL 구현은 `account/internal/adapter/postgres`와 `book/internal/adapter/postgres`, 조회는 `ownerread/internal/adapter/postgres`다. 둘 이상의 기능이 쓰는 구현은 `adapter/outbound/postgres/<대상>`에 둔다.
+Port는 저장 능력을 정의한다. 생성은 `account`와 `book`이 각자의 Store와 Application을 연결한다. 단건 `Queries`와 목록은 `ownerread`가 Reader와 각 Application을 연결한다.
 `tests/integration/accountcreate`의 기존 교차 계층 검증 위치는 유지한다. [정책 적용/회귀](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)에서 이동 범위를 확인한다.
 기존 ownerquery도 PostgreSQL 구현이며 별도 저장 방식이어서 persistence 경로를 사용했던 것은 아니다.
 현재 코드 상대 링크는 새 경로로 연결한다. 과거 고정 commit permalink와 실행 결과는 당시 증거로 보존한다.

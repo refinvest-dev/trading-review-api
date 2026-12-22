@@ -169,6 +169,19 @@ func (m *Module) NewAccountCreateHTTP(
 	return composition.NewAccountCreateHTTP(m.pool, runner, ownerAdmissionOptions(options, nil, nil), nextID)
 }
 
+// NewBookCreateHTTP prepares the ADR-090 internal POST. The owner drains requests
+// before close. The database pool and Runner remain borrowed.
+func (m *Module) NewBookCreateHTTP(
+	runner *database.Runner,
+	options OwnerQueryAdmissionOptions,
+	nextID func(context.Context) (int64, error),
+) (http.Handler, func(), error) {
+	if m == nil {
+		return nil, nil, owneradmission.ErrConfig
+	}
+	return composition.NewBookCreateHTTP(m.pool, runner, ownerAdmissionOptions(options, nil, nil), nextID)
+}
+
 // OwnerListSelection identifies the list callbacks selected for Main.
 type OwnerListSelection struct {
 	Accounts                    bool

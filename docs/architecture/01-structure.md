@@ -65,7 +65,7 @@ Account/Book/Import별 파일을 기본으로 하며 현재 tradingrecord의 roo
 
 ### 모듈 안의 기능 package
 
-[ADR-0008](../adr/0008-feature-packages-within-a-module.md)을 `tradingrecord`의 `deletion`·`normalization`·`importing`·`ownerread`·`account`에 적용했다. 위 계층별 배치는 옮기지 않은 기능에 계속 적용한다.
+[ADR-0008](../adr/0008-feature-packages-within-a-module.md)을 `tradingrecord`의 `deletion`·`normalization`·`importing`·`ownerread`·`account`·`book`에 적용했다. 위 계층별 배치는 옮기지 않은 기능에 계속 적용한다.
 
 ```text
 tradingrecord/
@@ -83,7 +83,10 @@ tradingrecord/
   account/                     # Account 생성
     internal/{application,port,adapter}/
     testsupport/               # 테스트만 import
-  internal/                    # 옮기지 않은 기능과 둘 이상의 기능이 쓰는 코드
+  book/                        # Book 생성
+    internal/{application,port,adapter}/
+    testsupport/               # 테스트만 import
+  internal/                    # 둘 이상의 기능이 쓰는 코드와 admission 조립
 ```
 
 기능 package는 업무 모듈이 아니며 같은 Tx·Guard를 공유한다. 이 규칙만으로 폴더를 미리 만들지 않는다.
@@ -93,11 +96,11 @@ tradingrecord/
 | 변경 | 위치 예시 |
 |---|---|
 | Book 불변식 | tradingrecord/internal/domain/book/book.go, id.go |
-| Book 생성 Command/Result | tradingrecord/internal/port/inbound/book/create.go |
-| Book 생성 순서 | tradingrecord/internal/application/book/create_service.go |
-| Book Store 계약 | tradingrecord/internal/port/outbound/persistence/book_store.go |
-| Book DB 구현 | tradingrecord/internal/adapter/outbound/postgres/book/store.go |
-| Book HTTP DTO/handler | tradingrecord/internal/adapter/inbound/http/book/ |
+| Book 생성 Command/Result | tradingrecord/contract/bookcreate/create.go |
+| Book 생성 순서 | tradingrecord/book/internal/application/create.go |
+| Book Store 계약 | tradingrecord/book/internal/port/book_creation.go |
+| Book DB 구현 | tradingrecord/book/internal/adapter/postgres/store.go |
+| Book HTTP DTO/handler | tradingrecord/book/internal/adapter/http/bookcreate/ |
 | NormalizationRun | tradingrecord/internal/domain/importing/normalization_run.go |
 | 정규화 결과 검증/발행 | tradingrecord/normalization/internal/application/ |
 | 분석 결과 저장 | analysis/internal/adapter/outbound/postgres/result/ |

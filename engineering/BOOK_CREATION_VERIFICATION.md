@@ -11,10 +11,10 @@ Core에 없는 부모·자식 metadata 시각 비교를 제거했다. HTTP·실�
 | source | 책임 |
 |---|---|
 | [Command/Result](../internal/modules/tradingrecord/contract/bookcreate/create.go) | 검증 경로의 identity·업무 입력과 현재 metadata. Domain/SQL/HTTP 타입 미노출 |
-| [Application](../internal/modules/tradingrecord/internal/application/book/create.go) | 입력·필수 owner 확인·parent/claim/replay·생성·commit 이후 Result |
-| [요청 identity](../internal/modules/tradingrecord/internal/application/book/identity.go) | owner+createTradingBook+key, Core 순서의 6개 fingerprint 입력·byte-length/NUL/SHA-256 |
-| [Store/Tx port](../internal/modules/tradingrecord/internal/port/outbound/persistence/book_creation.go) | 실제 소비하는 Lookup/Claim·parent/Book Load·Insert/Complete와 작은 Tx 함수 |
-| [PostgreSQL](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/book/store.go) | 동일 Scope·namespace/parent/Book 순서, 현재 tombstone·관계, RETURNING·NULL/완료 0건 처리 |
+| [Application](../internal/modules/tradingrecord/book/internal/application/create.go) | 입력·필수 owner 확인·parent/claim/replay·생성·commit 이후 Result |
+| [요청 identity](../internal/modules/tradingrecord/book/internal/application/identity.go) | owner+createTradingBook+key, Core 순서의 6개 fingerprint 입력·byte-length/NUL/SHA-256 |
+| [Store/Tx port](../internal/modules/tradingrecord/book/internal/port/book_creation.go) | 실제 소비하는 Lookup/Claim·parent/Book Load·Insert/Complete와 작은 Tx 함수 |
+| [PostgreSQL](../internal/modules/tradingrecord/book/internal/adapter/postgres/store.go) | 동일 Scope·namespace/parent/Book 순서, 현재 tombstone·관계, RETURNING·NULL/완료 0건 처리 |
 | [module 조립](https://github.com/refinvest-dev/trading-review-api/blob/e0edf30a0342d70f231faae1e1660023312b2292/internal/modules/tradingrecord/book_wiring.go) | Runner binding·필수 ID/clock/authority 능력, business commit UNKNOWN 분류. 함수 값 반환, route 미연결 |
 | [Book Domain](../internal/modules/tradingrecord/internal/domain/book/book.go)·[zone](../internal/modules/tradingrecord/internal/domain/book/timezone.go) | 자체 시각 불변식·생성/복원·참조 복사 유지, parent 시각 비교 제거·실제 Application 소비를 위한 ValidReviewTimezone 제공 |
 
@@ -62,7 +62,7 @@ test support가 loopback/refinvest_integration을 실제 확인하고 고유 sch
 숫자는 root/subtest 실행 이벤트 수다. local race는 실행하지 않았으며 Linux/PostgreSQL/race CI는 exact PR head로 별도 확인한다.
 
 - [Domain 회귀](../internal/modules/tradingrecord/internal/domain/book/book_test.go): parent가 child metadata보다 늦어도 허용, 자기 시각·상태 불변식과 기존 복원/UUID 복사 검증 유지.
-- [Application](../internal/modules/tradingrecord/internal/application/book/create_test.go): source-derived 고정 fingerprint·입력/권위·상태/관계·race loser·commit 실패/UNKNOWN의 성공 Result 억제.
+- [Application](../internal/modules/tradingrecord/book/internal/application/create_test.go): source-derived 고정 fingerprint·입력/권위·상태/관계·race loser·commit 실패/UNKNOWN의 성공 Result 억제.
 - [module/저장](../internal/modules/tradingrecord/tests/integration/bookcreate/storage_test.go): 실제 durable Snowflake와 모듈 조립, 정상 replay 무발급, 저장/재조회 시각 일치, parent 거절·잘못된 mapping·namespace·최종 parent 재검증.
 - 같은 파일의 실패 주입: claim/Insert/완료 전후 4개 지점 × 오류/취소/panic 3종 전체 rollback·원 key 재접수, 완료 0건, FK commit 실패/unique SQLSTATE, missing/closed/foreign/nested Scope.
 - [경합](../internal/modules/tradingrecord/tests/integration/bookcreate/concurrency_test.go): 동일 key의 같은 입력/다른 name·zone·parent, 삭제 선행 차단, 생성 선행 뒤 삭제 inventory 포함. backend PID·pg_blocking_pids와 gate로 실제 대기를 관측하고 시작한 goroutine을 join했다.

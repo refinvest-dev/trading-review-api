@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	bookcreation "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book"
 	create "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
@@ -106,7 +106,7 @@ func TestBookMetadataReadDoesNotPermitCreateOrReplay(t *testing.T) {
 			accountbook.InstallAccountControls(t, h.ctx, h.pool, "../../../../../../migrations/tradingrecord/0003_account_controls.sql")
 			accountbook.InstallBookCreationAuthority(t, h.ctx, h.pool)
 			allocations := 0
-			creator, err := h.module.NewBookCreator(h.runner, tradingrecord.BookCreationOptions{
+			creator, err := bookcreation.NewCreator(h.pool, h.runner, bookcreation.CreationOptions{
 				NextID: func(context.Context) (int64, error) {
 					allocations++
 					return 1001, nil

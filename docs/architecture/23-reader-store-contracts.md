@@ -207,8 +207,8 @@ Tombstone·Checklist·실제 purge 검증을 거치는 업무다. 물리 purge c
 
 ## Package·기존 구현 적용
 
-계약은 `port/outbound/persistence/book_reader.go`, `book_store.go`처럼 나누고 구현은
-`adapter/outbound/postgres/book/reader.go`, `store.go`, 필요한 mapper/query 파일로 분리한다.
+계약은 기능의 `internal/port`에서 Reader와 Store로 나누고 구현은
+같은 기능의 `internal/adapter/postgres`에서 `reader.go`, `store.go`, 필요한 mapper/query 파일로 분리한다.
 read/write라는 directory를 무조건 추가하지 않는다. Reader/Store가 공유하는 순수 row mapping은 같은
 기능의 adapter package에서 공유할 수 있다. 공유 pool이 Reader에 command 권한을 노출하는 이유는 아니다.
 

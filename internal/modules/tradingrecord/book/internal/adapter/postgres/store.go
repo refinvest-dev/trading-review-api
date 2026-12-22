@@ -1,5 +1,5 @@
-// Package book implements transaction-bound Book creation using existing Trading Review relations.
-package book
+// Package postgres implements transaction-bound Book creation using existing Trading Review relations.
+package postgres
 
 import (
 	"context"
@@ -7,11 +7,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -24,9 +24,9 @@ const operation = "createTradingBook"
 
 func New(pool *pgxpool.Pool, scope *database.Scope) *Store { return &Store{pool: pool, scope: scope} }
 
-func (s *Store) Lookup(ctx context.Context, owner account.OwnerID, key string) (persistence.BookCreationClaim, error) {
+func (s *Store) Lookup(ctx context.Context, owner account.OwnerID, key string) (port.BookCreationClaim, error) {
 	if err := s.check(ctx); err != nil {
-		return persistence.BookCreationClaim{}, err
+		return port.BookCreationClaim{}, err
 	}
 
 	var id *int64
@@ -41,14 +41,14 @@ WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 FOR UPDATE`,
 		&fingerprint,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return persistence.BookCreationClaim{New: true}, nil
+		return port.BookCreationClaim{New: true}, nil
 	}
 
 	if err != nil {
-		return persistence.BookCreationClaim{}, err
+		return port.BookCreationClaim{}, err
 	}
 
-	claim := persistence.BookCreationClaim{Fingerprint: fingerprint}
+	claim := port.BookCreationClaim{Fingerprint: fingerprint}
 	if id != nil {
 		claim.BookID = book.ID(*id)
 	}
@@ -56,9 +56,9 @@ WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 FOR UPDATE`,
 	return claim, nil
 }
 
-func (s *Store) Claim(ctx context.Context, owner account.OwnerID, key, fingerprint string) (persistence.BookCreationClaim, error) {
+func (s *Store) Claim(ctx context.Context, owner account.OwnerID, key, fingerprint string) (port.BookCreationClaim, error) {
 	if err := s.check(ctx); err != nil {
-		return persistence.BookCreationClaim{}, err
+		return port.BookCreationClaim{}, err
 	}
 
 	n, err := s.scope.Exec(
@@ -72,16 +72,16 @@ VALUES($1,$2,$3,$4) ON CONFLICT(owner_member_id,operation_id,request_key) DO NOT
 		fingerprint,
 	)
 	if err != nil {
-		return persistence.BookCreationClaim{}, err
+		return port.BookCreationClaim{}, err
 	}
 
 	if n == 1 {
-		return persistence.BookCreationClaim{New: true, Fingerprint: fingerprint}, nil
+		return port.BookCreationClaim{New: true, Fingerprint: fingerprint}, nil
 	}
 
 	claim, err := s.Lookup(ctx, owner, key) // Separate READ COMMITTED statement after the unique-key wait.
 	if err == nil && claim.New {
-		return persistence.BookCreationClaim{}, command.ErrIntegrity
+		return port.BookCreationClaim{}, command.ErrIntegrity
 	}
 
 	return claim, err

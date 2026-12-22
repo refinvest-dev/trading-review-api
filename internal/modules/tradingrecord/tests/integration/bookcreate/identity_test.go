@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	bookcreation "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 )
@@ -23,12 +23,7 @@ func TestBookIDPreparationErrorsAreSafeAndCreateNothing(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := setup(t)
-			m, err := tradingrecord.New(h.pool)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			create, err := m.NewBookCreator(h.runner, tradingrecord.BookCreationOptions{
+			create, err := bookcreation.NewCreator(h.pool, h.runner, bookcreation.CreationOptions{
 				NextID:         func(context.Context) (int64, error) { return 12345, tc.cause },
 				Now:            func() time.Time { return metadata },
 				AuthorizeOwner: func(context.Context, string) (int64, error) { return 1, nil },
@@ -52,13 +47,8 @@ func TestBookOriginalReceiptDoesNotNeedAllocatorState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := tradingrecord.New(h.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	calls := 0
-	create, err := m.NewBookCreator(h.runner, tradingrecord.BookCreationOptions{
+	create, err := bookcreation.NewCreator(h.pool, h.runner, bookcreation.CreationOptions{
 		NextID: func(ctx context.Context) (int64, error) {
 			calls++
 			return g.Next(ctx)
