@@ -21,13 +21,12 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
 	createhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/accountcreate"
 	bookhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate"
 	importhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/importsession"
 	ownerhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery"
-	rawdeletehttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/rawdelete"
-	deletehttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/subtreedelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -111,7 +110,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		}
 	}
 	if o.DeleteBook != nil {
-		deleteBook, err = deletehttp.NewBook(gate.DeleteBookInput, o.RequestTimeout)
+		deleteBook, err = deletion.NewBookHTTP(gate.DeleteBookInput, o.RequestTimeout)
 		if err != nil {
 			close()
 			return nil, nil, err
@@ -122,7 +121,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	}
 
 	if o.DeleteAccount != nil {
-		deleteAccount, err = deletehttp.NewAccount(gate.DeleteAccountInput, o.RequestTimeout)
+		deleteAccount, err = deletion.NewAccountHTTP(gate.DeleteAccountInput, o.RequestTimeout)
 		if err != nil {
 			close()
 			return nil, nil, err
@@ -133,7 +132,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	}
 
 	if o.DeleteArtifact != nil {
-		deleteArtifact, err = rawdeletehttp.New(gate.DeleteArtifactInput, o.RequestTimeout)
+		deleteArtifact, err = deletion.NewRawArtifactHTTP(gate.DeleteArtifactInput, o.RequestTimeout)
 		if err != nil {
 			close()
 			return nil, nil, err
@@ -144,7 +143,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	}
 
 	if o.DeleteImportSession != nil {
-		deleteSession, err = deletehttp.NewImportSession(gate.DeleteImportSessionInput, o.RequestTimeout)
+		deleteSession, err = deletion.NewSessionHTTP(gate.DeleteImportSessionInput, o.RequestTimeout)
 		if err != nil {
 			close()
 			return nil, nil, err
@@ -220,13 +219,13 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			createAccount.ServeHTTP(w, r)
 		case createBook != nil && bookhttp.Matches(r):
 			createBook.ServeHTTP(w, r)
-		case deleteBook != nil && deletehttp.MatchesBook(r):
+		case deleteBook != nil && deletion.MatchesBook(r):
 			deleteBook.ServeHTTP(w, r)
-		case deleteAccount != nil && deletehttp.MatchesAccount(r):
+		case deleteAccount != nil && deletion.MatchesAccount(r):
 			deleteAccount.ServeHTTP(w, r)
-		case deleteArtifact != nil && rawdeletehttp.Matches(r):
+		case deleteArtifact != nil && deletion.MatchesRawArtifact(r):
 			deleteArtifact.ServeHTTP(w, r)
-		case deleteSession != nil && deletehttp.MatchesImportSession(r):
+		case deleteSession != nil && deletion.MatchesSession(r):
 			deleteSession.ServeHTTP(w, r)
 		case createImport != nil && importhttp.MatchesCreate(r):
 			createImport.ServeHTTP(w, r)

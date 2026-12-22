@@ -43,7 +43,7 @@ Core Auth([PR #200](https://github.com/refinvest-dev/core-api/blob/364f5ce256a42
 
 | 검증 | 범위 | 상태 |
 |---|---|---|
-| [handler 단위](../internal/modules/tradingrecord/internal/adapter/inbound/http/rawdelete/handler_test.go) | TLS fixture 서버·가짜 접수. 응답 형태(17개 필드), 검증된 체크포인트만의 진행, 엄격한 입력 15종, ADR-098 오류표 17종, 잘못된 receipt, 평문·credential 형태, 경로 매칭 | 실행·통과 |
+| [handler 단위](../internal/modules/tradingrecord/deletion/internal/adapter/http/rawdelete/handler_test.go) | TLS fixture 서버·가짜 접수. 응답 형태(17개 필드), 검증된 체크포인트만의 진행, 엄격한 입력 15종, ADR-098 오류표 17종, 잘못된 receipt, 평문·credential 형태, 경로 매칭 | 실행·통과 |
 | [위임 gate](../internal/modules/tradingrecord/internal/adapter/inbound/delegation/artifact_delete_test.go) | 전용 profile·현재 revision, 다른 scope·audience 7종이 authority 전에 거절, 다른 operation 미개방, 전용 caller 권한, 설정 거절, 커밋 응답 유실 보존 | 실행·통과 |
 | [ID 준비](../internal/modules/tradingrecord/deletion/internal/application/artifactdeletion/prepared_id_test.go) | 재호출·결속은 ID 미소비, 새 요청만 한 번 할당, allocator 실패·취소·비정상 ID, 첫 호출 결과 보존 | 실행·통과 |
 | [Authority 클라이언트](../internal/modules/tradingrecord/internal/adapter/outbound/coreauthority/profile_test.go), [Main selector 해석](../internal/bootstrap/owner_runtime_test.go) | 새 profile의 응답 scope 대조, selector·permission 결속, 지원하지 않는 caller·selector 우회 거절 | 실행·통과 |

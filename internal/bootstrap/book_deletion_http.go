@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -21,7 +22,7 @@ func NewBookDeletionHTTP(
 	if err != nil {
 		return nil, nil, err
 	}
-	handler, err := tradingrecord.NewBookDeletionHTTP(admit, options.RequestTimeout)
+	handler, err := recorddeletion.NewBookHTTP(admit, options.RequestTimeout)
 	if err != nil {
 		close()
 		return nil, nil, err
