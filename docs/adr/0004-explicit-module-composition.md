@@ -20,7 +20,7 @@ Book도 같은 형태다. 기능별/operation별 파일 기준이 섞여 있어 
 2. 서버 공통 자원의 생성·시작·종료는 bootstrap이 소유한다. 업무 모듈의 공개 조립 진입점은 root, 상세 연결은 자기 `internal/composition`에 둔다.
 3. root는 외부에서 사용할 `Module`·Options·생성/binding 함수·작은 capability 반환을 담당한다. 업무 코드에 Module 전체나 provider lookup을 주입하지 않는다.
 4. `internal/composition`은 자기 Application/Adapter·Tx 함수·명시 변환을 연결한다. 업무 순서/권한/Guard/멱등 판단은 Application/Domain/해당 Adapter에 남긴다.
-5. 파일은 **응집된 업무 책임**을 기본 단위로 한다. Account 생성·목록은 먼저 `composition/account.go`, Book은 `book.go`에 둔다. Create/List/Get마다 파일/package를 자동 생성하지 않는다.
+5. 파일은 **응집된 업무 책임**을 기본 단위로 한다. Account 생성·목록은 먼저 `composition/account.go`, Book은 `book.go`에 둔다(이후 이전은 [ADR-0008](0008-feature-packages-within-a-module.md)). Create/List/Get마다 파일/package를 자동 생성하지 않는다.
 6. 한 기능에 독립 조립 책임이 커지면 같은 package에서 `import_admission.go`, `import_execution.go`처럼 나눈다. 명확한 차이가 없는 `일반 wiring`/`list wiring` 이분법은 사용하지 않는다.
 7. root → 자기 composition → 자기 Application/Adapter 방향만 허용한다. composition이 자기 root나 bootstrap을 import하지 않게 해 cycle을 방지한다. 다른 모듈은 공개 contract로만 협력한다.
 8. 공유 자원/Service와 요청 값/Tx-bound Store의 수명을 구분한다. Tx-bound capability는 실제 Tx 안에서 새로 바인딩하며 commit 뒤 재사용하지 않는다. [ADR-0001](0001-transaction-bound-capabilities.md)을 유지한다.
@@ -32,8 +32,8 @@ Book도 같은 형태다. 기능별/operation별 파일 기준이 섞여 있어 
 ```text
 bootstrap
   → tradingrecord root: 공개 조립 API
-      → internal/composition/account.go: Account 관련 연결
-      → internal/composition/book.go: Book 관련 연결
+      → internal/composition/book.go: Book 생성 연결
+      → account/(ADR-0008 기능 package): Account 생성 연결
       → importing/(ADR-0008 기능 package): Import 관련 연결
       → ownerread/(ADR-0008 기능 package): Account/Book 단건·목록 조회 연결
 ```

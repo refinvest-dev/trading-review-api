@@ -1,6 +1,6 @@
-// Package accountcreate implements Tx-bound Account creation against existing TR relation names.
+// Package postgres implements Tx-bound Account creation against existing TR relation names.
 // It uses the Auth-owned lock capability and installs no schemas.
-package account
+package postgres
 
 import (
 	"context"
@@ -8,9 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -40,9 +40,9 @@ func (s *Store) check(ctx context.Context) error {
 	return nil
 }
 
-func (s *Store) Lookup(ctx context.Context, owner account.OwnerID, key string) (persistence.AccountCreationClaim, error) {
+func (s *Store) Lookup(ctx context.Context, owner account.OwnerID, key string) (port.AccountCreationClaim, error) {
 	if err := s.check(ctx); err != nil {
-		return persistence.AccountCreationClaim{}, err
+		return port.AccountCreationClaim{}, err
 	}
 
 	var id *int64
@@ -57,23 +57,23 @@ WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 FOR UPDATE`,
 		&id,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return persistence.AccountCreationClaim{New: true}, nil
+		return port.AccountCreationClaim{New: true}, nil
 	}
 
 	if err != nil {
-		return persistence.AccountCreationClaim{}, err
+		return port.AccountCreationClaim{}, err
 	}
 
 	if id == nil || *id <= 0 || len(fp) != 64 {
-		return persistence.AccountCreationClaim{}, command.ErrIntegrity
+		return port.AccountCreationClaim{}, command.ErrIntegrity
 	}
 
-	return persistence.AccountCreationClaim{AccountID: account.ID(*id), Fingerprint: fp}, nil
+	return port.AccountCreationClaim{AccountID: account.ID(*id), Fingerprint: fp}, nil
 }
 
-func (s *Store) Claim(ctx context.Context, owner account.OwnerID, key, fingerprint string) (persistence.AccountCreationClaim, error) {
+func (s *Store) Claim(ctx context.Context, owner account.OwnerID, key, fingerprint string) (port.AccountCreationClaim, error) {
 	if err := s.check(ctx); err != nil {
-		return persistence.AccountCreationClaim{}, err
+		return port.AccountCreationClaim{}, err
 	}
 
 	count, err := s.scope.Exec(
@@ -87,16 +87,16 @@ VALUES($1,$2,$3,$4) ON CONFLICT(owner_member_id,operation_id,request_key) DO NOT
 		fingerprint,
 	)
 	if err != nil {
-		return persistence.AccountCreationClaim{}, err
+		return port.AccountCreationClaim{}, err
 	}
 
 	if count == 1 {
-		return persistence.AccountCreationClaim{New: true, Fingerprint: fingerprint}, nil
+		return port.AccountCreationClaim{New: true, Fingerprint: fingerprint}, nil
 	}
 	// A new READ COMMITTED statement sees the competitor that the unique insert waited for.
 	claim, err := s.Lookup(ctx, owner, key)
 	if err == nil && claim.New {
-		return persistence.AccountCreationClaim{}, command.ErrIntegrity
+		return port.AccountCreationClaim{}, command.ErrIntegrity
 	}
 
 	return claim, err

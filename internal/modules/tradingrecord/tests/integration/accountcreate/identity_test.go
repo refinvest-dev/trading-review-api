@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	accountcreation "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 )
@@ -23,12 +23,7 @@ func TestAccountIDPreparationErrorsAreSafeAndCreateNothing(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := setup(t)
-			m, err := tradingrecord.New(h.pool)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			create, err := m.NewAccountCreator(h.runner, tradingrecord.AccountCreationOptions{
+			create, err := accountcreation.NewCreator(h.pool, h.runner, accountcreation.CreationOptions{
 				NextID:         func(context.Context) (int64, error) { return 12345, tc.cause },
 				Now:            func() time.Time { return metadata },
 				AuthorizeOwner: func(context.Context, string) (int64, error) { return 1, nil },
@@ -52,13 +47,8 @@ func TestAccountOriginalReceiptDoesNotNeedAllocatorState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := tradingrecord.New(h.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	calls := 0
-	create, err := m.NewAccountCreator(h.runner, tradingrecord.AccountCreationOptions{
+	create, err := accountcreation.NewCreator(h.pool, h.runner, accountcreation.CreationOptions{
 		NextID: func(ctx context.Context) (int64, error) {
 			calls++
 			return g.Next(ctx)

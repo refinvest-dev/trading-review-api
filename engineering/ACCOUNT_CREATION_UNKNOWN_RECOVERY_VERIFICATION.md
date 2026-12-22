@@ -1,6 +1,6 @@
 # CreateAccount 커밋 응답 유실과 같은 키 복구
 
-[Context ADR-089](https://github.com/refinvest-dev/context/blob/a736f4841b68305dee16600fb44e8458c3cf3e26/docs/TRADING_REVIEW_CREATE_ACCOUNT_POLICY.md#ca-p03-키-재호출과-결과-미확정)의 복구 규칙을 [Go 모듈 진입점](../internal/modules/tradingrecord/account.go), Application, PostgreSQL Store와 Runner까지 실행해 검증했다. [회원 권한 잠금 검증](ACCOUNT_CREATION_AUTHORITY_VERIFICATION.md)에 이은 격리 검증이다.
+[Context ADR-089](https://github.com/refinvest-dev/context/blob/a736f4841b68305dee16600fb44e8458c3cf3e26/docs/TRADING_REVIEW_CREATE_ACCOUNT_POLICY.md#ca-p03-키-재호출과-결과-미확정)의 복구 규칙을 [Account 생성 조립](../internal/modules/tradingrecord/account/create.go), Application, PostgreSQL Store와 Runner까지 실행해 검증했다. [회원 권한 잠금 검증](ACCOUNT_CREATION_AUTHORITY_VERIFICATION.md)에 이은 격리 검증이다.
 
 ## 장애 주입과 확인 결과
 

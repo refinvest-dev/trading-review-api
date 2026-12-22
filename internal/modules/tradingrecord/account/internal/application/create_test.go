@@ -1,4 +1,4 @@
-package account
+package application
 
 import (
 	"context"
@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 )
 
 var instant = time.Date(2026, 11, 16, 1, 2, 3, 456789000, time.UTC)
@@ -24,7 +24,7 @@ func input() command.Command {
 }
 
 type fakeStore struct {
-	lookup, claim persistence.AccountCreationClaim
+	lookup, claim port.AccountCreationClaim
 	loaded        *account.Account
 	insert        func(*account.Account) (*account.Account, error)
 	completeErr   error
@@ -39,12 +39,12 @@ func (f *fakeStore) LockOwnerAuthority(_ context.Context, owner account.OwnerID,
 	return nil
 }
 
-func (f *fakeStore) Lookup(context.Context, account.OwnerID, string) (persistence.AccountCreationClaim, error) {
+func (f *fakeStore) Lookup(context.Context, account.OwnerID, string) (port.AccountCreationClaim, error) {
 	f.calls = append(f.calls, "lookup")
 	return f.lookup, nil
 }
 
-func (f *fakeStore) Claim(context.Context, account.OwnerID, string, string) (persistence.AccountCreationClaim, error) {
+func (f *fakeStore) Claim(context.Context, account.OwnerID, string, string) (port.AccountCreationClaim, error) {
 	f.calls = append(f.calls, "claim")
 	return f.claim, nil
 }
@@ -121,11 +121,11 @@ func TestExecuteCreationAndCommitBoundary(t *testing.T) {
 		t.Run(phase, func(t *testing.T) {
 			cause := errors.New("synthetic failure")
 			f := &fakeStore{
-				lookup: persistence.AccountCreationClaim{New: true},
-				claim:  persistence.AccountCreationClaim{New: true},
+				lookup: port.AccountCreationClaim{New: true},
+				claim:  port.AccountCreationClaim{New: true},
 			}
 			txCount, ids := 0, 0
-			withTx := func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
+			withTx := func(ctx context.Context, fn func(context.Context, port.AccountCreationStore) error) error {
 				txCount++
 				if err := fn(ctx, f); err != nil {
 					return err
@@ -203,11 +203,11 @@ func TestReplayCurrentGuardBeforeConflict(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fakeStore{
-				lookup: persistence.AccountCreationClaim{AccountID: 21, Fingerprint: tc.fp},
+				lookup: port.AccountCreationClaim{AccountID: 21, Fingerprint: tc.fp},
 				loaded: restored(t, tc.status, tc.gen),
 			}
 			checks := 0
-			s, _ := New(func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
+			s, _ := New(func(ctx context.Context, fn func(context.Context, port.AccountCreationStore) error) error {
 				return fn(ctx, f)
 			},
 				func(context.Context) (account.ID, error) {
@@ -242,12 +242,12 @@ func TestReplayCurrentGuardBeforeConflict(t *testing.T) {
 
 func TestReplayWinsCreationRace(t *testing.T) {
 	f := &fakeStore{
-		lookup: persistence.AccountCreationClaim{New: true},
-		claim:  persistence.AccountCreationClaim{AccountID: 21, Fingerprint: fingerprint("BINANCE", input().DisplayName)},
+		lookup: port.AccountCreationClaim{New: true},
+		claim:  port.AccountCreationClaim{AccountID: 21, Fingerprint: fingerprint("BINANCE", input().DisplayName)},
 		loaded: restored(t, account.Active, 0),
 	}
 	ids := 0
-	s, _ := New(func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
+	s, _ := New(func(ctx context.Context, fn func(context.Context, port.AccountCreationStore) error) error {
 		return fn(ctx, f)
 	},
 		func(context.Context) (account.ID, error) {
@@ -273,7 +273,7 @@ func TestInvalidInputAndAuthorityFailBeforeIDOrDB(t *testing.T) {
 		{"invalid utf8", func(c *command.Command) { c.DisplayName = string([]byte{0xff}) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, _ := New(func(context.Context, func(context.Context, persistence.AccountCreationStore) error) error {
+			s, _ := New(func(context.Context, func(context.Context, port.AccountCreationStore) error) error {
 				t.Fatal("DB called")
 				return nil
 			},
@@ -294,7 +294,7 @@ func TestInvalidInputAndAuthorityFailBeforeIDOrDB(t *testing.T) {
 	}
 
 	denied := errors.New("authority denied")
-	s, _ := New(func(context.Context, func(context.Context, persistence.AccountCreationStore) error) error {
+	s, _ := New(func(context.Context, func(context.Context, port.AccountCreationStore) error) error {
 		t.Fatal("DB called")
 		return nil
 	},
@@ -323,8 +323,8 @@ func TestInvalidInputAndAuthorityFailBeforeIDOrDB(t *testing.T) {
 }
 
 func TestUnknownAndInvalidStoredResultsNeverBecomeSuccess(t *testing.T) {
-	f := &fakeStore{lookup: persistence.AccountCreationClaim{AccountID: 0}}
-	withTx := func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
+	f := &fakeStore{lookup: port.AccountCreationClaim{AccountID: 0}}
+	withTx := func(ctx context.Context, fn func(context.Context, port.AccountCreationStore) error) error {
 		return fn(ctx, f)
 	}
 	s, _ := New(
@@ -338,9 +338,9 @@ func TestUnknownAndInvalidStoredResultsNeverBecomeSuccess(t *testing.T) {
 		t.Fatal(r, err)
 	}
 
-	f.lookup = persistence.AccountCreationClaim{New: true}
-	f.claim = persistence.AccountCreationClaim{New: true}
-	s.withTx = func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
+	f.lookup = port.AccountCreationClaim{New: true}
+	f.claim = port.AccountCreationClaim{New: true}
+	s.withTx = func(ctx context.Context, fn func(context.Context, port.AccountCreationStore) error) error {
 		if err := fn(ctx, f); err != nil {
 			return err
 		}

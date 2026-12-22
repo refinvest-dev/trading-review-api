@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	record "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	accountcreation "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
@@ -33,11 +33,7 @@ func (h *harness) accountCreator(t *testing.T, pool *pgxpool.Pool) func(context.
 	if err != nil {
 		t.Fatal(err)
 	}
-	module, err := record.New(pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	create, err := module.NewAccountCreator(runner, record.AccountCreationOptions{
+	create, err := accountcreation.NewCreator(pool, runner, accountcreation.CreationOptions{
 		NextID:         func(context.Context) (int64, error) { return h.ids.Add(1), nil },
 		Now:            func() time.Time { return metadata },
 		AuthorizeOwner: func(context.Context, string) (int64, error) { return 1, nil },

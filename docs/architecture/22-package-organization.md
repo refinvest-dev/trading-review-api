@@ -30,7 +30,7 @@ package 경계이므로 단순 탐색용 하위 폴더를 추가해도 접근성
 | inbound port | 제공하는 업무 기능 | book, importing |
 | outbound port | 소비하는 능력·역할 | persistence, normalization, storage |
 | inbound adapter | 입력 기술/실행 진입점→필요한 기능 | http/book, worker/normalization |
-| outbound adapter | 구체 구현 기술/연동 대상→필요한 기능 | postgres/account, postgres/publication, compute, s3 |
+| outbound adapter | 구체 구현 기술/연동 대상→필요한 기능 | postgres/book, postgres/publication, compute, s3 |
 | contract | 다른 모듈이 실제 소비하는 작은 capability | ownerquery, revision, lifecycle |
 | platform | 업무 의미 없는 기술 책임 | database, computehttp, httpserver, config |
 | 자기 internal/composition | 응집된 업무 기능의 내부 조립 | account.go, book.go; 계층/operation마다 package 생성 없음 |
@@ -140,8 +140,8 @@ leaf package는 실제 cycle 원인을 검토한 뒤 도입한다. common/util/s
 
 ## 현재 코드와 적용 범위
 
-현재 PostgreSQL 구현은 `adapter/outbound/postgres/account` 등과 조회용 `ownerread/internal/adapter/postgres`다.
-Port의 `persistence`는 저장 능력을 정의한다. 모듈 root가 생성의 공개 함수를 제공하고, `internal/composition`이 Store와 각 업무 대상의 Application을 연결한다. 단건 `Queries`와 목록은 `ownerread`가 Reader와 각 Application을 연결한다.
+현재 Account 생성의 PostgreSQL 구현은 `account/internal/adapter/postgres`, 조회는 `ownerread/internal/adapter/postgres`다. 옮기지 않은 기능은 `adapter/outbound/postgres/<대상>`에 둔다.
+Port는 저장 능력을 정의한다. Account 생성은 `account`가, Book 생성은 모듈 root와 `internal/composition`이 Store와 Application을 연결한다. 단건 `Queries`와 목록은 `ownerread`가 Reader와 각 Application을 연결한다.
 `tests/integration/accountcreate`의 기존 교차 계층 검증 위치는 유지한다. [정책 적용/회귀](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)에서 이동 범위를 확인한다.
 기존 ownerquery도 PostgreSQL 구현이며 별도 저장 방식이어서 persistence 경로를 사용했던 것은 아니다.
 현재 코드 상대 링크는 새 경로로 연결한다. 과거 고정 commit permalink와 실행 결과는 당시 증거로 보존한다.
