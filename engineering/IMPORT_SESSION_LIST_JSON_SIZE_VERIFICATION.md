@@ -1,11 +1,11 @@
 # ImportSession 목록의 JSON 크기 검증
 
 [Core #181](https://github.com/refinvest-dev/core-api/pull/181)에서 같은 저장 크기의 100개 Session이 HTML 이스케이프 때문에
-98,074,335 bytes에서 298,074,335 bytes까지 늘어났다. [Go 목록 인코더](../internal/modules/tradingrecord/internal/adapter/inbound/http/importsession/list_response.go)는
+98,074,335 bytes에서 298,074,335 bytes까지 늘어났다. [Go 목록 인코더](../internal/modules/tradingrecord/importing/internal/adapter/http/importsession/list_response.go)는
 공유 DTO 변환을 사용하고 `application/json` 목록에 `SetEscapeHTML(false)`를 적용한다. 인용부호, 역슬래시, 제어문자의 JSON 규칙은 적용된다.
 목록 전체의 Content-Length와 제한은 실제 인코딩한 본문을 기준으로 검사한다.
 
-[회귀 테스트](../internal/modules/tradingrecord/internal/adapter/inbound/http/importsession/list_test.go)는 기존 단건 DTO와 목록 DTO를
+[회귀 테스트](../internal/modules/tradingrecord/importing/internal/adapter/http/importsession/list_test.go)는 기존 단건 DTO와 목록 DTO를
 JSON으로 비교한다. HTML 문자와 인용부호, 줄바꿈, 한글, 보충 평면 문자, U+2028·U+2029, 중첩 JSON과 53비트 초과 정수,
 페이지 total의 int64 및 정확한 byte 상한을 확인했다.
 

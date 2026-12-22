@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/strictjson"
 )
 
@@ -141,7 +142,7 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		return result, errOwnerRuntime
 	}
 	if importSessionListEnabled && (json.Unmarshal(listBytes, &result.importSessionListBytes) != nil ||
-		result.importSessionListBytes < 1 || result.importSessionListBytes > tradingrecord.MaxImportSessionListResponseBytes) {
+		result.importSessionListBytes < 1 || result.importSessionListBytes > importing.MaxSessionListResponseBytes) {
 		return result, errOwnerRuntime
 	}
 

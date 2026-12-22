@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/logging"
 )
 
@@ -29,13 +29,13 @@ func TestImportSessionListRuntimeSelectionAndBudget(t *testing.T) {
 			v["metadataEnabled"], v["importSessionListEnabled"], v["importSessionListResponseBytes"] = false, true, 1024
 		}, wantBytes: 1024},
 		{name: "explicit grant", change: func(v, caller map[string]any) {
-			v["importSessionListEnabled"], v["importSessionListResponseBytes"] = true, tradingrecord.MaxImportSessionListResponseBytes
+			v["importSessionListEnabled"], v["importSessionListResponseBytes"] = true, importing.MaxSessionListResponseBytes
 			caller["listImportSessionsAllowed"] = true
-		}, wantBytes: tradingrecord.MaxImportSessionListResponseBytes, wantPermit: true},
+		}, wantBytes: importing.MaxSessionListResponseBytes, wantPermit: true},
 		{name: "missing budget", change: func(v, _ map[string]any) { v["importSessionListEnabled"] = true }, invalid: true},
 		{name: "disabled with budget", change: func(v, _ map[string]any) { v["importSessionListResponseBytes"] = 1024 }, invalid: true},
 		{name: "over budget", change: func(v, _ map[string]any) {
-			v["importSessionListEnabled"], v["importSessionListResponseBytes"] = true, tradingrecord.MaxImportSessionListResponseBytes+1
+			v["importSessionListEnabled"], v["importSessionListResponseBytes"] = true, importing.MaxSessionListResponseBytes+1
 		}, invalid: true},
 		{name: "zero budget", change: func(v, _ map[string]any) {
 			v["importSessionListEnabled"], v["importSessionListResponseBytes"] = true, 0

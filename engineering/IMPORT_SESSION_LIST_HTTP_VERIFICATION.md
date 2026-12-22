@@ -5,15 +5,15 @@
 
 ## 요청과 응답 경계
 
-- [모듈 조립](../internal/modules/tradingrecord/import_session_query.go)의 `NewImportSessionListHTTP`는 응답 바이트 상한을
+- [모듈 조립](../internal/modules/tradingrecord/owner_admission.go)의 `NewImportSessionListHTTP`는 응답 바이트 상한을
   명시적으로 받는다. 목록 권한은 `core-api`의 `ListImportSessionsAllowed`로 별도 허용한다.
   TLS에서 받은 서비스 자격을 [admission Gate](../internal/modules/tradingrecord/internal/adapter/inbound/delegation/import_session.go)가
   Import audience, `trading-review:import:sessions:list`의 RS256 위임과 결속한다. 매 요청마다 현재 Member를 확인하고
   권위에서 확인한 Member ID로 조회한다.
-- [HTTP 입력](../internal/modules/tradingrecord/internal/adapter/inbound/http/importsession/list.go)은 양수 canonical int64 Book ID와
+- [HTTP 입력](../internal/modules/tradingrecord/importing/internal/adapter/http/importsession/list.go)은 양수 canonical int64 Book ID와
   한 번 URL decode한 page·size를 파싱한다. bare query marker, 중복·미등록 key, 잘못된 UTF-8, 비정규 숫자, 본문·압축·trailer는 거절한다.
   목록의 권위 확인과 입력 파싱은 SQL 시작 전 완료된다. 응답은 `Cache-Control: no-store`와 안전한 오류 code, trace를 사용한다.
-- [응답 검증](../internal/modules/tradingrecord/internal/adapter/inbound/http/importsession/list_response.go)은 Book ID, 페이지 metadata,
+- [응답 검증](../internal/modules/tradingrecord/importing/internal/adapter/http/importsession/list_response.go)은 Book ID, 페이지 metadata,
   항목 수, 정렬을 대조하고 단건과 같은 전체 Session DTO를 항목별로 인코딩한다. 성공 헤더 전에 페이지 envelope와 전체 DTO의
   바이트 합계를 검사한다. 넘으면 503으로 종료한다. `total`을 int64 그대로 기록하고, 검증된 항목 bytes를 순서대로 전송한다.
 - 목록 handler의 in-flight 슬롯은 응답 write까지 유지한다. 이미 시작한 네트워크 write는 호스트 서버의 write deadline이 제어한다.
@@ -25,7 +25,7 @@
 [TLS·PostgreSQL 테스트](../internal/modules/tradingrecord/tests/integration/importcreate/session_list_http_test.go)에서
 생성·단건·목록 scope의 교차 거절, 기본 거부 caller, 권위 응답 불일치와 Member 거절에서 Query 미호출,
 strict 입력, 단건과 같은 DTO, 빈 페이지, 타인·부재 404, 소유한 비활성 부모 410, 응답 예산 초과 503과 두 deadline을 확인했다.
-[HTTP 단위 테스트](../internal/modules/tradingrecord/internal/adapter/inbound/http/importsession/list_test.go)에서 byte 상한 경계,
+[HTTP 단위 테스트](../internal/modules/tradingrecord/importing/internal/adapter/http/importsession/list_test.go)에서 byte 상한 경계,
 int64 정밀도와 타 Book 응답 거절, 응답 write 중의 슬롯 제한을 확인했다.
 
 ## 응답 크기와 heap 관측
