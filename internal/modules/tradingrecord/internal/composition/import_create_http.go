@@ -5,7 +5,7 @@ import (
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
-	httpcreate "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/importsession"
+	importhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/importsession"
 )
 
 func NewImportCreateHTTP(options OwnerAdmissionOptions, admit command.Admit) (http.Handler, func(), error) {
@@ -26,5 +26,10 @@ func NewImportCreateHTTP(options OwnerAdmissionOptions, admit command.Admit) (ht
 	if err != nil {
 		return nil, nil, err
 	}
-	return httpcreate.NewCreate(gate.CreateImportInput, options.RequestTimeout), close, nil
+	handler, err := importhttp.New(importhttp.Options{Timeout: options.RequestTimeout, Create: gate.CreateImportInput})
+	if err != nil {
+		close()
+		return nil, nil, err
+	}
+	return handler, close, nil
 }

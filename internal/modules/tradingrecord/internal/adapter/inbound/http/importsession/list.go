@@ -14,30 +14,30 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/tracecontext"
 )
 
-type ListHandler struct {
+type listHandler struct {
 	list     func(context.Context, owneradmission.Request, func() (owneradmission.ImportSessionListQuery, error)) (query.Page, error)
 	timeout  time.Duration
 	maxBytes int
 	slots    chan struct{}
 }
 
-func NewList(
+func newList(
 	list func(context.Context, owneradmission.Request, func() (owneradmission.ImportSessionListQuery, error)) (query.Page, error),
 	timeout time.Duration, maxInFlight, maxBytes int,
-) (*ListHandler, error) {
+) (*listHandler, error) {
 	if list == nil || timeout <= 0 || maxInFlight < 1 || maxInFlight > 1024 || maxBytes <= 0 {
 		return nil, owneradmission.ErrConfig
 	}
 
-	return &ListHandler{list: list, timeout: timeout, maxBytes: maxBytes, slots: make(chan struct{}, maxInFlight)}, nil
+	return &listHandler{list: list, timeout: timeout, maxBytes: maxBytes, slots: make(chan struct{}, maxInFlight)}, nil
 }
 
-func MatchesList(r *http.Request) bool {
+func matchesList(r *http.Request) bool {
 	_, matches := bookSegment(r.URL.EscapedPath())
 	return r.Method == http.MethodGet && matches
 }
 
-func (h *ListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *listHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")

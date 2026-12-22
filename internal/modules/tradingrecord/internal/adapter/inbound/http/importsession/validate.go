@@ -22,25 +22,25 @@ const validationSuffix = "/validation"
 // maxValidateBodyBytes bounds a request that can carry one full version set (the stored pin is at most 32 KiB).
 const maxValidateBodyBytes = 64 << 10
 
-type ValidateHandler struct {
+type validateHandler struct {
 	validate func(context.Context, owneradmission.Request, func() (importvalidate.Command, error)) (query.SessionView, error)
 	timeout  time.Duration
 }
 
-func NewValidate(
+func newValidate(
 	validate func(context.Context, owneradmission.Request, func() (importvalidate.Command, error)) (query.SessionView, error),
 	timeout time.Duration,
-) *ValidateHandler {
-	return &ValidateHandler{validate: validate, timeout: timeout}
+) *validateHandler {
+	return &validateHandler{validate: validate, timeout: timeout}
 }
 
-// MatchesValidate identifies the validation POST before the handler validates the Session ID.
-func MatchesValidate(r *http.Request) bool {
+// matchesValidate identifies the validation POST before the handler validates the Session ID.
+func matchesValidate(r *http.Request) bool {
 	_, matches := validationSegment(r)
 	return r.Method == http.MethodPost && matches
 }
 
-func (h *ValidateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *validateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")

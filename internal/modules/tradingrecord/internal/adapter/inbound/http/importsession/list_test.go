@@ -108,7 +108,7 @@ func (w *pausedListWriter) Write(data []byte) (int, error) {
 
 func TestListSlotCoversTheResponseWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		h, err := NewList(func(
+		h, err := newList(func(
 			_ context.Context, _ owneradmission.Request, decode func() (owneradmission.ImportSessionListQuery, error),
 		) (query.Page, error) {
 			in, err := decode()

@@ -1,4 +1,3 @@
-// Package importsession serves the explicitly composed internal ImportSession operations.
 package importsession
 
 import (
@@ -15,22 +14,22 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/tracecontext"
 )
 
-type CreateHandler struct {
+type createHandler struct {
 	create  func(context.Context, owneradmission.Request, func() (command.Command, error)) (query.SessionView, error)
 	timeout time.Duration
 }
 
-func NewCreate(create func(context.Context, owneradmission.Request, func() (command.Command, error)) (query.SessionView, error), timeout time.Duration) *CreateHandler {
-	return &CreateHandler{create: create, timeout: timeout}
+func newCreate(create func(context.Context, owneradmission.Request, func() (command.Command, error)) (query.SessionView, error), timeout time.Duration) *createHandler {
+	return &createHandler{create: create, timeout: timeout}
 }
 
-// MatchesCreate identifies Import POST routing before the handler validates the Book ID.
-func MatchesCreate(r *http.Request) bool {
+// matchesCreate identifies Import POST routing before the handler validates the Book ID.
+func matchesCreate(r *http.Request) bool {
 	_, matches := bookSegment(r.URL.Path)
 	return r.Method == http.MethodPost && matches
 }
 
-func (h *CreateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *createHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
