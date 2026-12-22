@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/importpins/pinidentity"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins/pinidentity"
+	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
-	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
 )
 
 // DecodeNativeReceipt reads the original pin/metadata without current approval,

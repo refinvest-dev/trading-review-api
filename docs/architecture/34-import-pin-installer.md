@@ -18,10 +18,10 @@ local 파일·보호된 승인 기록 공급을 격리 구현했다. 실제 검�
 | 위치 | 책임 |
 |---|---|
 | [공개 조립 pins.go](../../internal/modules/tradingrecord/importing/pins.go) | PinInstallationOptions와 NewInstalledPinResolver. 상세 Adapter를 외부에 노출하지 않고 기존 resolver와 같은 안전한 오류 분류 적용 |
-| [installer.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/installer.go) | Context/경로·anchor/build 형식, approval 읽기, 최대 35 entry 확인, 전체 provider·승인 집합 검증, 최종 Close |
-| [approval.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/approval.go) | strict decode·외부 anchor/build 대조·exact tuple·중복/미사용 승인 거절 |
-| [local_files.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/local_files.go) | 정규화된 절대 경로·approval 분리, count/byte 제한, 제한+1 읽기/Close |
-| [Linux](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/local_files_linux.go)·[Windows](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/local_files_windows.go) | 실제 retained FD/handle 기준 단일 요소 열기·no-follow/type 검사 |
+| [installer.go](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/installer.go) | Context/경로·anchor/build 형식, approval 읽기, 최대 35 entry 확인, 전체 provider·승인 집합 검증, 최종 Close |
+| [approval.go](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/approval.go) | strict decode·외부 anchor/build 대조·exact tuple·중복/미사용 승인 거절 |
+| [local_files.go](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/local_files.go) | 정규화된 절대 경로·approval 분리, count/byte 제한, 제한+1 읽기/Close |
+| [Linux](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/local_files_linux.go)·[Windows](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/local_files_windows.go) | 실제 retained FD/handle 기준 단일 요소 열기·no-follow/type 검사 |
 
 기존 importpins package에 공급/승인/OS 접근별 파일로 묶었다. private installationDirectory는 이 concrete Adapter의 실제 소비 능력만 표현한다.
 계층별 module.go·operation별 wiring·공유 수요 없는 platform filesystem 프레임워크를 추가하지 않았다.

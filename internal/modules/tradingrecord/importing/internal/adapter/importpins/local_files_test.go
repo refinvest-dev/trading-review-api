@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
+	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 )
 
 func TestDirectoryHandleRejectsLeafPathsAndTracksRenamedRoot(t *testing.T) {

@@ -34,7 +34,7 @@ profile이 여러 개라는 이유로 버전 문자열 정렬/최신 label·가�
 | identity | 종류별 정본 projection/canonical codec·각 component/composite hash·고정 vector | 단순 SHA-256 64자리·파일 checksum·일반 Marshal 결과 |
 | 지원 | 정책/Normalizer/Reconstruction/해당 Analytics의 조합·역할별 producer/reader·불변 implementation digest 연결 | 같은 V1 이름·SemVer 추정·source commit 또는 mutable image tag |
 
-기존 [codec](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/codec.go)은 구조를 검증하고 원 JSON을 보존한다.
+기존 [codec](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/codec.go)은 구조를 검증하고 원 JSON을 보존한다.
 파일 hash는 원본 공급물 확인용이며 내부 VersionSet hash와 다르다. 선언된 digest의 형식/문자열 확인과 실제 배포물의 digest 일치도 구분한다.
 terms map·선택 Analytics·stage/profile별 applicable 필드는 정본에 맞춰 다루며 값이 없다는 이유로 임의 구성/빈값을 채우지 않는다.
 Create 이전/이후에 고정되는 값의 정확 경계를 먼저 확인한다. 현재 명시 empty terms map 허용을 근거 없는 실제 instrument 지원 승인으로 해석하지 않는다.

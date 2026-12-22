@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"testing"
 
-	identity "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/importpins/pinidentity"
+	identity "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins/pinidentity"
 )
 
 type oracle struct {

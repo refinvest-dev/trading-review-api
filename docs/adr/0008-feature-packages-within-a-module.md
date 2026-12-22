@@ -80,12 +80,12 @@ SQL·잠금 순서·Tx 경계·오류·HTTP 동작·`contract`·Workflow는 바�
 
 정규화 이전 결과를 확인한 뒤 사용자가 Import를 다음 대상으로 정했다. 크기가 커서 단계를 나눈다.
 
-- 옮긴 것: 생성·검증·업로드/등록·복구·조회의 Application·Port·PostgreSQL adapter와 pin 공급을 포함한 조립.
-- 아직 공유 위치에 있는 것: pin 공급 adapter와 그 Port, HTTP handler. 다음 단계에서 옮긴다.
+- 옮긴 것: 생성·검증·업로드/등록·복구·조회의 Application·Port·PostgreSQL adapter와 조립, pin 공급 adapter(`importpins`, `pinidentity`)와 그 Port.
+- 아직 공유 위치에 있는 것: HTTP handler. 다음 단계에서 옮긴다.
 - 남기는 것: `internal/domain/importing`의 ID·원본·버전 타입은 삭제·정규화·파일 저장소도 쓴다. 파일 저장소 adapter도 공유한다.
   위임·권위 확인과 결합하는 HTTP 생성자 3개는 root와 `internal/composition`이 맡는다.
 - 공개 이름은 root의 27개에서 `importing` 19개와 root 4개로 줄었다. 오류 주입 테스트가 Store와 Use Case를 직접 조립하므로
-  `testsupport`에는 9개를 열었다. 이 수가 계속 늘면 테스트 구조를 먼저 다시 본다.
+  `testsupport`에는 10개를 열었다. pin 값은 타입을 하나씩 열지 않고 준비 함수 하나로 만든다. 더 늘려야 하면 테스트 구조를 먼저 다시 본다.
 
 ## 검사
 

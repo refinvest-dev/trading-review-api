@@ -30,7 +30,7 @@ manifest envelope의 schema 식별자와 파일 checksum은 공급 파일용 met
 
 ## 조립과 실패
 
-업무 해석은 tradingrecord의 outbound importpins adapter에 둔다. 기존 codec과 실제 소비하는 작은 Port를 재사용하며 빈 package/거대 registry abstraction을 추가하지 않는다.
+업무 해석은 `tradingrecord/importing`의 outbound importpins adapter에 둔다. 기존 codec과 실제 소비하는 작은 Port를 재사용하며 빈 package/거대 registry abstraction을 추가하지 않는다.
 config/파일 읽기 기술은 업무 승인 의미를 소유하지 않는다. bootstrap은 module root 공개 조립 API만 사용한다.
 Domain/Application에서 env·파일·registry를 읽지 않고 기존 ResolvePins 능력으로 연결한다. 외부 준비는 business Tx 밖이다.
 

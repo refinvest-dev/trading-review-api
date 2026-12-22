@@ -12,8 +12,8 @@ HTTP route·Worker·실제 승인 registry/authority·migration·운영 인계�
 | [contract/importcreate](../../internal/modules/tradingrecord/contract/importcreate/create.go) | 문자열 ID의 Command·SessionID Result·안전한 내부 오류. API DTO가 아님 |
 | [Import Application](../../internal/modules/tradingrecord/importing/internal/application/application.go) | 입력/권위·원 mapping 사전 조회·pin/ID 준비·최종 Tx·원 receipt 동등성 |
 | [Import Port](../../internal/modules/tradingrecord/importing/internal/port/creation.go) | command용 Lookup/AcquireFence·parent/receipt 로드·Insert/Complete·소비자 Tx 함수 |
-| [importpins Port](../../internal/modules/tradingrecord/internal/port/outbound/importpins/pins.go) | immutable 정책·typed Versions·원 metadata JSON을 반환하는 작은 Selection/Select |
-| [pin codec](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/codec.go) | 승인/저장 metadata 구조를 읽어 typed 값으로 변환, JSON 원문 보존 |
+| [importpins Port](../../internal/modules/tradingrecord/importing/internal/port/importpins/pins.go) | immutable 정책·typed Versions·원 metadata JSON을 반환하는 작은 Selection/Select |
+| [pin codec](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/codec.go) | 승인/저장 metadata 구조를 읽어 typed 값으로 변환, JSON 원문 보존 |
 | [PostgreSQL Store](../../internal/modules/tradingrecord/importing/internal/adapter/postgres/store.go) | 기존 관계의 실제 SQL·Tx-bound Scope·현재 parent Guard·bounded receipt |
 | [공개 조립](../../internal/modules/tradingrecord/importing/create.go) | Options·Runner/Scope binding·필수 callback·안전한 오류 변환. route/default 승인 없음 |
 

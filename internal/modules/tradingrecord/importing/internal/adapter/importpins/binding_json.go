@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
+	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 )
 
 // These projections check selected binding, not the complete V1 Schema or trust.

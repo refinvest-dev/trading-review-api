@@ -8,12 +8,12 @@
 
 | 위치 | 역할 |
 |---|---|
-| [port/importpins/values.go](../../internal/modules/tradingrecord/internal/port/outbound/importpins/values.go) | PinnedValues의 구조 검사·원 JSON 보유·terms/Analytics map 복사 |
-| [port/importpins/origin.go](../../internal/modules/tradingrecord/internal/port/outbound/importpins/origin.go) | copyable NativeOrigin·명시 hash rule·ASCII ID/원 SHA 참조 검사 |
-| [port/importpins/prepared.go](../../internal/modules/tradingrecord/internal/port/outbound/importpins/prepared.go) | immutable Artifact/ArchiveInputs·PreparedSelection·역할별 bytes 예산과 digest 연결 |
-| [adapter/importpins/native.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/native.go) | 선택한 Native pin의 hash/typed-raw·manifest/profile/evidence/terms binding. I/O 없음 |
-| [binding_json.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/binding_json.go) | 제한된 원문에서 selected binding projection·중복/대소문자 alias/unknown·UTF-8/escape/depth 검사 |
-| [pinidentity](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/pinidentity/README.md) | 해당 Adapter가 실제 소비하는 ADR-085 N/R-only parser·scoped canonical JSON·세 hash |
+| [port/importpins/values.go](../../internal/modules/tradingrecord/importing/internal/port/importpins/values.go) | PinnedValues의 구조 검사·원 JSON 보유·terms/Analytics map 복사 |
+| [port/importpins/origin.go](../../internal/modules/tradingrecord/importing/internal/port/importpins/origin.go) | copyable NativeOrigin·명시 hash rule·ASCII ID/원 SHA 참조 검사 |
+| [port/importpins/prepared.go](../../internal/modules/tradingrecord/importing/internal/port/importpins/prepared.go) | immutable Artifact/ArchiveInputs·PreparedSelection·역할별 bytes 예산과 digest 연결 |
+| [adapter/importpins/native.go](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/native.go) | 선택한 Native pin의 hash/typed-raw·manifest/profile/evidence/terms binding. I/O 없음 |
+| [binding_json.go](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/binding_json.go) | 제한된 원문에서 selected binding projection·중복/대소문자 alias/unknown·UTF-8/escape/depth 검사 |
+| [pinidentity](../../internal/modules/tradingrecord/importing/internal/adapter/importpins/pinidentity/README.md) | 해당 Adapter가 실제 소비하는 ADR-085 N/R-only parser·scoped canonical JSON·세 hash |
 
 타입마다 directory를 만들지 않았다. identity의 객체 parser/canonicalizer는 기존 codec과 별도 책임/선언을 갖는 leaf package 하나로 분리했다.
 중첩 internal을 더 추가하지 않으며, module의 기존 internal이 접근 범위를 통제한다. Go module/의존성·1번 당시 module.go/조립 옵션은 바꾸지 않았다. 후속 조립 변경은 32번을 따른다.

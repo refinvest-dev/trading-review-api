@@ -1,6 +1,6 @@
 # CreateImportSession의 Member Tx와 커밋 후 조회
 
-[Context ADR-091](https://github.com/refinvest-dev/context/blob/dc707952681311a914a1cc5198b8bbd9cc81f01a/docs/TRADING_REVIEW_CREATE_IMPORT_HTTP_POLICY.md)의 [명시 조립](../internal/modules/tradingrecord/importing.go)은 검증된 Member와 승인 revision을 받는다. 다음 HTTP adapter가 둘을 함께 제공한다. 기존 in-process 조립은 이전 호출 계약을 유지한다.
+[Context ADR-091](https://github.com/refinvest-dev/context/blob/dc707952681311a914a1cc5198b8bbd9cc81f01a/docs/TRADING_REVIEW_CREATE_IMPORT_HTTP_POLICY.md)의 [명시 조립](../internal/modules/tradingrecord/importing/admission.go)은 검증된 Member와 승인 revision을 받는다. 다음 HTTP adapter가 둘을 함께 제공한다. 기존 in-process 조립은 이전 호출 계약을 유지한다.
 
 ## 실행 경계
 

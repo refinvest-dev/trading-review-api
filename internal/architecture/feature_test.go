@@ -137,7 +137,7 @@ func TestFeatureImportsAllowOwnedAssembly(t *testing.T) {
 		{"assembly to its adapter", feature + "book.go", private + "adapter/postgres/bookdeletion"},
 		{"assembly to shared adapter", feature + "storage.go", root + "internal/adapter/outbound/storage/rawlocal"},
 		{"assembly to shared domain", feature + "storage.go", root + "internal/domain/importing"},
-		{"import adapter to shared pin codec", root + "importing/internal/adapter/postgres/receipt.go", root + "internal/adapter/outbound/importpins"},
+		{"import adapter to its pin codec", root + "importing/internal/adapter/postgres/receipt.go", root + "importing/internal/adapter/importpins"},
 		{"assembly to contract", feature + "book.go", root + "contract/bookdelete"},
 		{"assembly to runner", feature + "artifact.go", "internal/platform/database"},
 		{"application to its port", private + "application/bookdeletion/admit.go", private + "port"},

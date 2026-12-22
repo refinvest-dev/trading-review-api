@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	codec "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/importpins"
-	pins "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
+	codec "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins"
+	pins "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 )
 
 func TestDecodeNativeReceiptDoesNotRequireActualTermsOrCurrentProvider(t *testing.T) {

@@ -10,7 +10,6 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
-	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -60,7 +59,7 @@ func TestReplayOnlyProbeWaitsForActualNamespaceAndStopsAtBudget(t *testing.T) {
 		}
 	}()
 	service, err := testsupport.NewService(run,
-		func(ctx context.Context, _ *string) (pinport.PreparedSelection, error) {
+		func(ctx context.Context, _ *string) (testsupport.PreparedPins, error) {
 			started = true
 			go func() {
 				blockerDone <- h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
@@ -81,9 +80,9 @@ func TestReplayOnlyProbeWaitsForActualNamespaceAndStopsAtBudget(t *testing.T) {
 			}()
 			select {
 			case <-held:
-				return pinport.PreparedSelection{}, command.ErrVersionUnavailable
+				return testsupport.PreparedPins{}, command.ErrVersionUnavailable
 			case <-ctx.Done():
-				return pinport.PreparedSelection{}, ctx.Err()
+				return testsupport.PreparedPins{}, ctx.Err()
 			}
 		},
 		func(context.Context) (domain.ID, error) { t.Error("replay-only allocated ID"); return 0, nil },

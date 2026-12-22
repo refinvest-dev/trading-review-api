@@ -222,7 +222,7 @@ func TestCreateFailureRollsBackSessionAndFence(t *testing.T) {
 			}
 
 			s := h.application(t, hook, nil)
-			got, err := s.Execute(h.ctx, request())
+			got, err := s(h.ctx, request())
 			if err == nil || got.SessionID != "" {
 				t.Fatal("partial result escaped")
 			}
@@ -245,7 +245,7 @@ func TestCreateReplyLossRecoversOriginalReceipt(t *testing.T) {
 
 		return nil
 	})
-	if got, err := s.Execute(h.ctx, request()); !errors.Is(err, command.ErrOutcomeUnknown) ||
+	if got, err := s(h.ctx, request()); !errors.Is(err, command.ErrOutcomeUnknown) ||
 		got.SessionID != "" {
 		t.Fatal("unknown result exposed", err)
 	}

@@ -139,7 +139,7 @@ retired profile의 정상 원 receipt와 새 실행 지원/actual terms 부재�
 
 ## Go 배치와 조립
 
-기존 `tradingrecord/internal/port/outbound/importpins`에 준비/읽기 공통의 필요한 값·provider 함수 계약을 두고,
+기존 importpins Port(현재 `tradingrecord/importing/internal/port/importpins`)에 준비/읽기 공통의 필요한 값·provider 함수 계약을 두고,
 `persistence`의 command Store/receipt가 실제 소비하는 값을 참조하는 방향에서 시작한다. 새 platform 공통 모델/Port 복제·타입별 하위 package는 만들지 않는다.
 Domain은 이 outbound 값/승인 파일을 import하지 않으며 pgx/Scope는 Adapter/조립에 남는다.
 함수 주입과 작은 소비자 계약을 유지한다. 모든 Use Case interface·계층별 module.go·범용 상속/DI container는 도입하지 않는다.
