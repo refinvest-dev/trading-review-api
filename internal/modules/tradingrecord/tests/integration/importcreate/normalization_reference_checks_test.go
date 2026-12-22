@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	postgresStage "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/normalization"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/testsupport"
 )
 
 // The changes below break a stored row directly, so no hash speaks for the reference checks.
@@ -335,7 +335,7 @@ WHERE section_type=$1 LIMIT 1`, domain.SourceEvidenceSnapshots).Scan(&artifact);
 				r.exec(t, `UPDATE trading_normalization_runs SET instrument_terms_json=`+tc.terms)
 			}
 
-			results := postgresStage.NewResults(r.pool)
+			results := testsupport.NewResults(r.pool)
 			err := results.Stage(r.ctx, run).(domain.SupplementStage).CheckSupplementReferences()
 			code, known := domain.ResultCode(err)
 			if (err != nil && !known) || code != tc.supplement {

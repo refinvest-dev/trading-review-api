@@ -11,11 +11,11 @@
 
 | 위치 | 내용 |
 |---|---|
-| [`application/normalization`](../internal/modules/tradingrecord/internal/application/normalization/poll.go) | 선점 → Tx 밖 status 조회 → 결과 기록 Tx. grant 갱신은 token 저장 Tx → Tx 밖 발급·갱신 → 기록 Tx |
+| [`normalization/internal/application`](../internal/modules/tradingrecord/normalization/internal/application/poll.go) | 선점 → Tx 밖 status 조회 → 결과 기록 Tx. grant 갱신은 token 저장 Tx → Tx 밖 발급·갱신 → 기록 Tx |
 | [`domain/normalization`](../internal/modules/tradingrecord/internal/domain/normalization/outcome.go) | 종료 code 분류와 version set 일치 확인 |
-| [`postgres/normalization`](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/normalization/poll.go) | `SUBMITTED` 선점, attempt 전진, job 재시도 lineage, 거절 저장 |
-| [`compute/normalization`](../internal/modules/tradingrecord/internal/adapter/outbound/compute/normalization/status.go) | job 조회와 `grant-updates` 응답 분류 |
-| [`NewNormalizationPoller`](../internal/modules/tradingrecord/normalization_poll.go) | tick 하나를 조립하는 공개 API. grant 발급은 [S1](NORMALIZATION_READ_GRANT_VERIFICATION.md) 능력을 받는다 |
+| [`adapter/postgres`](../internal/modules/tradingrecord/normalization/internal/adapter/postgres/poll.go) | `SUBMITTED` 선점, attempt 전진, job 재시도 lineage, 거절 저장 |
+| [`adapter/compute`](../internal/modules/tradingrecord/normalization/internal/adapter/compute/status.go) | job 조회와 `grant-updates` 응답 분류 |
+| [`normalization.NewPoller`](../internal/modules/tradingrecord/normalization/poll.go) | tick 하나를 조립하는 공개 API. grant 발급은 [S1](NORMALIZATION_READ_GRANT_VERIFICATION.md) 능력을 받는다 |
 
 PAUSE는 새 생성만 막는다. poll과 grant 갱신은 전환 잠금을 확인하지 않는다.
 
@@ -54,7 +54,7 @@ PAUSE는 새 생성만 막는다. poll과 grant 갱신은 전환 잠금을 확�
 
 단위 test:
 [종료 분류·version set](../internal/modules/tradingrecord/internal/domain/normalization/outcome_test.go),
-[status·갱신 응답](../internal/modules/tradingrecord/internal/adapter/outbound/compute/normalization/status_test.go).
+[status·갱신 응답](../internal/modules/tradingrecord/normalization/internal/adapter/compute/status_test.go).
 
 [PostgreSQL 통합 test](../internal/modules/tradingrecord/tests/integration/importcreate/normalization_poll_test.go)
 (test용 TLS Compute):

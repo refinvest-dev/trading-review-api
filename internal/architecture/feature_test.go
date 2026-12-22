@@ -101,6 +101,10 @@ func TestFeatureImportsRejectReverseDependencies(t *testing.T) {
 		{"feature application to its adapter", private + "application/bookdeletion/admit.go", private + "adapter/postgres/bookdeletion", "business layer imports infrastructure"},
 		{"feature application to pgx", private + "application/bookdeletion/admit.go", "github.com/jackc/pgx/v5", "business layer imports infrastructure"},
 		{"feature port to database", private + "port/book.go", "internal/platform/database", "business layer imports infrastructure"},
+		{"bootstrap to feature test support", "internal/bootstrap/normalization_worker.go", root + "normalization/testsupport", "runtime imports test/experiment support"},
+		{"assembly to its test support", root + "normalization/result.go", root + "normalization/testsupport", "runtime imports test/experiment support"},
+		{"feature to another feature", root + "deletion/book.go", root + "normalization", "feature assembly imported outside composition"},
+		{"shared adapter to feature", root + "internal/adapter/outbound/postgres/importing/validation.go", root + "normalization", "feature assembly imported outside composition"},
 		{"contract to feature", root + "contract/bookdelete/delete.go", root + "deletion", "contract imports implementation or external SDK"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -124,6 +128,7 @@ func TestFeatureImportsAllowOwnedAssembly(t *testing.T) {
 
 	for _, tc := range []struct{ name, path, dependency string }{
 		{"bootstrap to feature", "internal/bootstrap/book_deletion.go", root + "deletion"},
+		{"feature to shared run domain", root + "normalization/internal/application/dispatch.go", root + "internal/domain/normalization"},
 		{"module root to feature", root + "book_deletion.go", root + "deletion"},
 		{"module composition to feature", root + "internal/composition/owner_admission.go", root + "deletion"},
 		{"assembly to its application", feature + "book.go", private + "application/bookdeletion"},

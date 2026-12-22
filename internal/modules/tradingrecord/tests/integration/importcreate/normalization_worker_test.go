@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/bootstrap"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 )
 
@@ -233,18 +233,14 @@ func waitFor(t *testing.T, what string, ready func() bool) {
 
 func TestCleanupKeepsWhatALaterStepReads(t *testing.T) {
 	r := newResultRig(t)
-	module, err := tradingrecord.New(r.pool)
+	cleanup, closeCleanup, err := normalization.NewCleaner(r.pool, r.workspace)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cleaner, err := module.NewNormalizationCleaner(r.workspace)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(cleaner.Close)
+	t.Cleanup(closeCleanup)
 	clean := func() {
 		t.Helper()
-		if more, err := cleaner.Tick(r.ctx); err != nil || more {
+		if more, err := cleanup(r.ctx); err != nil || more {
 			t.Fatal("cleanup:", more, err)
 		}
 	}

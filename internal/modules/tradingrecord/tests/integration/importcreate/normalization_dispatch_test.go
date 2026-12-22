@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
 )
 
 // Core V3 columns a submit outcome writes beyond the admission ones.
@@ -116,11 +116,7 @@ func (r dispatchRig) newTick(t *testing.T) func(context.Context) (bool, error) {
 	roots := x509.NewCertPool()
 	roots.AddCert(r.server.Certificate())
 
-	module, err := tradingrecord.New(r.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dispatcher, err := module.NewNormalizationDispatcher(r.runner, tradingrecord.NormalizationDispatchOptions{
+	dispatch, closeDispatch, err := normalization.NewDispatcher(r.pool, r.runner, normalization.DispatchOptions{
 		Grants: r.grants.Issue, ComputeOrigin: r.server.URL, ComputeRootCAs: roots,
 		Credential:     func(context.Context) (string, error) { return "test-internal-key", nil },
 		RequestTimeout: 5 * time.Second, Lease: 45 * time.Second,
@@ -128,8 +124,8 @@ func (r dispatchRig) newTick(t *testing.T) func(context.Context) (bool, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(dispatcher.Close)
-	return dispatcher.Tick
+	t.Cleanup(closeDispatch)
+	return dispatch
 }
 
 func (r dispatchRig) mustTick(t *testing.T, want bool) {
@@ -576,26 +572,22 @@ func TestDispatchHonoursTheTransitionPause(t *testing.T) {
 
 func TestDispatchRefusesUnsafeSettings(t *testing.T) {
 	r := newDispatchRig(t)
-	module, err := tradingrecord.New(r.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	valid := tradingrecord.NormalizationDispatchOptions{
+	valid := normalization.DispatchOptions{
 		Grants: func(context.Context, artifactgrant.IssueCommand) (artifactgrant.Grant, error) {
 			return artifactgrant.Grant{}, nil
 		},
 		ComputeOrigin: "https://compute.internal", Credential: func(context.Context) (string, error) { return "k", nil },
 		RequestTimeout: time.Second, Lease: 10 * time.Second,
 	}
-	for name, change := range map[string]func(*tradingrecord.NormalizationDispatchOptions){
-		"plain http":  func(o *tradingrecord.NormalizationDispatchOptions) { o.ComputeOrigin = "http://compute.internal" },
-		"short lease": func(o *tradingrecord.NormalizationDispatchOptions) { o.Lease = time.Second },
-		"no grants":   func(o *tradingrecord.NormalizationDispatchOptions) { o.Grants = nil },
-		"no timeout":  func(o *tradingrecord.NormalizationDispatchOptions) { o.RequestTimeout = 0 },
+	for name, change := range map[string]func(*normalization.DispatchOptions){
+		"plain http":  func(o *normalization.DispatchOptions) { o.ComputeOrigin = "http://compute.internal" },
+		"short lease": func(o *normalization.DispatchOptions) { o.Lease = time.Second },
+		"no grants":   func(o *normalization.DispatchOptions) { o.Grants = nil },
+		"no timeout":  func(o *normalization.DispatchOptions) { o.RequestTimeout = 0 },
 	} {
 		options := valid
 		change(&options)
-		if _, err := module.NewNormalizationDispatcher(r.runner, options); err == nil {
+		if _, _, err := normalization.NewDispatcher(r.pool, r.runner, options); err == nil {
 			t.Error("accepted", name)
 		}
 	}

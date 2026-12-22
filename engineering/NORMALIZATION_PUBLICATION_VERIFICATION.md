@@ -10,10 +10,10 @@
 
 | 위치 | 내용 |
 |---|---|
-| [`application/normalization`](../internal/modules/tradingrecord/internal/application/normalization/publish.go) | 수신 tick이 재검증에 이어 발행한다. 삭제된 scope의 결과 폐기 |
-| [`postgres/normalization`](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/normalization/publication.go) | 발행 SQL과 [ACK outbox](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/normalization/acknowledgement.go) |
-| [ACK use case](../internal/modules/tradingrecord/internal/application/normalization/acknowledge.go)·[client](../internal/modules/tradingrecord/internal/adapter/outbound/compute/normalization/ack.go) | 선점 → Tx 밖 전달 → lease 조건부 기록 |
-| [`NewNormalizationAcknowledger`](../internal/modules/tradingrecord/normalization_ack.go) | ACK tick 하나를 조립하는 공개 API |
+| [`normalization/internal/application`](../internal/modules/tradingrecord/normalization/internal/application/publish.go) | 수신 tick이 재검증에 이어 발행한다. 삭제된 scope의 결과 폐기 |
+| [`adapter/postgres`](../internal/modules/tradingrecord/normalization/internal/adapter/postgres/publication.go) | 발행 SQL과 [ACK outbox](../internal/modules/tradingrecord/normalization/internal/adapter/postgres/acknowledgement.go) |
+| [ACK use case](../internal/modules/tradingrecord/normalization/internal/application/acknowledge.go)·[client](../internal/modules/tradingrecord/normalization/internal/adapter/compute/ack.go) | 선점 → Tx 밖 전달 → lease 조건부 기록 |
+| [`normalization.NewAcknowledger`](../internal/modules/tradingrecord/normalization/acknowledge.go) | ACK tick 하나를 조립하는 공개 API |
 
 Go가 추가하는 table이나 column은 없다. Core의 Ledger table, `trading_normalization_ack_dispatches`, 전환 잠금을 쓴다.
 record 행은 [ADR-101](https://github.com/refinvest-dev/context/blob/1d8b8d7ea38422a643e088dd65a8f45d78e5622e/docs/DECISIONS.md#adr-101--canonical-record-rows-per-source-evidence)에 따라 evidence별로 저장하므로 **Core V22가 먼저 적용돼 있어야 한다.**

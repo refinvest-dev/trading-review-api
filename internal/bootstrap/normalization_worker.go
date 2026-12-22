@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -51,10 +51,6 @@ func prepareNormalizationWorker(
 		return nil, err
 	}
 	defer clear(secret)
-	record, err := tradingrecord.New(pool)
-	if err != nil {
-		return nil, err
-	}
 
 	w := &normalizationWorker{interval: settings.Interval, drain: drain}
 	prepared := false
@@ -69,7 +65,7 @@ func prepareNormalizationWorker(
 	}
 	credential := func(context.Context) (string, error) { return settings.ComputeKey, nil }
 
-	grants, err := record.NewArtifactGrants(runner, tradingrecord.ArtifactGrantOptions{
+	grants, err := normalization.NewGrants(pool, runner, normalization.GrantOptions{
 		Root: settings.RawRoot, StorageID: settings.StorageID, MaxConcurrent: 1, UnwrapDEK: key.unwrap,
 		TokenSecret: secret, BaseURL: settings.GrantBaseURL, RequestTimeout: settings.RequestTimeout,
 	})
@@ -78,43 +74,43 @@ func prepareNormalizationWorker(
 	}
 	w.closes = append(w.closes, func() { _ = grants.Close() })
 
-	dispatcher, err := record.NewNormalizationDispatcher(runner, tradingrecord.NormalizationDispatchOptions{
+	dispatch, closeDispatch, err := normalization.NewDispatcher(pool, runner, normalization.DispatchOptions{
 		Grants: grants.Issue, ComputeOrigin: settings.ComputeOrigin, ComputeRootCAs: roots, Credential: credential,
 		RequestTimeout: settings.RequestTimeout, Lease: settings.Lease,
 	})
 	if err != nil {
 		return nil, err
 	}
-	add("normalization_dispatch", settings.Lease, dispatcher.Tick, dispatcher.Close)
-	poller, err := record.NewNormalizationPoller(runner, tradingrecord.NormalizationPollOptions{
+	add("normalization_dispatch", settings.Lease, dispatch, closeDispatch)
+	poll, closePoll, err := normalization.NewPoller(pool, runner, normalization.PollOptions{
 		Grants: grants.Issue, ComputeOrigin: settings.ComputeOrigin, ComputeRootCAs: roots, Credential: credential,
 		RequestTimeout: settings.RequestTimeout, Lease: settings.Lease, Interval: settings.PollInterval,
 	})
 	if err != nil {
 		return nil, err
 	}
-	add("normalization_poll", settings.Lease, poller.Tick, poller.Close)
-	receiver, err := record.NewNormalizationReceiver(runner, tradingrecord.NormalizationResultOptions{
+	add("normalization_poll", settings.Lease, poll, closePoll)
+	receive, closeReceive, err := normalization.NewReceiver(pool, runner, normalization.ResultOptions{
 		ComputeOrigin: settings.ComputeOrigin, ComputeRootCAs: roots, Credential: credential,
 		RequestTimeout: settings.RequestTimeout, Lease: settings.ResultLease, WorkspaceRoot: settings.WorkspaceRoot,
 	})
 	if err != nil {
 		return nil, err
 	}
-	add("normalization_result", settings.ResultLease, receiver.Tick, receiver.Close)
-	acknowledger, err := record.NewNormalizationAcknowledger(tradingrecord.NormalizationAckOptions{
+	add("normalization_result", settings.ResultLease, receive, closeReceive)
+	acknowledge, closeAcknowledge, err := normalization.NewAcknowledger(pool, normalization.AckOptions{
 		ComputeOrigin: settings.ComputeOrigin, ComputeRootCAs: roots, Credential: credential,
 		RequestTimeout: settings.RequestTimeout, Lease: settings.Lease,
 	})
 	if err != nil {
 		return nil, err
 	}
-	add("normalization_ack", settings.Lease, acknowledger.Tick, acknowledger.Close)
-	cleaner, err := record.NewNormalizationCleaner(settings.WorkspaceRoot)
+	add("normalization_ack", settings.Lease, acknowledge, closeAcknowledge)
+	cleanup, closeCleanup, err := normalization.NewCleaner(pool, settings.WorkspaceRoot)
 	if err != nil {
 		return nil, err
 	}
-	add("normalization_cleanup", settings.Lease, cleaner.Tick, cleaner.Close)
+	add("normalization_cleanup", settings.Lease, cleanup, closeCleanup)
 
 	if err := ctx.Err(); err != nil {
 		return nil, err

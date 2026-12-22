@@ -65,12 +65,15 @@ Account/Book/Import별 파일을 기본으로 하며 현재 tradingrecord의 roo
 
 ### 모듈 안의 기능 package
 
-[ADR-0008](../adr/0008-feature-packages-within-a-module.md)은 `tradingrecord/deletion`부터 아래 배치를 시범 적용한다. 위 계층별 배치는 옮기지 않은 기능에 계속 적용한다.
+[ADR-0008](../adr/0008-feature-packages-within-a-module.md)을 `tradingrecord`의 `deletion`과 `normalization`에 적용했다. 위 계층별 배치는 옮기지 않은 기능에 계속 적용한다.
 
 ```text
 tradingrecord/
   deletion/                    # 공개 조립 package. module.go를 두지 않음
     internal/{application,port,adapter}/
+  normalization/               # 정규화 Worker tick과 원본 읽기 grant
+    internal/{application,port,adapter}/
+    testsupport/               # 테스트만 import
   internal/                    # 옮기지 않은 기능과 둘 이상의 기능이 쓰는 코드
 ```
 
@@ -87,7 +90,7 @@ tradingrecord/
 | Book DB 구현 | tradingrecord/internal/adapter/outbound/postgres/book/store.go |
 | Book HTTP DTO/handler | tradingrecord/internal/adapter/inbound/http/book/ |
 | NormalizationRun | tradingrecord/internal/domain/importing/normalization_run.go |
-| 정규화 결과 검증/발행 | tradingrecord/internal/application/normalization/, publication/ |
+| 정규화 결과 검증/발행 | tradingrecord/normalization/internal/application/ |
 | 분석 결과 저장 | analysis/internal/adapter/outbound/postgres/result/ |
 | 모듈별 ACK 저장 | 각 모듈 internal/adapter/outbound/postgres/ackoutbox/ |
 | ACK 전송 순서 | 각 모듈 application/execution 또는 normalization의 실제 담당 Use Case |

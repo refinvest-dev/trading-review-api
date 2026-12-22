@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"syscall"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -178,23 +177,18 @@ func openWithSettings(startup context.Context, cfg config.Config, logger *slog.L
 		}
 		r.ownerClose = close
 		if owner.artifactGrantsEnabled {
-			records, err := tradingrecord.New(pool)
-			if err == nil {
-				var closeGrants func() error
-				handler, closeGrants, err = prepareArtifactGrantRoute(startup, records, runner, owner.artifactGrants, handler)
-				if err == nil {
-					r.ownerClose = func() {
-						_ = closeGrants()
-						close()
-					}
-				}
-			}
+			var closeGrants func() error
+			handler, closeGrants, err = prepareArtifactGrantRoute(startup, pool, runner, owner.artifactGrants, handler)
 			if err != nil {
 				r.closeResources()
 				if cause := startup.Err(); cause != nil {
 					return nil, cause
 				}
 				return nil, errOwnerRuntime
+			}
+			r.ownerClose = func() {
+				_ = closeGrants()
+				close()
 			}
 		}
 		r.tlsConfig = owner.tls

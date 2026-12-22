@@ -20,10 +20,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
-	reader "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/compute/normalization"
-	postgresStage "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/normalization"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -191,11 +190,11 @@ func TestNormalizationResultSizeParser(t *testing.T) {
 			}
 
 			started := time.Now()
-			_, err = reader.ReadResult(bytes.NewReader(payload), version.pin, func(string, any) error { return nil })
+			_, err = testsupport.ReadResult(bytes.NewReader(payload), version.pin, func(string, any) error { return nil })
 			parse := time.Since(started)
 			code, _ := domain.ResultCode(err)
 			started = time.Now()
-			_, _ = reader.ReadResult(bytes.NewReader(payload), version.pin, func(section string, value any) error {
+			_, _ = testsupport.ReadResult(bytes.NewReader(payload), version.pin, func(section string, value any) error {
 				_, err := domain.NewStagedItem(section, value)
 				return err
 			})
@@ -334,13 +333,9 @@ func newSizedRig(t *testing.T, pin domain.ResultPin, payload []byte, lease, requ
 	if err != nil {
 		t.Fatal(err)
 	}
-	module, err := tradingrecord.New(pool)
-	if err != nil {
-		t.Fatal(err)
-	}
 	roots := x509.NewCertPool()
 	roots.AddCert(r.server.Certificate())
-	receiver, err := module.NewNormalizationReceiver(runner, tradingrecord.NormalizationResultOptions{
+	receive, closeReceive, err := normalization.NewReceiver(pool, runner, normalization.ResultOptions{
 		ComputeOrigin: r.server.URL, ComputeRootCAs: roots,
 		Credential:     func(context.Context) (string, error) { return "test-internal-key", nil },
 		RequestTimeout: requestTimeout, Lease: lease, WorkspaceRoot: r.workspace,
@@ -348,8 +343,8 @@ func newSizedRig(t *testing.T, pin domain.ResultPin, payload []byte, lease, requ
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(receiver.Close)
-	r.measure = receiver.Tick
+	t.Cleanup(closeReceive)
+	r.measure = receive
 	return r
 }
 
@@ -711,7 +706,7 @@ WHERE base_json IS NOT NULL`).Scan(&run); err != nil {
 				}
 				t.Logf("STAGED-TOTAL shape=%v nestloop=%s ms=%d", shape, planner, total.Milliseconds())
 			}
-			stage := postgresStage.NewResults(r.pool).Stage(r.ctx, run)
+			stage := testsupport.NewResults(r.pool).Stage(r.ctx, run)
 			for _, section := range []string{domain.CanonicalRecords, domain.SourceEvidenceSnapshots, domain.ReviewUnits} {
 				rows, started := 0, time.Now()
 				if err := stage.Visit(section, func(domain.StagedItem) error { rows++; return nil }); err != nil {

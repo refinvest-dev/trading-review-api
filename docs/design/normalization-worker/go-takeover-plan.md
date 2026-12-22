@@ -50,13 +50,13 @@ Go에 아직 없는 능력, 구현 순서, 전환 조건을 더한다. 검토안
 
 | 위치 | 책임 |
 |---|---|
-| `internal/application/normalization` | W01~W08의 처리 순서와 Tx 경계 |
+| `normalization/internal/application` | W01~W08의 처리 순서와 Tx 경계 |
 | `internal/domain/normalization` | 기존 identity·hash에 상태 전이·재시도 계산을 더한다 |
-| `internal/port/outbound/persistence` | dispatch·grant·staging·발행·ACK를 실제 consumer별 Store로 나눈다([23번](../../architecture/23-reader-store-contracts.md)) |
-| `internal/adapter/outbound/postgres/normalization` | 조건부 Update와 발행 SQL |
-| `internal/adapter/outbound/compute/normalization` | Compute 정규화 client |
-| `internal/adapter/inbound/http/artifactgrant` | grant redemption. **API process에 둔다**(권장) |
-| `internal/composition`, `internal/bootstrap` | 조립과 기본 off인 Worker 모드 |
+| `normalization/internal/port` | dispatch·grant·staging·발행·ACK를 실제 consumer별 Store로 나눈다([23번](../../architecture/23-reader-store-contracts.md)) |
+| `normalization/internal/adapter/postgres` | 조건부 Update와 발행 SQL |
+| `normalization/internal/adapter/compute` | Compute 정규화 client |
+| `normalization/internal/adapter/http/artifactgrant` | grant redemption. **API process에 둔다**(권장) |
+| `normalization`(공개 조립), `internal/bootstrap` | 조립과 기본 off인 Worker 모드 |
 
 redemption을 API process에 두는 이유는 TLS listener·제한 drain·원본 저장 key를 API가 이미 갖기 때문이다.
 Worker는 health listener만 있으므로 원본을 내보내는 경로를 새로 열지 않는다. grant의 HMAC secret은 별도 설정으로

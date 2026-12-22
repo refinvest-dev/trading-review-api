@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -23,10 +23,6 @@ func (r resultRig) shortLease(t *testing.T) func(context.Context) (bool, error) 
 	t.Helper()
 	roots := x509.NewCertPool()
 	roots.AddCert(r.server.Certificate())
-	module, err := tradingrecord.New(r.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
 	// A statement canceled inside a transaction closes its connection, so the rollback that follows reports a failure.
 	runner, err := database.NewRunner(r.pool, database.Options{
 		CleanupTimeout: 3 * time.Second,
@@ -35,7 +31,7 @@ func (r resultRig) shortLease(t *testing.T) func(context.Context) (bool, error) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	receiver, err := module.NewNormalizationReceiver(runner, tradingrecord.NormalizationResultOptions{
+	receive, closeReceive, err := normalization.NewReceiver(r.pool, runner, normalization.ResultOptions{
 		ComputeOrigin: r.server.URL, ComputeRootCAs: roots,
 		Credential:     func(context.Context) (string, error) { return "test-internal-key", nil },
 		RequestTimeout: shortResultRequest, Lease: shortResultLease, WorkspaceRoot: r.workspace,
@@ -43,12 +39,12 @@ func (r resultRig) shortLease(t *testing.T) func(context.Context) (bool, error) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(receiver.Close)
+	t.Cleanup(closeReceive)
 
 	return func(parent context.Context) (bool, error) {
 		ctx, cancel := context.WithTimeout(parent, shortResultLease)
 		defer cancel()
-		return receiver.Tick(ctx)
+		return receive(ctx)
 	}
 }
 

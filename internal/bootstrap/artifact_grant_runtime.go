@@ -9,8 +9,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -61,7 +62,7 @@ func decodeArtifactGrantRuntime(raw []byte) (artifactGrantRuntime, error) {
 // prepareArtifactGrantRoute serves the redemption path in front of next. The grant token in the path is the
 // only credential there; every other request reaches next unchanged.
 func prepareArtifactGrantRoute(
-	ctx context.Context, records *tradingrecord.Module, runner *database.Runner, settings artifactGrantRuntime,
+	ctx context.Context, pool *pgxpool.Pool, runner *database.Runner, settings artifactGrantRuntime,
 	next http.Handler,
 ) (http.Handler, func() error, error) {
 	if err := ctx.Err(); err != nil {
@@ -77,7 +78,7 @@ func prepareArtifactGrantRoute(
 	}
 	defer clear(secret)
 
-	grants, err := records.NewArtifactGrants(runner, tradingrecord.ArtifactGrantOptions{
+	grants, err := normalization.NewGrants(pool, runner, normalization.GrantOptions{
 		Root: settings.root, StorageID: settings.storageID, MaxConcurrent: settings.maxConcurrent,
 		UnwrapDEK: key.unwrap, TokenSecret: secret, BaseURL: settings.baseURL, RequestTimeout: settings.downloadTimeout,
 	})
