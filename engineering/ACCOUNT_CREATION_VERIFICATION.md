@@ -14,10 +14,10 @@
 | 위치 | 실제 책임 |
 |---|---|
 | [Command/Result](../internal/modules/tradingrecord/contract/accountcreate/create.go) | in-process 입력·현재 metadata 결과·내부 오류. HTTP DTO/인증 증명·공개 오류 registry 아님 |
-| [Application](../internal/modules/tradingrecord/internal/application/account/create.go) | Execute(ctx, Command) (Result, error), 입력·현재 owner 확인 능력 호출·replay/생성·commit 이후 Result |
-| [fingerprint](../internal/modules/tradingrecord/internal/application/account/fingerprint.go) | 기존 operation namespace와 UTF-8 길이/NUL/SHA-256 표현·원문 보존 |
-| [Store/Tx port](../internal/modules/tradingrecord/internal/port/outbound/persistence/account_creation.go) | Lookup/Claim·변경용 LoadByID·Insert·Complete와 작은 Tx 함수. 일반 Save/Update/Repository 강제 없음 |
-| [PostgreSQL adapter](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/account/store.go) | 기존 TR relation 이름·동일 Scope의 SQL, READ COMMITTED·수명/pool 검증, nullable mapping·복원 오류 처리 |
+| [Application](../internal/modules/tradingrecord/account/internal/application/create.go) | Execute(ctx, Command) (Result, error), 입력·현재 owner 확인 능력 호출·replay/생성·commit 이후 Result |
+| [fingerprint](../internal/modules/tradingrecord/account/internal/application/fingerprint.go) | 기존 operation namespace와 UTF-8 길이/NUL/SHA-256 표현·원문 보존 |
+| [Store/Tx port](../internal/modules/tradingrecord/account/internal/port/account_creation.go) | Lookup/Claim·변경용 LoadByID·Insert·Complete와 작은 Tx 함수. 일반 Save/Update/Repository 강제 없음 |
+| [PostgreSQL adapter](../internal/modules/tradingrecord/account/internal/adapter/postgres/store.go) | 기존 TR relation 이름·동일 Scope의 SQL, READ COMMITTED·수명/pool 검증, nullable mapping·복원 오류 처리 |
 | [module 조립](https://github.com/refinvest-dev/trading-review-api/blob/e0edf30a0342d70f231faae1e1660023312b2292/internal/modules/tradingrecord/account_wiring.go) | Runner binding·도메인 ID 변환·필수 함수 주입·commit UNKNOWN의 내부 분류. 함수 값만 제공하며 bootstrap/HTTP에는 연결하지 않음 |
 
 기존 Account New/Restore/private validate·Snowflake·Runner를 재사용했다. 공통 부모·새 Workflow 상태·
@@ -70,7 +70,7 @@ local race detector는 실행하지 않았다. GitHub CI는 exact PR head의 Lin
 
 ### 업무·정합성 테스트
 
-- [Application](../internal/modules/tradingrecord/internal/application/account/create_test.go): Core 고정 fingerprint,
+- [Application](../internal/modules/tradingrecord/account/internal/application/create_test.go): Core 고정 fingerprint,
   원문/길이 구분, key 경계, 입력/권위 거절, 현재 ACTIVE/ARCHIVED replay, 삭제 우선, race loser,
   실패/UNKNOWN일 때 성공 Result 억제. synthetic Tx UNKNOWN은 실제 commit 응답 유실 실험이 아니다.
 - [module/fixture](../internal/modules/tradingrecord/tests/integration/accountcreate/fixture_test.go): 실제 module → Application → Store →
@@ -109,7 +109,7 @@ public/internal HTTP·운영 인계 범위는 확대하지 않았다.
 | Snapshot | 필요한 복원/저장 경계 값으로 유지. 모든 Aggregate의 필수 타입·내부 상태 재사용 규칙으로 삼지 않음 |
 | 조립 | 모듈 root의 `account_wiring.go`. module.go는 공개 조립 진입점 관례이며 계층별 Module 객체/빌드 설정이 아님 |
 | Application | `internal/application/account/create.go`, 관련 fingerprint와 unit test는 같은 package |
-| PostgreSQL | `internal/adapter/outbound/postgres/account`와 `postgres/ownerquery`. Port의 persistence 역할 이름 유지 |
+| PostgreSQL | `internal/adapter/outbound/postgres/account`와 `postgres/ownerquery`. Port의 persistence 역할 이름 유지. 이후 [ADR-0008](../docs/adr/0008-feature-packages-within-a-module.md)로 `account`·`ownerread` package에 이동 |
 | 테스트 | Domain/Application unit은 대상 옆, 교차 계층 fixture·저장/경합 검증은 `tests/integration/accountcreate` |
 | 규약 | depth/파일 수 검토 기준·naming·테스트 배치·직접 필드/Snapshot·조립과 접근/계층 통제 구분을 현행 문서에 반영 |
 

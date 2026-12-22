@@ -1,7 +1,7 @@
 # ADR-0008 — 업무 모듈 안의 기능 package
 
 상태: **시범 채택(2026-12-23)**. 구조 재검토 후 `tradingrecord`의 삭제 기능부터 적용하라는 사용자 요청에 따른다.
-삭제 시범 뒤 사용자 결정으로 [정규화](#정규화-확대)·[Import](#import-확대)·[Account/Book 조회](#accountbook-확대)까지 확대했다.
+삭제 시범 뒤 사용자 결정으로 [정규화](#정규화-확대)·[Import](#import-확대)·[Account/Book 조회와 Account 생성](#accountbook-확대)까지 확대했다.
 [ADR-0004](0004-explicit-module-composition.md)의 명시적 DI·자원/Tx 수명은 유지하고, 조립 위치와 폴더 기준만 넓힌다.
 이 문서는 규칙 채택이며 코드 이동의 완료 기록이 아니다. 나머지 기능의 적용은 [판단 기준](#시범-범위와-판단)을 다시 보고 정한다.
 
@@ -93,10 +93,12 @@ Book 조회가 부모 Account를 같은 SQL에서 확인하고 행 타입을 함
 
 - 옮긴 것: 단건·목록 조회의 Application·Port·PostgreSQL adapter·HTTP handler와 조립을 `ownerread`로 옮겼다.
   root의 `Module.Bind`는 `ownerread.Bind`가 대신한다. 호출하는 곳이 없던 `NewOwnerReadHTTP`는 제거했다.
-- 아직 옮기지 않은 것: Account 생성과 Book 생성. 다음 단계에서 `account`와 `book`으로 옮긴다.
+- Account 생성의 Application·Port·PostgreSQL adapter·HTTP handler와 조립을 `account`로 옮겼다. root의 `NewAccountCreator`는 `account.NewCreator`가 대신한다.
+  위임·권위 확인과 결합하는 `NewAccountCreateHTTP`는 root와 `internal/composition`에 남는다. 요청별 authority revision이 필요해 `internal/composition`이 `account.NewCreator`를 호출한다.
+- 아직 옮기지 않은 것: Book 생성. 다음 단계에서 `book`으로 옮긴다.
 - 남기는 것: `internal/domain/account`와 `internal/domain/book`은 삭제·Import도 쓴다. `ownertransport`와 위임 gate도 공유한다.
-- Account/Book의 공개 이름은 16개에서 15개(`ownerread` 5, root 10)가 됐다. 통합 테스트용 `testsupport`에는 6개를 열었다.
-  생성까지 옮기면 약 19개로 늘어 위 중단 신호에 해당할 수 있다. 사용자가 이를 알고 root 정리를 택했다.
+- Account/Book의 공개 이름은 처음 16개에서 17개(`ownerread` 5, `account` 4, root 8)가 됐다. 통합 테스트용 `testsupport`에는 각각 6개를 열었다.
+  Book 생성까지 옮기면 약 19개로 늘어 위 중단 신호에 해당할 수 있다. 사용자가 이를 알고 root 정리를 택했다.
 
 ## 검사
 

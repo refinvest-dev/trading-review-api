@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/testsupport"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -254,7 +254,7 @@ func TestAccountCreationCASAndSQLFailuresRollBack(t *testing.T) {
 		}
 
 		err = h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-			store := adapter.New(h.pool, scope)
+			store := testsupport.NewStore(h.pool, scope)
 			_, err := store.Claim(ctx, 12345, c.Key, "fixture")
 			return err
 		})
@@ -290,7 +290,7 @@ func TestAccountCreationStoreRequiresLiveMatchingScope(t *testing.T) {
 		Venue:       "BINANCE",
 		DisplayName: "new",
 	}, metadata)
-	check := func(s *adapter.Store, want error) {
+	check := func(s *testsupport.Store, want error) {
 		t.Helper()
 		if err := s.LockOwnerAuthority(h.ctx, account.OwnerID(owner), 1); !errors.Is(err, want) {
 			t.Fatal(err)
@@ -316,11 +316,11 @@ func TestAccountCreationStoreRequiresLiveMatchingScope(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	check(adapter.New(h.pool, nil), database.ErrNoTx)
-	var retained *adapter.Store
+	check(testsupport.NewStore(h.pool, nil), database.ErrNoTx)
+	var retained *testsupport.Store
 	if err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-		retained = adapter.New(h.pool, scope)
-		check(adapter.New(h.other, scope), database.ErrForeignPool)
+		retained = testsupport.NewStore(h.pool, scope)
+		check(testsupport.NewStore(h.other, scope), database.ErrForeignPool)
 		return h.runner.Run(ctx, func(context.Context, *database.Scope) error { return errors.New("nested callback ran") })
 	}); !errors.Is(err, database.ErrNested) {
 		t.Fatal(err)

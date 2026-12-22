@@ -9,12 +9,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	record "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	accountcreation "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/testsupport"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/account"
-	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
@@ -90,7 +88,7 @@ INSERT INTO auth_member_access(member_id, allowed) VALUES(9007199254740993, true
 }
 
 type hookedStore struct {
-	persistence.AccountCreationStore
+	testsupport.CreationStore
 	hook func(string) error
 }
 
@@ -99,15 +97,15 @@ func (s hookedStore) LockOwnerAuthority(ctx context.Context, owner account.Owner
 		return err
 	}
 
-	return s.AccountCreationStore.LockOwnerAuthority(ctx, owner, revision)
+	return s.CreationStore.LockOwnerAuthority(ctx, owner, revision)
 }
 
-func (s hookedStore) Claim(ctx context.Context, o account.OwnerID, key, fp string) (persistence.AccountCreationClaim, error) {
+func (s hookedStore) Claim(ctx context.Context, o account.OwnerID, key, fp string) (testsupport.CreationClaim, error) {
 	if err := s.hook("before claim"); err != nil {
-		return persistence.AccountCreationClaim{}, err
+		return testsupport.CreationClaim{}, err
 	}
 
-	c, err := s.AccountCreationStore.Claim(ctx, o, key, fp)
+	c, err := s.CreationStore.Claim(ctx, o, key, fp)
 	if err == nil && c.New {
 		err = s.hook("claim")
 	}
@@ -116,7 +114,7 @@ func (s hookedStore) Claim(ctx context.Context, o account.OwnerID, key, fp strin
 }
 
 func (s hookedStore) Insert(ctx context.Context, a *account.Account) (*account.Account, error) {
-	saved, err := s.AccountCreationStore.Insert(ctx, a)
+	saved, err := s.CreationStore.Insert(ctx, a)
 	if err == nil {
 		err = s.hook("insert")
 	}
@@ -129,7 +127,7 @@ func (s hookedStore) Complete(ctx context.Context, o account.OwnerID, key string
 		return err
 	}
 
-	if err := s.AccountCreationStore.Complete(ctx, o, key, id); err != nil {
+	if err := s.CreationStore.Complete(ctx, o, key, id); err != nil {
 		return err
 	}
 
@@ -141,14 +139,14 @@ func (s hookedStore) LoadByID(ctx context.Context, o account.OwnerID, id account
 		return nil, err
 	}
 
-	return s.AccountCreationStore.LoadByID(ctx, o, id)
+	return s.CreationStore.LoadByID(ctx, o, id)
 }
 
-func (h *harness) service(t *testing.T, hook func(context.Context, *database.Scope, string) error) *app.Service {
+func (h *harness) service(t *testing.T, hook func(context.Context, *database.Scope, string) error) *testsupport.Service {
 	t.Helper()
-	tx := func(ctx context.Context, fn func(context.Context, persistence.AccountCreationStore) error) error {
+	tx := func(ctx context.Context, fn func(context.Context, testsupport.CreationStore) error) error {
 		return h.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			var store persistence.AccountCreationStore = adapter.New(h.pool, scope)
+			var store testsupport.CreationStore = testsupport.NewStore(h.pool, scope)
 			if hook != nil {
 				store = hookedStore{store, func(event string) error { return hook(ctx, scope, event) }}
 			}
@@ -156,7 +154,7 @@ func (h *harness) service(t *testing.T, hook func(context.Context, *database.Sco
 			return fn(ctx, store)
 		})
 	}
-	s, err := app.New(tx, func(context.Context) (account.ID, error) { return account.ID(h.ids.Add(1)), nil },
+	s, err := testsupport.NewService(tx, func(context.Context) (account.ID, error) { return account.ID(h.ids.Add(1)), nil },
 		func() time.Time { return metadata }, func(context.Context, account.OwnerID) (int64, error) { return 1, nil }) // Test receipt, real SQL fence.
 	if err != nil {
 		t.Fatal(err)
@@ -198,13 +196,8 @@ func TestAccountCreationModuleWithDurableSnowflake(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m, err := record.New(h.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	checks, allocations := 0, 0
-	options := record.AccountCreationOptions{
+	options := accountcreation.CreationOptions{
 		NextID: func(ctx context.Context) (int64, error) {
 			allocations++
 			return generator.Next(ctx)
@@ -219,7 +212,7 @@ func TestAccountCreationModuleWithDurableSnowflake(t *testing.T) {
 			return 1, nil
 		},
 	}
-	create, err := m.NewAccountCreator(h.runner, options)
+	create, err := accountcreation.NewCreator(h.pool, h.runner, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +253,7 @@ func TestAccountCreationModuleWithDurableSnowflake(t *testing.T) {
 
 	denied := errors.New("fixture current authority denied")
 	options.AuthorizeOwner = func(context.Context, string) (int64, error) { return 0, denied }
-	blocked, _ := m.NewAccountCreator(h.runner, options)
+	blocked, _ := accountcreation.NewCreator(h.pool, h.runner, options)
 	if r, err := blocked(h.ctx, request()); !errors.Is(err, denied) ||
 		r != (command.Result{}) ||
 		allocations != 1 {
@@ -268,7 +261,7 @@ func TestAccountCreationModuleWithDurableSnowflake(t *testing.T) {
 	}
 
 	options.AuthorizeOwner = nil
-	if _, err := m.NewAccountCreator(h.runner, options); !errors.Is(err, command.ErrUnavailable) {
+	if _, err := accountcreation.NewCreator(h.pool, h.runner, options); !errors.Is(err, command.ErrUnavailable) {
 		t.Fatal("missing authority accepted")
 	}
 }

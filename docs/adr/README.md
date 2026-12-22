@@ -5,7 +5,7 @@ context ADR을 복제하거나 대체하지 않는다. 제품 의미를 바꾸�
 
 | ADR | 상태·범위 |
 |---|---|
-| [0008 업무 모듈 안의 기능 package](0008-feature-packages-within-a-module.md) | 시범 채택. 기능별 공개 조립 package와 자기 `internal`·import 방향. `deletion`·`normalization`·`importing`·`ownerread`에 적용하며 다른 기능 확대는 별도 |
+| [0008 업무 모듈 안의 기능 package](0008-feature-packages-within-a-module.md) | 시범 채택. 기능별 공개 조립 package와 자기 `internal`·import 방향. `deletion`·`normalization`·`importing`·`ownerread`·`account`에 적용하며 다른 기능 확대는 별도 |
 | [0007 기능별 startup·운영 활성화](0007-capability-startup-and-activation.md) | 정책 채택. 단일 설정/유한 startup·소유 cleanup·실패/종료·readiness와 요청 권위 분리·관련 활성화 증거. Main/운영 연결은 미구현 |
 | [0001 Transaction-bound capabilities](0001-transaction-bound-capabilities.md) | 구현 방향 채택. production Runner/API/Worker 구현·배포 완료는 아님 |
 | [0002 Durable Snowflake 발급](0002-durable-snowflake-allocation.md) | 기존 per-ID Tx/형식 유지. 정상 경로의 자동 INSERT 정책은 ADR-0006으로 대체, 정상 Next/fixture·소비자 회귀 격리 구현 |

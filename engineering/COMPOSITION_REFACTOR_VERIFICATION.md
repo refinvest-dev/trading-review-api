@@ -8,9 +8,9 @@
 | 위치 | 실제 책임 |
 |---|---|
 | [module.go](../internal/modules/tradingrecord/module.go) | Module/New·단건 Bind 공개 진입점. 내부 composition에 위임 |
-| [account.go](../internal/modules/tradingrecord/account.go)·[book.go](../internal/modules/tradingrecord/book.go) | 기존 생성/목록 Options·메서드의 공개 표면, nil Module 검사·얇은 위임 |
+| `account.go`·[book.go](../internal/modules/tradingrecord/book.go) | 기존 생성/목록 Options·메서드의 공개 표면, nil Module 검사·얇은 위임. Account는 이후 [account package](../internal/modules/tradingrecord/account/create.go)로 이동 |
 | `importing.go` | 기존 Import 옵션/생성 진입점과 root ImportPinProfile 이름 유지. 이후 [importing package](../internal/modules/tradingrecord/importing/create.go)로 이동 |
-| [composition/account.go](../internal/modules/tradingrecord/internal/composition/account.go)·[book.go](../internal/modules/tradingrecord/internal/composition/book.go) | 기능별 생성 Store·목록 Reader와 Application·ID/권위·Tx/오류 연결 |
+| `composition/account.go`·[book.go](../internal/modules/tradingrecord/internal/composition/book.go) | 기능별 생성 Store·목록 Reader와 Application·ID/권위·Tx/오류 연결. Account 생성은 이후 같은 package로 이동 |
 | `composition/importing.go` | 기존 pin codec·명시 provider callback·ID/권위·Tx/안전한 오류 연결. 이후 같은 package로 이동 |
 | `composition/ownerquery.go` | 기존 실제 scope의 단건 Reader/Application binding. 이후 [ownerread package](../internal/modules/tradingrecord/ownerread/query.go)로 이동 |
 

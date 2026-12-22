@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
@@ -25,7 +26,6 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
-	createhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/accountcreate"
 	bookhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
@@ -102,7 +102,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	var deleteBook, deleteAccount, deleteArtifact, deleteSession http.Handler
 	var imports *importing.HTTPHandler
 	if o.CreateAccount != nil {
-		createAccount = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
+		createAccount = account.NewCreateHTTP(gate.CreateAccountInput, o.RequestTimeout)
 		fallback = createAccount
 	}
 	if o.CreateBook != nil {
@@ -208,7 +208,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case createAccount != nil && r.Method == http.MethodPost && r.URL.Path == createhttp.Path:
+		case createAccount != nil && account.MatchesCreate(r):
 			createAccount.ServeHTTP(w, r)
 		case createBook != nil && bookhttp.Matches(r):
 			createBook.ServeHTTP(w, r)

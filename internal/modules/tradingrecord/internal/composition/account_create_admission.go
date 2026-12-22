@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -37,7 +38,9 @@ func accountCreateAdmissionOptions(
 	now := options.Now
 	options.CreateAccount = func(ctx context.Context, input command.Command, revision int64) (command.Result, error) {
 		authorize := bindOwnerRevision(input.OwnerID, revision)
-		create, err := NewAccountCreator(pool, runner, nextID, now, authorize)
+		create, err := account.NewCreator(pool, runner, account.CreationOptions{
+			NextID: nextID, Now: now, AuthorizeOwner: authorize,
+		})
 		if err != nil {
 			return command.Result{}, err
 		}

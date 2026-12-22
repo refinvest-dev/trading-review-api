@@ -156,6 +156,19 @@ func (m *Module) NewAccountListHTTP(runner *database.Runner, options OwnerQueryA
 	return composition.NewAccountListHTTP(m.pool, runner, ownerAdmissionOptions(options, nil, nil))
 }
 
+// NewAccountCreateHTTP prepares only the ADR-089 internal POST. The owner stops
+// and joins requests before close. The database pool and Runner are borrowed.
+func (m *Module) NewAccountCreateHTTP(
+	runner *database.Runner,
+	options OwnerQueryAdmissionOptions,
+	nextID func(context.Context) (int64, error),
+) (http.Handler, func(), error) {
+	if m == nil {
+		return nil, nil, owneradmission.ErrConfig
+	}
+	return composition.NewAccountCreateHTTP(m.pool, runner, ownerAdmissionOptions(options, nil, nil), nextID)
+}
+
 // OwnerListSelection identifies the list callbacks selected for Main.
 type OwnerListSelection struct {
 	Accounts                    bool
