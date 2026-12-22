@@ -24,11 +24,10 @@ Go가 Member table을 읽어 인증 authority를 대신하지 않는다. 향후 
 ```text
 bootstrap.NewOwnerQueries(pool, runner)
   → Runner.Run
-    → tradingrecord.Module.Bind(scope)
-      → composition.BindOwnerQueries
-        → application/account.Getter 또는 application/book.Getter
-          → adapter/outbound/postgres/ownerquery.Reader의 Account 또는 Book 메서드
-            → platform/database.Scope.Scan
+    → ownerread.Bind(pool, scope)
+      → ownerread/internal/application/account.Getter 또는 application/book.Getter
+        → ownerread/internal/adapter/postgres.Reader의 Account 또는 Book 메서드
+          → platform/database.Scope.Scan
 ```
 
 `contract/ownerquery.Queries`는 Account/Book 두 단건 조회와 value projection만 제공한다. Application은

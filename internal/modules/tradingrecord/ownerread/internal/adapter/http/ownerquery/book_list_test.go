@@ -15,7 +15,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	ownerhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery"
+	ownerhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/adapter/http/ownerquery"
 )
 
 const listParent = "9223372036854775806"

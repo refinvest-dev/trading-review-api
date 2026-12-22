@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -56,7 +57,7 @@ func accountListAdmissionOptions(pool *pgxpool.Pool, runner *database.Runner, op
 			return nil
 		}
 
-		list, err := NewAccountLister(pool, runner, authorize)
+		list, err := ownerread.NewAccountLister(pool, runner, authorize)
 		if err != nil {
 			return ownerquery.AccountPage{}, err
 		}

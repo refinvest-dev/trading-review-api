@@ -5,28 +5,23 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
 type ownerQueries struct {
-	records *tradingrecord.Module
-	runner  *database.Runner
+	pool   *pgxpool.Pool
+	runner *database.Runner
 }
 
 // NewOwnerQueries composes the in-process query slice. HTTP mounting requires the future verified identity boundary.
 func NewOwnerQueries(pool *pgxpool.Pool, runner *database.Runner) (ownerquery.Queries, error) {
-	if runner == nil {
+	if pool == nil || runner == nil {
 		return nil, ownerquery.ErrUnavailable
 	}
 
-	records, err := tradingrecord.New(pool)
-	if err != nil {
-		return nil, err
-	}
-
-	return &ownerQueries{records: records, runner: runner}, nil
+	return &ownerQueries{pool: pool, runner: runner}, nil
 }
 
 func queryError(err error) error {
@@ -49,7 +44,7 @@ func (q *ownerQueries) Account(ctx context.Context, request ownerquery.Request) 
 	var result ownerquery.Account
 	err := q.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 		var err error
-		result, err = q.records.Bind(scope).Account(ctx, request)
+		result, err = ownerread.Bind(q.pool, scope).Account(ctx, request)
 		return err
 	})
 	if err != nil {
@@ -63,7 +58,7 @@ func (q *ownerQueries) Book(ctx context.Context, request ownerquery.Request) (ow
 	var result ownerquery.Book
 	err := q.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 		var err error
-		result, err = q.records.Bind(scope).Book(ctx, request)
+		result, err = ownerread.Bind(q.pool, scope).Book(ctx, request)
 		return err
 	})
 	if err != nil {

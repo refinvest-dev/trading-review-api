@@ -1,7 +1,7 @@
 # ADR-0008 — 업무 모듈 안의 기능 package
 
 상태: **시범 채택(2026-12-23)**. 구조 재검토 후 `tradingrecord`의 삭제 기능부터 적용하라는 사용자 요청에 따른다.
-삭제 시범 뒤 사용자 결정으로 [정규화](#정규화-확대)와 [Import](#import-확대)까지 확대했다.
+삭제 시범 뒤 사용자 결정으로 [정규화](#정규화-확대)·[Import](#import-확대)·[Account/Book 조회](#accountbook-확대)까지 확대했다.
 [ADR-0004](0004-explicit-module-composition.md)의 명시적 DI·자원/Tx 수명은 유지하고, 조립 위치와 폴더 기준만 넓힌다.
 이 문서는 규칙 채택이며 코드 이동의 완료 기록이 아니다. 나머지 기능의 적용은 [판단 기준](#시범-범위와-판단)을 다시 보고 정한다.
 
@@ -85,6 +85,18 @@ SQL·잠금 순서·Tx 경계·오류·HTTP 동작·`contract`·Workflow는 바�
   위임·권위 확인과 결합하는 HTTP 생성자 3개는 root와 `internal/composition`이 맡는다.
 - 공개 이름은 root의 27개에서 `importing` 23개와 root 3개로 바뀌었다. 전체 수는 거의 줄지 않았고, root에서 빠진 것이 주된 효과다. 오류 주입 테스트가 Store와 Use Case를 직접 조립하므로
   `testsupport`에는 10개를 열었다. pin 값은 타입을 하나씩 열지 않고 준비 함수 하나로 만든다. 더 늘려야 하면 테스트 구조를 먼저 다시 본다.
+
+### Account/Book 확대
+
+Account와 Book은 생성 둘과 조회 하나로 나눠 옮긴다. 생성과 조회는 서로 부르지 않는다. 반대로 두 대상의 조회는 한 덩어리다.
+Book 조회가 부모 Account를 같은 SQL에서 확인하고 행 타입을 함께 쓰며, HTTP handler 하나가 GET 네 개를 처리한다.
+
+- 옮긴 것: 단건·목록 조회의 Application·Port·PostgreSQL adapter·HTTP handler와 조립을 `ownerread`로 옮겼다.
+  root의 `Module.Bind`는 `ownerread.Bind`가 대신한다. 호출하는 곳이 없던 `NewOwnerReadHTTP`는 제거했다.
+- 아직 옮기지 않은 것: Account 생성과 Book 생성. 다음 단계에서 `account`와 `book`으로 옮긴다.
+- 남기는 것: `internal/domain/account`와 `internal/domain/book`은 삭제·Import도 쓴다. `ownertransport`와 위임 gate도 공유한다.
+- Account/Book의 공개 이름은 16개에서 15개(`ownerread` 5, root 10)가 됐다. 통합 테스트용 `testsupport`에는 6개를 열었다.
+  생성까지 옮기면 약 19개로 늘어 위 중단 신호에 해당할 수 있다. 사용자가 이를 알고 root 정리를 택했다.
 
 ## 검사
 

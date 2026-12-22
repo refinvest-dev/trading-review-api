@@ -1,4 +1,4 @@
-package ownerquery
+package postgres
 
 import (
 	"context"
@@ -9,10 +9,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
-var _ persistence.AccountListReader = (*Reader)(nil)
+var _ port.AccountListReader = (*Reader)(nil)
 
 const listAccountsSQL = `WITH visible AS (
 SELECT a.id,a.owner_member_id,a.venue,a.display_name,a.status,a.deletion_generation,a.created_at
@@ -25,16 +25,16 @@ SELECT current_setting('transaction_isolation')='read committed',total.n,
 p.id,p.owner_member_id,p.venue,p.display_name,p.status,p.deletion_generation,p.created_at
 FROM total LEFT JOIN page_items p ON true ORDER BY p.created_at DESC,p.id DESC`
 
-func (r *Reader) ListAccounts(ctx context.Context, owner account.OwnerID, offset int64, size int32) (persistence.AccountListSnapshot, error) {
+func (r *Reader) ListAccounts(ctx context.Context, owner account.OwnerID, offset int64, size int32) (port.AccountListSnapshot, error) {
 	if r == nil {
-		return persistence.AccountListSnapshot{}, query.ErrUnavailable
+		return port.AccountListSnapshot{}, query.ErrUnavailable
 	}
 
 	if owner <= 0 || offset < 0 || size < 1 || size > 100 {
-		return persistence.AccountListSnapshot{}, query.ErrInvalidArgument
+		return port.AccountListSnapshot{}, query.ErrInvalidArgument
 	}
 
-	result := persistence.AccountListSnapshot{Items: make([]persistence.AccountListItem, 0, int(size))}
+	result := port.AccountListSnapshot{Items: make([]port.AccountListItem, 0, int(size))}
 	err := r.scope.ReadRows(
 		ctx,
 		r.pool,
@@ -97,7 +97,7 @@ func (r *Reader) ListAccounts(ctx context.Context, owner account.OwnerID, offset
 						Status:      status.String,
 						CreatedAt:   createdAt.Time,
 					}
-					result.Items = append(result.Items, persistence.AccountListItem{Scope: scope, View: view})
+					result.Items = append(result.Items, port.AccountListItem{Scope: scope, View: view})
 				}
 
 				seen = true
@@ -119,7 +119,7 @@ func (r *Reader) ListAccounts(ctx context.Context, owner account.OwnerID, offset
 			err = errors.Join(cause, err)
 		}
 
-		return persistence.AccountListSnapshot{}, errors.Join(query.ErrUnavailable, err)
+		return port.AccountListSnapshot{}, errors.Join(query.ErrUnavailable, err)
 	}
 
 	return result, nil

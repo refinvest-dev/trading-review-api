@@ -8,9 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
-	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	bookstore "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/book"
-	queryreader "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery"
 	bookapp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
@@ -87,35 +85,4 @@ func NewBookCreator(
 	}
 
 	return bookService.Execute, nil
-}
-
-// NewBookLister connects the independent query capability.
-func NewBookLister(
-	pool *pgxpool.Pool,
-	runner *database.Runner,
-	authorizeOwner func(context.Context, string) error,
-) (func(context.Context, query.ListBooksQuery) (query.BookPage, error), error) {
-	if pool == nil || runner == nil || authorizeOwner == nil {
-		return nil, query.ErrUnavailable
-	}
-
-	withTx := func(ctx context.Context, fn func(context.Context, persistence.BookListReader) error) error {
-		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			return fn(ctx, queryreader.New(pool, scope))
-		})
-		if err != nil {
-			return errors.Join(query.ErrUnavailable, err)
-		}
-
-		return nil
-	}
-
-	s, err := bookapp.NewLister(withTx, func(ctx context.Context, owner account.OwnerID) error {
-		return authorizeOwner(ctx, strconv.FormatInt(int64(owner), 10))
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return s.Execute, nil
 }

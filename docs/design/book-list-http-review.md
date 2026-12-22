@@ -9,8 +9,8 @@
 | 현재 코드 | 후속 책임·주의점 |
 |---|---|
 | [ListBooksQuery/BookPage](../../internal/modules/tradingrecord/contract/ownerquery/list_books.go) | owner는 검증된 identity에서, AccountID는 path에서 구성. API DTO와 C/Q/Result는 분리. 내부 int64 page를 HTTP int32 상한으로 축소하지 않음 |
-| [BookListReader](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/list_books.go) | parent/Guard/items/count 한 statement·ARCHIVED 허용·삭제 child 제외·안정 정렬을 보존. HTTP에서 별도 parent SELECT를 앞세우지 않음 |
-| [기존 Book DTO](../../internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery/response.go) |9필드/16 KiB 선례. 내부 displayName·조회하지 않은 latest pointer를 노출하지 않음. 목록 전용 validation/encoded 예산 필요 |
+| [BookListReader](../../internal/modules/tradingrecord/ownerread/internal/adapter/postgres/list_books.go) | parent/Guard/items/count 한 statement·ARCHIVED 허용·삭제 child 제외·안정 정렬을 보존. HTTP에서 별도 parent SELECT를 앞세우지 않음 |
+| [기존 Book DTO](../../internal/modules/tradingrecord/ownerread/internal/adapter/http/ownerquery/response.go) |9필드/16 KiB 선례. 내부 displayName·조회하지 않은 latest pointer를 노출하지 않음. 목록 전용 validation/encoded 예산 필요 |
 | [Account 목록 wire](account-list-wire-contract.md)·[실제 서비스 수용](../../engineering/ACCOUNT_LIST_SERVICE_ACCEPTANCE.md) | query/body/취소·모듈 조립의 선례. Book 전용 scope/operation·parent404/410·9필드 decoder를 별도 검증 |
 
 ## 확정한 네 항목

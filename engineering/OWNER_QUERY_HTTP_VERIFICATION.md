@@ -8,7 +8,7 @@
 
 [bootstrap.NewOwnerQueryHTTP](../internal/bootstrap/owner_admission.go) →
 [모듈 root](../internal/modules/tradingrecord/owner_admission.go) → 자기 composition에서 기존 인증 gate와
-[HTTP adapter](../internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery/handler.go)를 연결한다.
+[HTTP adapter](../internal/modules/tradingrecord/ownerread/internal/adapter/http/ownerquery/handler.go)를 연결한다.
 HTTP 타입은 조립/adapter에만 있고 Domain/Application/모듈 간 업무 contract에는 없다.
 기존 ingress Request의 raw 자격과 업무 contract 금지 규칙의 범위도 적용 지도에서 구분했다.
 

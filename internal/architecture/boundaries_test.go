@@ -180,8 +180,8 @@ func TestProductionDirectImportsStayWithinBoundaries(t *testing.T) {
 }
 
 func TestApplicationCanUseItsPrivateHelper(t *testing.T) {
-	source := "internal/modules/tradingrecord/internal/application/book/get.go"
-	helper := module + "internal/modules/tradingrecord/internal/application/internal/ownerread"
+	source := "internal/modules/tradingrecord/ownerread/internal/application/book/get.go"
+	helper := module + "internal/modules/tradingrecord/ownerread/internal/application/internal/ownerread"
 
 	if got := violations(source, []string{helper}); len(got) != 0 {
 		t.Fatalf("private application helper rejected: %v", got)
@@ -252,16 +252,16 @@ func TestForbiddenImportsAreDetected(t *testing.T) {
 			module + "internal/modules/tradingrecord",
 		},
 		{
-			"internal/modules/tradingrecord/internal/application/book/get.go",
+			"internal/modules/tradingrecord/internal/application/book/create.go",
 			module + "internal/modules/tradingrecord/internal/application/account",
 		},
 		{
-			"internal/modules/tradingrecord/internal/port/inbound/ownerread.go",
-			module + "internal/modules/tradingrecord/internal/application/internal/ownerread",
+			"internal/modules/tradingrecord/ownerread/internal/port/ownerquery.go",
+			module + "internal/modules/tradingrecord/ownerread/internal/application/internal/ownerread",
 		},
 		{
 			"internal/modules/analysis/internal/application/query.go",
-			module + "internal/modules/tradingrecord/internal/application/internal/ownerread",
+			module + "internal/modules/tradingrecord/ownerread/internal/application/internal/ownerread",
 		},
 		{"internal/platform/database/pool.go", module + "internal/bootstrap"},
 		{"internal/bootstrap/api.go", module + "internal/modules/tradingrecord/internal/adapter/postgres"},

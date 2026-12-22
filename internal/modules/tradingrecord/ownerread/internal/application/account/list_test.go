@@ -10,21 +10,21 @@ import (
 	"time"
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/application/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
 type listReader struct {
-	read func(context.Context, account.OwnerID, int64, int32) (persistence.AccountListSnapshot, error)
+	read func(context.Context, account.OwnerID, int64, int32) (port.AccountListSnapshot, error)
 }
 
-func (r listReader) ListAccounts(ctx context.Context, o account.OwnerID, offset int64, size int32) (persistence.AccountListSnapshot, error) {
+func (r listReader) ListAccounts(ctx context.Context, o account.OwnerID, offset int64, size int32) (port.AccountListSnapshot, error) {
 	return r.read(ctx, o, offset, size)
 }
 
-func listItem(id int64) persistence.AccountListItem {
-	return persistence.AccountListItem{
+func listItem(id int64) port.AccountListItem {
+	return port.AccountListItem{
 		Scope: account.Scope{
 			ID:     account.ID(id),
 			Owner:  7,
@@ -89,7 +89,7 @@ func TestListAccountsRejectsInputsBeforeAuthorityAndTx(t *testing.T) {
 				request.Size = 100
 			}
 
-			s, _ := app.NewLister(func(context.Context, func(context.Context, persistence.AccountListReader) error) error {
+			s, _ := app.NewLister(func(context.Context, func(context.Context, port.AccountListReader) error) error {
 				t.Fatal("invalid input reached Tx")
 				return nil
 			}, func(context.Context, account.OwnerID) error {
@@ -110,10 +110,10 @@ func TestListAccountsPaginationAndAuthority(t *testing.T) {
 		page  int64
 		size  int32
 		total int64
-		items []persistence.AccountListItem
+		items []port.AccountListItem
 	}{
-		{"first", 0, 1, 2, []persistence.AccountListItem{listItem(9)}},
-		{"last", 1, 1, 2, []persistence.AccountListItem{listItem(8)}},
+		{"first", 0, 1, 2, []port.AccountListItem{listItem(9)}},
+		{"last", 1, 1, 2, []port.AccountListItem{listItem(8)}},
 		{"empty", 0, 100, 0, nil},
 		{"out of range", 2, 1, 2, nil},
 		{"maximum offset", math.MaxInt64, 1, 2, nil},
@@ -122,15 +122,15 @@ func TestListAccountsPaginationAndAuthority(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
 			reader := listReader{
-				func(_ context.Context, owner account.OwnerID, offset int64, size int32) (persistence.AccountListSnapshot, error) {
+				func(_ context.Context, owner account.OwnerID, offset int64, size int32) (port.AccountListSnapshot, error) {
 					if owner != 7 || offset != tc.page*int64(tc.size) || size != tc.size || calls != 1 {
 						t.Fatal("wrong read inputs/authority ordering")
 					}
 
-					return persistence.AccountListSnapshot{Items: tc.items, Total: tc.total}, nil
+					return port.AccountListSnapshot{Items: tc.items, Total: tc.total}, nil
 				},
 			}
-			s, _ := app.NewLister(func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
+			s, _ := app.NewLister(func(ctx context.Context, fn func(context.Context, port.AccountListReader) error) error {
 				return fn(ctx, reader)
 			}, func(context.Context, account.OwnerID) error {
 				calls++
@@ -178,7 +178,7 @@ func TestListAccountsRejectsCorruptProjection(t *testing.T) {
 		"reversed dates",
 	} {
 		t.Run(mode, func(t *testing.T) {
-			snapshot := persistence.AccountListSnapshot{Items: []persistence.AccountListItem{listItem(9)}, Total: 1}
+			snapshot := port.AccountListSnapshot{Items: []port.AccountListItem{listItem(9)}, Total: 1}
 			item := &snapshot.Items[0]
 
 			switch mode {
@@ -230,9 +230,9 @@ func TestListAccountsRejectsCorruptProjection(t *testing.T) {
 				snapshot.Total = 2
 			}
 
-			s, _ := app.NewLister(func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
+			s, _ := app.NewLister(func(ctx context.Context, fn func(context.Context, port.AccountListReader) error) error {
 				return fn(ctx, listReader{
-					func(context.Context, account.OwnerID, int64, int32) (persistence.AccountListSnapshot, error) {
+					func(context.Context, account.OwnerID, int64, int32) (port.AccountListSnapshot, error) {
 						return snapshot, nil
 					},
 				})
@@ -265,15 +265,15 @@ func TestListAccountsFailureNeverReturnsPartialSuccess(t *testing.T) {
 			defer cancel()
 
 			reader := listReader{
-				func(context.Context, account.OwnerID, int64, int32) (persistence.AccountListSnapshot, error) {
+				func(context.Context, account.OwnerID, int64, int32) (port.AccountListSnapshot, error) {
 					if mode == "reader" {
-						return persistence.AccountListSnapshot{Items: []persistence.AccountListItem{listItem(9)}, Total: 1}, marker
+						return port.AccountListSnapshot{Items: []port.AccountListItem{listItem(9)}, Total: 1}, marker
 					}
 
-					return persistence.AccountListSnapshot{}, nil
+					return port.AccountListSnapshot{}, nil
 				},
 			}
-			run := persistence.AccountListTx(func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
+			run := port.AccountListTx(func(ctx context.Context, fn func(context.Context, port.AccountListReader) error) error {
 				if mode == "authority" || mode == "authority cancels" || mode == "cancelled" {
 					t.Fatal("rejected authority/cancel reached Tx")
 				}

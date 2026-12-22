@@ -4,16 +4,16 @@ import (
 	"context"
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/internal/ownerread"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/application/internal/ownerread"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
 type Getter struct {
-	read func(context.Context, account.OwnerID, account.ID) (persistence.AccountSnapshot, error)
+	read func(context.Context, account.OwnerID, account.ID) (port.AccountSnapshot, error)
 }
 
-func NewGetter(read func(context.Context, account.OwnerID, account.ID) (persistence.AccountSnapshot, error)) *Getter {
+func NewGetter(read func(context.Context, account.OwnerID, account.ID) (port.AccountSnapshot, error)) *Getter {
 	return &Getter{read: read}
 }
 

@@ -1,5 +1,5 @@
 // Package ownerquery implements only owner-filtered read snapshots of existing Trading Review tables.
-package ownerquery
+package postgres
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -71,25 +71,25 @@ SELECT current_setting('transaction_isolation')='read committed',row_to_json(a),
 WHERE owner_member_id=$2 AND target_type='TRADING_ACCOUNT' AND target_id=$1)
 FROM (SELECT 1) seed LEFT JOIN a ON true`
 
-func (r *Reader) Account(ctx context.Context, owner account.OwnerID, id account.ID) (persistence.AccountSnapshot, error) {
+func (r *Reader) Account(ctx context.Context, owner account.OwnerID, id account.ID) (port.AccountSnapshot, error) {
 	var data []byte
 	var readCommitted, deleted bool
 	if err := r.scope.Scan(ctx, r.pool, accountSQL, []any{int64(id), int64(owner)}, &readCommitted, &data, &deleted); err != nil {
-		return persistence.AccountSnapshot{}, failure(err)
+		return port.AccountSnapshot{}, failure(err)
 	}
 
 	if !readCommitted {
-		return persistence.AccountSnapshot{}, query.ErrUnavailable
+		return port.AccountSnapshot{}, query.ErrUnavailable
 	}
 
-	result := persistence.AccountSnapshot{Deleted: deleted}
+	result := port.AccountSnapshot{Deleted: deleted}
 	if len(data) == 0 || string(data) == "null" {
 		return result, nil
 	}
 
 	var row accountRow
 	if err := json.Unmarshal(data, &row); err != nil {
-		return persistence.AccountSnapshot{}, query.ErrUnavailable
+		return port.AccountSnapshot{}, query.ErrUnavailable
 	}
 
 	result.Found = true
@@ -115,7 +115,7 @@ EXISTS(SELECT 1 FROM trading_deleted_resources d JOIN b ON d.target_id=b.account
 WHERE d.owner_member_id=$2 AND d.target_type='TRADING_ACCOUNT')
 FROM (SELECT 1) seed LEFT JOIN b ON true LEFT JOIN a ON true`
 
-func (r *Reader) Book(ctx context.Context, owner account.OwnerID, id book.ID) (persistence.BookSnapshot, error) {
+func (r *Reader) Book(ctx context.Context, owner account.OwnerID, id book.ID) (port.BookSnapshot, error) {
 	var data, parentData []byte
 	var readCommitted, deleted, parentDeleted bool
 	if err := r.scope.Scan(
@@ -129,21 +129,21 @@ func (r *Reader) Book(ctx context.Context, owner account.OwnerID, id book.ID) (p
 		&deleted,
 		&parentDeleted,
 	); err != nil {
-		return persistence.BookSnapshot{}, failure(err)
+		return port.BookSnapshot{}, failure(err)
 	}
 
 	if !readCommitted {
-		return persistence.BookSnapshot{}, query.ErrUnavailable
+		return port.BookSnapshot{}, query.ErrUnavailable
 	}
 
-	result := persistence.BookSnapshot{Deleted: deleted, ParentDeleted: parentDeleted}
+	result := port.BookSnapshot{Deleted: deleted, ParentDeleted: parentDeleted}
 	if len(data) == 0 || string(data) == "null" {
 		return result, nil
 	}
 
 	var row bookRow
 	if err := json.Unmarshal(data, &row); err != nil {
-		return persistence.BookSnapshot{}, query.ErrUnavailable
+		return port.BookSnapshot{}, query.ErrUnavailable
 	}
 
 	result.Found = true
@@ -161,7 +161,7 @@ func (r *Reader) Book(ctx context.Context, owner account.OwnerID, id book.ID) (p
 	if len(parentData) > 0 && string(parentData) != "null" {
 		var parent accountRow
 		if err := json.Unmarshal(parentData, &parent); err != nil {
-			return persistence.BookSnapshot{}, query.ErrUnavailable
+			return port.BookSnapshot{}, query.ErrUnavailable
 		}
 
 		result.ParentFound = true
@@ -169,7 +169,7 @@ func (r *Reader) Book(ctx context.Context, owner account.OwnerID, id book.ID) (p
 	}
 
 	if row.ReviewTimezone == "" {
-		return persistence.BookSnapshot{}, query.ErrUnavailable
+		return port.BookSnapshot{}, query.ErrUnavailable
 	}
 
 	result.View = query.Book{

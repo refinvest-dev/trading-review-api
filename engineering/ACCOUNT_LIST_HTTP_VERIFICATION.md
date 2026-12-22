@@ -23,11 +23,11 @@
 
 ## Query와 DTO
 
-[HTTP parser](../internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery/account_list.go)는 query를 한 번 decode한 뒤
+[HTTP parser](../internal/modules/tradingrecord/ownerread/internal/adapter/http/ownerquery/account_list.go)는 query를 한 번 decode한 뒤
 허용 key·중복·canonical ASCII integer·page/size 범위를 검사한다. 미지정만0/20이며 empty/unknown·잘못된 percent/UTF-8·부호·공백·leading zero를 거절한다.
 최대 offset은214,748,364,700으로 기존 checked int64 Application/Reader를 유지한다. body/encoding/trailer와 경로 alias를 거절한다.
 
-[목록 encoder](../internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery/account_list_response.go)는 내부 AccountPage를 직접 serialize하지 않는다.
+[목록 encoder](../internal/modules/tradingrecord/ownerread/internal/adapter/http/ownerquery/account_list_response.go)는 내부 AccountPage를 직접 serialize하지 않는다.
 정확한4개 page field와5개 item field를 생성하고 canonical bigint ID string·int64 total·page/size echo·개수·중복·상태/문자열·UTC 시각·안정 정렬을 검사한다.
 item마다16KiB encoded JSON과 누적2MiB를 검사하고, 항목별 context 및 전체 검증 후200을 쓴다.
 최대100×16KiB의 compact 출력은 전체2MiB보다 작지만 두 제한을 각각 유지한다. 기존 단건16KiB cap은 유지한다.

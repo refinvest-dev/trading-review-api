@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/bootstrap"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	fixture "github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
@@ -165,19 +165,15 @@ func TestParentGuardAndArchivedPolicy(t *testing.T) {
 func TestBoundQueriesRejectMissingExpiredAndForeignTransaction(t *testing.T) {
 	db, runner, _ := setup(t)
 	ctx := context.Background()
-	module, err := tradingrecord.New(db.Pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	request := ownerquery.Request{OwnerID: owner, ResourceID: accountID}
-	if _, err = module.Bind(nil).Account(ctx, request); !errors.Is(err, ownerquery.ErrUnavailable) {
+	_, err := ownerread.Bind(db.Pool, nil).Account(ctx, request)
+	if !errors.Is(err, ownerquery.ErrUnavailable) {
 		t.Fatal("missing Tx fell back to pool")
 	}
 
 	var escaped ownerquery.Queries
 	if err = runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-		escaped = module.Bind(scope)
+		escaped = ownerread.Bind(db.Pool, scope)
 		_, err := escaped.Account(ctx, request)
 		return err
 	}); err != nil {
@@ -188,13 +184,8 @@ func TestBoundQueriesRejectMissingExpiredAndForeignTransaction(t *testing.T) {
 		t.Fatal("expired capability stayed usable")
 	}
 
-	foreign, err := tradingrecord.New(db.Other)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	if err = runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-		_, err := foreign.Bind(scope).Account(ctx, request)
+		_, err := ownerread.Bind(db.Other, scope).Account(ctx, request)
 		return err
 	}); !errors.Is(err, ownerquery.ErrUnavailable) {
 		t.Fatal("foreign pool accepted")
@@ -225,17 +216,12 @@ func TestOwnerQueryFailureDoesNotExposeDriverDetails(t *testing.T) {
 
 func TestBoundQueriesRecheckCurrentGuardWithinSameTransaction(t *testing.T) {
 	db, runner, _ := setup(t)
-	module, err := tradingrecord.New(db.Pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	request := ownerquery.Request{OwnerID: owner, ResourceID: bookID}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	err = runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-		queries := module.Bind(scope)
+	err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
+		queries := ownerread.Bind(db.Pool, scope)
 		if _, err := queries.Book(ctx, request); err != nil {
 			return err
 		}

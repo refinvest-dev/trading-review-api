@@ -9,10 +9,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery"
-	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
 )
@@ -104,7 +103,7 @@ func request(page int64, size int32) query.ListBooksQuery {
 
 func (h *harness) lister(t *testing.T) func(context.Context, query.ListBooksQuery) (query.BookPage, error) {
 	t.Helper()
-	execute, err := h.module.NewBookLister(h.runner, tradingrecord.BookListOptions{AuthorizeOwner: allowFixtureOwner})
+	execute, err := ownerread.NewBookLister(h.pool, h.runner, allowFixtureOwner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +117,7 @@ func (h *harness) get(t *testing.T, id string) (query.Book, error) {
 
 	err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
 		var err error
-		result, err = h.module.Bind(scope).Book(ctx, query.Request{OwnerID: strconv.FormatInt(owner, 10), ResourceID: id})
+		result, err = ownerread.Bind(h.pool, scope).Book(ctx, query.Request{OwnerID: strconv.FormatInt(owner, 10), ResourceID: id})
 		return err
 	})
 	if err != nil {
@@ -128,10 +127,10 @@ func (h *harness) get(t *testing.T, id string) (query.Book, error) {
 	return result, nil
 }
 
-func (h *harness) service(t *testing.T, before func(context.Context, *database.Scope) error) *app.Lister {
+func (h *harness) service(t *testing.T, before func(context.Context, *database.Scope) error) func(context.Context, query.ListBooksQuery) (query.BookPage, error) {
 	t.Helper()
-	s, err := app.NewLister(
-		func(ctx context.Context, fn func(context.Context, persistence.BookListReader) error) error {
+	s, err := testsupport.NewBookLister(
+		func(ctx context.Context, fn func(context.Context, testsupport.BookListReader) error) error {
 			return h.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 				if before != nil {
 					if err := before(ctx, scope); err != nil {
@@ -139,7 +138,7 @@ func (h *harness) service(t *testing.T, before func(context.Context, *database.S
 					}
 				}
 
-				return fn(ctx, adapter.New(h.pool, scope))
+				return fn(ctx, testsupport.NewReader(h.pool, scope))
 			})
 		},
 		func(ctx context.Context, id account.OwnerID) error {
@@ -150,7 +149,7 @@ func (h *harness) service(t *testing.T, before func(context.Context, *database.S
 		t.Fatal(err)
 	}
 
-	return s
+	return s.Execute
 }
 
 func ids(page query.BookPage) []string {

@@ -35,7 +35,7 @@ bootstrap
       → internal/composition/account.go: Account 관련 연결
       → internal/composition/book.go: Book 관련 연결
       → importing/(ADR-0008 기능 package): Import 관련 연결
-      → internal/composition/ownerquery.go: 기존 교차 Account/Book 단건 binding
+      → ownerread/(ADR-0008 기능 package): Account/Book 단건·목록 조회 연결
 ```
 
 root의 Module 메서드는 root에 남기고 내부 함수에 위임한다. Go에서는 다른 package에 선언된 타입의 메서드를 정의할 수 없으므로 파일을 하위 폴더로 옮기는 것만으로 이전하지 않는다.

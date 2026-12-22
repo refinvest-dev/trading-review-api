@@ -163,19 +163,6 @@ type OwnerListSelection struct {
 	ImportSessionsResponseBytes int // zero leaves this route unmounted
 }
 
-// NewOwnerReadHTTP combines explicitly selected reads under a single admission/authority owner.
-// Metadata callbacks are supplied only by trusted composition. Pool/Runner stay borrowed.
-func (m *Module) NewOwnerReadHTTP(runner *database.Runner, options OwnerQueryAdmissionOptions,
-	account func(context.Context, ownerquery.Request) (ownerquery.Account, error),
-	book func(context.Context, ownerquery.Request) (ownerquery.Book, error),
-	lists OwnerListSelection,
-) (http.Handler, func(), error) {
-	if m == nil {
-		return nil, nil, owneradmission.ErrConfig
-	}
-	return m.NewOwnerRuntimeHTTP(runner, options, account, book, lists, nil, nil, false, nil, nil, nil, nil, nil, nil, nil)
-}
-
 // NewOwnerRuntimeHTTP combines the selected operations in one admission gate.
 // Only explicit creation dependencies select write paths. The pool and Runner are borrowed.
 func (m *Module) NewOwnerRuntimeHTTP(

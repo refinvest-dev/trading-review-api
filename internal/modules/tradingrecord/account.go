@@ -5,7 +5,6 @@ import (
 	"time"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
-	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/composition"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -18,10 +17,6 @@ type AccountCreationOptions struct {
 	AuthorizeOwner func(context.Context, string) (int64, error)
 }
 
-type AccountListOptions struct {
-	AuthorizeOwner func(context.Context, string) error
-}
-
 // NewAccountCreator provides an in-process command; it installs no route or default authority.
 func (m *Module) NewAccountCreator(
 	runner *database.Runner,
@@ -32,16 +27,4 @@ func (m *Module) NewAccountCreator(
 	}
 
 	return composition.NewAccountCreator(m.pool, runner, options.NextID, options.Now, options.AuthorizeOwner)
-}
-
-// NewAccountLister provides isolated reads, not an HTTP/authentication profile.
-func (m *Module) NewAccountLister(
-	runner *database.Runner,
-	options AccountListOptions,
-) (func(context.Context, query.ListAccountsQuery) (query.AccountPage, error), error) {
-	if m == nil {
-		return nil, query.ErrUnavailable
-	}
-
-	return composition.NewAccountLister(m.pool, runner, options.AuthorizeOwner)
 }

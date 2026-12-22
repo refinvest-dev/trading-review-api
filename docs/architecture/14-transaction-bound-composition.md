@@ -15,8 +15,8 @@ production Runner/API/Worker·전체 Guard SQL 완료를 뜻하지 않는다.
 | 모듈 Application | 자기 persistence port·허용된 상대 공개 contract | owner/Guard/state 검증 |
 | 자기 PostgreSQL adapter | pool·유효 scope | 자기 table SQL, 기존 Tx 참여 |
 
-[ADR-0004](../adr/0004-explicit-module-composition.md)는 상세 조립 위치를 자기 internal/composition으로 확정했다. root의 공개 binding API는 유지하며
-아래 Tx별 수명/소비자 함수 계약을 바꾸지 않는다. 현재 ownerquery의 root Bind는 composition.BindOwnerQueries로 위임한다.
+[ADR-0004](../adr/0004-explicit-module-composition.md)는 상세 조립 위치를 자기 internal/composition으로 확정했다. 이후 [ADR-0008](../adr/0008-feature-packages-within-a-module.md)로
+Account/Book 조회 binding은 `ownerread.Bind(pool, scope)`가 소유한다. 아래 Tx별 수명/소비자 함수 계약은 바꾸지 않는다.
 기존 실험의 root 직접 연결은 당시 source이며 후속 [이전/회귀](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)와 구분한다.
 
 모듈 New는 장수 pool 같은 자원을 연결한다. Bind는 각 Tx callback 안에서 새 Store/Service를
@@ -102,7 +102,7 @@ G01/G02의 일부 증거를 G03~G06이나 서비스 E2E 완료로 확대하지 �
 
 ## 첫 실제 binding
 
-[Account/Book 조회](17-account-book-owner-queries.md)에서 실제 Module.Bind→private reader/service와
+[Account/Book 조회](17-account-book-owner-queries.md)에서 실제 ownerread.Bind→private reader/service와
 bootstrap의 Runner bridge를 구현했다. Application/contract는 기술 scope나 module handle을 받지 않는다.
 nil/종료/foreign scope는 조회를 거절하고 Pool fallback을 하지 않는다. 이 read capability는 단일 SQL
 snapshot과 READ COMMITTED를 사용하며 발행/삭제 command의 잠금 capability를 대신하지 않는다.

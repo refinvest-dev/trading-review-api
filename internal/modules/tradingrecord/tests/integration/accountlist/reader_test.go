@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -89,16 +89,15 @@ func TestAccountListMetadataVisibilityAndPagination(t *testing.T) {
 func TestAccountListEmptyOwnerAndAuthority(t *testing.T) {
 	h := setup(t)
 	h.exec(t, "INSERT INTO members VALUES(77)")
-	m, _ := tradingrecord.New(h.pool)
 	calls := 0
-	execute, err := m.NewAccountLister(h.runner, tradingrecord.AccountListOptions{AuthorizeOwner: func(_ context.Context, id string) error {
+	execute, err := ownerread.NewAccountLister(h.pool, h.runner, func(_ context.Context, id string) error {
 		calls++
 		if id != "77" {
 			t.Fatal(id)
 		}
 
 		return nil
-	}})
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,16 +120,15 @@ func TestAccountListEmptyOwnerAndAuthority(t *testing.T) {
 		t.Fatal(result, err)
 	}
 
-	if _, err = m.NewAccountLister(h.runner, tradingrecord.AccountListOptions{}); !errors.Is(err, query.ErrUnavailable) {
+	if _, err = ownerread.NewAccountLister(h.pool, h.runner, nil); !errors.Is(err, query.ErrUnavailable) {
 		t.Fatal("default allow", err)
 	}
 
-	if _, err = m.NewAccountLister(nil, tradingrecord.AccountListOptions{AuthorizeOwner: allowFixtureOwner}); !errors.Is(err, query.ErrUnavailable) {
+	if _, err = ownerread.NewAccountLister(h.pool, nil, allowFixtureOwner); !errors.Is(err, query.ErrUnavailable) {
 		t.Fatal(err)
 	}
 
-	var absent *tradingrecord.Module
-	if _, err = absent.NewAccountLister(h.runner, tradingrecord.AccountListOptions{AuthorizeOwner: allowFixtureOwner}); !errors.Is(err, query.ErrUnavailable) {
+	if _, err = ownerread.NewAccountLister(nil, h.runner, allowFixtureOwner); !errors.Is(err, query.ErrUnavailable) {
 		t.Fatal(err)
 	}
 }
@@ -138,17 +136,17 @@ func TestAccountListEmptyOwnerAndAuthority(t *testing.T) {
 func TestAccountListRejectsScopeAndIsolationMismatch(t *testing.T) {
 	h := setup(t)
 	var saved *database.Scope
-	read := func(reader *adapter.Reader) error {
+	read := func(reader *testsupport.Reader) error {
 		_, err := reader.ListAccounts(h.ctx, account.OwnerID(owner), 0, 20)
 		return err
 	}
-	if err := read(adapter.New(h.pool, nil)); !errors.Is(err, database.ErrNoTx) {
+	if err := read(testsupport.NewReader(h.pool, nil)); !errors.Is(err, database.ErrNoTx) {
 		t.Fatal(err)
 	}
 
 	err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
 		saved = scope
-		if err := read(adapter.New(h.other, scope)); !errors.Is(err, database.ErrForeignPool) {
+		if err := read(testsupport.NewReader(h.other, scope)); !errors.Is(err, database.ErrForeignPool) {
 			t.Fatal(err)
 		}
 
@@ -163,7 +161,7 @@ func TestAccountListRejectsScopeAndIsolationMismatch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := read(adapter.New(h.pool, saved)); !errors.Is(err, database.ErrClosed) {
+	if err := read(testsupport.NewReader(h.pool, saved)); !errors.Is(err, database.ErrClosed) {
 		t.Fatal(err)
 	}
 
@@ -174,7 +172,7 @@ func TestAccountListRejectsScopeAndIsolationMismatch(t *testing.T) {
 			ObserveCleanup: func(error) {},
 		})
 		err := runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-			_, err := adapter.New(h.pool, scope).ListAccounts(ctx, account.OwnerID(owner), 0, 20)
+			_, err := testsupport.NewReader(h.pool, scope).ListAccounts(ctx, account.OwnerID(owner), 0, 20)
 			return err
 		})
 		if !errors.Is(err, query.ErrUnavailable) {
@@ -192,7 +190,7 @@ func TestAccountListRejectsScopeAndIsolationMismatch(t *testing.T) {
 		{account.OwnerID(owner), 0, 0},
 		{account.OwnerID(owner), 0, 101},
 	} {
-		_, err := adapter.New(h.pool, nil).ListAccounts(h.ctx, tc.owner, tc.offset, tc.size)
+		_, err := testsupport.NewReader(h.pool, nil).ListAccounts(h.ctx, tc.owner, tc.offset, tc.size)
 		if !errors.Is(err, query.ErrInvalidArgument) {
 			t.Fatal(err)
 		}
@@ -231,7 +229,7 @@ func TestAccountListCommitFailureSuppressesReadResult(t *testing.T) {
 		_, err := scope.Exec(ctx, h.pool, "INSERT INTO deferred_checks VALUES('list-check','missing-parent')")
 		return err
 	})
-	result, err := s.Execute(h.ctx, request(0, 20))
+	result, err := s(h.ctx, request(0, 20))
 	if err == nil || !reflect.DeepEqual(result, query.AccountPage{}) {
 		t.Fatal("commit failure became read success", result, err)
 	}

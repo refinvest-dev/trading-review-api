@@ -111,9 +111,9 @@ parent는 nullable 상태와 명시 found flag로 구분하며 zero value Accoun
 Application은 입력/권위 → 짧은 Tx의 Reader → 부모 Guard → 항목/페이지 검사 → commit 뒤 Result 순으로 실행한다.
 부모 오류가 있는 snapshot의 count/items는 정상 결과로 노출하지 않는다. count 0은 부모 유효성의 증거가 아니다.
 
-- `contract/ownerquery`에 목록 계약을 두고 `application/book/list.go`에 유스케이스를 둔다. persistence Port는 목록 조회에 필요한 능력을 제공한다.
-- adapter/outbound/postgres/ownerquery에 목록 SQL/scan을 둔다. 기능별 작은 interface를 같은 Reader가 만족할 수 있다.
-- root book.go가 internal/composition/book.go에 위임해 필수 권위·Runner/Scope와 실행 함수를 조립한다. 기존 단건 Queries/OwnerReader를 giant interface로 키우지 않는다.
+- `contract/ownerquery`에 목록 계약을 두고 `ownerread/internal/application/book/list.go`에 유스케이스를 둔다. `ownerread/internal/port`는 목록 조회에 필요한 능력을 제공한다.
+- ownerread/internal/adapter/postgres에 목록 SQL/scan을 둔다. 기능별 작은 interface를 같은 Reader가 만족할 수 있다.
+- ownerread/list.go가 필수 권위·Runner/Scope와 실행 함수를 조립한다. 기존 단건 Queries/OwnerReader를 giant interface로 키우지 않는다.
 - unit은 대상 옆, 실제 DB/모듈·동시성 검증은 tests/integration/booklist에 둔다. 별도 BasePage/CRUD·새 directory depth를 선제 도입하지 않는다.
 - 이미 있는 Scope.ReadRows의 동기 소비/Close/Rows.Err·panic/취소 cleanup을 사용한다. 별도 Runner/Scope 구현은 만들지 않는다.
 
@@ -123,7 +123,7 @@ Application은 입력/권위 → 짧은 Tx의 Reader → 부모 Guard → 항목
 ## SQL 형태 — 착수 후보와 실제 구현 연결
 
 다음은 **채택한 metadata 정책의 착수 당시** 관계/단일 snapshot 설명이다. 이후의 실제 SQL/수용은 위 검증 기록을 따른다.
-허용 상태는 ACTIVE/ARCHIVED이며 이후 [실제 Reader](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/list_books.go)의 isolation 확인/typed JSON scan과 SQL·경합/오류를 격리 검증했다. 아래는 착수 SQL 설명이고 전체 구현은 위 source를 따른다. $1=owner, $2=AccountID, $3=offset, $4=limit다.
+허용 상태는 ACTIVE/ARCHIVED이며 이후 [실제 Reader](../../internal/modules/tradingrecord/ownerread/internal/adapter/postgres/list_books.go)의 isolation 확인/typed JSON scan과 SQL·경합/오류를 격리 검증했다. 아래는 착수 SQL 설명이고 전체 구현은 위 source를 따른다. $1=owner, $2=AccountID, $3=offset, $4=limit다.
 
 ```sql
 WITH parent AS (

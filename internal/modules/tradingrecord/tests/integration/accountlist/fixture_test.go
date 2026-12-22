@@ -7,12 +7,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery"
-	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
 )
@@ -76,12 +74,7 @@ VALUES($1,$2,'BINANCE','원문 account',$3,$4,$5,$5)`,
 
 func (h *harness) module(t *testing.T, authorize func(context.Context, string) error) func(context.Context, query.ListAccountsQuery) (query.AccountPage, error) {
 	t.Helper()
-	m, err := tradingrecord.New(h.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	execute, err := m.NewAccountLister(h.runner, tradingrecord.AccountListOptions{AuthorizeOwner: authorize})
+	execute, err := ownerread.NewAccountLister(h.pool, h.runner, authorize)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,9 +99,9 @@ func request(page int64, size int32) query.ListAccountsQuery {
 	}
 }
 
-func (h *harness) service(t *testing.T, before func(context.Context, *database.Scope) error) *app.Lister {
+func (h *harness) service(t *testing.T, before func(context.Context, *database.Scope) error) func(context.Context, query.ListAccountsQuery) (query.AccountPage, error) {
 	t.Helper()
-	s, err := app.NewLister(func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
+	s, err := testsupport.NewAccountLister(func(ctx context.Context, fn func(context.Context, testsupport.AccountListReader) error) error {
 		return h.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			if before != nil {
 				if err := before(ctx, scope); err != nil {
@@ -116,7 +109,7 @@ func (h *harness) service(t *testing.T, before func(context.Context, *database.S
 				}
 			}
 
-			return fn(ctx, adapter.New(h.pool, scope))
+			return fn(ctx, testsupport.NewReader(h.pool, scope))
 		})
 	}, func(ctx context.Context, id account.OwnerID) error {
 		return allowFixtureOwner(ctx, strconv.FormatInt(int64(id), 10))
@@ -125,7 +118,7 @@ func (h *harness) service(t *testing.T, before func(context.Context, *database.S
 		t.Fatal(err)
 	}
 
-	return s
+	return s.Execute
 }
 
 func ids(page query.AccountPage) []string {

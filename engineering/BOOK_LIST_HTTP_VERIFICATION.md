@@ -18,12 +18,12 @@
 
 ## HTTP 입력과 응답
 
-[Book parser](../internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery/book_list.go)는 한 번 decode한 canonical positive int64 parent ID와 엄격한 page/size를 검증한다.
+[Book parser](../internal/modules/tradingrecord/ownerread/internal/adapter/http/ownerquery/book_list.go)는 한 번 decode한 canonical positive int64 parent ID와 엄격한 page/size를 검증한다.
 정상 encoded digits를 허용하되 prefix/suffix alias·encoded delimiter·이중 decode·부호/leading0/overflow·중복/unknown query·body/encoding/trailer를 거절한다.
-미지정0/20·page int32 호환 상한·size1~100·최대 int64 offset214748364700이다. pagination 문법만 [공통 HTTP input](../internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery/input.go)으로 옮겼으며 기존 Account parser 회귀를 유지한다.
+미지정0/20·page int32 호환 상한·size1~100·최대 int64 offset214748364700이다. pagination 문법만 [공통 HTTP input](../internal/modules/tradingrecord/ownerread/internal/adapter/http/ownerquery/input.go)으로 옮겼으며 기존 Account parser 회귀를 유지한다.
 Book 목록이 선택되지 않은 handler는 metadata callback으로 우회하지 않고404다. HEAD/command를 암묵 허용하지 않는다.
 
-[Book encoder](../internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery/book_list_response.go)는 기존9필드 DTO를 사용한다.
+[Book encoder](../internal/modules/tradingrecord/ownerread/internal/adapter/http/ownerquery/book_list_response.go)는 기존9필드 DTO를 사용한다.
 내부 displayName·owner/generation·조회하지 않은 latest pointer를 노출하지 않는다. ID string·parent 일치·int64 total·page/size/count·중복/정렬·MVP enum·문자열·UTC 시각을 검사한다.
 UTC로 변환한 뒤 year 범위도 확인한다. 보존 timezone 문자열에 새로운 생성 IANA 규칙을 재적용하지 않는다.
 raw 값의 유한 budget→항목별 marshal/encoded16 KiB→누적2 MiB→최종 context 확인을 거쳐 성공 header를 쓴다. 최대100개의 compact 출력은 전체 cap보다 작지만 두 방어 제한을 유지한다.

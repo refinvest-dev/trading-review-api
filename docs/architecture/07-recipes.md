@@ -38,8 +38,8 @@ Application/Adapter 단편은 실제 부품의 연결을 설명하는 pseudocode
 
 - [domain access policy](../../internal/modules/tradingrecord/internal/domain/book/access.go): 현재 Book.Scope. 완전한 쓰기 Aggregate는 아니다.
 - [module.New/Bind](../../internal/modules/tradingrecord/module.go): 공개 composition과 Tx별 조립.
-- [Account 단건](../../internal/modules/tradingrecord/internal/application/account/get.go)·[Book 단건](../../internal/modules/tradingrecord/internal/application/book/get.go): owner/parent/current Guard 검증.
-- [PostgreSQL reader](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery/reader.go): 단일 statement snapshot·typed bigint 보존.
+- [Account 단건](../../internal/modules/tradingrecord/ownerread/internal/application/account/get.go)·[Book 단건](../../internal/modules/tradingrecord/ownerread/internal/application/book/get.go): owner/parent/current Guard 검증.
+- [PostgreSQL reader](../../internal/modules/tradingrecord/ownerread/internal/adapter/postgres/reader.go): 단일 statement snapshot·typed bigint 보존.
 - [bootstrap](../../internal/bootstrap/ownerqueries.go): Runner의 확정 결과 이후 반환.
 - [database Runner](../../internal/platform/database/runner.go): 수명·cleanup·UNKNOWN 처리.
 

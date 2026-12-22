@@ -8,9 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
-	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	accountstore "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/account"
-	queryreader "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/ownerquery"
 	accountapp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
@@ -79,37 +77,6 @@ func NewAccountCreator(
 			return authorizeOwner(ctx, strconv.FormatInt(int64(owner), 10))
 		},
 	)
-	if err != nil {
-		return nil, err
-	}
-
-	return s.Execute, nil
-}
-
-// NewAccountLister connects the independent query capability.
-func NewAccountLister(
-	pool *pgxpool.Pool,
-	runner *database.Runner,
-	authorizeOwner func(context.Context, string) error,
-) (func(context.Context, query.ListAccountsQuery) (query.AccountPage, error), error) {
-	if pool == nil || runner == nil || authorizeOwner == nil {
-		return nil, query.ErrUnavailable
-	}
-
-	withTx := func(ctx context.Context, fn func(context.Context, persistence.AccountListReader) error) error {
-		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			return fn(ctx, queryreader.New(pool, scope))
-		})
-		if err != nil {
-			return errors.Join(query.ErrUnavailable, err)
-		}
-
-		return nil
-	}
-
-	s, err := accountapp.NewLister(withTx, func(ctx context.Context, owner account.OwnerID) error {
-		return authorizeOwner(ctx, strconv.FormatInt(int64(owner), 10))
-	})
 	if err != nil {
 		return nil, err
 	}
