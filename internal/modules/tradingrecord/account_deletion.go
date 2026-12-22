@@ -3,6 +3,7 @@ package tradingrecord
 import (
 	"context"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/composition"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"net/http"
@@ -15,21 +16,21 @@ func NewAccountDeletionHTTP(options OwnerQueryAdmissionOptions, execute accountd
 }
 
 func (m *Module) LockAccountDeletionMember(ctx context.Context, scope *database.Scope, owner, revision int64) error {
-	return composition.LockAccountDeletionMember(ctx, m.pool, scope, owner, revision)
+	return deletion.LockAccountMember(ctx, m.pool, scope, owner, revision)
 }
 
 func (m *Module) BindAccountDeletion(scope *database.Scope) accountdelete.Admission {
-	return composition.BindAccountDeletion(m.pool, scope)
+	return deletion.BindAccount(m.pool, scope)
 }
 
 func (m *Module) BindAccountDeletionExecution(scope *database.Scope) accountdelete.Execution {
-	return composition.BindAccountDeletionExecution(m.pool, scope)
+	return deletion.BindAccountExecution(m.pool, scope)
 }
 
 func (m *Module) BindAccountBookDependencyVerification(scope *database.Scope) accountdelete.BookDependencyVerification {
-	return composition.BindAccountBookDependencyVerification(m.pool, scope)
+	return deletion.BindAccountBookDependencyVerification(m.pool, scope)
 }
 
 func (m *Module) BindReprocessingAccountInventory(scope *database.Scope) accountdelete.CaptureInventory {
-	return composition.BindReprocessingAccountInventory(m.pool, scope)
+	return deletion.BindReprocessingAccountInventory(m.pool, scope)
 }

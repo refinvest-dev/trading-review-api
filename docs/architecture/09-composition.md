@@ -182,6 +182,7 @@ HTTP/Worker는 같은 Application 규칙을 거치며 Worker가 Repository를 �
 ## 현재 코드와 전환 검증
 
 현재 root는 module.go·account.go·book.go·importing.go의 공개 표면이며 실제 연결은 internal/composition의 account/book/importing/ownerquery.go에 있다.
+삭제 조립은 공개 package `tradingrecord/deletion`에 있으며 root의 기존 삭제 함수는 호출 전환 전까지 이 package로 전달한다.
 기존 Options·생성/목록·Bind 호출을 유지하고, ImportPinProfile/ImportPinOrigin은 공개 importcreate.PinProfile/PinOrigin을 공유하는 root alias다. Native archive 필드와 필수 ReplayProbeTimeout도 유지한다. 내부 구현 타입을 공개한 것이 아니다.
 원래 command Store/Reader·Tx별 binding·ID/권위/pin·오류 분류는 유지하며 도구/route/job·DB를 추가하지 않았다.
 

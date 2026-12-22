@@ -8,8 +8,8 @@ Book 경로를 검증했다. 아래는 새 Account 경로의 저장·실행 설�
 
 | 현재 경로 | Account 삭제에 필요한 변경 |
 |---|---|
-| [Go Book 실행 Guard](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookdeletion/account_control.go) | Account가 차단돼도 해당 Account의 원 요청에 정확히 연결된 독립 Book은 자기 lease로 계속 진행한다. |
-| [Go Book 완료와 보존 증거](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookdeletion/complete.go) | 물리 Book 제거 이후 공유 Account 제어 행과 원 요청·tombstone·lease를 확인하고 정리를 계속한다. |
+| [Go Book 실행 Guard](../../../internal/modules/tradingrecord/deletion/internal/adapter/postgres/bookdeletion/account_control.go) | Account가 차단돼도 해당 Account의 원 요청에 정확히 연결된 독립 Book은 자기 lease로 계속 진행한다. |
+| [Go Book 완료와 보존 증거](../../../internal/modules/tradingrecord/deletion/internal/adapter/postgres/bookdeletion/complete.go) | 물리 Book 제거 이후 공유 Account 제어 행과 원 요청·tombstone·lease를 확인하고 정리를 계속한다. |
 | [Go Book의 원 Account 관계](../../../engineering/BOOK_DELETION_PARENT_VERIFICATION.md) | 접수에서 관계를 고정하고 Book 행 제거 뒤에도 원 요청과 비교한다. |
 | [공유 Account 제어 행](../../../engineering/ACCOUNT_DELETION_CONTROL_VERIFICATION.md) | 현재 Go 쓰기와 Book 삭제 실행이 같은 PostgreSQL 행을 잠근다. |
 | [Go Account 내부 접수](../../../engineering/ACCOUNT_DELETION_ADMISSION_VERIFICATION.md) | 접근 차단·요청 시점 count·정리 범위·독립 Book 의존성을 같은 Tx에서 저장한다. Account HTTP는 후속이다. |

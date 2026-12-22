@@ -10,7 +10,7 @@
 계층 아래에는 기능 package 하나를 우선 두며
 `application/account/create/service`처럼 operation/타입마다 디렉토리를 덧붙이지 않는다.
 같은 업무 대상의 유스케이스는 하나의 Application package에 모으고, 생성·단건 조회·목록 조회는 `create.go`, `get.go`, `list.go`로 구분한다. 현재 Account와 Book에 이 기준을 적용한다.
-삭제 접수처럼 별도의 요청 상태와 receipt를 다루는 흐름은 `application/bookdeletion`처럼 자체 package에 둔다. 여러 모듈이 참여하는 삭제 조율은 `workflow/application/deletion`이 맡는다.
+삭제 접수처럼 별도의 요청 상태와 receipt를 다루는 흐름은 `deletion/internal/application/bookdeletion`처럼 자체 package에 둔다. 여러 모듈이 참여하는 삭제 조율은 `workflow/application/deletion`이 맡는다.
 여러 조회에서 재사용하는 owner ID 해석과 접근 오류 매핑은 Application 전용 `internal/ownerread`에 둔다.
 추가 하위 package는 독립된 책임·의존성·필요한 공개 API가 확인됐을 때 아래 분리 기준으로 결정한다.
 

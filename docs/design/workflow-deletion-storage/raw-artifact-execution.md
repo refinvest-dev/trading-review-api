@@ -40,7 +40,7 @@
 
 ## 원격 receipt와 로컬 사본
 
-기존 [Normalization 삭제 decoder](../../../internal/modules/tradingrecord/internal/adapter/outbound/compute/deletion/receipt.go)는
+기존 [Normalization 삭제 decoder](../../../internal/modules/tradingrecord/deletion/internal/adapter/compute/receipt.go)는
 정확한 receipt를 검사하지만 현재 Book 계약 타입을 사용한다. Raw-only가 소비할 때에는 정규화 연동의 작은 내부 타입으로
 공유할지 실제 시그니처를 검토한다. Raw-only가 Book Use Case나 그 공개 Facade에 의존할 필요는 없다.
 Compute PUT은 job ID가 없는 응답 유실도 Run ID로 처리한다. `PENDING`은 계약에 따른 재확인 시각만 저장하고
