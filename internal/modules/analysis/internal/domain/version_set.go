@@ -29,6 +29,9 @@ type VersionSetParams struct {
 // VersionSet is a well formed target VersionSet. Whether a deployment supports it is not judged here.
 type VersionSet struct{ params VersionSetParams }
 
+// IsSHA256 reports whether text is a lowercase hex SHA-256.
+func IsSHA256(text string) bool { return sha256Text.MatchString(text) }
+
 func NewVersionSet(p VersionSetParams) (VersionSet, error) {
 	if len(p.MetricDefinitionVersions) != len(metricIDs) || p.EvidenceSchemaVersion == "" ||
 		p.ImplementationDigest == "" || !sha256Text.MatchString(p.VersionSetHash) {
@@ -71,7 +74,11 @@ func ParseVersionSet(raw []byte) (VersionSet, error) {
 	return NewVersionSet(params)
 }
 
-func (v VersionSet) wire() map[string]any {
+// DeclaredHash is the versionSetHash the set was built with.
+func (v VersionSet) DeclaredHash() string { return v.params.VersionSetHash }
+
+// Wire is the set as the JSON object it is hashed and stored as.
+func (v VersionSet) Wire() map[string]any {
 	metrics := make(map[string]any, len(v.params.MetricDefinitionVersions))
 	for id, version := range v.params.MetricDefinitionVersions {
 		metrics[id] = version

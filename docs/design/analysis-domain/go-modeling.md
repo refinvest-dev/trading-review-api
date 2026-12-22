@@ -76,7 +76,7 @@ wire의 canonical microseconds/rational 표현을 대체하지 않는다. NULL/0
 ## 패키지/파일 분리 기준
 
 후보 책임 단위는 `modules/analysis/internal/domain/run`과 `domain/result`다. config/pins는 소비자가 같은 동안 run 안에 둔다.
-분석 입력의 config·identity는 현재 `analysis/input/internal/domain`에 있다. 접수도 쓰게 되면 `analysis/internal/domain`으로 옮긴다([ADR-0008](../../adr/0008-feature-packages-within-a-module.md#analysis-확대)).
+분석 config·VersionSet은 입력과 접수가 함께 써서 `analysis/internal/domain`에 있고, 입력 identity는 `analysis/input/internal/domain`에 있다([ADR-0008](../../adr/0008-feature-packages-within-a-module.md#analysis-확대)).
 run.go, state.go, config.go, pins.go, snapshot.go는 별도 이유/읽기 단위가 생길 때 나눈다.
 result는 descriptor.go, metric.go, membership.go, relation.go 등 immutable item/검증 책임으로 나눌 수 있다.
 각 struct마다 package·Metric 세 종류마다 새 directory·빈 identity/finding/port를 미리 만들지 않는다.

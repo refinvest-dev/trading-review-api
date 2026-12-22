@@ -1,5 +1,5 @@
-// Package domain owns the ADR-069 identity of an analysis input: the AnalysisConfig, the target
-// VersionSet and the hash over them and the two input files. It has no SQL, HTTP or clock.
+// Package domain owns the values the Analysis features share: the AnalysisConfig and the target
+// VersionSet of ADR-069 and their hashes. It has no SQL, HTTP or clock.
 package domain
 
 import (
@@ -18,7 +18,6 @@ import (
 var (
 	ErrInvalidConfig     = errors.New("invalid analysis config")
 	ErrInvalidVersionSet = errors.New("invalid analytics version set")
-	ErrInvalidIdentity   = errors.New("invalid analytics input identity")
 )
 
 // The values InternalAnalysisConfig fixes for schema version 1.
@@ -186,15 +185,16 @@ func (p ConfigParams) wire() map[string]any {
 		"reentryWindow":            reentryWindow,
 		"baselinePolicy":           baselinePolicy,
 		"metricMinimums": map[string]any{
-			"reentryEligibleLosses": number(m.ReentryEligibleLosses), "exposurePairs": number(m.ExposurePairs),
-			"priorBaselineEpisodes": number(m.PriorBaselineEpisodes), "holdingWins": number(m.HoldingWins),
-			"holdingLosses": number(m.HoldingLosses),
+			"reentryEligibleLosses": Number(m.ReentryEligibleLosses), "exposurePairs": Number(m.ExposurePairs),
+			"priorBaselineEpisodes": Number(m.PriorBaselineEpisodes), "holdingWins": Number(m.HoldingWins),
+			"holdingLosses": Number(m.HoldingLosses),
 		},
 		"findingMinimums": map[string]any{
-			"reentryEligibleLosses": number(f.ReentryEligibleLosses), "exposurePairs": number(f.ExposurePairs),
-			"holdingWins": number(f.HoldingWins), "holdingLosses": number(f.HoldingLosses),
+			"reentryEligibleLosses": Number(f.ReentryEligibleLosses), "exposurePairs": Number(f.ExposurePairs),
+			"holdingWins": Number(f.HoldingWins), "holdingLosses": Number(f.HoldingLosses),
 		},
 	}
 }
 
-func number(value int64) json.Number { return json.Number(strconv.FormatInt(value, 10)) }
+// Number is the canonical JSON form of an integer of an analysis document.
+func Number(value int64) json.Number { return json.Number(strconv.FormatInt(value, 10)) }

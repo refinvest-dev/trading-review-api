@@ -1,13 +1,19 @@
+// Package domain owns the ADR-069 identity of an analysis input: the hash over the AnalysisConfig, the
+// target VersionSet and the two input files. It has no SQL, HTTP or clock.
 package domain
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"slices"
 	"unicode/utf8"
 
+	shared "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
+
+var ErrInvalidIdentity = errors.New("invalid analytics input identity")
 
 const (
 	hashSpecification = "TRADING_ANALYTICS_INPUT_HASH_V1"
@@ -35,8 +41,8 @@ type IdentityParams struct {
 	ReconciliationManifest ArtifactContent
 	ManifestHash           string
 	LedgerContentHash      string
-	Config                 Config
-	TargetVersionSet       VersionSet
+	Config                 shared.Config
+	TargetVersionSet       shared.VersionSet
 	// Capabilities is deduplicated and sorted by wire value in the identity.
 	Capabilities []string
 }
@@ -50,8 +56,8 @@ type Identity struct {
 
 func NewIdentity(p IdentityParams) (Identity, error) {
 	if !ValidReference(p.LedgerRevisionID) || !p.LedgerRevisionContent.valid() || !p.ReconciliationManifest.valid() ||
-		!sha256Text.MatchString(p.ManifestHash) || !sha256Text.MatchString(p.LedgerContentHash) ||
-		p.Config.hash == "" || p.TargetVersionSet.params.VersionSetHash == "" {
+		!shared.IsSHA256(p.ManifestHash) || !shared.IsSHA256(p.LedgerContentHash) ||
+		p.Config.Hash() == "" || p.TargetVersionSet.DeclaredHash() == "" {
 		return Identity{}, ErrInvalidIdentity
 	}
 
@@ -74,8 +80,8 @@ func NewIdentity(p IdentityParams) (Identity, error) {
 		"ledgerRevisionContent":    p.LedgerRevisionContent.wire(LedgerMediaType),
 		"reconciliationManifest":   manifest,
 		"ledgerContentHash":        p.LedgerContentHash,
-		"analysisConfigHash":       p.Config.hash,
-		"targetVersionSet":         p.TargetVersionSet.wire(),
+		"analysisConfigHash":       p.Config.Hash(),
+		"targetVersionSet":         p.TargetVersionSet.Wire(),
 		"capabilitySnapshot":       listed,
 	})
 	if err != nil {
@@ -99,12 +105,12 @@ func ValidReference(text string) bool { return text != "" && utf8.ValidString(te
 
 func (a ArtifactContent) valid() bool {
 	return ValidReference(a.CoreReferenceID) && a.ByteSize > 0 && a.ByteSize <= canonicaljson.MaxSafeInteger &&
-		sha256Text.MatchString(a.SHA256)
+		shared.IsSHA256(a.SHA256)
 }
 
 func (a ArtifactContent) wire(mediaType string) map[string]any {
 	return map[string]any{
 		"coreReferenceId": a.CoreReferenceID, "mediaType": mediaType,
-		"byteSize": number(a.ByteSize), "sha256": a.SHA256,
+		"byteSize": shared.Number(a.ByteSize), "sha256": a.SHA256,
 	}
 }

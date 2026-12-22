@@ -9,6 +9,7 @@ import (
 
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/analyticsinput"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/input/internal/domain"
+	shared "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
 	revision "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analyticsrevision"
 )
 
@@ -25,11 +26,11 @@ func NewBuilder(revisions revision.Reader, pageSize int) *Builder {
 func (b *Builder) Build(ctx context.Context, command contract.Command, ledger, manifest io.Writer) (
 	contract.Result, error,
 ) {
-	config, err := domain.ParseConfig(command.AnalysisConfigJSON)
+	config, err := shared.ParseConfig(command.AnalysisConfigJSON)
 	if err != nil {
 		return contract.Result{}, errors.Join(contract.ErrInvalidArgument, err)
 	}
-	versions, err := domain.ParseVersionSet(command.TargetVersionSetJSON)
+	versions, err := shared.ParseVersionSet(command.TargetVersionSetJSON)
 	if err != nil {
 		return contract.Result{}, errors.Join(contract.ErrInvalidArgument, err)
 	}

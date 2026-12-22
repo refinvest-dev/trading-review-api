@@ -227,7 +227,7 @@ func TestPureTechnologyUsesOnlyTheStandardLibrary(t *testing.T) {
 
 func TestBusinessLayersCanUseOnlyPureTechnology(t *testing.T) {
 	for _, source := range []string{
-		"internal/modules/analysis/input/internal/domain/config.go",
+		"internal/modules/analysis/internal/domain/config.go",
 		"internal/modules/analysis/input/internal/application/build.go",
 	} {
 		if got := violations(source, []string{module + "internal/platform/canonicaljson"}); len(got) != 0 {

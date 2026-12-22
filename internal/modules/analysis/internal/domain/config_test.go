@@ -13,7 +13,7 @@ import (
 // vectorDocument reads one object of the fixed vector.
 func vectorDocument(t *testing.T, path ...string) map[string]any {
 	t.Helper()
-	raw, err := os.ReadFile("../../testdata/input-identity-v1.json")
+	raw, err := os.ReadFile("../../input/testdata/input-identity-v1.json")
 	if err != nil {
 		t.Fatal(err)
 	}
