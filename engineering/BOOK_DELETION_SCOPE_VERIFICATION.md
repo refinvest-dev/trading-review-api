@@ -35,7 +35,7 @@ READ COMMITTED의 다음 문장에서 tombstone을 확인한다. Book·Import의
 ## 실제 Import·삭제 접수 간 경합
 
 [경합 테스트](../internal/modules/tradingrecord/tests/integration/importcreate/book_delete_race_test.go)는
-격리 PostgreSQL에서 Go `NewImportAdmission`과 `AdmitBook`을 함께 호출한다. Book/Account 잠금과
+격리 PostgreSQL에서 Go `importing.NewAdmission`과 `AdmitBook`을 함께 호출한다. Book/Account 잠금과
 Import 원 매핑·pin origin·Session, 삭제 요청과 Record workset에는 각각 실제 저장 경로를 사용한다.
 Core Member 권위와 Analysis·Reprocessing inventory에는 테스트 fixture를 사용한다.
 Import INSERT 및 삭제의 후속 참여 단계에서 트랜잭션을 잠시 유지하고 `pg_blocking_pids`로 양쪽의 대기를 확인한다.

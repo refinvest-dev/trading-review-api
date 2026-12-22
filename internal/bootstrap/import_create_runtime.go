@@ -8,12 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 )
 
 type importCreateRuntime struct {
-	builds             tradingrecord.ImportPinBuildBindings
+	builds             command.PinBuildBindings
 	replayProbeTimeout time.Duration
 }
 
@@ -39,8 +40,8 @@ func decodeImportCreateRuntime(raw []byte, requestTimeout time.Duration) (import
 }
 
 // decodeBuildBindings reads the independently measured build identities every pin-supply consumer needs.
-func decodeBuildBindings(fields map[string]json.RawMessage) (tradingrecord.ImportPinBuildBindings, error) {
-	var builds tradingrecord.ImportPinBuildBindings
+func decodeBuildBindings(fields map[string]json.RawMessage) (command.PinBuildBindings, error) {
+	var builds command.PinBuildBindings
 	for _, field := range []struct {
 		name  string
 		value *string
@@ -50,7 +51,7 @@ func decodeBuildBindings(fields map[string]json.RawMessage) (tradingrecord.Impor
 		{"computeArtifactSha256", &builds.ComputeSHA256},
 	} {
 		if json.Unmarshal(fields[field.name], field.value) != nil || !isBuildSHA256(*field.value) {
-			return tradingrecord.ImportPinBuildBindings{}, errOwnerRuntime
+			return command.PinBuildBindings{}, errOwnerRuntime
 		}
 	}
 	return builds, nil
@@ -66,13 +67,13 @@ func isBuildSHA256(value string) bool {
 
 func prepareImportCreateRuntime(
 	startup context.Context, selection ownerRuntime, pins config.ImportPins, nextID func(context.Context) (int64, error),
-) (*tradingrecord.ImportAdmissionOptions, error) {
+) (*importing.AdmissionOptions, error) {
 	resolve, err := prepareImportPinResolver(startup, pins, selection.importCreate.builds)
 	if err != nil {
 		return nil, err
 	}
 
-	return &tradingrecord.ImportAdmissionOptions{
+	return &importing.AdmissionOptions{
 		NextID:             nextID,
 		Now:                selection.admission.Now,
 		ResolvePins:        resolve,

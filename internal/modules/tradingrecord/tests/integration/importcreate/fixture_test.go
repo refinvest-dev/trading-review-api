@@ -11,15 +11,13 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/importpins"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing"
-	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
 )
@@ -81,7 +79,7 @@ func request() command.Command {
 }
 
 // Synthetic metadata: selection models a trusted provider; no registry/hash approval is asserted.
-func profile(policy string) tradingrecord.ImportPinProfile {
+func profile(policy string) command.PinProfile {
 	read := func(name string) []byte {
 		raw, err := os.ReadFile("../../../../../../scripts/testdata/import-pin-supply/" + name + ".json")
 		if err != nil {
@@ -122,21 +120,21 @@ func profile(policy string) tradingrecord.ImportPinProfile {
 	evidenceRaw := encode(evidence)
 	selected["approvalEvidenceSha256"] = digest(evidenceRaw)
 	manifestRaw := encode(manifest)
-	return tradingrecord.ImportPinProfile{
+	return command.PinProfile{
 		DataPolicyVersion: policy, RetentionPolicy: p["retentionPolicy"].(string),
 		MaskingPolicyVersion: p["maskingPolicyVersion"].(string), EvidenceRetention: p["evidenceRetention"].(string),
 		DeletionPolicyVersion: p["deletionPolicyVersion"].(string), VersionSetJSON: selected["versionSetJSON"].(string),
 		ManifestJSON: manifestRaw, ApprovalEvidenceJSON: evidenceRaw, TermsSnapshotJSON: terms,
-		Origin: tradingrecord.ImportPinOrigin{
+		Origin: command.PinOrigin{
 			HashRule: pinport.NativeHashRule, ProfileID: profileID, ManifestSHA256: digest(manifestRaw),
 			EvidenceSHA256: digest(evidenceRaw), TermsID: decode([]byte(terms))["snapshotID"].(string), TermsSHA256: digest(terms),
 		},
 	}
 }
 
-func selection(t *testing.T, p tradingrecord.ImportPinProfile) pinport.Selection {
+func selection(t *testing.T, p command.PinProfile) pinport.Selection {
 	t.Helper()
-	v, err := importpins.Decode(importing.Policy{
+	v, err := importpins.Decode(domain.Policy{
 		DataPolicyVersion:     p.DataPolicyVersion,
 		RetentionPolicy:       p.RetentionPolicy,
 		MaskingPolicyVersion:  p.MaskingPolicyVersion,
@@ -150,9 +148,9 @@ func selection(t *testing.T, p tradingrecord.ImportPinProfile) pinport.Selection
 	return v
 }
 
-func (h *harness) options(t *testing.T) tradingrecord.ImportCreationOptions {
+func (h *harness) options(t *testing.T) importing.CreationOptions {
 	t.Helper()
-	return tradingrecord.ImportCreationOptions{
+	return importing.CreationOptions{
 		NextID:             func(context.Context) (int64, error) { return h.ids.Add(1), nil },
 		ReplayProbeTimeout: 5 * time.Second,
 		Now:                func() time.Time { return instant },
@@ -160,10 +158,10 @@ func (h *harness) options(t *testing.T) tradingrecord.ImportCreationOptions {
 			h.authorized.Add(1)
 			return nil
 		},
-		ResolvePins: func(ctx context.Context, requested *string) (tradingrecord.ImportPinProfile, error) {
+		ResolvePins: func(ctx context.Context, requested *string) (command.PinProfile, error) {
 			h.selected.Add(1)
 			if requested != nil && *requested != "TRADING_DATA_POLICY_V1" {
-				return tradingrecord.ImportPinProfile{}, command.ErrVersionUnavailable
+				return command.PinProfile{}, command.ErrVersionUnavailable
 			}
 
 			return profile("TRADING_DATA_POLICY_V1"), nil
@@ -171,19 +169,14 @@ func (h *harness) options(t *testing.T) tradingrecord.ImportCreationOptions {
 	}
 }
 
-func (h *harness) creator(t *testing.T, change func(*tradingrecord.ImportCreationOptions)) func(context.Context, command.Command) (command.Result, error) {
+func (h *harness) creator(t *testing.T, change func(*importing.CreationOptions)) func(context.Context, command.Command) (command.Result, error) {
 	t.Helper()
-	m, err := tradingrecord.New(h.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	opts := h.options(t)
 	if change != nil {
 		change(&opts)
 	}
 
-	fn, err := m.NewImportCreator(h.runner, opts)
+	fn, err := importing.NewCreator(h.pool, h.runner, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +185,7 @@ func (h *harness) creator(t *testing.T, change func(*tradingrecord.ImportCreatio
 }
 
 type hookedStore struct {
-	persistence.ImportCreationStore
+	testsupport.CreationStore
 	hook func() error
 }
 
@@ -200,23 +193,23 @@ func (s hookedStore) Complete(
 	ctx context.Context,
 	o account.OwnerID,
 	key string,
-	id importing.ID,
+	id domain.ID,
 	fp string,
 ) error {
 	if err := s.hook(); err != nil {
 		return err
 	}
 
-	return s.ImportCreationStore.Complete(ctx, o, key, id, fp)
+	return s.CreationStore.Complete(ctx, o, key, id, fp)
 }
 
-func (h *harness) application(t *testing.T, hook func() error, after func() error) *app.Service {
+func (h *harness) application(t *testing.T, hook func() error, after func() error) *testsupport.Service {
 	t.Helper()
-	run := func(ctx context.Context, fn func(context.Context, persistence.ImportCreationStore) error) error {
+	run := func(ctx context.Context, fn func(context.Context, testsupport.CreationStore) error) error {
 		err := h.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			var store persistence.ImportCreationStore = adapter.New(h.pool, scope)
+			var store testsupport.CreationStore = testsupport.NewStore(h.pool, scope)
 			if hook != nil {
-				store = hookedStore{ImportCreationStore: store, hook: hook}
+				store = hookedStore{CreationStore: store, hook: hook}
 			}
 
 			return fn(ctx, store)
@@ -227,13 +220,13 @@ func (h *harness) application(t *testing.T, hook func() error, after func() erro
 
 		return err
 	}
-	s, err := app.New(
+	s, err := testsupport.NewService(
 		run,
 		func(context.Context, *string) (pinport.PreparedSelection, error) {
 			h.selected.Add(1)
 			return preparation(t, profile("TRADING_DATA_POLICY_V1")), nil
 		},
-		func(context.Context) (importing.ID, error) { return importing.ID(h.ids.Add(1)), nil },
+		func(context.Context) (domain.ID, error) { return domain.ID(h.ids.Add(1)), nil },
 		func() time.Time { return instant },
 		func(context.Context, account.OwnerID) error { return nil },
 		5*time.Second,
@@ -260,7 +253,7 @@ func count(t *testing.T, h *harness, table string) int {
 	return n
 }
 
-func preparation(t *testing.T, p tradingrecord.ImportPinProfile) pinport.PreparedSelection {
+func preparation(t *testing.T, p command.PinProfile) pinport.PreparedSelection {
 	t.Helper()
 	values, err := pinport.NewPinnedValues(selection(t, p))
 	if err != nil {

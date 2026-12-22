@@ -14,7 +14,7 @@
 |---|---|
 | [Core 접수](https://github.com/refinvest-dev/core-api/blob/f31ac20d05bf97acbb03c0a987327d9ae63b407f/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/importsession/deleteartifact/DeleteTradingSourceArtifactService.kt) | 기존 owner·operation·key, 대상 ID fingerprint, ACTIVE 부모와 원본 상태, 원 artifact 하나의 수를 유지한다. 원 키 매핑이 손상됐을 때 Go는 ADR-098의 500을 적용한다. |
 | [Go Book 접수](book-admission.md), [공유 Account 제어](../../../engineering/ACCOUNT_DELETION_CONTROL_VERIFICATION.md) | Member 정책 행 → namespace → 공유 Account 제어 → 부모 잠금 순서를 Raw-only에 적용한다. Account·Book의 접수·실행 경계를 그대로 확장 호출하지 않는다. |
-| [Go Artifact 등록](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing/artifact_registration.go), [미결 업로드 정리](../importing-storage/artifacts-publication-and-ack.md#프로세스-중단-뒤-후보-재조정) | 등록은 현재 Session 세대·version과 검증한 후보를 같은 Tx에서 대조한다. 업로드 후보의 재조정은 이미 채택된 원본과 삭제 요청의 실제 부재를 처리하는 Worker와 구분한다. |
+| [Go Artifact 등록](../../../internal/modules/tradingrecord/importing/internal/adapter/postgres/artifact_registration.go), [미결 업로드 정리](../importing-storage/artifacts-publication-and-ack.md#프로세스-중단-뒤-후보-재조정) | 등록은 현재 Session 세대·version과 검증한 후보를 같은 Tx에서 대조한다. 업로드 후보의 재조정은 이미 채택된 원본과 삭제 요청의 실제 부재를 처리하는 Worker와 구분한다. |
 | [Core 기존 작업 집합](https://github.com/refinvest-dev/core-api/blob/f31ac20d05bf97acbb03c0a987327d9ae63b407f/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/DeletionWorksetRows.kt) | Core는 Raw-only에서도 대상이 속한 Session의 Run과 grant를 넓게 처리한다. Go는 저장된 원 입력으로 대상 artifact 의존성을 확인하고, 별개 입력과 이미 발행된 Revision·Analysis를 보존한다. |
 
 Raw-only 접수는 TradingRecord Application이 [ADR-0001](../../adr/0001-transaction-bound-capabilities.md)의

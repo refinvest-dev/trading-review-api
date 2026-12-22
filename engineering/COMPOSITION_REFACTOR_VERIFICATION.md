@@ -9,9 +9,9 @@
 |---|---|
 | [module.go](../internal/modules/tradingrecord/module.go) | Module/New·단건 Bind 공개 진입점. 내부 composition에 위임 |
 | [account.go](../internal/modules/tradingrecord/account.go)·[book.go](../internal/modules/tradingrecord/book.go) | 기존 생성/목록 Options·메서드의 공개 표면, nil Module 검사·얇은 위임 |
-| [importing.go](../internal/modules/tradingrecord/importing.go) | 기존 Import 옵션/생성 진입점과 root ImportPinProfile 이름 유지 |
+| `importing.go` | 기존 Import 옵션/생성 진입점과 root ImportPinProfile 이름 유지. 이후 [importing package](../internal/modules/tradingrecord/importing/create.go)로 이동 |
 | [composition/account.go](../internal/modules/tradingrecord/internal/composition/account.go)·[book.go](../internal/modules/tradingrecord/internal/composition/book.go) | 기능별 생성 Store·목록 Reader와 Application·ID/권위·Tx/오류 연결 |
-| [composition/importing.go](../internal/modules/tradingrecord/internal/composition/importing.go) | 기존 pin codec·명시 provider callback·ID/권위·Tx/안전한 오류 연결 |
+| `composition/importing.go` | 기존 pin codec·명시 provider callback·ID/권위·Tx/안전한 오류 연결. 이후 같은 package로 이동 |
 | [composition/ownerquery.go](../internal/modules/tradingrecord/internal/composition/ownerquery.go) | 기존 실제 scope의 단건 Reader/Application binding |
 
 기존 root의 operation별 wiring 5개를 제거하고 상세 연결은 내부 4개 파일로 묶었다. root는 module.go와 기능별 공개 표면 3개 파일이다.
@@ -86,7 +86,7 @@ go mod tidy -diff -modfile <로컬 LF 임시 modfile>
 - root Options·함수 7개·타입 8개의 공개 source 형태를 최신 main과 AST 대조했다. Native profile/Origin의 공유 alias는 실제 필드를 해석해 비교했다.
 - `ImportCreationOptions.ReplayProbeTimeout`과 Native Origin/archive 입력을 그대로 내부 조립에 전달한다.
 - Import의 importCreationError/importPreparationError/importCreationTxError 세 함수는 최신 main의 원 source와 정확히 같다.
-- 원 private 오류 분류 시험은 root에서 [composition/importing_test.go](../internal/modules/tradingrecord/internal/composition/importing_test.go)로 이동했고 사례/기대값을 유지했다.
+- 원 private 오류 분류 시험은 root에서 `composition/importing_test.go`(현재 [create_test.go](../internal/modules/tradingrecord/importing/create_test.go))로 이동했고 사례/기대값을 유지했다.
 - 최신 main의 Application·Domain·Port·SQL/Adapter·bootstrap·Runner·ID·계약 oracle/공급 fixture·go.mod/go.sum은 변경하지 않았다. 공유 primitive profile/Origin 선언만 public contract에 배치했다.
 
 이 대조는 함수/필드/콜백의 source 호환성과 보존한 동작의 회귀 검증이다. alias 이동의 reflection 타입명/PkgPath까지 같다는 보장은 아니다.

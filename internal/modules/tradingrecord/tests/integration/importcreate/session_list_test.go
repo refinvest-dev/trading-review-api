@@ -8,18 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 )
 
 func (h *harness) listSessions(t *testing.T) importsession.List {
 	t.Helper()
-	module, err := tradingrecord.New(h.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	list, err := module.NewImportSessionList(h.runner, func() time.Time { return instant })
+	list, err := importing.NewSessionList(h.pool, h.runner, func() time.Time { return instant })
 	if err != nil {
 		t.Fatal(err)
 	}

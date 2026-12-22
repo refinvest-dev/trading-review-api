@@ -17,14 +17,14 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/bootstrap"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 )
 
 const importPinDirectory = "TRADING_REVIEW_IMPORT_PIN_DIRECTORY"
 
 type importMainFixture struct {
-	files    tradingrecord.ImportPinInstallationOptions
+	files    importing.PinInstallationOptions
 	settings map[string]any
 	values   map[string]string
 	client   *http.Client

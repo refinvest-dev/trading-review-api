@@ -2,20 +2,20 @@
 
 [ADR-099 접수 설계](../docs/design/import-validate-admission.md)의 구현 순서 2다. 접수 Use Case와 접수 전용 PostgreSQL Store, 그리고
 Runner 조립까지 격리 구현했다. route·위임 ingress·Main 선택·Normalization Worker·결과 발행·Retry·Core 중계는 없다.
-`tradingrecord.Module.NewImportValidator`는 호출자가 직접 주입하는 trusted composition 진입점이며 어디에도 연결하지 않았다.
+`importing.NewValidator`는 호출자가 직접 주입하는 trusted composition 진입점이며 어디에도 연결하지 않았다.
 
 ## 구현한 것
 
 | 계층 | 내용 |
 |---|---|
 | `contract/importvalidate` | `Command`(owner·Member revision·Session·key·canonical target)와 오류 값. 결과는 `importsession.SessionView`다 |
-| Port | `persistence.ImportValidationStore`. Create/Upload Store를 넓히지 않은 접수 전용 Store다 |
-| Use Case | `application/importing.Validator`. 입력 검증 → 부모 hint → 잠금 → key claim → replay/상태/target → pin·catalog → Artifact → `NewAdmission` → 저장 → mapping 완료 → view |
+| Port | `importing/internal/port.ImportValidationStore`. Create/Upload Store를 넓히지 않은 접수 전용 Store다 |
+| Use Case | `importing/internal/application.Validator`. 입력 검증 → 부모 hint → 잠금 → key claim → replay/상태/target → pin·catalog → Artifact → `NewAdmission` → 저장 → mapping 완료 → view |
 | Store | 잠금(Account control→Account→Book→Session→Artifact), claim, Run·Attempt·Dispatch·audit Insert, 조건부 Session Update, active Run 확인, 저장 pin·terms 재읽기 |
 | 접수 전 잠금 | `RequireOpenTransition`(공유 advisory lock 28028 뒤 `paused` 확인)과 `LockValidateMember`. 둘 다 같은 Tx의 첫 문장들이다 |
 | 저장 pin | `importpins.DecodeStoredTerms`가 terms 바이트의 크기·digest·binding을 검증하고 `instruments`를 canonical로 돌려준다 |
 | catalog | `importpins.Provider.Supports`가 정확한 저장 pin(profile·origin·policy·version 문서)만 지원으로 답한다 |
-| 조립 | `composition.NewImportValidator`. `ErrCommitUnknown`→`ErrOutcomeUnknown`, rollback 정리 실패→`ErrUnavailable` |
+| 조립 | `importing.NewValidator`. `ErrCommitUnknown`→`ErrOutcomeUnknown`, rollback 정리 실패→`ErrUnavailable` |
 
 ## 설계에서 확정한 점
 
@@ -30,7 +30,7 @@ Runner 조립까지 격리 구현했다. route·위임 ingress·Main 선택·Nor
 
 | 검사 | 결과 |
 |---|---|
-| `application/importing` Use Case 단위 테스트(fake Store) | 통과 |
+| `importing/internal/application` Use Case 단위 테스트(fake Store) | 통과 |
 | `importpins` `DecodeStoredTerms`·`Provider.Supports` 단위 테스트 | 통과 |
 | `go build ./...`, `go vet` | 통과 |
 | PostgreSQL 통합 테스트(`tests/integration/importcreate/import_validate_test.go`) | 로컬은 `TRADING_REVIEW_TEST_DATABASE_URL`이 없어 컴파일·vet만 했다. **CI 통과(Linux, `-race`, 필수 PostgreSQL)**: PR #233의 병합 CI. 한 번은 Member 철회 대기의 기대값(`ErrAuthorityDenied`)이 틀려 실패했고 고친 뒤 통과했다. 이 CI는 Core의 실제 migration으로 만든 DB가 아니다 |

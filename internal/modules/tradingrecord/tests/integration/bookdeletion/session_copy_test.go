@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/refinvest-dev/trading-review-api/internal/bootstrap"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
@@ -62,11 +62,7 @@ func TestBookSessionCopyWaitsForAllUploadPaths(t *testing.T) {
 		t.Fatal("workspace was touched before candidate cleanup:", err)
 	}
 
-	record, err := tradingrecord.New(f.db.Pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	recover, closeRecovery, err := record.PrepareRawUploadRecovery(f.context, f.runner, goRoot, sessionCopyStorageID)
+	recover, closeRecovery, err := importing.PrepareRawUploadRecovery(f.context, f.db.Pool, f.runner, goRoot, sessionCopyStorageID)
 	if err != nil {
 		t.Fatal(err)
 	}

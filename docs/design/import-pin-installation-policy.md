@@ -13,7 +13,7 @@
 
 신뢰된 조립: artifact 디렉터리 + 별도 approval record + expected release SHA
              + 독립적으로 확인한 actual build bindings + 유한 Context
-          → installer → 기존 NewImportPinResolver → immutable ResolvePins
+          → installer → 기존 importing.NewPinResolver → immutable ResolvePins
 ```
 
 artifact 디렉터리는 확정된 절대 경로의 **flat 디렉터리 하나**다. 내부 파일명은 정확히 `<lowercase SHA-256>.json`이며

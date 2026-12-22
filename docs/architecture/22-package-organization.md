@@ -33,7 +33,7 @@ package 경계이므로 단순 탐색용 하위 폴더를 추가해도 접근성
 | outbound adapter | 구체 구현 기술/연동 대상→필요한 기능 | postgres/ownerquery, postgres/publication, compute, s3 |
 | contract | 다른 모듈이 실제 소비하는 작은 capability | ownerquery, revision, lifecycle |
 | platform | 업무 의미 없는 기술 책임 | database, computehttp, httpserver, config |
-| 자기 internal/composition | 응집된 업무 기능의 내부 조립 | account.go, book.go, importing.go; 계층/operation마다 package 생성 없음 |
+| 자기 internal/composition | 응집된 업무 기능의 내부 조립 | account.go, book.go; 계층/operation마다 package 생성 없음 |
 
 `persistence`, `storage`는 역할이다. Port에는 필요한 능력을, Adapter에는 postgres/s3처럼 구현 대상을
 표현한다. compute/tradingrecord 같은 외부 시스템·모듈 경계 이름도 적절하다. worker는 실행 입력의 역할을

@@ -65,13 +65,16 @@ Account/Book/Import별 파일을 기본으로 하며 현재 tradingrecord의 roo
 
 ### 모듈 안의 기능 package
 
-[ADR-0008](../adr/0008-feature-packages-within-a-module.md)을 `tradingrecord`의 `deletion`과 `normalization`에 적용했다. 위 계층별 배치는 옮기지 않은 기능에 계속 적용한다.
+[ADR-0008](../adr/0008-feature-packages-within-a-module.md)을 `tradingrecord`의 `deletion`·`normalization`·`importing`에 적용했다. 위 계층별 배치는 옮기지 않은 기능에 계속 적용한다.
 
 ```text
 tradingrecord/
   deletion/                    # 공개 조립 package. module.go를 두지 않음
     internal/{application,port,adapter}/
   normalization/               # 정규화 Worker tick과 원본 읽기 grant
+    internal/{application,port,adapter}/
+    testsupport/               # 테스트만 import
+  importing/                   # Import 생성·검증·업로드·조회와 pin 공급 조립
     internal/{application,port,adapter}/
     testsupport/               # 테스트만 import
   internal/                    # 옮기지 않은 기능과 둘 이상의 기능이 쓰는 코드

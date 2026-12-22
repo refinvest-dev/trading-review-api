@@ -15,6 +15,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
@@ -68,10 +69,10 @@ func newOwnerRuntimeHTTP(
 	var deleteArtifact artifactdelete.ExecuteAuthorized
 	var deleteSession sessiondelete.ExecuteAuthorized
 	var validateImport importvalidate.Execute
-	var importAdmission *tradingrecord.ImportAdmissionOptions
+	var importAdmission *importing.AdmissionOptions
 	var upload importartifact.UploadCapabilities
 	if selection.importValidateEnabled {
-		validateImport, err = prepareImportValidateRuntime(startup, records, runner, selection, pins)
+		validateImport, err = prepareImportValidateRuntime(startup, pool, runner, selection, pins)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -118,7 +119,7 @@ func newOwnerRuntimeHTTP(
 			}
 		}
 		if selection.importUploadEnabled {
-			upload, err = prepareImportUploadRuntime(startup, records, runner, selection.importUpload, selection.admission.MaxInFlight, allocator.Next, func(error) {
+			upload, err = prepareImportUploadRuntime(startup, pool, runner, selection.importUpload, selection.admission.MaxInFlight, allocator.Next, func(error) {
 				logger.Error("import_upload_cleanup", "code", "upload_cleanup_failed")
 			})
 			if err != nil {

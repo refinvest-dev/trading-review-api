@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -22,11 +22,7 @@ type rawRecoveryWorker struct {
 }
 
 func prepareRawRecoveryWorker(ctx context.Context, pool *pgxpool.Pool, runner *database.Runner, settings config.RawRecovery) (*rawRecoveryWorker, error) {
-	record, err := tradingrecord.New(pool)
-	if err != nil {
-		return nil, err
-	}
-	recover, closeFiles, err := record.PrepareRawUploadRecovery(ctx, runner, settings.Root, settings.StorageID)
+	recover, closeFiles, err := importing.PrepareRawUploadRecovery(ctx, pool, runner, settings.Root, settings.StorageID)
 	if err != nil {
 		return nil, err
 	}

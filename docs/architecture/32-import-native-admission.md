@@ -8,15 +8,14 @@
 
 | 위치 | 책임 |
 |---|---|
-| [Application](../../internal/modules/tradingrecord/internal/application/importing/application.go) | Prepare로 하나의 PreparedSelection 확보. 입력/권위·현재 Guard·원 fingerprint 의미 유지 |
-| [recovery.go](../../internal/modules/tradingrecord/internal/application/importing/recovery.go) | 준비 실패 뒤 한 번의 bounded replay-only Tx. clean miss rollback 후 원 준비 오류 |
-| [Store Port](../../internal/modules/tradingrecord/internal/port/outbound/persistence/import_creation.go) | Insert에 PreparedSelection, receipt에는 PinnedValues/NativeOrigin. 실행용 archive를 receipt에 싣지 않음 |
-| [PostgreSQL Store](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing/store.go) | Session·native marker·Origin·archive·mapping을 동일 Scope/Tx로 저장. Complete의 원 binding 재검증 |
-| [origins.go](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing/origins.go) | digest 순 archive adoption·원 bytes 대조·Origin insert·inserted binding 비교 |
-| [receipt.go](../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing/receipt.go) | 현재 Session 접근 검사·native marker/Origin·bounded 역사 metadata 조회 |
+| [Application](../../internal/modules/tradingrecord/importing/internal/application/application.go) | Prepare로 하나의 PreparedSelection 확보. 입력/권위·현재 Guard·원 fingerprint 의미 유지 |
+| [recovery.go](../../internal/modules/tradingrecord/importing/internal/application/recovery.go) | 준비 실패 뒤 한 번의 bounded replay-only Tx. clean miss rollback 후 원 준비 오류 |
+| [Store Port](../../internal/modules/tradingrecord/importing/internal/port/creation.go) | Insert에 PreparedSelection, receipt에는 PinnedValues/NativeOrigin. 실행용 archive를 receipt에 싣지 않음 |
+| [PostgreSQL Store](../../internal/modules/tradingrecord/importing/internal/adapter/postgres/store.go) | Session·native marker·Origin·archive·mapping을 동일 Scope/Tx로 저장. Complete의 원 binding 재검증 |
+| [origins.go](../../internal/modules/tradingrecord/importing/internal/adapter/postgres/origins.go) | digest 순 archive adoption·원 bytes 대조·Origin insert·inserted binding 비교 |
+| [receipt.go](../../internal/modules/tradingrecord/importing/internal/adapter/postgres/receipt.go) | 현재 Session 접근 검사·native marker/Origin·bounded 역사 metadata 조회 |
 | [DecodeNativeReceipt](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/receipt.go) | 원 pin hash·metadata SHA·선택 profile/evidence 참조 검증. actual terms payload/현재 provider 없이 읽기 |
-| [공개 조립](../../internal/modules/tradingrecord/importing.go) | 기존 Native profile/Origin·Options·생성 함수 이름과 필수 probe budget을 유지하는 얇은 진입점 |
-| [내부 조립](../../internal/modules/tradingrecord/internal/composition/importing.go) | 실제 Store/Application·Prepare·Tx-bound scope와 내부 miss/오류 번역 |
+| [공개 조립](../../internal/modules/tradingrecord/importing/create.go) | Options와 필수 probe budget을 받는 진입점. 실제 Store/Application·Prepare·Tx-bound scope와 내부 miss/오류 번역 |
 
 새 계층별 module.go·interface·타입별 directory를 만들지 않았다. Domain Session의 자체 업무 필드/New/Snapshot을 유지하며,
 Domain은 공급 파일·outbound 준비 값·pgx를 import하지 않는다. Application은 작은 함수와 Store만 받는다.

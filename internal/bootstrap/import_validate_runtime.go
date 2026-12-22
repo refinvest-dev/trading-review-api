@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/jackc/pgx/v5/pgxpool"
+	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -15,7 +17,7 @@ import (
 // RetryPolicy and result delivery policy (ADR-099). Nothing has a default, so a missing value stops startup instead
 // of choosing one. The admission itself refuses a pair it does not support.
 type importValidateRuntime struct {
-	builds                  tradingrecord.ImportPinBuildBindings
+	builds                  command.PinBuildBindings
 	resultSchemaVersion     string
 	resultHashSpecification string
 	retryPolicyVersion      string
@@ -69,12 +71,12 @@ func decodeImportValidateRuntime(raw []byte) (importValidateRuntime, error) {
 // prepareImportValidateRuntime loads the approved catalog once and builds the admission. The catalog answers
 // only whether a stored pin is exactly supported; it never selects a pin for a Session that already has one.
 func prepareImportValidateRuntime(
-	startup context.Context, records *tradingrecord.Module, runner *database.Runner, selection ownerRuntime, pins config.ImportPins,
+	startup context.Context, pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime, pins config.ImportPins,
 ) (importvalidate.Execute, error) {
 	prepare, cancel := context.WithTimeout(startup, pins.PrepareTimeout)
 	defer cancel()
 
-	catalog, err := tradingrecord.NewInstalledImportPinCatalog(prepare, tradingrecord.ImportPinInstallationOptions{
+	catalog, err := importing.NewInstalledPinCatalog(prepare, importing.PinInstallationOptions{
 		ArtifactDirectory: pins.ArtifactDirectory,
 		ApprovalFile:      pins.ApprovalFile,
 		ReleaseSHA256:     pins.ExpectedReleaseSHA256,
@@ -88,7 +90,7 @@ func prepareImportValidateRuntime(
 	}
 
 	settings := selection.importValidate
-	return records.NewImportValidator(runner, tradingrecord.ImportValidateOptions{
+	return importing.NewValidator(pool, runner, importing.ValidateOptions{
 		Supports:            catalog.Supports,
 		ResultSchemaVersion: settings.resultSchemaVersion, ResultHashSpecification: settings.resultHashSpecification,
 		RetryPolicyVersion: settings.retryPolicyVersion, MaxAttempts: settings.maxAttempts,

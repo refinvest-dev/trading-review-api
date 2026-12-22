@@ -15,6 +15,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 )
 
 // NewAccountCreator connects command dependencies without executing a request.
@@ -69,7 +70,7 @@ func NewAccountCreator(
 		func(ctx context.Context) (account.ID, error) {
 			id, err := nextID(ctx)
 			if err != nil {
-				return 0, idPreparationError(err, command.ErrUnavailable)
+				return 0, identity.PreparationError(err, command.ErrUnavailable)
 			}
 			return account.ID(id), nil
 		},

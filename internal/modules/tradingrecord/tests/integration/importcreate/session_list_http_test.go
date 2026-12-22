@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -131,7 +132,7 @@ func TestImportSessionListHTTPAuthorityAndProjection(t *testing.T) {
 	options.Callers[0].GetImportSessionAllowed = true
 	options.Callers[0].CreateImportAllowed = true
 	base := h.options(t)
-	creation := tradingrecord.ImportAdmissionOptions{
+	creation := importing.AdmissionOptions{
 		NextID: base.NextID, Now: base.Now, ResolvePins: base.ResolvePins, ReplayProbeTimeout: base.ReplayProbeTimeout,
 	}
 	module, err := tradingrecord.New(h.pool)

@@ -191,10 +191,10 @@ field를 Go에서 만들지 않는다.
 |---|---|
 | `contract/importvalidate` | Command·Result·오류 |
 | `internal/domain/normalization` | identity·canonical hash·key·Run 초기 상태. SQL·HTTP 없음 |
-| `internal/application/importing` | 처리 순서. `withTx` 경계, replay·상태·Artifact 판정 |
-| `internal/port/outbound/persistence` | 접수용 Store |
-| `internal/adapter/outbound/postgres/importing` | 잠금·claim·Insert·조건부 Update, Member 잠금 |
-| `internal/composition` | Runner 조립, `ErrCommitUnknown` → 접수 결과 미확정 |
+| `importing/internal/application` | 처리 순서. `withTx` 경계, replay·상태·Artifact 판정 |
+| `importing/internal/port` | 접수용 Store |
+| `importing/internal/adapter/postgres` | 잠금·claim·Insert·조건부 Update, Member 잠금 |
+| `importing` | 공개 조립. Runner 조립, `ErrCommitUnknown` → 접수 결과 미확정 |
 
 Store는 기존 Create·Upload Store를 넓히지 않고 접수 전용으로 둔다. 오류는 정본의 공개 code마다 구분하는 contract
 오류로 두고 HTTP status 변환은 inbound adapter가 한다. 내부 HTTP·위임 decoder·bootstrap은 Upload와 같은 위치에

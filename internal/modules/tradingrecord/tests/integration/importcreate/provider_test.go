@@ -9,12 +9,11 @@ import (
 	"errors"
 	"io"
 	"os"
-	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 )
 
 func TestVerifiedProviderFeedsActualCreateAndOriginalReceipt(t *testing.T) {
@@ -50,15 +49,15 @@ func TestVerifiedProviderFeedsActualCreateAndOriginalReceipt(t *testing.T) {
 	}
 	reads, verified := 0, 0
 	prepare, cancel := context.WithCancel(h.ctx)
-	resolver, err := tradingrecord.NewImportPinResolver(prepare, tradingrecord.ImportPinSupplyOptions{
+	resolver, err := importing.NewPinResolver(prepare, importing.PinSupplyOptions{
 		ReleaseSHA256: expected.Release, Inventory: inventory,
-		ActualBuilds: tradingrecord.ImportPinBuildBindings{ProducerSHA256: expected.Builds.Producer, ReaderSHA256: expected.Builds.Reader, ComputeSHA256: expected.Builds.Compute},
+		ActualBuilds: command.PinBuildBindings{ProducerSHA256: expected.Builds.Producer, ReaderSHA256: expected.Builds.Reader, ComputeSHA256: expected.Builds.Compute},
 		OpenArtifact: func(ctx context.Context, digest string) (io.ReadCloser, error) {
 			reads++
 			return io.NopCloser(bytes.NewReader(raw[digest])), nil
 		},
 		// Synthetic test authority only. Actual independent support approval remains external.
-		VerifySupport: func(ctx context.Context, binding tradingrecord.ImportPinSupportBinding) error {
+		VerifySupport: func(ctx context.Context, binding command.PinSupportBinding) error {
 			verified++
 			if binding.ReportSHA256 != expected.Reports[0] || binding.ProfileID != "synthetic-profile-v1" || binding.TermsSHA256 == "" {
 				return errors.New("fixture binding mismatch")
@@ -70,7 +69,7 @@ func TestVerifiedProviderFeedsActualCreateAndOriginalReceipt(t *testing.T) {
 	if err != nil || resolver == nil || reads != 4 || verified != 1 {
 		t.Fatal("provider preparation", err)
 	}
-	create := h.creator(t, func(o *tradingrecord.ImportCreationOptions) { o.ResolvePins = resolver })
+	create := h.creator(t, func(o *importing.CreationOptions) { o.ResolvePins = resolver })
 	first, err := create(h.ctx, request())
 	if err != nil {
 		t.Fatal(err)
@@ -79,10 +78,10 @@ func TestVerifiedProviderFeedsActualCreateAndOriginalReceipt(t *testing.T) {
 	if reads != 4 || verified != 1 {
 		t.Fatal("Create reopened/reapproved the release")
 	}
-	unavailable := h.creator(t, func(o *tradingrecord.ImportCreationOptions) {
-		o.ResolvePins = func(context.Context, *string) (tradingrecord.ImportPinProfile, error) {
+	unavailable := h.creator(t, func(o *importing.CreationOptions) {
+		o.ResolvePins = func(context.Context, *string) (command.PinProfile, error) {
 			t.Error("receipt consulted provider")
-			return tradingrecord.ImportPinProfile{}, command.ErrUnavailable
+			return command.PinProfile{}, command.ErrUnavailable
 		}
 	})
 	if replay, err := unavailable(h.ctx, request()); err != nil || replay != first {
@@ -92,23 +91,20 @@ func TestVerifiedProviderFeedsActualCreateAndOriginalReceipt(t *testing.T) {
 
 func TestProviderCompositionFailureIsSafeAndReturnsNoResolver(t *testing.T) {
 	h := setup(t)
-	options := tradingrecord.ImportPinSupplyOptions{ReleaseSHA256: strings.Repeat("a", 64), Inventory: []string{strings.Repeat("a", 64)},
-		ActualBuilds:  tradingrecord.ImportPinBuildBindings{ProducerSHA256: strings.Repeat("b", 64), ReaderSHA256: strings.Repeat("c", 64), ComputeSHA256: strings.Repeat("d", 64)},
+	options := importing.PinSupplyOptions{ReleaseSHA256: strings.Repeat("a", 64), Inventory: []string{strings.Repeat("a", 64)},
+		ActualBuilds:  command.PinBuildBindings{ProducerSHA256: strings.Repeat("b", 64), ReaderSHA256: strings.Repeat("c", 64), ComputeSHA256: strings.Repeat("d", 64)},
 		OpenArtifact:  func(context.Context, string) (io.ReadCloser, error) { return nil, errors.New("sensitive path") },
-		VerifySupport: func(context.Context, tradingrecord.ImportPinSupportBinding) error { return nil },
+		VerifySupport: func(context.Context, command.PinSupportBinding) error { return nil },
 	}
-	resolver, err := tradingrecord.NewImportPinResolver(h.ctx, options)
+	resolver, err := importing.NewPinResolver(h.ctx, options)
 	if resolver != nil || err != command.ErrUnavailable || strings.Contains(err.Error(), "sensitive") {
 		t.Fatal("unsafe provider failure", err)
 	}
 	ctx, cancel := context.WithCancel(h.ctx)
 	cancel()
-	resolver, err = tradingrecord.NewImportPinResolver(ctx, options)
+	resolver, err = importing.NewPinResolver(ctx, options)
 	if resolver != nil || !errors.Is(err, context.Canceled) {
 		t.Fatal("cancelled provider", err)
 	}
 	nativeCounts(t, h, 0, 0)
-	if !reflect.DeepEqual(tradingrecord.ImportPinProfile{}, command.PinProfile{}) {
-		t.Fatal("root contract alias changed")
-	}
 }

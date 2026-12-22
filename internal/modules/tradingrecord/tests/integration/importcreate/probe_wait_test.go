@@ -7,12 +7,10 @@ import (
 	"time"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing"
-	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -34,7 +32,7 @@ func TestReplayOnlyProbeWaitsForActualNamespaceAndStopsAtBudget(t *testing.T) {
 	probePID := make(chan int32, 1)
 	var blockerPID int32
 	calls := 0
-	run := func(ctx context.Context, fn func(context.Context, persistence.ImportCreationStore) error) error {
+	run := func(ctx context.Context, fn func(context.Context, testsupport.CreationStore) error) error {
 		calls++
 		return runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			if calls == 2 {
@@ -44,7 +42,7 @@ func TestReplayOnlyProbeWaitsForActualNamespaceAndStopsAtBudget(t *testing.T) {
 				}
 				probePID <- pid
 			}
-			return fn(ctx, adapter.New(h.pool, scope))
+			return fn(ctx, testsupport.NewStore(h.pool, scope))
 		})
 	}
 	started := false
@@ -53,7 +51,7 @@ func TestReplayOnlyProbeWaitsForActualNamespaceAndStopsAtBudget(t *testing.T) {
 		if started {
 			select {
 			case err := <-blockerDone:
-				if !errors.Is(err, persistence.ErrNoCreationReceipt) {
+				if !errors.Is(err, testsupport.ErrNoCreationReceipt) {
 					t.Errorf("blocker cleanup: %v", err)
 				}
 			case <-time.After(5 * time.Second):
@@ -61,7 +59,7 @@ func TestReplayOnlyProbeWaitsForActualNamespaceAndStopsAtBudget(t *testing.T) {
 			}
 		}
 	}()
-	service, err := app.New(run,
+	service, err := testsupport.NewService(run,
 		func(ctx context.Context, _ *string) (pinport.PreparedSelection, error) {
 			started = true
 			go func() {
@@ -69,13 +67,13 @@ func TestReplayOnlyProbeWaitsForActualNamespaceAndStopsAtBudget(t *testing.T) {
 					if err := scope.Scan(ctx, h.pool, "SELECT pg_backend_pid()", nil, &blockerPID); err != nil {
 						return err
 					}
-					if _, err := adapter.New(h.pool, scope).AcquireFence(ctx, account.OwnerID(owner), request().Key); err != nil {
+					if _, err := testsupport.NewStore(h.pool, scope).AcquireFence(ctx, account.OwnerID(owner), request().Key); err != nil {
 						return err
 					}
 					close(held)
 					select {
 					case <-release:
-						return persistence.ErrNoCreationReceipt
+						return testsupport.ErrNoCreationReceipt
 					case <-ctx.Done():
 						return ctx.Err()
 					}
@@ -88,7 +86,7 @@ func TestReplayOnlyProbeWaitsForActualNamespaceAndStopsAtBudget(t *testing.T) {
 				return pinport.PreparedSelection{}, ctx.Err()
 			}
 		},
-		func(context.Context) (importing.ID, error) { t.Error("replay-only allocated ID"); return 0, nil },
+		func(context.Context) (domain.ID, error) { t.Error("replay-only allocated ID"); return 0, nil },
 		func() time.Time { return instant },
 		func(context.Context, account.OwnerID) error { return nil },
 		2*time.Second,

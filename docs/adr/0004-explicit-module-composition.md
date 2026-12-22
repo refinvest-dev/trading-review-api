@@ -34,7 +34,7 @@ bootstrap
   → tradingrecord root: 공개 조립 API
       → internal/composition/account.go: Account 관련 연결
       → internal/composition/book.go: Book 관련 연결
-      → internal/composition/importing.go: Import 관련 연결
+      → importing/(ADR-0008 기능 package): Import 관련 연결
       → internal/composition/ownerquery.go: 기존 교차 Account/Book 단건 binding
 ```
 

@@ -15,6 +15,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/composition"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -182,7 +183,7 @@ func (m *Module) NewOwnerRuntimeHTTP(
 	account func(context.Context, ownerquery.Request) (ownerquery.Account, error),
 	book func(context.Context, ownerquery.Request) (ownerquery.Book, error),
 	lists OwnerListSelection, nextAccountID, nextBookID func(context.Context) (int64, error),
-	importSessionGet bool, importCreation *ImportAdmissionOptions, upload importartifact.UploadSession,
+	importSessionGet bool, importCreation *importing.AdmissionOptions, upload importartifact.UploadSession,
 	deleteBook bookdelete.Execute, deleteAccount accountdelete.ExecuteAuthorized,
 	deleteArtifact artifactdelete.ExecuteAuthorized, validateImport importvalidate.Execute,
 	deleteSession sessiondelete.ExecuteAuthorized,
@@ -203,7 +204,7 @@ func (m *Module) NewOwnerRuntimeHTTP(
 		}
 	}
 	if importSessionGet {
-		get, err := m.NewImportSessionQuery(runner, options.Now)
+		get, err := importing.NewSessionQuery(m.pool, runner, options.Now)
 		if err != nil {
 			return nil, nil, owneradmission.ErrConfig
 		}
@@ -211,7 +212,7 @@ func (m *Module) NewOwnerRuntimeHTTP(
 	}
 
 	if importCreation != nil {
-		create, err := m.NewImportAdmission(runner, *importCreation)
+		create, err := importing.NewAdmission(m.pool, runner, *importCreation)
 		if err != nil {
 			return nil, nil, owneradmission.ErrConfig
 		}
