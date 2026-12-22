@@ -2,8 +2,8 @@
 
 상태: **채택(2026-12-23)**. 구조 재검토 후 `tradingrecord`의 삭제 기능부터 적용하라는 사용자 요청에 따라 시범 채택했다.
 이후 사용자 결정으로 [정규화](#정규화-확대)·[Import](#import-확대)·[Account/Book](#accountbook-확대)까지 확대해 `tradingrecord`의 이전을 마쳤다([결과](#적용-결과)).
+같은 날 사용자 결정으로 [`analysis`](#analysis-확대)에도 적용했다.
 [ADR-0004](0004-explicit-module-composition.md)의 명시적 DI·자원/Tx 수명은 유지하고, 조립 위치와 폴더 기준만 넓힌다.
-`analysis`에는 적용하지 않았다. 적용하려면 [판단 기준](#시범-범위와-판단)을 다시 보고 별도로 정한다.
 
 ## 문제
 
@@ -14,6 +14,7 @@
 ## 결정
 
 1. 업무 모듈은 `tradingrecord`와 `analysis` 둘로 유지한다. 기능 package는 모듈이 아니며 `module.go`를 두지 않는다.
+   여러 기능을 묶는 공개 조립이 없는 모듈은 root package 없이 둘 수 있다.
    Account·Book·Import·정규화·삭제는 같은 Tx와 Guard를 공유하므로 독립 모듈로 나누지 않는다.
 2. 기능은 `<module>/<feature>/`에 공개 조립 package 하나를 두고, 구현은 `<feature>/internal/{domain,application,port,adapter}`에 둔다.
    실제로 필요한 계층만 만든다.
@@ -106,6 +107,16 @@ Book 조회가 부모 Account를 같은 SQL에서 확인하고 행 타입을 함
   revision 조회는 소유 기능이 뚜렷하지 않아 root와 `internal`에 둔다.
 - 줄어든 것은 평면 파일 수와 다른 기능의 구현을 잘못 import할 가능성이다. 공개 이름 수는 삭제와 Account/Book에서 늘었다.
   기능 변경이 자기 package 안에서 끝나는지는 이후 실제 변경으로 확인한다.
+
+### Analysis 확대
+
+`analysis`는 root 파일 2개와 `internal/composition` 파일 4개뿐이어서 `tradingrecord`와 같은 문제는 없었다.
+분석 접수·Worker·조회가 들어오기 전에 배치 기준을 맞추려고 사용자가 이전을 결정했다.
+
+- 삭제 참여의 PostgreSQL adapter 3개와 조립은 `analysis/deletion`, 분석 입력의 domain·Application·고정 vector와 조립은 `analysis/input`으로 옮겼다.
+- root의 `Module`과 `internal/composition`은 남는 내용이 없어 제거했다. 여러 기능을 묶는 조립이 생기면 root에 다시 만든다.
+- 공개 이름은 11개에서 9개(`deletion` 7, `input` 2)로 줄었고 `testsupport`는 필요하지 않았다.
+- 분석 config와 hash를 접수도 쓰게 되면 6번 규칙에 따라 `analysis/internal/domain`으로 옮긴다.
 
 ## 검사
 

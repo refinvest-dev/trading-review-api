@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis"
+	analysisdeletion "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
 	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -25,11 +25,6 @@ func NewSessionDeletionAdmission(
 		return nil, sessiondelete.ErrUnavailable
 	}
 
-	analyses, err := analysis.New(pool)
-	if err != nil {
-		return nil, sessiondelete.ErrUnavailable
-	}
-
 	withTx := func(ctx context.Context, fn func(context.Context, deletion.SessionParticipants) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return fn(ctx, deletion.SessionParticipants{
@@ -38,7 +33,7 @@ func NewSessionDeletionAdmission(
 				},
 				Record:              recorddeletion.BindSession(pool, scope),
 				CaptureReprocessing: recorddeletion.BindReprocessingSessionInventory(pool, scope),
-				CaptureAnalysis:     analyses.BindSessionInventory(scope),
+				CaptureAnalysis:     analysisdeletion.BindSessionInventory(pool, scope),
 			})
 		})
 		return sessionDeletionError(err)

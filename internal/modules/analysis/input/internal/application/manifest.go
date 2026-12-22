@@ -1,4 +1,4 @@
-package analyticsinput
+package application
 
 import (
 	"encoding/json"

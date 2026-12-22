@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis"
+	analysisdeletion "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -36,11 +36,6 @@ func accountDeletionTransaction(
 		return nil, accountdelete.ErrUnavailable
 	}
 
-	analyses, err := analysis.New(pool)
-	if err != nil {
-		return nil, accountdelete.ErrUnavailable
-	}
-
 	return func(ctx context.Context, fn func(context.Context, deletion.AccountParticipants) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			return fn(ctx, deletion.AccountParticipants{
@@ -49,7 +44,7 @@ func accountDeletionTransaction(
 				},
 				Record:              recorddeletion.BindAccount(pool, scope),
 				CaptureReprocessing: recorddeletion.BindReprocessingAccountInventory(pool, scope),
-				CaptureAnalysis:     analyses.BindAccountInventory(scope),
+				CaptureAnalysis:     analysisdeletion.BindAccountInventory(pool, scope),
 			})
 		})
 		if errors.Is(err, database.ErrCommitUnknown) {

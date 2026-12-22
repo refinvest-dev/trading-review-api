@@ -1,6 +1,6 @@
-// Package analyticsinput owns the ADR-069 identity of an analysis input: the AnalysisConfig, the target
+// Package domain owns the ADR-069 identity of an analysis input: the AnalysisConfig, the target
 // VersionSet and the hash over them and the two input files. It has no SQL, HTTP or clock.
-package analyticsinput
+package domain
 
 import (
 	"crypto/sha256"
