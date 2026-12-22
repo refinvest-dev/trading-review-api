@@ -1,6 +1,6 @@
 # CreateImportSession 내부 POST 검증
 
-[Context ADR-091](https://github.com/refinvest-dev/context/blob/dc707952681311a914a1cc5198b8bbd9cc81f01a/docs/TRADING_REVIEW_CREATE_IMPORT_HTTP_POLICY.md)의 `POST /internal/trading-review/v1/books/{bookId}/imports`는 [TradingRecord의 명시 조립](../internal/modules/tradingrecord/import_create_http.go)을 통해 제공한다.
+[Context ADR-091](https://github.com/refinvest-dev/context/blob/dc707952681311a914a1cc5198b8bbd9cc81f01a/docs/TRADING_REVIEW_CREATE_IMPORT_HTTP_POLICY.md)의 `POST /internal/trading-review/v1/books/{bookId}/imports`는 [TradingRecord의 명시 조립](../internal/modules/tradingrecord/owner_admission.go)을 통해 제공한다.
 
 ## 요청과 응답
 

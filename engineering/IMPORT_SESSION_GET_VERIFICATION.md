@@ -5,7 +5,7 @@ Go 내부 GET `/internal/trading-review/v1/import-sessions/{sessionId}`를 구�
 
 ## 요청 경로와 활성화
 
-- [Go HTTP handler](../internal/modules/tradingrecord/internal/adapter/inbound/http/importsession/get.go)는 TLS에서 서비스 자격과
+- [Go HTTP handler](../internal/modules/tradingrecord/importing/internal/adapter/http/importsession/get.go)는 TLS에서 서비스 자격과
   `refinvest:trading-review:import:v1` / `trading-review:import:session:read`의 정확한 위임을 요구한다.
   단건 권한을 확인한 caller만 현재 Member 권위를 호출한다. 원 토큰·checkId의 결속 확인 뒤 주체를
   [독립 Query](IMPORT_SESSION_QUERY_VERIFICATION.md)에 전달한다. Member 권위 I/O는 조회 트랜잭션 전에 끝난다.

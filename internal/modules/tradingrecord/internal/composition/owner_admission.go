@@ -22,10 +22,10 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
 	createhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/accountcreate"
 	bookhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/bookcreate"
-	importhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/importsession"
 	ownerhttp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -99,7 +99,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	}
 	var createAccount, createBook, fallback http.Handler
 	var deleteBook, deleteAccount, deleteArtifact, deleteSession http.Handler
-	var imports *importhttp.Handler
+	var imports *importing.HTTPHandler
 	if o.CreateAccount != nil {
 		createAccount = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
 		fallback = createAccount
@@ -154,7 +154,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		}
 	}
 
-	importInputs := importhttp.Options{
+	importInputs := importing.HTTPOptions{
 		Timeout: o.RequestTimeout, ListMaxInFlight: o.MaxInFlight, ListMaxResponseBytes: o.ImportSessionListResponseBytes,
 	}
 	if o.CreateImport != nil {
@@ -173,7 +173,7 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		importInputs.Upload = gate.UploadImportArtifactInput
 	}
 	if !importInputs.Empty() {
-		imports, err = importhttp.New(importInputs)
+		imports, err = importing.NewHTTP(importInputs)
 		if err != nil {
 			close()
 			return nil, nil, err

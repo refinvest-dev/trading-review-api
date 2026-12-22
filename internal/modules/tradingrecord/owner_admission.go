@@ -244,3 +244,56 @@ func (m *Module) NewBookListHTTP(
 	}
 	return composition.NewBookListHTTP(m.pool, runner, ownerAdmissionOptions(options, nil, nil))
 }
+
+// NewImportCreateHTTP prepares the standalone ADR-091 internal POST.
+// The owner drains its requests before calling close. Pool and Runner are borrowed.
+func (m *Module) NewImportCreateHTTP(
+	runner *database.Runner, admission OwnerQueryAdmissionOptions, creation importing.AdmissionOptions,
+) (http.Handler, func(), error) {
+	if m == nil {
+		return nil, nil, owneradmission.ErrConfig
+	}
+	admit, err := importing.NewAdmission(m.pool, runner, creation)
+	if err != nil {
+		return nil, nil, owneradmission.ErrConfig
+	}
+	return composition.NewImportCreateHTTP(ownerAdmissionOptions(admission, nil, nil), admit)
+}
+
+// NewImportArtifactUploadHTTP prepares an isolated ADR-095 upload handler.
+// Admission MaxInFlight bounds concurrent multipart buffers. The owner must
+// stop admission and join all requests before closing the handler.
+func (m *Module) NewImportArtifactUploadHTTP(
+	runner *database.Runner, admission OwnerQueryAdmissionOptions, options importing.LocalUploadOptions,
+) (http.Handler, func() error, error) {
+	if m == nil {
+		return nil, nil, importartifact.ErrUnavailable
+	}
+	return composition.NewImportArtifactUploadHTTP(m.pool, runner, ownerAdmissionOptions(admission, nil, nil), options)
+}
+
+// NewImportSessionListHTTP prepares the list handler with an explicit response
+// budget. The caller owns route mounting and request drain.
+func (m *Module) NewImportSessionListHTTP(
+	runner *database.Runner, options OwnerQueryAdmissionOptions, responseBytes int,
+) (http.Handler, func(), error) {
+	admission := ownerAdmissionOptions(options, nil, nil)
+	if err := m.bindImportSessionList(runner, &admission, responseBytes); err != nil {
+		return nil, nil, err
+	}
+	return composition.NewOwnerHTTP(admission)
+}
+
+func (m *Module) bindImportSessionList(runner *database.Runner, admission *composition.OwnerAdmissionOptions, responseBytes int) error {
+	if m == nil || responseBytes <= 0 || responseBytes > importing.MaxSessionListResponseBytes {
+		return owneradmission.ErrConfig
+	}
+	list, err := importing.NewSessionList(m.pool, runner, admission.Now)
+	if err != nil {
+		return owneradmission.ErrConfig
+	}
+
+	admission.ListImportSessions = list
+	admission.ImportSessionListResponseBytes = responseBytes
+	return nil
+}

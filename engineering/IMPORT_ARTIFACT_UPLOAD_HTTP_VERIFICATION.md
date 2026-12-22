@@ -2,7 +2,7 @@
 
 [Context ADR-095](https://github.com/refinvest-dev/context/blob/7763432eb8d87cd944ed52d6998b9b5948caae85/docs/TRADING_REVIEW_IMPORT_ARTIFACT_UPLOAD_POLICY.md)와
 [Core 업로드 권위](https://github.com/refinvest-dev/core-api/pull/189)를 기준으로
-[`NewImportArtifactUploadHTTP`](../internal/modules/tradingrecord/import_artifact.go)를 준비했다.
+[`NewImportArtifactUploadHTTP`](../internal/modules/tradingrecord/owner_admission.go)를 준비했다.
 격리 route는 `POST /internal/trading-review/v1/import-sessions/{sessionId}/artifacts`다.
 
 ## 요청에서 등록까지
@@ -26,7 +26,7 @@ buffer와 기존 RIA1 작업 buffer는 겹칠 수 있다. 최대 파일·동시 
 
 ## 증적과 후속 연결
 
-- [multipart 경계](../internal/modules/tradingrecord/internal/adapter/inbound/http/importsession/upload_multipart_test.go)에서
+- [multipart 경계](../internal/modules/tradingrecord/importing/internal/adapter/http/importsession/upload_multipart_test.go)에서
   길이를 선언하지 않은 50 MiB와 50 MiB + 1 byte를 구분한다.
 - [TLS·PostgreSQL 테스트](../internal/modules/tradingrecord/tests/integration/importcreate/artifact_upload_http_test.go)에서
   두 part 순서와 실제 등록·원 키 재호출, 업로드 scope·grant 분리와 소유권·Member 권위 거절 시 body 읽기 차단,
