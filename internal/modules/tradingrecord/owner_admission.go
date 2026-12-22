@@ -76,6 +76,24 @@ func NewBookDeletionAuthority(o OwnerQueryAdmissionOptions, execute bookdelete.E
 	return composition.NewBookDeletionAuthority(ownerAdmissionOptions(o, nil, nil), execute)
 }
 
+// NewAccountDeletionHTTP prepares the isolated Account DELETE with the proposed
+// authority profile. The caller drains requests before closing the authority client.
+func NewAccountDeletionHTTP(options OwnerQueryAdmissionOptions, execute accountdelete.ExecuteAuthorized) (http.Handler, func(), error) {
+	return composition.NewAccountDeletionHTTP(ownerAdmissionOptions(options, nil, nil), execute)
+}
+
+// NewSessionDeletionHTTP prepares the isolated ImportSession DELETE handler with
+// its own authority client. It mounts no other route.
+func NewSessionDeletionHTTP(options OwnerQueryAdmissionOptions, execute sessiondelete.ExecuteAuthorized) (http.Handler, func(), error) {
+	return composition.NewSessionDeletionHTTP(ownerAdmissionOptions(options, nil, nil), execute)
+}
+
+// NewRawArtifactDeletionHTTP prepares the isolated Raw-only DELETE handler with
+// the ADR-098 delegation profile. The caller drains requests before close.
+func NewRawArtifactDeletionHTTP(options OwnerQueryAdmissionOptions, execute artifactdelete.ExecuteAuthorized) (http.Handler, func(), error) {
+	return composition.NewRawArtifactDeletionHTTP(ownerAdmissionOptions(options, nil, nil), execute)
+}
+
 // NewOwnerQueryHTTP prepares the two TLS metadata paths without changing Main or public Core routing.
 func NewOwnerQueryHTTP(o OwnerQueryAdmissionOptions,
 	account func(context.Context, ownerquery.Request) (ownerquery.Account, error),

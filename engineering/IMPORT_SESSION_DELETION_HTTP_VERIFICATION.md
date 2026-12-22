@@ -42,7 +42,7 @@ Core Auth 후보([core-api#211](https://github.com/refinvest-dev/core-api/pull/2
 
 | 검증 | 범위 | 상태 |
 |---|---|---|
-| [handler 단위](../internal/modules/tradingrecord/internal/adapter/inbound/http/subtreedelete/session_test.go) | 18개 필드, 저장된 scope 표기 보존과 다른 값 거절, ADR-100 오류 14종 | 실행·통과 |
+| [handler 단위](../internal/modules/tradingrecord/deletion/internal/adapter/http/subtreedelete/session_test.go) | 18개 필드, 저장된 scope 표기 보존과 다른 값 거절, ADR-100 오류 14종 | 실행·통과 |
 | [위임 gate](../internal/modules/tradingrecord/internal/adapter/inbound/delegation/session_delete_test.go) | 전용 profile·현재 revision, 다른 scope·audience 8종이 authority 전에 거절, 전용 caller 권한, 설정 거절, 커밋 응답 유실 보존 | 실행·통과 |
 | [Main selector·TLS 마운트](../internal/bootstrap/owner_runtime_test.go) | selector·permission 결속, 미선택 404·선택 401 | 실행·통과 |
 | [PostgreSQL HTTP 통합](../internal/modules/tradingrecord/tests/integration/bookdeletion/session_http_test.go) | 실제 TLS·권위 fixture·Core 후보 함수. 접수·원 키·새 키 결속·타 대상 키 충돌·caller grant 철회·Member 차단·ID 준비 중 revision 변경·COMMIT 응답 유실 | 실행·통과(로컬 PostgreSQL 17) |
