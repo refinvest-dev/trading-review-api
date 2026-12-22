@@ -6,7 +6,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/artifactdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -50,7 +50,7 @@ func PrepareRawArtifactCopies(
 		}
 	}
 
-	return importing.NewRawCopyStep(execution, purge), func() { closeArtifact(); closeRun() }, nil
+	return artifactdeletion.NewRawCopyStep(execution, purge), func() { closeArtifact(); closeRun() }, nil
 }
 
 // Only a verified absence is recorded. Anything else keeps the request retryable.

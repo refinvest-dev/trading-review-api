@@ -7,10 +7,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 )
 
-func (s *Store) StoreNew(ctx context.Context, cmd artifactdelete.Command, target persistence.RawArtifactDeletionTarget, requestID int64) error {
+func (s *Store) StoreNew(ctx context.Context, cmd artifactdelete.Command, target deletion.RawArtifactDeletionTarget, requestID int64) error {
 	if _, err := s.scope.Exec(ctx, s.pool, "SET LOCAL row_security=off"); err != nil {
 		return storageError(err)
 	}
@@ -47,7 +47,7 @@ FROM request_time RETURNING requested_at`,
 	return s.invalidateRuns(ctx, cmd, target, now, runs)
 }
 
-func (s *Store) blockSource(ctx context.Context, cmd artifactdelete.Command, target persistence.RawArtifactDeletionTarget, requestID int64, now time.Time, failSession bool) error {
+func (s *Store) blockSource(ctx context.Context, cmd artifactdelete.Command, target deletion.RawArtifactDeletionTarget, requestID int64, now time.Time, failSession bool) error {
 	updated, err := s.scope.Exec(ctx, s.pool, `
 UPDATE trading_import_sessions
 SET deletion_generation=deletion_generation+1,version=version+1,updated_at=GREATEST(updated_at,$6),
@@ -84,7 +84,7 @@ VALUES ($1,'TRADING_SOURCE_ARTIFACT',$2,$3)`, cmd.OwnerID, cmd.ArtifactID, reque
 	return storageError(err)
 }
 
-func (s *Store) captureWorkset(ctx context.Context, cmd artifactdelete.Command, target persistence.RawArtifactDeletionTarget, requestID int64, now time.Time, runs runInventory) error {
+func (s *Store) captureWorkset(ctx context.Context, cmd artifactdelete.Command, target deletion.RawArtifactDeletionTarget, requestID int64, now time.Time, runs runInventory) error {
 	_, err := s.scope.Exec(ctx, s.pool, `
 WITH captured_session AS (
     INSERT INTO trading_deletion_session_tasks(request_id,session_id,book_id,account_id)
@@ -122,7 +122,7 @@ VALUES ($1,$5,$6,$2,$7)`, requestID, target.SessionID, target.BookID, target.Acc
 	return nil
 }
 
-func (s *Store) captureDetails(ctx context.Context, cmd artifactdelete.Command, target persistence.RawArtifactDeletionTarget, requestID int64, unresolved []string) error {
+func (s *Store) captureDetails(ctx context.Context, cmd artifactdelete.Command, target deletion.RawArtifactDeletionTarget, requestID int64, unresolved []string) error {
 	var storageID, key *string
 	var owner, bookID, sessionID int64
 	err := s.scope.Scan(ctx, s.pool, `
@@ -143,7 +143,7 @@ VALUES ($1,$2,($3::text[])::uuid[],$4::text::uuid,$5)`, requestID, target.Artifa
 	return storageError(err)
 }
 
-func (s *Store) invalidateRuns(ctx context.Context, cmd artifactdelete.Command, target persistence.RawArtifactDeletionTarget, now time.Time, runs runInventory) error {
+func (s *Store) invalidateRuns(ctx context.Context, cmd artifactdelete.Command, target deletion.RawArtifactDeletionTarget, now time.Time, runs runInventory) error {
 	// Unresolved membership fences local progress too, but does not authorize a
 	// remote purge. The retained unresolved Run IDs require reconciliation.
 	fenced := append(runs.affected, runs.unresolved...)

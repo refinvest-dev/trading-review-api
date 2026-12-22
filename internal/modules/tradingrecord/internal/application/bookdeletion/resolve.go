@@ -11,10 +11,10 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/idempotency"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 )
 
-func Bind(store persistence.BookDeletionStore) bookdelete.Admission {
+func Bind(store deletion.BookDeletionStore) bookdelete.Admission {
 	findReplay := func(ctx context.Context, cmd bookdelete.Command) (*bookdelete.Receipt, error) {
 		owner, ownerOK := canonicalID(cmd.OwnerID)
 		bookID, bookOK := canonicalID(cmd.BookID)
@@ -67,7 +67,7 @@ func Bind(store persistence.BookDeletionStore) bookdelete.Admission {
 	}
 }
 
-func replay(ctx context.Context, store persistence.BookDeletionStore, owner account.OwnerID, bookID int64, canonicalBookID string, mapping persistence.BookDeletionMapping) (*bookdelete.Receipt, error) {
+func replay(ctx context.Context, store deletion.BookDeletionStore, owner account.OwnerID, bookID int64, canonicalBookID string, mapping deletion.BookDeletionMapping) (*bookdelete.Receipt, error) {
 	if mapping.RequestID <= 0 || !validFingerprint(mapping.Fingerprint) {
 		return nil, bookdelete.ErrIntegrity
 	}

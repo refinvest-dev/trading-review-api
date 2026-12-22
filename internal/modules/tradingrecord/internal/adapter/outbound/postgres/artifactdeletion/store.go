@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -20,15 +20,15 @@ type Store struct {
 	scope *database.Scope
 }
 
-var _ persistence.RawArtifactDeletionStore = (*Store)(nil)
+var _ deletion.RawArtifactDeletionStore = (*Store)(nil)
 
 func New(pool *pgxpool.Pool, scope *database.Scope) *Store {
 	return &Store{pool: pool, scope: scope}
 }
 
-func (s *Store) Claim(ctx context.Context, cmd artifactdelete.Command, fingerprint string) (persistence.RawArtifactDeletionClaim, error) {
+func (s *Store) Claim(ctx context.Context, cmd artifactdelete.Command, fingerprint string) (deletion.RawArtifactDeletionClaim, error) {
 	if err := s.requireReadCommitted(ctx); err != nil {
-		return persistence.RawArtifactDeletionClaim{}, err
+		return deletion.RawArtifactDeletionClaim{}, err
 	}
 
 	count, err := s.scope.Exec(ctx, s.pool, `
@@ -36,20 +36,20 @@ INSERT INTO trading_idempotency (owner_member_id, operation_id, request_key, pay
 VALUES ($1,$2,$3,$4)
 ON CONFLICT (owner_member_id,operation_id,request_key) DO NOTHING`, cmd.OwnerID, operation, cmd.Key, fingerprint)
 	if err != nil {
-		return persistence.RawArtifactDeletionClaim{}, storageError(err)
+		return deletion.RawArtifactDeletionClaim{}, storageError(err)
 	}
 	if count == 1 {
-		return persistence.RawArtifactDeletionClaim{New: true}, nil
+		return deletion.RawArtifactDeletionClaim{New: true}, nil
 	}
 
 	// A fresh READ COMMITTED statement sees the winning mapping after the unique-index wait.
-	var claim persistence.RawArtifactDeletionClaim
+	var claim deletion.RawArtifactDeletionClaim
 	err = s.scope.Scan(ctx, s.pool, `
 SELECT COALESCE(resource_id,0),payload_fingerprint FROM trading_idempotency
 WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 FOR UPDATE`,
 		[]any{cmd.OwnerID, operation, cmd.Key}, &claim.RequestID, &claim.Fingerprint)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return persistence.RawArtifactDeletionClaim{}, artifactdelete.ErrIntegrity
+		return deletion.RawArtifactDeletionClaim{}, artifactdelete.ErrIntegrity
 	}
 
 	return claim, storageError(err)

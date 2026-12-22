@@ -10,10 +10,10 @@ import (
 	"strconv"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 )
 
-func Bind(store persistence.SessionDeletionStore) sessiondelete.Admission {
+func Bind(store deletion.SessionDeletionStore) sessiondelete.Admission {
 	return sessiondelete.Admission{
 		Replay: func(ctx context.Context, cmd sessiondelete.Command) (*sessiondelete.Receipt, error) {
 			return replay(ctx, store, cmd)
@@ -27,7 +27,7 @@ func Bind(store persistence.SessionDeletionStore) sessiondelete.Admission {
 	}
 }
 
-func replay(ctx context.Context, store persistence.SessionDeletionStore, cmd sessiondelete.Command) (*sessiondelete.Receipt, error) {
+func replay(ctx context.Context, store deletion.SessionDeletionStore, cmd sessiondelete.Command) (*sessiondelete.Receipt, error) {
 	if err := cmd.Validate(); err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func replay(ctx context.Context, store persistence.SessionDeletionStore, cmd ses
 	return bindOriginal(ctx, store, cmd, original)
 }
 
-func lockTarget(ctx context.Context, store persistence.SessionDeletionStore, cmd sessiondelete.Command) (sessiondelete.Target, *sessiondelete.Receipt, error) {
+func lockTarget(ctx context.Context, store deletion.SessionDeletionStore, cmd sessiondelete.Command) (sessiondelete.Target, *sessiondelete.Receipt, error) {
 	target, original, err := store.LockTarget(ctx, cmd)
 	if err != nil {
 		return sessiondelete.Target{}, nil, err
@@ -76,7 +76,7 @@ func lockTarget(ctx context.Context, store persistence.SessionDeletionStore, cmd
 	return target, nil, nil
 }
 
-func bindOriginal(ctx context.Context, store persistence.SessionDeletionStore, cmd sessiondelete.Command, id int64) (*sessiondelete.Receipt, error) {
+func bindOriginal(ctx context.Context, store deletion.SessionDeletionStore, cmd sessiondelete.Command, id int64) (*sessiondelete.Receipt, error) {
 	saved, err := load(ctx, store, cmd, id)
 	if err != nil {
 		return nil, err
@@ -88,7 +88,7 @@ func bindOriginal(ctx context.Context, store persistence.SessionDeletionStore, c
 	return &saved.Receipt, nil
 }
 
-func storeNew(ctx context.Context, store persistence.SessionDeletionStore, cmd sessiondelete.Command, target sessiondelete.Target, id int64, counts sessiondelete.RelatedCounts) (sessiondelete.Receipt, error) {
+func storeNew(ctx context.Context, store deletion.SessionDeletionStore, cmd sessiondelete.Command, target sessiondelete.Target, id int64, counts sessiondelete.RelatedCounts) (sessiondelete.Receipt, error) {
 	if err := cmd.Validate(); err != nil {
 		return sessiondelete.Receipt{}, err
 	}
@@ -123,16 +123,16 @@ func storeNew(ctx context.Context, store persistence.SessionDeletionStore, cmd s
 }
 
 // load verifies that a retained request is the one this command may be answered with.
-func load(ctx context.Context, store persistence.SessionDeletionStore, cmd sessiondelete.Command, id int64) (persistence.SessionDeletionReceipt, error) {
+func load(ctx context.Context, store deletion.SessionDeletionStore, cmd sessiondelete.Command, id int64) (deletion.SessionDeletionReceipt, error) {
 	saved, err := store.LoadByID(ctx, cmd.OwnerID, id)
 	if errors.Is(err, sessiondelete.ErrNotFound) {
-		return persistence.SessionDeletionReceipt{}, sessiondelete.ErrIntegrity
+		return deletion.SessionDeletionReceipt{}, sessiondelete.ErrIntegrity
 	}
 	if err != nil {
-		return persistence.SessionDeletionReceipt{}, err
+		return deletion.SessionDeletionReceipt{}, err
 	}
 	if saved.ID != id || saved.OwnerID != cmd.OwnerID || saved.SessionID != cmd.SessionID || !validReceipt(saved) {
-		return persistence.SessionDeletionReceipt{}, sessiondelete.ErrIntegrity
+		return deletion.SessionDeletionReceipt{}, sessiondelete.ErrIntegrity
 	}
 
 	return saved, nil

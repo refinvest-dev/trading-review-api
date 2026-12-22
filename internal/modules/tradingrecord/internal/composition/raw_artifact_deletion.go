@@ -7,9 +7,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/artifactdeletion"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/importing"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
+	store "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/artifactdeletion"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/application/artifactdeletion"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -22,13 +22,13 @@ func NewRawArtifactDeletion(
 		return nil, artifactdelete.ErrUnavailable
 	}
 
-	run := func(ctx context.Context, owner, revision int64, admit func(context.Context, persistence.RawArtifactDeletionStore) error) error {
+	run := func(ctx context.Context, owner, revision int64, admit func(context.Context, deletion.RawArtifactDeletionStore) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			if err := lockMember(ctx, scope, owner, revision); err != nil {
 				return rawArtifactAuthorityError(err)
 			}
 
-			return admit(ctx, artifactdeletion.New(pool, scope))
+			return admit(ctx, store.New(pool, scope))
 		})
 		if errors.Is(err, database.ErrCommitUnknown) {
 			return errors.Join(artifactdelete.ErrOutcomeUnknown, database.ErrCommitUnknown)
@@ -41,7 +41,7 @@ func NewRawArtifactDeletion(
 		return err
 	}
 
-	return importing.NewRawArtifactDeletion(run), nil
+	return artifactdeletion.NewRawArtifactDeletion(run), nil
 }
 
 // NewRawArtifactDeletionAuthorized prepares the HTTP-facing admission. The
@@ -60,11 +60,11 @@ func NewRawArtifactDeletionAuthorized(
 		return nil, err
 	}
 
-	return importing.WithPreparedRequestID(execute, nextID), nil
+	return artifactdeletion.WithPreparedRequestID(execute, nextID), nil
 }
 
 func LockRawArtifactDeletionMember(ctx context.Context, pool *pgxpool.Pool, scope *database.Scope, owner, revision int64) error {
-	return artifactdeletion.LockMember(ctx, pool, scope, owner, revision)
+	return store.LockMember(ctx, pool, scope, owner, revision)
 }
 
 func rawArtifactAuthorityError(err error) error {
