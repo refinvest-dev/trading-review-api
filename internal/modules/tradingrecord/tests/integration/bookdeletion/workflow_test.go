@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/bookdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
@@ -30,7 +31,7 @@ func (f fixture) prepare(cmd bookdelete.Command, revision int64) (deletion.BookP
 	var result deletion.BookPreparation
 	err := f.runner.Run(f.context, func(ctx context.Context, scope *database.Scope) error {
 		var err error
-		result, err = deletion.PrepareBook(ctx, f.module.BindBookDeletion(scope), cmd, revision)
+		result, err = deletion.PrepareBook(ctx, recorddeletion.BindBook(f.db.Pool, scope), cmd, revision)
 		return err
 	})
 	return result, err
@@ -127,7 +128,7 @@ func TestPrepareBookHoldsMemberAuthorityUntilTransactionEnd(t *testing.T) {
 	go func() {
 		defer close(goFinished)
 		goFinished <- f.runner.Run(f.context, func(ctx context.Context, scope *database.Scope) error {
-			if _, err := deletion.PrepareBook(ctx, f.module.BindBookDeletion(scope), cmd, 7); err != nil {
+			if _, err := deletion.PrepareBook(ctx, recorddeletion.BindBook(f.db.Pool, scope), cmd, 7); err != nil {
 				return err
 			}
 			var pid int32

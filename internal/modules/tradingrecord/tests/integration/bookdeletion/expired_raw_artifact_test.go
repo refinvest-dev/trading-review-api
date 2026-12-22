@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 )
 
 const expireRaw = `
@@ -231,7 +231,7 @@ func TestParentFindsAnOriginalThatRetentionMissed(t *testing.T) {
 				leftover = filepath.Join(native, original)
 			}
 			writeSessionCopyFile(t, leftover, "fixture")
-			purge, closeFiles, err := tradingrecord.PrepareArtifactCopyPurge(core, native, sessionCopyStorageID)
+			purge, closeFiles, err := recorddeletion.PrepareArtifactCopyPurge(core, native, sessionCopyStorageID)
 			if err != nil {
 				t.Fatal("prepare artifact copy purge:", err)
 			}

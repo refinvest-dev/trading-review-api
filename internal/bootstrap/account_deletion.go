@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
@@ -36,10 +36,6 @@ func accountDeletionTransaction(
 		return nil, accountdelete.ErrUnavailable
 	}
 
-	records, err := tradingrecord.New(pool)
-	if err != nil {
-		return nil, accountdelete.ErrUnavailable
-	}
 	analyses, err := analysis.New(pool)
 	if err != nil {
 		return nil, accountdelete.ErrUnavailable
@@ -51,8 +47,8 @@ func accountDeletionTransaction(
 				LockMemberAuthority: func(ctx context.Context, owner, revision int64) error {
 					return lockMember(ctx, scope, owner, revision)
 				},
-				Record:              records.BindAccountDeletion(scope),
-				CaptureReprocessing: records.BindReprocessingAccountInventory(scope),
+				Record:              recorddeletion.BindAccount(pool, scope),
+				CaptureReprocessing: recorddeletion.BindReprocessingAccountInventory(pool, scope),
 				CaptureAnalysis:     analyses.BindAccountInventory(scope),
 			})
 		})

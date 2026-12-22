@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/bootstrap"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/bookdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
@@ -191,7 +191,7 @@ func (r resultRig) deleteOriginal(t *testing.T, session int64) {
 		session).Scan(&artifact); err != nil {
 		t.Fatal(err)
 	}
-	admit, err := tradingrecord.NewRawArtifactDeletion(r.pool, r.runner, lockFixtureMember(r))
+	admit, err := recorddeletion.NewRawArtifact(r.pool, r.runner, lockFixtureMember(r))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func (r resultRig) deleteOriginal(t *testing.T, session int64) {
 	if _, err := admit(r.ctx, command, 1, id); err != nil {
 		t.Fatal("admit Raw-only deletion:", err)
 	}
-	execute, err := tradingrecord.NewRawArtifactDeletionExecution(r.pool, r.runner)
+	execute, err := recorddeletion.NewRawArtifactExecution(r.pool, r.runner)
 	if err != nil {
 		t.Fatal(err)
 	}

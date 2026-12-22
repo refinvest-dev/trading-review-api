@@ -8,8 +8,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
@@ -39,7 +39,7 @@ func setupRawAdmission(t *testing.T) fixture {
 func (f fixture) rawAdmission(t *testing.T) artifactdelete.Execute {
 	t.Helper()
 
-	execute, err := tradingrecord.NewRawArtifactDeletion(f.db.Pool, f.runner, f.lockRawMember)
+	execute, err := recorddeletion.NewRawArtifact(f.db.Pool, f.runner, f.lockRawMember)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +323,7 @@ func TestRawArtifactAdmissionMemberWriteAndAdmissionSerialize(t *testing.T) {
 		ready := make(chan int32, 1)
 		gate, release := context.WithCancel(f.context)
 		defer release()
-		admit, err := tradingrecord.NewRawArtifactDeletion(f.db.Pool, f.runner, func(
+		admit, err := recorddeletion.NewRawArtifact(f.db.Pool, f.runner, func(
 			ctx context.Context, scope *database.Scope, owner, revision int64,
 		) error {
 			if err := f.lockRawMember(ctx, scope, owner, revision); err != nil {

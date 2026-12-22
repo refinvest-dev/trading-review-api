@@ -1,7 +1,7 @@
 # Raw-only 삭제의 TEMPORARY_COPIES 증거 저장 검증
 
 [Raw-only 실행 Store](RAW_ARTIFACT_DELETION_EXECUTION_VERIFICATION.md)에 접수 때 고정한 임시 사본 목록의
-계획·결과 저장과 `TEMPORARY_COPIES` 체크포인트를 [격리 실행 진입점](../internal/modules/tradingrecord/raw_artifact_deletion.go)으로 연결했다.
+계획·결과 저장과 `TEMPORARY_COPIES` 체크포인트를 [격리 실행 진입점](../internal/modules/tradingrecord/deletion/artifact.go)으로 연결했다.
 각 단계는 별도 PostgreSQL Tx이며 결과를 저장하는 Tx가 lease를 반환한다.
 
 | 단계 | 판정 |
@@ -16,7 +16,7 @@
 
 ## 파일 정리 연결
 
-[`PrepareRawArtifactCopies`](../internal/modules/tradingrecord/raw_artifact_deletion.go)는 한 번의 호출에서 사본 하나를
+[`PrepareRawArtifactCopies`](../internal/modules/tradingrecord/deletion/artifact.go)는 한 번의 호출에서 사본 하나를
 계획 Tx → Tx 밖 파일 정리 → 결과 Tx 순서로 처리하고, 처리할 사본이 없으면 체크포인트를 확인한다.
 파일 정리는 시간 제한을 계획의 lease·원 삭제 기한 중 빠른 시각에 맞춘다. 기존 Book 삭제의 fenced adapter
 (Run workspace, Core 호환 잠금의 `RAW:<세션>:<역할>`·`ARTIFACT:<ID>`와 Go 발행 중 파일)를 재사용하며 검증된 부재만 저장한다.

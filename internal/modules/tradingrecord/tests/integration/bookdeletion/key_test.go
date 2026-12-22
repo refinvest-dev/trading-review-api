@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
@@ -41,7 +42,7 @@ func TestPrepareBookWaitsForSameKeyDecision(t *testing.T) {
 			go func() {
 				defer close(leaderFinished)
 				leaderFinished <- f.runner.Run(f.context, func(ctx context.Context, scope *database.Scope) error {
-					first, err := deletion.PrepareBook(ctx, f.module.BindBookDeletion(scope), cmd, 7)
+					first, err := deletion.PrepareBook(ctx, recorddeletion.BindBook(f.db.Pool, scope), cmd, 7)
 					if err != nil {
 						return err
 					}
@@ -77,7 +78,7 @@ func TestPrepareBookWaitsForSameKeyDecision(t *testing.T) {
 			other := cmd
 			other.Key = "other"
 			err := f.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-				return f.module.BindBookDeletion(scope).LockKey(ctx, other)
+				return recorddeletion.BindBook(f.db.Pool, scope).LockKey(ctx, other)
 			})
 			cancel()
 			if err != nil {

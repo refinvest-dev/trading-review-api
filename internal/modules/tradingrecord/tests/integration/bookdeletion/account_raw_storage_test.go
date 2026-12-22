@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
 
@@ -34,7 +34,7 @@ func TestAccountInternalRawStorageRemovesOriginalAndRecordsBothProofs(t *testing
 			foreign := filepath.Join(root, "objects", publishingCopyID)
 			writeSessionCopyFile(t, target, "fixture")
 			writeSessionCopyFile(t, foreign, "fixture")
-			purge, closeFiles, err := tradingrecord.PrepareRawObjectPurge(core, native, sessionCopyStorageID)
+			purge, closeFiles, err := recorddeletion.PrepareRawObjectPurge(core, native, sessionCopyStorageID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -149,7 +149,7 @@ func TestAccountInternalRawStorageReconfirmsFileAfterProofRollback(t *testing.T)
 	core, native := prepareRawDeleteRoots(t, false)
 	target := filepath.Join(core, locator)
 	writeSessionCopyFile(t, target, "fixture")
-	purge, closeFiles, err := tradingrecord.PrepareRawObjectPurge(core, native, sessionCopyStorageID)
+	purge, closeFiles, err := recorddeletion.PrepareRawObjectPurge(core, native, sessionCopyStorageID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,7 +1,7 @@
 # Raw-only 삭제 접수 검증
 
 [ADR-098 저장 설계](../docs/design/workflow-deletion-storage/raw-artifact-admission.md)의 접수 범위를
-[TradingRecord 조립 진입점](../internal/modules/tradingrecord/raw_artifact_deletion.go)에 연결했다.
+[TradingRecord 조립 진입점](../internal/modules/tradingrecord/deletion/artifact.go)에 연결했다.
 호출자는 검증된 Member revision과 최초 접수용 Snowflake를 전달하며, 주입된 Member 검증은 접수 Tx에서 원 revision과
 현재 정책 행을 맞춘다. 조회는 기존 상태 GET 계약을 사용하고 이 기능은 격리된 in-process 접수로 제공한다.
 

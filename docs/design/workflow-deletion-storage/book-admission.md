@@ -25,7 +25,7 @@ Import 및 CreateBook의 ACTIVE-only 판정을 삭제 접수로 재사용할 수
 ## 구현된 TradingRecord 참여 범위
 
 [Book 삭제 계약](../../../internal/modules/tradingrecord/contract/bookdelete/resolve.go)을 기존
-[모듈 조립](../../../internal/modules/tradingrecord/book_deletion.go)에서 실제 READ COMMITTED Tx에 결속했다.
+[모듈 조립](../../../internal/modules/tradingrecord/deletion/book.go)에서 실제 READ COMMITTED Tx에 결속했다.
 
 - `Replay`는 owner와 `deleteTradingBook` namespace의 기존 매핑을 잠근다. 동일 Book의 저장된 요청과
   체크포인트를 한 문장에서 읽어 원 counts와 `LEGACY_PARTIAL`을 보존한다. 이미 제거된 Book/Account를 조인하지 않는다.

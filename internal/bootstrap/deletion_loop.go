@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
@@ -99,7 +99,7 @@ func prepareDeletionEffects(ctx context.Context, settings config.DeletionWorker)
 		}
 	}()
 
-	normalization, closeEffect, err := tradingrecord.PrepareNormalizationDeletion(tradingrecord.NormalizationDeletionOptions{
+	normalization, closeEffect, err := recorddeletion.PrepareNormalizationPurge(recorddeletion.NormalizationOptions{
 		Origin: settings.ComputeOrigin, RootCAs: roots, Timeout: settings.ComputeTimeout,
 		Credential: func(context.Context) (string, error) { return settings.ComputeKey, nil },
 	})
@@ -107,22 +107,22 @@ func prepareDeletionEffects(ctx context.Context, settings config.DeletionWorker)
 		return effects, nil, err
 	}
 	closes = append(closes, closeEffect)
-	run, closeEffect, err := tradingrecord.PrepareRunCopyPurge(settings.CoreWorkspaceRoot)
+	run, closeEffect, err := recorddeletion.PrepareRunCopyPurge(settings.CoreWorkspaceRoot)
 	if err != nil {
 		return effects, nil, err
 	}
 	closes = append(closes, closeEffect)
-	session, closeEffect, err := tradingrecord.PrepareSessionCopyPurge(settings.CoreRawRoot, settings.GoRawRoot, settings.StorageID)
+	session, closeEffect, err := recorddeletion.PrepareSessionCopyPurge(settings.CoreRawRoot, settings.GoRawRoot, settings.StorageID)
 	if err != nil {
 		return effects, nil, err
 	}
 	closes = append(closes, closeEffect)
-	artifact, closeEffect, err := tradingrecord.PrepareArtifactCopyPurge(settings.CoreRawRoot, settings.GoRawRoot, settings.StorageID)
+	artifact, closeEffect, err := recorddeletion.PrepareArtifactCopyPurge(settings.CoreRawRoot, settings.GoRawRoot, settings.StorageID)
 	if err != nil {
 		return effects, nil, err
 	}
 	closes = append(closes, closeEffect)
-	legacy, closeEffect, err := tradingrecord.PrepareLegacyCopyPurge(tradingrecord.LegacyCopyOptions{
+	legacy, closeEffect, err := recorddeletion.PrepareLegacyCopyPurge(recorddeletion.LegacyCopyOptions{
 		RevisionArtifactRoot: settings.RevisionRoot, CoreWorkspaceRoot: settings.CoreWorkspaceRoot,
 		CoreResultTempRoots: settings.CoreResultTempRoots,
 	})
@@ -130,7 +130,7 @@ func prepareDeletionEffects(ctx context.Context, settings config.DeletionWorker)
 		return effects, nil, err
 	}
 	closes = append(closes, closeEffect)
-	object, closeEffect, err := tradingrecord.PrepareRawObjectPurge(settings.CoreRawRoot, settings.GoRawRoot, settings.StorageID)
+	object, closeEffect, err := recorddeletion.PrepareRawObjectPurge(settings.CoreRawRoot, settings.GoRawRoot, settings.StorageID)
 	if err != nil {
 		return effects, nil, err
 	}

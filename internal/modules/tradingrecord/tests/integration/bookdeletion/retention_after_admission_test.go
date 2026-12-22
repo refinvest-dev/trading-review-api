@@ -8,9 +8,9 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
+	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 )
 
 const retentionCleared = "retention_status='DELETED',object_key=NULL,wrapped_dek=NULL,key_version=NULL,filename=NULL,deleted_at=clock_timestamp()"
@@ -77,7 +77,7 @@ func TestParentRemovesTheCapturedOriginalAfterRetentionClearedTheRow(t *testing.
 			core, native := prepareRawDeleteRoots(t, false)
 			leftover := filepath.Join(map[string]string{"Core": core, "Go": native}[root], capturedOriginal)
 			writeSessionCopyFile(t, leftover, "fixture")
-			purge, closeFiles, err := tradingrecord.PrepareRawObjectPurge(core, native, sessionCopyStorageID)
+			purge, closeFiles, err := recorddeletion.PrepareRawObjectPurge(core, native, sessionCopyStorageID)
 			if err != nil {
 				t.Fatal("prepare raw object purge:", err)
 			}
@@ -114,7 +114,7 @@ func TestParentCopyStepAcceptsARowClearedAfterAdmission(t *testing.T) {
 			writeSessionCopyFile(t, filepath.Join(base, capturedOriginal), "fixture")
 			unknown := filepath.Join(filepath.Dir(filepath.Join(base, capturedOriginal)), publishingCopyID)
 			writeSessionCopyFile(t, unknown, "fixture")
-			purge, closeFiles, err := tradingrecord.PrepareArtifactCopyPurge(core, native, sessionCopyStorageID)
+			purge, closeFiles, err := recorddeletion.PrepareArtifactCopyPurge(core, native, sessionCopyStorageID)
 			if err != nil {
 				t.Fatal("prepare artifact copy purge:", err)
 			}
