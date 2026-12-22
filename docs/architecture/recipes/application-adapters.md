@@ -23,13 +23,13 @@ type BookCreator interface {
     Insert(context.Context, *book.Book) error
 }
 type BookStore interface {
-    LoadByID(context.Context, account.OwnerID, book.ID) (*book.Book, error)
+    LoadByID(context.Context, ident.OwnerID, ident.BookID) (*book.Book, error)
     Update(context.Context, *book.Book, int64 /* expectedVersion */) (
         newVersion int64, err error,
     )
 }
 type CreateGuard interface {
-    RequireCreateBook(context.Context, account.OwnerID, account.ID) error
+    RequireCreateBook(context.Context, ident.OwnerID, ident.AccountID) error
 }
 type CreateTx func(context.Context,
     func(context.Context, CreateGuard, BookCreator) error,

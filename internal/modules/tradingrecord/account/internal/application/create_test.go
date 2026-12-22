@@ -10,6 +10,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 var instant = time.Date(2026, 11, 16, 1, 2, 3, 456789000, time.UTC)
@@ -31,7 +33,7 @@ type fakeStore struct {
 	calls         []string
 }
 
-func (f *fakeStore) LockOwnerAuthority(_ context.Context, owner account.OwnerID, revision int64) error {
+func (f *fakeStore) LockOwnerAuthority(_ context.Context, owner ident.OwnerID, revision int64) error {
 	f.calls = append(f.calls, "authority")
 	if owner != 11 || revision != 7 {
 		return command.ErrAuthorityUnavailable
@@ -39,17 +41,17 @@ func (f *fakeStore) LockOwnerAuthority(_ context.Context, owner account.OwnerID,
 	return nil
 }
 
-func (f *fakeStore) Lookup(context.Context, account.OwnerID, string) (port.AccountCreationClaim, error) {
+func (f *fakeStore) Lookup(context.Context, ident.OwnerID, string) (port.AccountCreationClaim, error) {
 	f.calls = append(f.calls, "lookup")
 	return f.lookup, nil
 }
 
-func (f *fakeStore) Claim(context.Context, account.OwnerID, string, string) (port.AccountCreationClaim, error) {
+func (f *fakeStore) Claim(context.Context, ident.OwnerID, string, string) (port.AccountCreationClaim, error) {
 	f.calls = append(f.calls, "claim")
 	return f.claim, nil
 }
 
-func (f *fakeStore) LoadByID(context.Context, account.OwnerID, account.ID) (*account.Account, error) {
+func (f *fakeStore) LoadByID(context.Context, ident.OwnerID, ident.AccountID) (*account.Account, error) {
 	f.calls = append(f.calls, "load")
 	return f.loaded, nil
 }
@@ -63,12 +65,12 @@ func (f *fakeStore) Insert(_ context.Context, a *account.Account) (*account.Acco
 	return a, nil
 }
 
-func (f *fakeStore) Complete(context.Context, account.OwnerID, string, account.ID) error {
+func (f *fakeStore) Complete(context.Context, ident.OwnerID, string, ident.AccountID) error {
 	f.calls = append(f.calls, "complete")
 	return f.completeErr
 }
 
-func restored(t *testing.T, status account.Status, generation int64) *account.Account {
+func restored(t *testing.T, status lifecycle.Status, generation int64) *account.Account {
 	t.Helper()
 	a, err := account.Restore(account.Snapshot{
 		ID:                 21,
@@ -146,12 +148,12 @@ func TestExecuteCreationAndCommitBoundary(t *testing.T) {
 
 			s, err := New(
 				withTx,
-				func(context.Context) (account.ID, error) {
+				func(context.Context) (ident.AccountID, error) {
 					ids++
 					return 21, nil
 				},
 				func() time.Time { return instant },
-				func(context.Context, account.OwnerID) (int64, error) { return 7, nil },
+				func(context.Context, ident.OwnerID) (int64, error) { return 7, nil },
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -190,16 +192,16 @@ func TestExecuteCreationAndCommitBoundary(t *testing.T) {
 func TestReplayCurrentGuardBeforeConflict(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
-		status account.Status
+		status lifecycle.Status
 		gen    int64
 		fp     string
 		want   error
 	}{
-		{"active", account.Active, 0, fingerprint("BINANCE", input().DisplayName), nil},
-		{"archived", account.Archived, 0, fingerprint("BINANCE", input().DisplayName), nil},
-		{"conflict", account.Active, 0, strings.Repeat("a", 64), command.ErrConflict},
-		{"deleting", account.DeletionPending, 1, fingerprint("BINANCE", input().DisplayName), command.ErrDeleted},
-		{"deleted changed input", account.DeletionFailed, 2, strings.Repeat("a", 64), command.ErrDeleted},
+		{"active", lifecycle.Active, 0, fingerprint("BINANCE", input().DisplayName), nil},
+		{"archived", lifecycle.Archived, 0, fingerprint("BINANCE", input().DisplayName), nil},
+		{"conflict", lifecycle.Active, 0, strings.Repeat("a", 64), command.ErrConflict},
+		{"deleting", lifecycle.DeletionPending, 1, fingerprint("BINANCE", input().DisplayName), command.ErrDeleted},
+		{"deleted changed input", lifecycle.DeletionFailed, 2, strings.Repeat("a", 64), command.ErrDeleted},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fakeStore{
@@ -210,14 +212,14 @@ func TestReplayCurrentGuardBeforeConflict(t *testing.T) {
 			s, _ := New(func(ctx context.Context, fn func(context.Context, port.AccountCreationStore) error) error {
 				return fn(ctx, f)
 			},
-				func(context.Context) (account.ID, error) {
+				func(context.Context) (ident.AccountID, error) {
 					t.Fatal("replay allocated")
 					return 0, nil
 				}, func() time.Time {
 					t.Fatal("replay clock")
 					return time.Time{}
 				},
-				func(context.Context, account.OwnerID) (int64, error) {
+				func(context.Context, ident.OwnerID) (int64, error) {
 					checks++
 					return 7, nil
 				})
@@ -244,16 +246,16 @@ func TestReplayWinsCreationRace(t *testing.T) {
 	f := &fakeStore{
 		lookup: port.AccountCreationClaim{New: true},
 		claim:  port.AccountCreationClaim{AccountID: 21, Fingerprint: fingerprint("BINANCE", input().DisplayName)},
-		loaded: restored(t, account.Active, 0),
+		loaded: restored(t, lifecycle.Active, 0),
 	}
 	ids := 0
 	s, _ := New(func(ctx context.Context, fn func(context.Context, port.AccountCreationStore) error) error {
 		return fn(ctx, f)
 	},
-		func(context.Context) (account.ID, error) {
+		func(context.Context) (ident.AccountID, error) {
 			ids++
 			return 22, nil
-		}, func() time.Time { return instant }, func(context.Context, account.OwnerID) (int64, error) { return 7, nil })
+		}, func() time.Time { return instant }, func(context.Context, ident.OwnerID) (int64, error) { return 7, nil })
 	got, err := s.Execute(context.Background(), input())
 	if err != nil || got.ID != "21" || ids != 1 || strings.Join(f.calls, ",") != "authority,lookup,authority,claim,load" {
 		t.Fatalf("race result %+v %v %v", got, err, f.calls)
@@ -277,10 +279,10 @@ func TestInvalidInputAndAuthorityFailBeforeIDOrDB(t *testing.T) {
 				t.Fatal("DB called")
 				return nil
 			},
-				func(context.Context) (account.ID, error) {
+				func(context.Context) (ident.AccountID, error) {
 					t.Fatal("ID called")
 					return 0, nil
-				}, func() time.Time { return instant }, func(context.Context, account.OwnerID) (int64, error) {
+				}, func() time.Time { return instant }, func(context.Context, ident.OwnerID) (int64, error) {
 					t.Fatal("authority called")
 					return 0, nil
 				})
@@ -298,10 +300,10 @@ func TestInvalidInputAndAuthorityFailBeforeIDOrDB(t *testing.T) {
 		t.Fatal("DB called")
 		return nil
 	},
-		func(context.Context) (account.ID, error) {
+		func(context.Context) (ident.AccountID, error) {
 			t.Fatal("ID called")
 			return 0, nil
-		}, func() time.Time { return instant }, func(context.Context, account.OwnerID) (int64, error) { return 0, denied })
+		}, func() time.Time { return instant }, func(context.Context, ident.OwnerID) (int64, error) { return 0, denied })
 	if r, err := s.Execute(context.Background(), input()); !errors.Is(err, denied) || r != (command.Result{}) {
 		t.Fatal(r, err)
 	}
@@ -329,9 +331,9 @@ func TestUnknownAndInvalidStoredResultsNeverBecomeSuccess(t *testing.T) {
 	}
 	s, _ := New(
 		withTx,
-		func(context.Context) (account.ID, error) { return 22, nil },
+		func(context.Context) (ident.AccountID, error) { return 22, nil },
 		func() time.Time { return instant },
-		func(context.Context, account.OwnerID) (int64, error) { return 7, nil },
+		func(context.Context, ident.OwnerID) (int64, error) { return 7, nil },
 	)
 	if r, err := s.Execute(context.Background(), input()); !errors.Is(err, command.ErrIntegrity) ||
 		r != (command.Result{}) {

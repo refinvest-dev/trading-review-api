@@ -54,13 +54,13 @@ ReadOnlyRepository/WriteOnlyRepository라는 이름은 기본으로 사용하지
 ```go
 // Query-side: projection, no mutable Aggregate.
 type BookReader interface {
-    GetByID(context.Context, account.OwnerID, book.ID) (BookView, error)
+    GetByID(context.Context, ident.OwnerID, ident.BookID) (BookView, error)
     List(context.Context, BookListQuery) (BookPage, error)
 }
 
 // Command-side: restore -> domain transition -> conditional persistence.
 type BookStore interface {
-    LoadByID(context.Context, account.OwnerID, book.ID) (*book.Book, error)
+    LoadByID(context.Context, ident.OwnerID, ident.BookID) (*book.Book, error)
     Insert(context.Context, *book.Book) error
     Update(context.Context, *book.Book, int64 /* expectedVersion */) (
         newVersion int64, err error,

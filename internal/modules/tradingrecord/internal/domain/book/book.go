@@ -8,19 +8,21 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 type Book struct {
-	id                     ID
-	accountID              account.ID
-	owner                  account.OwnerID
+	id                     ident.BookID
+	accountID              ident.AccountID
+	owner                  ident.OwnerID
 	venue                  string
 	displayName            string
 	productFamily          string
 	positionMode           string
 	settlementAsset        string
 	reviewTimezone         string
-	status                 account.Status
+	status                 lifecycle.Status
 	deletionGeneration     int64
 	createdAt              time.Time
 	updatedAt              time.Time
@@ -34,7 +36,7 @@ var (
 )
 
 type NewParams struct {
-	ID              ID
+	ID              ident.BookID
 	DisplayName     string
 	ProductFamily   string
 	PositionMode    string
@@ -44,16 +46,16 @@ type NewParams struct {
 
 // Snapshot is a detached restoration/persistence boundary value; Book owns its own fields.
 type Snapshot struct {
-	ID                   ID
-	AccountID            account.ID
-	Owner                account.OwnerID
+	ID                   ident.BookID
+	AccountID            ident.AccountID
+	Owner                ident.OwnerID
 	Venue                string
 	DisplayName          string
 	ProductFamily        string
 	PositionMode         string
 	SettlementAsset      string
 	ReviewTimezone       string
-	Status               account.Status
+	Status               lifecycle.Status
 	DeletionGeneration   int64
 	CreatedAt, UpdatedAt time.Time
 	Version              int64
@@ -63,7 +65,7 @@ type Snapshot struct {
 
 func New(parent *account.Account, params NewParams, now time.Time) (*Book, error) {
 	scope, err := parent.Snapshot()
-	if err != nil || scope.Status != account.Active {
+	if err != nil || scope.Status != lifecycle.Active {
 		return nil, ErrInvalidParent
 	}
 
@@ -78,7 +80,7 @@ func New(parent *account.Account, params NewParams, now time.Time) (*Book, error
 		positionMode:    params.PositionMode,
 		settlementAsset: params.SettlementAsset,
 		reviewTimezone:  params.ReviewTimezone,
-		status:          account.Active,
+		status:          lifecycle.Active,
 		createdAt:       at,
 		updatedAt:       at,
 	}
@@ -115,7 +117,7 @@ func Restore(saved Snapshot) (*Book, error) {
 	return b, nil
 }
 
-func (b *Book) ID() ID { return b.id }
+func (b *Book) ID() ident.BookID { return b.id }
 
 func (b *Book) Name() string { return b.displayName }
 
@@ -132,8 +134,8 @@ func (b *Book) Rename(name string, now time.Time) (bool, error) {
 		return false, err
 	}
 
-	if b.status != account.Active {
-		return false, account.ErrNotActive
+	if b.status != lifecycle.Active {
+		return false, lifecycle.ErrNotActive
 	}
 
 	if err := displayname.Validate(name); err != nil {
@@ -141,7 +143,7 @@ func (b *Book) Rename(name string, now time.Time) (bool, error) {
 	}
 
 	if now.IsZero() || now.Year() < 1 || now.Year() > 9999 || now.Before(b.updatedAt) {
-		return false, account.ErrInvalidTime
+		return false, lifecycle.ErrInvalidTime
 	}
 	if name == b.displayName {
 		return false, nil
@@ -197,7 +199,7 @@ func validLegacyRevision(value string) bool {
 
 func (b *Book) validate() error {
 	if b == nil || !ValidReviewTimezone(b.reviewTimezone) {
-		return account.ErrInvalidState
+		return lifecycle.ErrInvalidState
 	}
 
 	return b.snapshot().ValidatePersistedMetadata()
@@ -216,8 +218,8 @@ func (s Snapshot) ValidatePersistedMetadata() error {
 		s.SettlementAsset != "USDT" ||
 		!ValidReviewTimezoneText(s.ReviewTimezone) ||
 		s.Version < 0 ||
-		account.ValidateLifecycle(s.Status, s.DeletionGeneration) != nil {
-		return account.ErrInvalidState
+		lifecycle.Validate(s.Status, s.DeletionGeneration) != nil {
+		return lifecycle.ErrInvalidState
 	}
 	if s.CreatedAt.IsZero() ||
 		s.UpdatedAt.IsZero() ||
@@ -226,10 +228,10 @@ func (s Snapshot) ValidatePersistedMetadata() error {
 		s.UpdatedAt.UTC().Year() < 1 ||
 		s.UpdatedAt.UTC().Year() > 9999 ||
 		s.UpdatedAt.Before(s.CreatedAt) {
-		return account.ErrInvalidState
+		return lifecycle.ErrInvalidState
 	}
 	if s.LatestLedgerRevisionID != nil && !validLegacyRevision(*s.LatestLedgerRevisionID) {
-		return account.ErrInvalidState
+		return lifecycle.ErrInvalidState
 	}
 
 	return nil

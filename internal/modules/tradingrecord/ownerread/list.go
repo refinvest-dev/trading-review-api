@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/adapter/postgres"
 	accountapp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/application/account"
 	bookapp "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/application/book"
@@ -36,7 +36,7 @@ func NewAccountLister(
 		return nil
 	}
 
-	s, err := accountapp.NewLister(withTx, func(ctx context.Context, owner account.OwnerID) error {
+	s, err := accountapp.NewLister(withTx, func(ctx context.Context, owner ident.OwnerID) error {
 		return authorizeOwner(ctx, strconv.FormatInt(int64(owner), 10))
 	})
 	if err != nil {
@@ -67,7 +67,7 @@ func NewBookLister(
 		return nil
 	}
 
-	s, err := bookapp.NewLister(withTx, func(ctx context.Context, owner account.OwnerID) error {
+	s, err := bookapp.NewLister(withTx, func(ctx context.Context, owner ident.OwnerID) error {
 		return authorizeOwner(ctx, strconv.FormatInt(int64(owner), 10))
 	})
 	if err != nil {

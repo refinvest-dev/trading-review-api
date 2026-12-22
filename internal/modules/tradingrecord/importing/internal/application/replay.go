@@ -11,8 +11,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/ianazone"
 )
@@ -20,8 +19,8 @@ import (
 func replay(
 	ctx context.Context,
 	store port.ImportCreationStore,
-	owner account.OwnerID,
-	parent book.ID,
+	owner ident.OwnerID,
+	parent ident.BookID,
 	cmd command.Command,
 	claim port.ImportCreationClaim,
 ) (command.Result, error) {

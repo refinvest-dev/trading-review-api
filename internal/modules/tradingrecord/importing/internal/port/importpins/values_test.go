@@ -10,6 +10,7 @@ import (
 
 	pins "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
 
 // Deliberately structural, not an approved Native pin. Common copying must not
@@ -21,18 +22,18 @@ func structuralSelection() pins.Selection {
 			DataPolicyVersion: "POLICY", RetentionPolicy: "RETENTION", MaskingPolicyVersion: "MASK",
 			EvidenceRetention: "BOOK_LIFECYCLE", DeletionPolicyVersion: "DELETE",
 		},
-		Versions: importing.Versions{
-			Normalizer: importing.NormalizerVersions{
+		Versions: versionset.Versions{
+			Normalizer: versionset.NormalizerVersions{
 				TradeHistoryDialectVersion: "TRADE", PositionHistoryDialectVersion: "POSITION", AdapterVersion: "ADAPTER",
 				NormalizerVersion: "NORMALIZER", CanonicalSchemaVersion: "CANONICAL", ImplementationDigest: "digest", VersionSetHash: hash,
 			},
-			Reconstruction: importing.ReconstructionVersions{
+			Reconstruction: versionset.ReconstructionVersions{
 				InstrumentTermsVersionByInstrument: map[string]string{"instrument": "TERMS"},
 				ReconstructionPolicyVersion:        "RECONSTRUCTION", ReconciliationVersion: "RECONCILIATION",
 				ReviewUnitSchemaVersion: "REVIEW", EvidenceSchemaVersion: "EVIDENCE",
 				ImplementationDigest: "digest", VersionSetHash: hash,
 			},
-			Analytics: &importing.AnalyticsVersions{
+			Analytics: &versionset.AnalyticsVersions{
 				MetricDefinitionVersionsByMetricID: map[string]string{
 					"ENTRY_WITHIN_WINDOW_AFTER_LOSS": "1", "INITIAL_EXPOSURE_CHANGE_AFTER_LOSS": "1",
 					"WIN_LOSS_HOLDING_DURATION_DIFFERENCE": "1",

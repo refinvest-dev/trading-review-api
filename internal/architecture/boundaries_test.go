@@ -57,6 +57,9 @@ func violations(path string, imports []string) []string {
 		}
 
 		found = append(found, featureViolations(path, local)...)
+		if sharedValueViolation(path, name) {
+			found = append(found, "shared value imports business or external code")
+		}
 
 		parts := strings.Split(path, "/")
 		if len(parts) > 3 && strings.HasPrefix(path, "internal/modules/") {

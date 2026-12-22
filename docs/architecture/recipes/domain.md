@@ -6,7 +6,7 @@
 것으로 보지 않는다. 실제 Scope 모델은 [현재 코드](../../../internal/modules/tradingrecord/internal/domain/book/access.go)를 따른다.
 
 displayName의 1..100 길이는 현재 Core OpenAPI 요청 schema와 맞춘 예이며, 이름을 trim/보정하지 않는다.
-아래 AccountID/Version은 설명용 타입/필드다. production은 account.ID 소유권과 실제 persistence version
+아래 AccountID/Version은 설명용 타입/필드다. production은 ident.AccountID와 실제 persistence version
 계약을 대조한다. NameChanged도 이벤트 버퍼 설명용이며 채택된 외부 event schema가 아니다.
 
 ## book.go (독립 컴파일 가능한 부분 모델)

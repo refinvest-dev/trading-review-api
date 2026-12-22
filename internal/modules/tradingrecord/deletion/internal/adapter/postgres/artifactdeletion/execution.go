@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 type executionState struct {
@@ -116,7 +116,7 @@ func (s *Store) lockExecution(ctx context.Context, offered artifactdelete.Lease)
 	// The retained parent identity remains useful after the live Book or Account
 	// row is removed. A caller-selected control can never authorize a different request.
 	locks := bookscope.New(s.pool, s.scope)
-	if err := locks.LockAccountControl(ctx, account.OwnerID(offered.OwnerID), account.ID(offered.AccountID)); err != nil {
+	if err := locks.LockAccountControl(ctx, ident.OwnerID(offered.OwnerID), ident.AccountID(offered.AccountID)); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return executionState{}, artifactdelete.ErrExecutionControl
 		}

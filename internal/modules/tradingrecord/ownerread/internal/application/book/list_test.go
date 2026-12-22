@@ -12,18 +12,20 @@ import (
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/application/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
 type bookListReader struct {
-	read func(context.Context, account.OwnerID, account.ID, int64, int32) (port.BookListSnapshot, error)
+	read func(context.Context, ident.OwnerID, ident.AccountID, int64, int32) (port.BookListSnapshot, error)
 }
 
 func (r bookListReader) ListBooks(
 	ctx context.Context,
-	owner account.OwnerID,
-	parent account.ID,
+	owner ident.OwnerID,
+	parent ident.AccountID,
 	offset int64,
 	size int32,
 ) (port.BookListSnapshot, error) {
@@ -33,11 +35,11 @@ func (r bookListReader) ListBooks(
 func bookListItem(id int64) port.BookListItem {
 	return port.BookListItem{
 		Scope: book.Scope{
-			ID:              book.ID(id),
+			ID:              ident.BookID(id),
 			AccountID:       11,
 			Owner:           7,
 			Venue:           "BINANCE",
-			Status:          account.Active,
+			Status:          lifecycle.Active,
 			ProductFamily:   "LINEAR_PERPETUAL",
 			PositionMode:    "ONE_WAY",
 			SettlementAsset: "USDT",
@@ -64,7 +66,7 @@ func bookListSnapshot() port.BookListSnapshot {
 			ID:     11,
 			Owner:  7,
 			Venue:  "BINANCE",
-			Status: account.Active,
+			Status: lifecycle.Active,
 		},
 		Items: []port.BookListItem{bookListItem(19)},
 		Total: 1,
@@ -85,13 +87,13 @@ func bookListService(t *testing.T, snapshot port.BookListSnapshot) *app.Lister {
 	s, err := app.NewLister(
 		func(ctx context.Context, fn func(context.Context, port.BookListReader) error) error {
 			reader := bookListReader{
-				read: func(context.Context, account.OwnerID, account.ID, int64, int32) (port.BookListSnapshot, error) {
+				read: func(context.Context, ident.OwnerID, ident.AccountID, int64, int32) (port.BookListSnapshot, error) {
 					return snapshot, nil
 				},
 			}
 			return fn(ctx, reader)
 		},
-		func(context.Context, account.OwnerID) error { return nil },
+		func(context.Context, ident.OwnerID) error { return nil },
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +140,7 @@ func TestListBooksRejectsInvalidInputBeforeAuthority(t *testing.T) {
 					t.Fatal("invalid input reached Tx")
 					return nil
 				},
-				func(context.Context, account.OwnerID) error {
+				func(context.Context, ident.OwnerID) error {
 					t.Fatal("invalid input reached authority")
 					return nil
 				},
@@ -181,13 +183,13 @@ func TestListBooksParentGuardPrecedesPageValidation(t *testing.T) {
 			case "purged proof":
 				snapshot.ParentFound, snapshot.ParentDeleted = false, true
 			case "pending":
-				snapshot.Parent.Status, snapshot.Parent.Generation = account.DeletionPending, 1
+				snapshot.Parent.Status, snapshot.Parent.Generation = lifecycle.DeletionPending, 1
 			case "failed":
-				snapshot.Parent.Status, snapshot.Parent.Generation = account.DeletionFailed, 1
+				snapshot.Parent.Status, snapshot.Parent.Generation = lifecycle.DeletionFailed, 1
 			case "wrong id":
 				snapshot.Parent.ID = 12
 			case "invalid generation":
-				snapshot.Parent.Status, snapshot.Parent.Generation = account.Archived, 1
+				snapshot.Parent.Status, snapshot.Parent.Generation = lifecycle.Archived, 1
 			}
 
 			result, err := bookListService(t, snapshot).Execute(context.Background(), bookListRequest())
@@ -206,13 +208,13 @@ func TestListBooksArchivedMetadataAndEmptyPages(t *testing.T) {
 
 			switch mode {
 			case "archived parent":
-				snapshot.Parent.Status = account.Archived
+				snapshot.Parent.Status = lifecycle.Archived
 			case "archived book":
-				snapshot.Items[0].Scope.Status = account.Archived
+				snapshot.Items[0].Scope.Status = lifecycle.Archived
 				snapshot.Items[0].View.Status = "ARCHIVED"
 			case "both archived":
-				snapshot.Parent.Status = account.Archived
-				snapshot.Items[0].Scope.Status = account.Archived
+				snapshot.Parent.Status = lifecycle.Archived
+				snapshot.Items[0].Scope.Status = lifecycle.Archived
 				snapshot.Items[0].View.Status = "ARCHIVED"
 			case "empty":
 				snapshot.Items, snapshot.Total = nil, 0
@@ -276,7 +278,7 @@ func TestListBooksRejectsCorruptPage(t *testing.T) {
 			case "scope product":
 				item.Scope.ProductFamily = "SPOT"
 			case "deleted":
-				item.Scope.Status, item.Scope.Generation = account.DeletionPending, 1
+				item.Scope.Status, item.Scope.Generation = lifecycle.DeletionPending, 1
 			case "generation":
 				item.Scope.Generation = 1
 			case "empty name":
@@ -341,7 +343,7 @@ func TestListBooksFailureSuppressesResult(t *testing.T) {
 				}
 
 				reader := bookListReader{
-					read: func(context.Context, account.OwnerID, account.ID, int64, int32) (port.BookListSnapshot, error) {
+					read: func(context.Context, ident.OwnerID, ident.AccountID, int64, int32) (port.BookListSnapshot, error) {
 						if mode == "reader" {
 							return bookListSnapshot(), marker
 						}
@@ -359,7 +361,7 @@ func TestListBooksFailureSuppressesResult(t *testing.T) {
 
 				return nil
 			})
-			authorize := func(context.Context, account.OwnerID) error {
+			authorize := func(context.Context, ident.OwnerID) error {
 				if mode == "authority" {
 					return marker
 				}

@@ -3,50 +3,53 @@ package account
 import (
 	"errors"
 	"testing"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 func TestAccountReadLifecycleAndZeroValue(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		scope Scope
-		owner OwnerID
+		owner ident.OwnerID
 		want  error
 	}{
 		{"active", Scope{
 			ID:     1,
 			Owner:  2,
 			Venue:  "BINANCE",
-			Status: Active,
+			Status: lifecycle.Active,
 		}, 2, nil},
 		{"archived account stays readable", Scope{
 			ID:     1,
 			Owner:  2,
 			Venue:  "BINANCE",
-			Status: Archived,
+			Status: lifecycle.Archived,
 		}, 2, nil},
 		{"foreign", Scope{
 			ID:     1,
 			Owner:  2,
 			Venue:  "BINANCE",
-			Status: Active,
-		}, 3, ErrNotOwned},
-		{"zero", Scope{}, 2, ErrNotOwned},
+			Status: lifecycle.Active,
+		}, 3, lifecycle.ErrNotOwned},
+		{"zero", Scope{}, 2, lifecycle.ErrNotOwned},
 		{"invalid identity", Scope{
 			Owner:  2,
 			Venue:  "BINANCE",
-			Status: Active,
-		}, 2, ErrInvalidState},
+			Status: lifecycle.Active,
+		}, 2, lifecycle.ErrInvalidState},
 		{
 			"pending",
 			Scope{
 				ID:         1,
 				Owner:      2,
 				Venue:      "BINANCE",
-				Status:     DeletionPending,
+				Status:     lifecycle.DeletionPending,
 				Generation: 1,
 			},
 			2,
-			ErrDeleted,
+			lifecycle.ErrDeleted,
 		},
 		{
 			"failed deletion remains blocked",
@@ -54,11 +57,11 @@ func TestAccountReadLifecycleAndZeroValue(t *testing.T) {
 				ID:         1,
 				Owner:      2,
 				Venue:      "BINANCE",
-				Status:     DeletionFailed,
+				Status:     lifecycle.DeletionFailed,
 				Generation: 1,
 			},
 			2,
-			ErrDeleted,
+			lifecycle.ErrDeleted,
 		},
 		{
 			"pending with zero generation",
@@ -66,10 +69,10 @@ func TestAccountReadLifecycleAndZeroValue(t *testing.T) {
 				ID:     1,
 				Owner:  2,
 				Venue:  "BINANCE",
-				Status: DeletionPending,
+				Status: lifecycle.DeletionPending,
 			},
 			2,
-			ErrInvalidState,
+			lifecycle.ErrInvalidState,
 		},
 		{
 			"active with deletion generation",
@@ -77,18 +80,18 @@ func TestAccountReadLifecycleAndZeroValue(t *testing.T) {
 				ID:         1,
 				Owner:      2,
 				Venue:      "BINANCE",
-				Status:     Active,
+				Status:     lifecycle.Active,
 				Generation: 1,
 			},
 			2,
-			ErrInvalidState,
+			lifecycle.ErrInvalidState,
 		},
 		{"unknown status", Scope{
 			ID:     1,
 			Owner:  2,
 			Venue:  "BINANCE",
 			Status: "UNKNOWN",
-		}, 2, ErrInvalidState},
+		}, 2, lifecycle.ErrInvalidState},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := tc.scope.RequireRead(tc.owner); !errors.Is(err, tc.want) {

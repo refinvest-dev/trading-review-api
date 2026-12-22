@@ -6,7 +6,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/storage/workspace"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 func PrepareRunCopyPurge(root string) (bookdelete.PurgeRunCopy, func(), error) {
@@ -37,7 +37,7 @@ func PrepareSessionCopyPurge(coreRoot, goRoot, storageID string) (bookdelete.Pur
 			return result, err
 		}
 
-		absent, err := native.SessionCopiesAbsent(ctx, importing.ID(sessionID))
+		absent, err := native.SessionCopiesAbsent(ctx, ident.SessionID(sessionID))
 		if err != nil {
 			if ctx.Err() != nil {
 				return bookdelete.CopyNoWork, ctx.Err()

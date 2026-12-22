@@ -41,7 +41,7 @@ LoadByID는 변경용 복원이며 caller가 ID/owner만 주면 잠금/Guard까�
 ```go
 // 자기 모듈 internal outbound port의 설명 예시. import와 나머지 타입은 생략.
 type BookLoader interface {
-    LoadByID(context.Context, account.OwnerID, book.ID) (*book.Book, error)
+    LoadByID(context.Context, ident.OwnerID, ident.BookID) (*book.Book, error)
 }
 type BookInserter interface {
     Insert(context.Context, *book.Book) error

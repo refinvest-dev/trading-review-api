@@ -9,9 +9,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	store "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/postgres"
 	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/application"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -21,7 +19,7 @@ func NewSessionQuery(pool *pgxpool.Pool, runner *database.Runner, now func() tim
 		return nil, importsession.ErrUnavailable
 	}
 
-	get := app.NewGetSession(func(ctx context.Context, owner account.OwnerID, session domain.ID) (importsession.SessionView, error) {
+	get := app.NewGetSession(func(ctx context.Context, owner ident.OwnerID, session ident.SessionID) (importsession.SessionView, error) {
 		var view importsession.SessionView
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			var err error
@@ -44,7 +42,7 @@ func NewSessionList(pool *pgxpool.Pool, runner *database.Runner, now func() time
 	}
 
 	list := app.NewListSessions(func(
-		ctx context.Context, owner account.OwnerID, bookID book.ID, offset int64, size int32,
+		ctx context.Context, owner ident.OwnerID, bookID ident.BookID, offset int64, size int32,
 	) ([]importsession.SessionView, int64, error) {
 		var items []importsession.SessionView
 		var total int64

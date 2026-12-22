@@ -10,6 +10,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
 
 type versions struct {
@@ -57,8 +58,8 @@ func Decode(policy importing.Policy, raw string) (pinport.Selection, error) {
 		return pinport.Selection{}, command.ErrIntegrity
 	}
 
-	v := importing.Versions{
-		Normalizer: importing.NormalizerVersions{
+	v := versionset.Versions{
+		Normalizer: versionset.NormalizerVersions{
 			TradeHistoryDialectVersion:    wire.Normalizer.Dialects.Trade,
 			PositionHistoryDialectVersion: wire.Normalizer.Dialects.Position,
 			AdapterVersion:                wire.Normalizer.Adapter,
@@ -67,7 +68,7 @@ func Decode(policy importing.Policy, raw string) (pinport.Selection, error) {
 			ImplementationDigest:          wire.Normalizer.Digest,
 			VersionSetHash:                wire.Normalizer.Hash,
 		},
-		Reconstruction: importing.ReconstructionVersions{
+		Reconstruction: versionset.ReconstructionVersions{
 			InstrumentTermsVersionByInstrument: wire.Reconstruction.Terms,
 			ReconstructionPolicyVersion:        wire.Reconstruction.Policy,
 			ReconciliationVersion:              wire.Reconstruction.Reconciliation,
@@ -79,7 +80,7 @@ func Decode(policy importing.Policy, raw string) (pinport.Selection, error) {
 		VersionSetHash: wire.Hash,
 	}
 	if wire.Analytics != nil {
-		v.Analytics = &importing.AnalyticsVersions{
+		v.Analytics = &versionset.AnalyticsVersions{
 			MetricDefinitionVersionsByMetricID: wire.Analytics.Metrics,
 			FindingRuleSetVersion:              wire.Analytics.Rules,
 			AnalysisConfigVersion:              wire.Analytics.Config,

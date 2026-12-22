@@ -11,9 +11,7 @@ import (
 	service "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/application"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -74,7 +72,7 @@ func newLocalUploader(pool *pgxpool.Pool, runner *database.Runner, options Local
 		_ = local.Close()
 		return importartifact.UploadCapabilities{}, err
 	}
-	check := func(ctx context.Context, owner account.OwnerID, bookID book.ID, sessionID domain.ID, memberRevision int64) (port.ArtifactSession, error) {
+	check := func(ctx context.Context, owner ident.OwnerID, bookID ident.BookID, sessionID ident.SessionID, memberRevision int64) (port.ArtifactSession, error) {
 		var target port.ArtifactSession
 		var lookupErr error
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {

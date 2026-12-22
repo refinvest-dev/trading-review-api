@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 func (s *Store) PurgePrimary(ctx context.Context, lease bookdelete.Lease) (bookdelete.PrimaryPurgeResult, error) {
@@ -33,7 +33,7 @@ func (s *Store) PurgePrimary(ctx context.Context, lease bookdelete.Lease) (bookd
 		return unconfirmed, err
 	}
 
-	var parentID account.ID
+	var parentID ident.AccountID
 	if rootPresent {
 		parentID, err = s.kind.lockLive(ctx, s, lease)
 		if err != nil {
@@ -95,7 +95,7 @@ func (s *Store) checkPrimaryPurge(ctx context.Context, lease bookdelete.Lease) (
 
 // The two existing checks bind all live Session, Artifact, Revision, Run,
 // attempt, dispatch, and temporary-copy identities to the frozen workset.
-func (s *Store) requirePrimaryPurgeEvidence(ctx context.Context, lease bookdelete.Lease, parentID account.ID) error {
+func (s *Store) requirePrimaryPurgeEvidence(ctx context.Context, lease bookdelete.Lease, parentID ident.AccountID) error {
 	for _, query := range []string{s.kind.computeRuntime, s.kind.temporaryCopies} {
 		var valid, ready bool
 		var lastProof time.Time

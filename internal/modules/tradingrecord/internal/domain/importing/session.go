@@ -3,23 +3,24 @@ package importing
 
 import (
 	"errors"
-	"time"
-
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/ianazone"
+	"time"
 )
 
 // Session owns its fields. This first slice supports newly created RECEIVED sessions only.
 type Session struct {
-	id                   ID
-	bookID               book.ID
-	owner                account.OwnerID
+	id                   ident.SessionID
+	bookID               ident.BookID
+	owner                ident.OwnerID
 	sourceTimezone       string
 	reviewTimezone       string
 	declaredPositionMode string
 	policy               Policy
-	versions             Versions
+	versions             versionset.Versions
 	status               Status
 	deletionGeneration   int64
 	deletionPending      bool
@@ -27,8 +28,6 @@ type Session struct {
 	updatedAt            time.Time
 	version              int64
 }
-
-type ID int64
 
 type Status string
 
@@ -47,25 +46,25 @@ var (
 )
 
 type NewParams struct {
-	ID                   ID
+	ID                   ident.SessionID
 	SourceTimezone       string
 	ReviewTimezone       string
 	DeclaredPositionMode string
 	Policy               Policy
-	Versions             Versions
+	Versions             versionset.Versions
 }
 
 // CreationSnapshot is a detached insert value, not a full persisted Session or replay view.
 // Artifact/Run/Revision state and restoration of existing sessions are outside this slice.
 type CreationSnapshot struct {
-	ID                   ID
-	BookID               book.ID
-	Owner                account.OwnerID
+	ID                   ident.SessionID
+	BookID               ident.BookID
+	Owner                ident.OwnerID
 	SourceTimezone       string
 	ReviewTimezone       string
 	DeclaredPositionMode string
 	Policy               Policy
-	Versions             Versions
+	Versions             versionset.Versions
 	Status               Status
 	DeletionGeneration   int64
 	DeletionPending      bool
@@ -78,7 +77,7 @@ type CreationSnapshot struct {
 // The parent value does not prove current DB/Account guards or caller authority.
 func New(parent *book.Book, params NewParams, now time.Time) (*Session, error) {
 	parentState, err := parent.Snapshot()
-	if err != nil || parentState.Status != account.Active {
+	if err != nil || parentState.Status != lifecycle.Active {
 		return nil, ErrInvalidParent
 	}
 
@@ -95,7 +94,7 @@ func New(parent *book.Book, params NewParams, now time.Time) (*Session, error) {
 		reviewTimezone:       params.ReviewTimezone,
 		declaredPositionMode: params.DeclaredPositionMode,
 		policy:               params.Policy,
-		versions:             cloneVersions(params.Versions),
+		versions:             versionset.Clone(params.Versions),
 		status:               Received,
 		createdAt:            at,
 		updatedAt:            at,
@@ -107,7 +106,7 @@ func New(parent *book.Book, params NewParams, now time.Time) (*Session, error) {
 	return s, nil
 }
 
-func (s *Session) ID() ID { return s.id }
+func (s *Session) ID() ident.SessionID { return s.id }
 
 // Snapshot validates before exporting a detached creation value.
 func (s *Session) Snapshot() (CreationSnapshot, error) {
@@ -123,7 +122,7 @@ func (s *Session) Snapshot() (CreationSnapshot, error) {
 		ReviewTimezone:       s.reviewTimezone,
 		DeclaredPositionMode: s.declaredPositionMode,
 		Policy:               s.policy,
-		Versions:             cloneVersions(s.versions),
+		Versions:             versionset.Clone(s.versions),
 		Status:               s.status,
 		DeletionGeneration:   s.deletionGeneration,
 		DeletionPending:      s.deletionPending,
@@ -144,7 +143,7 @@ func (s *Session) validate() error {
 	if !ianazone.Valid(s.sourceTimezone) || !ianazone.Valid(s.reviewTimezone) {
 		return ErrInvalidState
 	}
-	if !s.policy.valid() || !s.versions.valid() {
+	if !s.policy.valid() || !s.versions.Valid() {
 		return ErrInvalidState
 	}
 

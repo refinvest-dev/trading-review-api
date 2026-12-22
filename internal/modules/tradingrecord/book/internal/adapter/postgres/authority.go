@@ -6,10 +6,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
-func (s *Store) LockOwnerAuthority(ctx context.Context, owner account.OwnerID, revision int64) error {
+func (s *Store) LockOwnerAuthority(ctx context.Context, owner ident.OwnerID, revision int64) error {
 	if owner <= 0 || revision <= 0 {
 		return command.ErrAuthorityUnavailable
 	}

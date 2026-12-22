@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
 
 func TestNewSessionRejectsIncompleteOrMutablePins(t *testing.T) {
@@ -38,7 +40,7 @@ func TestNewSessionRejectsIncompleteOrMutablePins(t *testing.T) {
 		},
 		"reconstruction digest": func(p *NewParams) { p.Versions.Reconstruction.ImplementationDigest = "" },
 		"reconstruction hash":   func(p *NewParams) { p.Versions.Reconstruction.VersionSetHash = "" },
-		"zero analytics":        func(p *NewParams) { p.Versions.Analytics = &AnalyticsVersions{} },
+		"zero analytics":        func(p *NewParams) { p.Versions.Analytics = &versionset.AnalyticsVersions{} },
 		"metrics absent": func(p *NewParams) {
 			p.Versions.Analytics.MetricDefinitionVersionsByMetricID = nil
 		},

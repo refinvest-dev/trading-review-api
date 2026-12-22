@@ -8,12 +8,12 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 )
 
-type RunArtifactRegistration func(context.Context, account.OwnerID, func(context.Context, port.ImportArtifactStore) error) error
+type RunArtifactRegistration func(context.Context, ident.OwnerID, func(context.Context, port.ImportArtifactStore) error) error
 
 func RegisterArtifact(ctx context.Context, run RunArtifactRegistration, cmd importartifact.Command) (importartifact.Result, error) {
 	object := cmd.Object
@@ -29,11 +29,11 @@ func RegisterArtifact(ctx context.Context, run RunArtifactRegistration, cmd impo
 
 	candidate := port.NewImportArtifact{
 		ID: object.ArtifactID,
-		Content: importing.ArtifactContent{
+		Content: rawartifact.Content{
 			Role: object.Role, ContentType: object.ContentType, ByteSize: object.ByteSize,
 			SHA256: object.SHA256, DialectCandidate: object.DialectCandidate,
 		},
-		Object: importing.RawObject{Key: object.ObjectKey, KeyVersion: object.KeyVersion, WrappedDEK: object.WrappedDEK},
+		Object: rawartifact.Object{Key: object.ObjectKey, KeyVersion: object.KeyVersion, WrappedDEK: object.WrappedDEK},
 	}
 	if !candidate.Content.Valid() || !candidate.Object.Valid() {
 		return importartifact.Result{}, importartifact.ErrInvalidArgument
@@ -42,8 +42,8 @@ func RegisterArtifact(ctx context.Context, run RunArtifactRegistration, cmd impo
 	fp := framedFingerprint(object.SessionID, object.Role, object.SHA256, strconv.FormatInt(object.ByteSize, 10),
 		object.ContentType, object.DialectCandidate)
 	var result importartifact.Result
-	err := run(ctx, account.OwnerID(owner), func(ctx context.Context, store port.ImportArtifactStore) error {
-		session, err := store.LockArtifactSession(ctx, account.OwnerID(owner), book.ID(parent), importing.ID(sessionID))
+	err := run(ctx, ident.OwnerID(owner), func(ctx context.Context, store port.ImportArtifactStore) error {
+		session, err := store.LockArtifactSession(ctx, ident.OwnerID(owner), ident.BookID(parent), ident.SessionID(sessionID))
 		if err != nil {
 			return err
 		}
@@ -73,7 +73,7 @@ func RegisterArtifact(ctx context.Context, run RunArtifactRegistration, cmd impo
 	return result, nil
 }
 
-func replayArtifact(ctx context.Context, store port.ImportArtifactStore, session importing.ID, content importing.ArtifactContent, claim port.ArtifactClaim, fingerprint string) (importartifact.Result, error) {
+func replayArtifact(ctx context.Context, store port.ImportArtifactStore, session ident.SessionID, content rawartifact.Content, claim port.ArtifactClaim, fingerprint string) (importartifact.Result, error) {
 	if claim.ArtifactID <= 0 {
 		return importartifact.Result{}, importartifact.ErrIntegrity
 	}

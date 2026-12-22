@@ -11,6 +11,8 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 var instant = time.Date(2026, 1, 1, 0, 0, 0, 123456000, time.UTC)
@@ -37,7 +39,7 @@ type fakeStore struct {
 	calls               []string
 }
 
-func (f *fakeStore) LockOwnerAuthority(_ context.Context, owner account.OwnerID, revision int64) error {
+func (f *fakeStore) LockOwnerAuthority(_ context.Context, owner ident.OwnerID, revision int64) error {
 	f.calls = append(f.calls, "authority")
 	if owner != 11 || revision != 7 {
 		return command.ErrAuthorityUnavailable
@@ -45,22 +47,22 @@ func (f *fakeStore) LockOwnerAuthority(_ context.Context, owner account.OwnerID,
 	return f.authorityErr
 }
 
-func (f *fakeStore) Lookup(context.Context, account.OwnerID, string) (port.BookCreationClaim, error) {
+func (f *fakeStore) Lookup(context.Context, ident.OwnerID, string) (port.BookCreationClaim, error) {
 	f.calls = append(f.calls, "lookup")
 	return f.lookup, nil
 }
 
-func (f *fakeStore) Claim(context.Context, account.OwnerID, string, string) (port.BookCreationClaim, error) {
+func (f *fakeStore) Claim(context.Context, ident.OwnerID, string, string) (port.BookCreationClaim, error) {
 	f.calls = append(f.calls, "claim")
 	return f.claim, nil
 }
 
-func (f *fakeStore) LoadParentByID(context.Context, account.OwnerID, account.ID) (*account.Account, error) {
+func (f *fakeStore) LoadParentByID(context.Context, ident.OwnerID, ident.AccountID) (*account.Account, error) {
 	f.calls = append(f.calls, "parent")
 	return f.parent, f.parentErr
 }
 
-func (f *fakeStore) LoadReplayByID(context.Context, account.OwnerID, book.ID) (book.Snapshot, error) {
+func (f *fakeStore) LoadReplayByID(context.Context, ident.OwnerID, ident.BookID) (book.Snapshot, error) {
 	f.calls = append(f.calls, "book")
 	return f.existing, nil
 }
@@ -70,7 +72,7 @@ func (f *fakeStore) Insert(_ context.Context, b *book.Book) (*book.Book, error) 
 	return b, nil
 }
 
-func (f *fakeStore) Complete(context.Context, account.OwnerID, string, book.ID) error {
+func (f *fakeStore) Complete(context.Context, ident.OwnerID, string, ident.BookID) error {
 	f.calls = append(f.calls, "complete")
 	return f.writeErr
 }
@@ -122,10 +124,10 @@ func service(t *testing.T, f *fakeStore) (*Service, *int) {
 	s, err := New(func(ctx context.Context, fn func(context.Context, port.BookCreationStore) error) error {
 		return fn(ctx, f)
 	},
-		func(context.Context) (book.ID, error) {
+		func(context.Context) (ident.BookID, error) {
 			ids++
 			return 22, nil
-		}, func() time.Time { return instant }, func(context.Context, account.OwnerID) (int64, error) { return 7, nil })
+		}, func() time.Time { return instant }, func(context.Context, ident.OwnerID) (int64, error) { return 7, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,9 +253,9 @@ func TestBookReplayRevalidatesParentAndBook(t *testing.T) {
 			switch mode {
 			case "archived parent", "deleted parent", "parent before conflict":
 				state, _ := f.parent.Snapshot()
-				state.Status = account.Archived
+				state.Status = lifecycle.Archived
 				if mode == "deleted parent" {
-					state.Status = account.DeletionPending
+					state.Status = lifecycle.DeletionPending
 					state.DeletionGeneration = 1
 				}
 
@@ -281,11 +283,11 @@ func TestBookReplayRevalidatesParentAndBook(t *testing.T) {
 					state.AccountID++
 					want = command.ErrIntegrity
 				} else {
-					state.Status = account.Archived
+					state.Status = lifecycle.Archived
 					want = command.ErrDeleted
 				}
 				if mode == "deleted book" {
-					state.Status = account.DeletionFailed
+					state.Status = lifecycle.DeletionFailed
 					state.DeletionGeneration = 2
 				}
 
@@ -345,7 +347,7 @@ func TestBookInvalidInputAndAuthorityFailBeforeWork(t *testing.T) {
 		s, ids := service(t, f)
 		cmd := input()
 		change(&cmd)
-		s.authorize = func(context.Context, account.OwnerID) (int64, error) {
+		s.authorize = func(context.Context, ident.OwnerID) (int64, error) {
 			t.Fatal("invalid input reached authority")
 			return 0, nil
 		}
@@ -360,7 +362,7 @@ func TestBookInvalidInputAndAuthorityFailBeforeWork(t *testing.T) {
 	f := fixture(t)
 	s, ids := service(t, f)
 	denied := errors.New("authority denied")
-	s.authorize = func(context.Context, account.OwnerID) (int64, error) { return 0, denied }
+	s.authorize = func(context.Context, ident.OwnerID) (int64, error) { return 0, denied }
 	if r, err := s.Execute(context.Background(), input()); !errors.Is(err, denied) ||
 		r != (command.Result{}) ||
 		*ids != 0 ||
@@ -368,7 +370,7 @@ func TestBookInvalidInputAndAuthorityFailBeforeWork(t *testing.T) {
 		t.Fatal(r, err)
 	}
 
-	s.authorize = func(context.Context, account.OwnerID) (int64, error) { return 0, nil }
+	s.authorize = func(context.Context, ident.OwnerID) (int64, error) { return 0, nil }
 	if got, err := s.Execute(context.Background(), input()); !errors.Is(err, command.ErrAuthorityUnavailable) ||
 		got != (command.Result{}) || len(f.calls) != 0 || *ids != 0 {
 		t.Fatal("missing authority revision reached the Store", err)

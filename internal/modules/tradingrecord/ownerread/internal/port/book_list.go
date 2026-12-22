@@ -6,6 +6,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 type BookListItem struct {
@@ -23,7 +24,7 @@ type BookListSnapshot struct {
 
 // BookListReader includes the parent Guard and page/count in one statement snapshot.
 type BookListReader interface {
-	ListBooks(context.Context, account.OwnerID, account.ID, int64, int32) (BookListSnapshot, error)
+	ListBooks(context.Context, ident.OwnerID, ident.AccountID, int64, int32) (BookListSnapshot, error)
 }
 
 type BookListTx func(context.Context, func(context.Context, BookListReader) error) error

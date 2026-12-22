@@ -1,4 +1,6 @@
-package importing
+// Package rawartifact owns the descriptor values of an uploaded raw artifact that Import,
+// normalization, deletion and raw storage share.
+package rawartifact
 
 import (
 	"encoding/hex"
@@ -7,24 +9,24 @@ import (
 	"unicode/utf8"
 )
 
-const MaxRawArtifactBytes int64 = 52_428_800
+const MaxBytes int64 = 52_428_800
 
 const (
 	TradeHistoryRole    = "TRADE_HISTORY"
 	PositionHistoryRole = "POSITION_HISTORY"
 )
 
-type ArtifactContent struct {
+type Content struct {
 	Role, ContentType        string
 	ByteSize                 int64
 	SHA256, DialectCandidate string
 }
 
-func (c ArtifactContent) Valid() bool {
+func (c Content) Valid() bool {
 	dialect, ok := artifactDialect(c.Role)
 	return ok && (c.DialectCandidate == "AUTO" || c.DialectCandidate == dialect) &&
 		(c.ContentType == "text/csv" || c.ContentType == "application/vnd.ms-excel") &&
-		c.ByteSize >= 1 && c.ByteSize <= MaxRawArtifactBytes && hexSHA256(c.SHA256)
+		c.ByteSize >= 1 && c.ByteSize <= MaxBytes && hexSHA256(c.SHA256)
 }
 
 func artifactDialect(role string) (string, bool) {
@@ -47,13 +49,13 @@ func hexSHA256(value string) bool {
 	return err == nil && hex.EncodeToString(digest[:]) == value
 }
 
-// RawObject is the private encrypted descriptor kept with an uploaded artifact.
-type RawObject struct {
+// Object is the private encrypted descriptor kept with an uploaded artifact.
+type Object struct {
 	Key, KeyVersion string
 	WrappedDEK      []byte
 }
 
-func (o RawObject) Valid() bool {
+func (o Object) Valid() bool {
 	return validDescriptorField(o.Key, 160) && validDescriptorField(o.KeyVersion, 80) && len(o.WrappedDEK) > 0
 }
 

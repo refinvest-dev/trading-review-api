@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -111,7 +111,7 @@ func (h *harness) service(t *testing.T, before func(context.Context, *database.S
 
 			return fn(ctx, testsupport.NewReader(h.pool, scope))
 		})
-	}, func(ctx context.Context, id account.OwnerID) error {
+	}, func(ctx context.Context, id ident.OwnerID) error {
 		return allowFixtureOwner(ctx, strconv.FormatInt(int64(id), 10))
 	})
 	if err != nil {

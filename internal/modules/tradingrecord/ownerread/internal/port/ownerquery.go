@@ -6,6 +6,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 type AccountSnapshot struct {
@@ -26,6 +27,6 @@ type BookSnapshot struct {
 
 // OwnerReader returns each owner/parent/tombstone snapshot from a single DB statement.
 type OwnerReader interface {
-	Account(context.Context, account.OwnerID, account.ID) (AccountSnapshot, error)
-	Book(context.Context, account.OwnerID, book.ID) (BookSnapshot, error)
+	Account(context.Context, ident.OwnerID, ident.AccountID) (AccountSnapshot, error)
+	Book(context.Context, ident.OwnerID, ident.BookID) (BookSnapshot, error)
 }

@@ -5,24 +5,25 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 type BookCreationClaim struct {
 	New         bool
-	BookID      book.ID
+	BookID      ident.BookID
 	Fingerprint string
 }
 
 // BookCreationStore locks Member authority before the request namespace and parent/Book rows.
 // Claim holds a tentative reservation until commit. Replay reads metadata under the same locks.
 type BookCreationStore interface {
-	LockOwnerAuthority(context.Context, account.OwnerID, int64) error
-	Lookup(context.Context, account.OwnerID, string) (BookCreationClaim, error)
-	Claim(context.Context, account.OwnerID, string, string) (BookCreationClaim, error)
-	LoadParentByID(context.Context, account.OwnerID, account.ID) (*account.Account, error)
-	LoadReplayByID(context.Context, account.OwnerID, book.ID) (book.Snapshot, error)
+	LockOwnerAuthority(context.Context, ident.OwnerID, int64) error
+	Lookup(context.Context, ident.OwnerID, string) (BookCreationClaim, error)
+	Claim(context.Context, ident.OwnerID, string, string) (BookCreationClaim, error)
+	LoadParentByID(context.Context, ident.OwnerID, ident.AccountID) (*account.Account, error)
+	LoadReplayByID(context.Context, ident.OwnerID, ident.BookID) (book.Snapshot, error)
 	Insert(context.Context, *book.Book) (*book.Book, error)
-	Complete(context.Context, account.OwnerID, string, book.ID) error
+	Complete(context.Context, ident.OwnerID, string, ident.BookID) error
 }
 
 type BookCreationTx func(context.Context, func(context.Context, BookCreationStore) error) error

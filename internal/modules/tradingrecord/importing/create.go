@@ -16,7 +16,7 @@ import (
 	service "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/application"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
@@ -109,14 +109,14 @@ func newCreator(
 		return prepared, preparationError(err)
 	}
 	app, err := service.New(withTx, selectPins,
-		func(ctx context.Context) (domain.ID, error) {
+		func(ctx context.Context) (ident.SessionID, error) {
 			id, err := nextID(ctx)
 			if err != nil {
 				return 0, identity.PreparationError(err, command.ErrUnavailable)
 			}
-			return domain.ID(id), nil
+			return ident.SessionID(id), nil
 		}, now,
-		func(ctx context.Context, owner account.OwnerID) error {
+		func(ctx context.Context, owner ident.OwnerID) error {
 			if authorizeOwner == nil {
 				return nil
 			}

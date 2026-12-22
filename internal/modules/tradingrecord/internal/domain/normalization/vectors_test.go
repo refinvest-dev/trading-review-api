@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
 
 // The expected values below were produced by executing Core's compiled NormalizationInputCanonicalizer and
@@ -94,20 +94,20 @@ func TestCanonicalRejectsUnsupportedValues(t *testing.T) {
 	}
 }
 
-func typedVersions() importing.Versions {
-	return importing.Versions{
-		Normalizer: importing.NormalizerVersions{
+func typedVersions() versionset.Versions {
+	return versionset.Versions{
+		Normalizer: versionset.NormalizerVersions{
 			TradeHistoryDialectVersion: "TRADE_V1", PositionHistoryDialectVersion: "POSITION_V1",
 			AdapterVersion: "ADAPTER_V1", NormalizerVersion: "NORMALIZER_V1", CanonicalSchemaVersion: "CANONICAL_V1",
 			ImplementationDigest: "digest-normalizer-example", VersionSetHash: sha("c"),
 		},
-		Reconstruction: importing.ReconstructionVersions{
+		Reconstruction: versionset.ReconstructionVersions{
 			InstrumentTermsVersionByInstrument: map[string]string{"ETHUSDT": "TERMS_V2", "BTCUSDT": "TERMS_V1"},
 			ReconstructionPolicyVersion:        "RECONSTRUCTION_V1", ReconciliationVersion: "RECONCILIATION_V1",
 			ReviewUnitSchemaVersion: "REVIEW_UNIT_V1", EvidenceSchemaVersion: "EVIDENCE_V1",
 			ImplementationDigest: "digest-reconstruction-example", VersionSetHash: sha("d"),
 		},
-		Analytics: &importing.AnalyticsVersions{
+		Analytics: &versionset.AnalyticsVersions{
 			MetricDefinitionVersionsByMetricID: map[string]string{"X": "Y"}, FindingRuleSetVersion: "F",
 			AnalysisConfigVersion: "A", EvidenceSchemaVersion: "E", ImplementationDigest: "I", VersionSetHash: sha("f"),
 		},

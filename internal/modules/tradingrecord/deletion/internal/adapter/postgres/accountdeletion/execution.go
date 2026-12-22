@@ -11,6 +11,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -73,7 +75,7 @@ func (s Store) lockAccountControl(ctx context.Context, offered accountdelete.Lea
 	}
 
 	locks := bookscope.New(s.pool, s.scope)
-	owner, id := account.OwnerID(offered.OwnerID), account.ID(offered.AccountID)
+	owner, id := ident.OwnerID(offered.OwnerID), ident.AccountID(offered.AccountID)
 	if err := locks.LockAccountControl(ctx, owner, id); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return accountdelete.ErrExecutionControl
@@ -85,7 +87,7 @@ func (s Store) lockAccountControl(ctx context.Context, offered accountdelete.Lea
 
 func (s Store) lockLiveAccount(ctx context.Context, offered accountdelete.Lease) error {
 	locks := bookscope.New(s.pool, s.scope)
-	root, err := locks.LockAccountRow(ctx, account.OwnerID(offered.OwnerID), account.ID(offered.AccountID))
+	root, err := locks.LockAccountRow(ctx, ident.OwnerID(offered.OwnerID), ident.AccountID(offered.AccountID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return accountdelete.ErrExecutionControl
 	}
@@ -95,7 +97,7 @@ func (s Store) lockLiveAccount(ctx context.Context, offered accountdelete.Lease)
 	if _, err := account.Restore(root); err != nil {
 		return accountdelete.ErrIntegrity
 	}
-	if root.Status != account.DeletionPending || root.DeletionGeneration != offered.Generation {
+	if root.Status != lifecycle.DeletionPending || root.DeletionGeneration != offered.Generation {
 		return accountdelete.ErrExecutionControl
 	}
 	return nil

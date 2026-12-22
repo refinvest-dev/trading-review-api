@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -137,7 +137,7 @@ func TestAccountListRejectsScopeAndIsolationMismatch(t *testing.T) {
 	h := setup(t)
 	var saved *database.Scope
 	read := func(reader *testsupport.Reader) error {
-		_, err := reader.ListAccounts(h.ctx, account.OwnerID(owner), 0, 20)
+		_, err := reader.ListAccounts(h.ctx, ident.OwnerID(owner), 0, 20)
 		return err
 	}
 	if err := read(testsupport.NewReader(h.pool, nil)); !errors.Is(err, database.ErrNoTx) {
@@ -172,7 +172,7 @@ func TestAccountListRejectsScopeAndIsolationMismatch(t *testing.T) {
 			ObserveCleanup: func(error) {},
 		})
 		err := runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-			_, err := testsupport.NewReader(h.pool, scope).ListAccounts(ctx, account.OwnerID(owner), 0, 20)
+			_, err := testsupport.NewReader(h.pool, scope).ListAccounts(ctx, ident.OwnerID(owner), 0, 20)
 			return err
 		})
 		if !errors.Is(err, query.ErrUnavailable) {
@@ -181,14 +181,14 @@ func TestAccountListRejectsScopeAndIsolationMismatch(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		owner  account.OwnerID
+		owner  ident.OwnerID
 		offset int64
 		size   int32
 	}{
 		{0, 0, 20},
-		{account.OwnerID(owner), -1, 20},
-		{account.OwnerID(owner), 0, 0},
-		{account.OwnerID(owner), 0, 101},
+		{ident.OwnerID(owner), -1, 20},
+		{ident.OwnerID(owner), 0, 0},
+		{ident.OwnerID(owner), 0, 101},
 	} {
 		_, err := testsupport.NewReader(h.pool, nil).ListAccounts(h.ctx, tc.owner, tc.offset, tc.size)
 		if !errors.Is(err, query.ErrInvalidArgument) {

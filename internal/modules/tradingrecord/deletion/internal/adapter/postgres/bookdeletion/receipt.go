@@ -7,10 +7,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion/internal/port"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
-func (s *Store) LoadByID(ctx context.Context, owner account.OwnerID, id int64) (port.BookDeletionReceipt, error) {
+func (s *Store) LoadByID(ctx context.Context, owner ident.OwnerID, id int64) (port.BookDeletionReceipt, error) {
 	var r port.BookDeletionReceipt
 	// A single statement keeps progress and the request's immutable receipt in one snapshot.
 	err := s.scope.Scan(ctx, s.pool, `

@@ -14,7 +14,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -22,10 +22,10 @@ import (
 type Store struct {
 	pool        *pgxpool.Pool
 	scope       *database.Scope
-	fencedOwner account.OwnerID
+	fencedOwner ident.OwnerID
 	fencedKey   string
 	newFence    bool
-	inserted    importing.ID
+	inserted    ident.SessionID
 	creation    *port.ImportCreationReceipt
 }
 
@@ -39,7 +39,7 @@ func New(pool *pgxpool.Pool, scope *database.Scope) *Store {
 	return &Store{pool: pool, scope: scope}
 }
 
-func (s *Store) Lookup(ctx context.Context, owner account.OwnerID, key string) (port.ImportCreationClaim, error) {
+func (s *Store) Lookup(ctx context.Context, owner ident.OwnerID, key string) (port.ImportCreationClaim, error) {
 	if err := s.check(ctx); err != nil {
 		return port.ImportCreationClaim{}, err
 	}
@@ -65,13 +65,13 @@ WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 FOR UPDATE`,
 
 	claim := port.ImportCreationClaim{Fingerprint: fp}
 	if id != nil {
-		claim.SessionID = importing.ID(*id)
+		claim.SessionID = ident.SessionID(*id)
 	}
 
 	return claim, nil
 }
 
-func (s *Store) AcquireFence(ctx context.Context, owner account.OwnerID, key string) (port.ImportCreationClaim, error) {
+func (s *Store) AcquireFence(ctx context.Context, owner ident.OwnerID, key string) (port.ImportCreationClaim, error) {
 	if err := s.check(ctx); err != nil {
 		return port.ImportCreationClaim{}, err
 	}
@@ -169,9 +169,9 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'RECEIVED',0,false,$13,$13,0,$1)`,
 
 func (s *Store) Complete(
 	ctx context.Context,
-	owner account.OwnerID,
+	owner ident.OwnerID,
 	key string,
-	id importing.ID,
+	id ident.SessionID,
 	fp string,
 ) error {
 	if err := s.check(ctx); err != nil {
@@ -256,7 +256,7 @@ func safe(err error) error {
 	return command.ErrUnavailable
 }
 
-func (s *Store) deleted(ctx context.Context, owner account.OwnerID, id int64, kind string) error {
+func (s *Store) deleted(ctx context.Context, owner ident.OwnerID, id int64, kind string) error {
 	var deleted bool
 	err := s.scope.Scan(ctx, s.pool, `SELECT EXISTS(SELECT 1 FROM trading_deleted_resources
 WHERE owner_member_id=$1 AND target_type=$2 AND target_id=$3)`, []any{int64(owner), kind, id}, &deleted)

@@ -6,22 +6,22 @@ import (
 	"time"
 
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 )
 
 type ImportCreationClaim struct {
 	New         bool
-	SessionID   importing.ID
+	SessionID   ident.SessionID
 	Fingerprint string
 }
 
 // ImportCreationReceipt is a bounded command value, not a restored Session or full view.
 type ImportCreationReceipt struct {
-	ID                   importing.ID
-	BookID               book.ID
-	Owner                account.OwnerID
+	ID                   ident.SessionID
+	BookID               ident.BookID
+	Owner                ident.OwnerID
 	SourceTimezone       string
 	ReviewTimezone       string
 	DeclaredPositionMode string
@@ -36,12 +36,12 @@ type ImportCreationReceipt struct {
 }
 
 type ImportCreationStore interface {
-	Lookup(context.Context, account.OwnerID, string) (ImportCreationClaim, error)
-	AcquireFence(context.Context, account.OwnerID, string) (ImportCreationClaim, error)
-	LoadParentByBookID(context.Context, account.OwnerID, book.ID) (*book.Book, error)
-	LoadCreationReceiptByID(context.Context, account.OwnerID, importing.ID) (ImportCreationReceipt, error)
+	Lookup(context.Context, ident.OwnerID, string) (ImportCreationClaim, error)
+	AcquireFence(context.Context, ident.OwnerID, string) (ImportCreationClaim, error)
+	LoadParentByBookID(context.Context, ident.OwnerID, ident.BookID) (*book.Book, error)
+	LoadCreationReceiptByID(context.Context, ident.OwnerID, ident.SessionID) (ImportCreationReceipt, error)
 	Insert(context.Context, *importing.Session, pinport.PreparedSelection) (ImportCreationReceipt, error)
-	Complete(context.Context, account.OwnerID, string, importing.ID, string) error
+	Complete(context.Context, ident.OwnerID, string, ident.SessionID, string) error
 }
 
 type ImportCreationTx func(context.Context, func(context.Context, ImportCreationStore) error) error

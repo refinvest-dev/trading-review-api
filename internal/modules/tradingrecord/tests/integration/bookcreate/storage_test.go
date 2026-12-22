@@ -12,6 +12,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 )
@@ -405,19 +406,19 @@ func TestBookStoreRejectsInvalidScopes(t *testing.T) {
 	h := setup(t)
 	check := func(s *testsupport.Store, want error) {
 		t.Helper()
-		if _, err := s.Lookup(h.ctx, account.OwnerID(owner), "key"); !errors.Is(err, want) {
+		if _, err := s.Lookup(h.ctx, ident.OwnerID(owner), "key"); !errors.Is(err, want) {
 			t.Fatal(err)
 		}
 
-		if _, err := s.Claim(h.ctx, account.OwnerID(owner), "key", "fp"); !errors.Is(err, want) {
+		if _, err := s.Claim(h.ctx, ident.OwnerID(owner), "key", "fp"); !errors.Is(err, want) {
 			t.Fatal(err)
 		}
 
-		if _, err := s.LoadParentByID(h.ctx, account.OwnerID(owner), account.ID(parentID)); !errors.Is(err, want) {
+		if _, err := s.LoadParentByID(h.ctx, ident.OwnerID(owner), ident.AccountID(parentID)); !errors.Is(err, want) {
 			t.Fatal(err)
 		}
 
-		if _, err := s.LoadReplayByID(h.ctx, account.OwnerID(owner), 1); !errors.Is(err, want) {
+		if _, err := s.LoadReplayByID(h.ctx, ident.OwnerID(owner), 1); !errors.Is(err, want) {
 			t.Fatal(err)
 		}
 
@@ -425,7 +426,7 @@ func TestBookStoreRejectsInvalidScopes(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := s.Complete(h.ctx, account.OwnerID(owner), "key", 1); !errors.Is(err, want) {
+		if err := s.Complete(h.ctx, ident.OwnerID(owner), "key", 1); !errors.Is(err, want) {
 			t.Fatal(err)
 		}
 	}
@@ -450,8 +451,8 @@ func TestBookStoreRejectsInvalidScopes(t *testing.T) {
 func TestBookInsertChecksCurrentParentWithoutApplication(t *testing.T) {
 	h := setup(t)
 	parent, _ := account.New(account.NewParams{
-		ID:          account.ID(parentID),
-		Owner:       account.OwnerID(owner),
+		ID:          ident.AccountID(parentID),
+		Owner:       ident.OwnerID(owner),
 		Venue:       "BINANCE",
 		DisplayName: "parent",
 	}, metadata)

@@ -3,10 +3,10 @@ package normalization
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"strconv"
-
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/ianazone"
+	"strconv"
 )
 
 const (
@@ -35,7 +35,7 @@ type IdentityInput struct {
 	Trade, Position                                     ArtifactRef
 	SourceTimezone, ReviewTimezone                      string
 	Venue, ProductFamily, SettlementAsset, PositionMode string
-	Versions                                            importing.Versions
+	Versions                                            versionset.Versions
 }
 
 // Identity is the validated ADR-065 V1 logical input. Grants, attempts and deletion state are not part of it.
@@ -66,8 +66,8 @@ func NewIdentity(in IdentityInput) (Identity, error) {
 		"tradingBookId":            strconv.FormatInt(in.BookID, 10),
 		"sourceImportSessionIds":   []any{strconv.FormatInt(in.SessionID, 10)},
 		"artifactsByRole": map[string]any{
-			importing.TradeHistoryRole:    artifactWire(in.Trade),
-			importing.PositionHistoryRole: artifactWire(in.Position),
+			rawartifact.TradeHistoryRole:    artifactWire(in.Trade),
+			rawartifact.PositionHistoryRole: artifactWire(in.Position),
 		},
 		"sourceTimezone":       in.SourceTimezone,
 		"reviewTimezone":       in.ReviewTimezone,
@@ -97,7 +97,7 @@ func artifactWire(ref ArtifactRef) map[string]any {
 }
 
 // targetWire omits Analytics: normalization identity never includes it even when the Session pin does.
-func targetWire(v importing.Versions) (map[string]any, bool) {
+func targetWire(v versionset.Versions) (map[string]any, bool) {
 	n, r := v.Normalizer, v.Reconstruction
 	terms := make(map[string]any, len(r.InstrumentTermsVersionByInstrument))
 	for instrument, version := range r.InstrumentTermsVersionByInstrument {
@@ -123,8 +123,8 @@ func targetWire(v importing.Versions) (map[string]any, bool) {
 	return map[string]any{
 		"normalizer": map[string]any{
 			"sourceDialectVersionsByArtifactRole": map[string]any{
-				importing.TradeHistoryRole:    n.TradeHistoryDialectVersion,
-				importing.PositionHistoryRole: n.PositionHistoryDialectVersion,
+				rawartifact.TradeHistoryRole:    n.TradeHistoryDialectVersion,
+				rawartifact.PositionHistoryRole: n.PositionHistoryDialectVersion,
 			},
 			"adapterVersion":         n.AdapterVersion,
 			"normalizerVersion":      n.NormalizerVersion,

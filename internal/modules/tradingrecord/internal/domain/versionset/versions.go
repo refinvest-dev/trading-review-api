@@ -1,4 +1,5 @@
-package importing
+// Package versionset owns the typed version pins that Import fixes and normalization hashes.
+package versionset
 
 import (
 	"maps"
@@ -6,15 +7,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 )
-
-// Policy is an explicit immutable policy selection; no current/default is supplied here.
-type Policy struct {
-	DataPolicyVersion     string
-	RetentionPolicy       string
-	MaskingPolicyVersion  string
-	EvidenceRetention     string
-	DeletionPolicyVersion string
-}
 
 // Versions retains the complete typed creation pin, including optional Analytics metadata.
 // Structural validation is not registry approval, hash recomputation or executable availability.
@@ -54,20 +46,8 @@ type AnalyticsVersions struct {
 	VersionSetHash                     string
 }
 
-// ValidPins validates structure only; registration/hash approval belongs to the provider.
-func ValidPins(policy Policy, versions Versions) bool {
-	return policy.valid() && versions.valid()
-}
-
-func (p Policy) valid() bool {
-	return validVersion(p.DataPolicyVersion) &&
-		validVersion(p.RetentionPolicy) &&
-		validVersion(p.MaskingPolicyVersion) &&
-		p.EvidenceRetention == "BOOK_LIFECYCLE" &&
-		validVersion(p.DeletionPolicyVersion)
-}
-
-func (v Versions) valid() bool {
+// Valid checks structure only; registration and hash approval belong to the provider.
+func (v Versions) Valid() bool {
 	return v.Normalizer.valid() &&
 		v.Reconstruction.valid() &&
 		(v.Analytics == nil || v.Analytics.valid()) &&
@@ -75,11 +55,11 @@ func (v Versions) valid() bool {
 }
 
 func (v NormalizerVersions) valid() bool {
-	return validVersion(v.TradeHistoryDialectVersion) &&
-		validVersion(v.PositionHistoryDialectVersion) &&
-		validVersion(v.AdapterVersion) &&
-		validVersion(v.NormalizerVersion) &&
-		validVersion(v.CanonicalSchemaVersion) &&
+	return ValidVersion(v.TradeHistoryDialectVersion) &&
+		ValidVersion(v.PositionHistoryDialectVersion) &&
+		ValidVersion(v.AdapterVersion) &&
+		ValidVersion(v.NormalizerVersion) &&
+		ValidVersion(v.CanonicalSchemaVersion) &&
 		validExactText(v.ImplementationDigest) &&
 		validHash(v.VersionSetHash)
 }
@@ -92,15 +72,15 @@ func (v ReconstructionVersions) valid() bool {
 	}
 
 	for instrument, version := range v.InstrumentTermsVersionByInstrument {
-		if !validText(instrument) || !validVersion(version) {
+		if !validText(instrument) || !ValidVersion(version) {
 			return false
 		}
 	}
 
-	return validVersion(v.ReconstructionPolicyVersion) &&
-		validVersion(v.ReconciliationVersion) &&
-		validVersion(v.ReviewUnitSchemaVersion) &&
-		validVersion(v.EvidenceSchemaVersion) &&
+	return ValidVersion(v.ReconstructionPolicyVersion) &&
+		ValidVersion(v.ReconciliationVersion) &&
+		ValidVersion(v.ReviewUnitSchemaVersion) &&
+		ValidVersion(v.EvidenceSchemaVersion) &&
 		validExactText(v.ImplementationDigest) &&
 		validHash(v.VersionSetHash)
 }
@@ -111,25 +91,26 @@ func (v AnalyticsVersions) valid() bool {
 		"INITIAL_EXPOSURE_CHANGE_AFTER_LOSS",
 		"WIN_LOSS_HOLDING_DURATION_DIFFERENCE",
 	} {
-		if !validVersion(v.MetricDefinitionVersionsByMetricID[metric]) {
+		if !ValidVersion(v.MetricDefinitionVersionsByMetricID[metric]) {
 			return false
 		}
 	}
 
 	for metric, version := range v.MetricDefinitionVersionsByMetricID {
-		if !validText(metric) || !validVersion(version) {
+		if !validText(metric) || !ValidVersion(version) {
 			return false
 		}
 	}
 
-	return validVersion(v.FindingRuleSetVersion) &&
-		validVersion(v.AnalysisConfigVersion) &&
-		validVersion(v.EvidenceSchemaVersion) &&
+	return ValidVersion(v.FindingRuleSetVersion) &&
+		ValidVersion(v.AnalysisConfigVersion) &&
+		ValidVersion(v.EvidenceSchemaVersion) &&
 		validExactText(v.ImplementationDigest) &&
 		validHash(v.VersionSetHash)
 }
 
-func validVersion(value string) bool {
+// ValidVersion checks one version identifier. Moving names such as latest are not pins.
+func ValidVersion(value string) bool {
 	return validExactText(value) && utf8.RuneCountInString(value) <= 200
 }
 
@@ -167,7 +148,8 @@ func validHash(value string) bool {
 	return true
 }
 
-func cloneVersions(value Versions) Versions {
+// Clone detaches the maps and optional Analytics pins from the caller's value.
+func Clone(value Versions) Versions {
 	terms := value.Reconstruction.InstrumentTermsVersionByInstrument
 	value.Reconstruction.InstrumentTermsVersionByInstrument = maps.Clone(terms)
 

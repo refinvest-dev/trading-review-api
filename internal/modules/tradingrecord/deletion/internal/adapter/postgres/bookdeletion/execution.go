@@ -10,7 +10,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 func (s *Store) Claim(ctx context.Context, leaseFor time.Duration) (*bookdelete.Lease, error) {
@@ -58,7 +59,7 @@ func (s *Store) LoadCheckpoints(ctx context.Context, lease bookdelete.Lease) ([]
 
 func (s *Store) lockExecutionControl(ctx context.Context, lease bookdelete.Lease) error {
 	locks := bookscope.New(s.pool, s.scope)
-	err := locks.LockAccountControl(ctx, account.OwnerID(lease.OwnerID), account.ID(lease.AccountID))
+	err := locks.LockAccountControl(ctx, ident.OwnerID(lease.OwnerID), ident.AccountID(lease.AccountID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return bookdelete.ErrLeaseLost
 	}
@@ -69,7 +70,7 @@ func (s *Store) lockExecutionControl(ctx context.Context, lease bookdelete.Lease
 	return nil
 }
 
-func (s *Store) lockExecutionScope(ctx context.Context, lease bookdelete.Lease) (account.ID, error) {
+func (s *Store) lockExecutionScope(ctx context.Context, lease bookdelete.Lease) (ident.AccountID, error) {
 	if err := s.lockExecutionControl(ctx, lease); err != nil {
 		return 0, err
 	}
@@ -79,9 +80,9 @@ func (s *Store) lockExecutionScope(ctx context.Context, lease bookdelete.Lease) 
 
 // The Account control is already locked. Verify the live rows against the lease
 // parent before taking the request lock and checking the rest of the lease.
-func lockBookScope(ctx context.Context, s *Store, lease bookdelete.Lease) (account.ID, error) {
-	owner, id := account.OwnerID(lease.OwnerID), book.ID(lease.BookID)
-	parentID := account.ID(lease.AccountID)
+func lockBookScope(ctx context.Context, s *Store, lease bookdelete.Lease) (ident.AccountID, error) {
+	owner, id := ident.OwnerID(lease.OwnerID), ident.BookID(lease.BookID)
+	parentID := ident.AccountID(lease.AccountID)
 	locks := bookscope.New(s.pool, s.scope)
 	parent, err := locks.LockAccountRow(ctx, owner, parentID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -107,7 +108,7 @@ func lockBookScope(ctx context.Context, s *Store, lease bookdelete.Lease) (accou
 	if root.AccountID != parentID || root.Venue != parent.Venue || root.ValidatePersistedMetadata() != nil {
 		return 0, bookdelete.ErrIntegrity
 	}
-	if root.Status != account.DeletionPending || root.DeletionGeneration != lease.Generation {
+	if root.Status != lifecycle.DeletionPending || root.DeletionGeneration != lease.Generation {
 		return 0, bookdelete.ErrExecutionControl
 	}
 

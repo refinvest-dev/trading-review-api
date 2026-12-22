@@ -7,18 +7,18 @@ import (
 	"strconv"
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
 type Lister struct {
 	withTx    port.AccountListTx
-	authorize func(context.Context, account.OwnerID) error
+	authorize func(context.Context, ident.OwnerID) error
 }
 
 func NewLister(
 	withTx port.AccountListTx,
-	authorize func(context.Context, account.OwnerID) error,
+	authorize func(context.Context, ident.OwnerID) error,
 ) (*Lister, error) {
 	if withTx == nil || authorize == nil {
 		return nil, query.ErrUnavailable
@@ -47,7 +47,7 @@ func (s *Lister) Execute(ctx context.Context, request query.ListAccountsQuery) (
 		return query.AccountPage{}, query.ErrInvalidArgument
 	}
 
-	owner := account.OwnerID(ownerID)
+	owner := ident.OwnerID(ownerID)
 	// Remote authority is mandatory and is checked outside the DB transaction.
 	// Its callback does not establish a revocation/commit linearization protocol.
 	if err := s.authorize(ctx, owner); err != nil {
@@ -92,7 +92,7 @@ func (s *Lister) Execute(ctx context.Context, request query.ListAccountsQuery) (
 
 func accountListItems(
 	snapshot port.AccountListSnapshot,
-	owner account.OwnerID,
+	owner ident.OwnerID,
 	offset int64,
 	size int32,
 ) ([]query.Account, error) {
@@ -109,8 +109,8 @@ func accountListItems(
 	}
 
 	items := make([]query.Account, 0, len(snapshot.Items))
-	seenIDs := make(map[account.ID]struct{}, len(snapshot.Items))
-	var previousID account.ID
+	seenIDs := make(map[ident.AccountID]struct{}, len(snapshot.Items))
+	var previousID ident.AccountID
 
 	for i, item := range snapshot.Items {
 		if err := item.Scope.RequireRead(owner); err != nil {

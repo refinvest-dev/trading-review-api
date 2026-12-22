@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
 )
@@ -45,8 +45,8 @@ func TestAccountControlLetsAccountSeeACommittedIndependentBookRequest(t *testing
 	var hasDependency bool
 	go func() {
 		accountDone <- f.runner.Run(f.context, func(ctx context.Context, scope *database.Scope) error {
-			const owner account.OwnerID = 9007199254740993
-			if _, err := bookscope.New(f.db.Pool, scope).LockAccount(ctx, owner, account.ID(accountID)); err != nil {
+			const owner ident.OwnerID = 9007199254740993
+			if _, err := bookscope.New(f.db.Pool, scope).LockAccount(ctx, owner, ident.AccountID(accountID)); err != nil {
 				return err
 			}
 			return scope.Scan(ctx, f.db.Pool, `SELECT EXISTS (

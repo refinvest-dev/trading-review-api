@@ -8,8 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	pins "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 // Count and page use the same visibility predicate. Inlining lets the page use
@@ -50,7 +49,7 @@ LEFT JOIN trading_import_sessions s ON s.id=p.id
 ORDER BY p.created_at DESC, p.id DESC`
 
 func (r *SessionReader) ListByBookID(
-	ctx context.Context, owner account.OwnerID, bookID book.ID, offset int64, size int32, now time.Time,
+	ctx context.Context, owner ident.OwnerID, bookID ident.BookID, offset int64, size int32, now time.Time,
 ) ([]importsession.SessionView, int64, error) {
 	if r == nil || owner <= 0 || bookID <= 0 || offset < 0 || size < 1 ||
 		size > importsession.MaxPageSize || now.IsZero() {

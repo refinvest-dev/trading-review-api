@@ -5,11 +5,10 @@ import (
 	"strconv"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
-func NewGetSession(read func(context.Context, account.OwnerID, importing.ID) (importsession.SessionView, error)) importsession.Get {
+func NewGetSession(read func(context.Context, ident.OwnerID, ident.SessionID) (importsession.SessionView, error)) importsession.Get {
 	return func(ctx context.Context, query importsession.Query) (importsession.SessionView, error) {
 		owner, ok := parsePositiveID(query.OwnerID)
 		if !ok {
@@ -21,7 +20,7 @@ func NewGetSession(read func(context.Context, account.OwnerID, importing.ID) (im
 			return importsession.SessionView{}, importsession.ErrInvalidArgument
 		}
 
-		return read(ctx, account.OwnerID(owner), importing.ID(id))
+		return read(ctx, ident.OwnerID(owner), ident.SessionID(id))
 	}
 }
 

@@ -7,20 +7,19 @@ import (
 	"strconv"
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/application/internal/ownerread"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
 type Lister struct {
 	withTx    port.BookListTx
-	authorize func(context.Context, account.OwnerID) error
+	authorize func(context.Context, ident.OwnerID) error
 }
 
 func NewLister(
 	withTx port.BookListTx,
-	authorize func(context.Context, account.OwnerID) error,
+	authorize func(context.Context, ident.OwnerID) error,
 ) (*Lister, error) {
 	if withTx == nil || authorize == nil {
 		return nil, query.ErrUnavailable
@@ -71,7 +70,7 @@ func (s *Lister) Execute(ctx context.Context, request query.ListBooksQuery) (que
 			return query.ErrUnavailable
 		}
 
-		snapshot, err := reader.ListBooks(ctx, owner, account.ID(parentID), offset, request.Size)
+		snapshot, err := reader.ListBooks(ctx, owner, ident.AccountID(parentID), offset, request.Size)
 		if err != nil {
 			return err
 		}
@@ -82,7 +81,7 @@ func (s *Lister) Execute(ctx context.Context, request query.ListBooksQuery) (que
 		if !snapshot.ParentFound {
 			return query.ErrNotFound
 		}
-		if snapshot.Parent.ID != account.ID(parentID) {
+		if snapshot.Parent.ID != ident.AccountID(parentID) {
 			return query.ErrUnavailable
 		}
 
@@ -112,7 +111,7 @@ func (s *Lister) Execute(ctx context.Context, request query.ListBooksQuery) (que
 
 func bookListItems(
 	snapshot port.BookListSnapshot,
-	owner account.OwnerID,
+	owner ident.OwnerID,
 	offset int64,
 	size int32,
 ) ([]query.Book, error) {
@@ -129,8 +128,8 @@ func bookListItems(
 	}
 
 	items := make([]query.Book, 0, len(snapshot.Items))
-	seenIDs := make(map[book.ID]struct{}, len(snapshot.Items))
-	var previousID book.ID
+	seenIDs := make(map[ident.BookID]struct{}, len(snapshot.Items))
+	var previousID ident.BookID
 
 	for i, item := range snapshot.Items {
 		if err := item.Scope.RequireRead(owner, snapshot.Parent); err != nil {

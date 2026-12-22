@@ -12,8 +12,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 )
@@ -26,13 +25,13 @@ const validateOperation = "validateTradingImportSession"
 const activeRunStates = `'DISPATCH_PENDING','SUBMITTED','RUNNING','RESULT_READY','PUBLISHING','RETRY_WAIT'`
 
 // ValidationBook finds the owning Book without locking. The result is a hint the locked chain rechecks.
-func (s *Store) ValidationBook(ctx context.Context, owner account.OwnerID, session importing.ID) (book.ID, error) {
+func (s *Store) ValidationBook(ctx context.Context, owner ident.OwnerID, session ident.SessionID) (ident.BookID, error) {
 	return s.ArtifactBook(ctx, owner, session)
 }
 
 // LockValidationScope locks Account control → Account → Book → Session in the order Create, Upload and
 // the deletion writers use, then rechecks tombstones and the pending-deletion mark.
-func (s *Store) LockValidationScope(ctx context.Context, owner account.OwnerID, parent book.ID, id importing.ID) (port.ValidationScope, error) {
+func (s *Store) LockValidationScope(ctx context.Context, owner ident.OwnerID, parent ident.BookID, id ident.SessionID) (port.ValidationScope, error) {
 	model, err := s.LoadParentByBookID(ctx, owner, parent)
 	if err != nil {
 		return port.ValidationScope{}, err
@@ -93,7 +92,7 @@ FROM trading_import_sessions WHERE id=$1 AND owner_member_id=$2 AND trading_book
 	return scope, nil
 }
 
-func (s *Store) ClaimValidationKey(ctx context.Context, owner account.OwnerID, key, fingerprint string) (port.ValidationClaim, error) {
+func (s *Store) ClaimValidationKey(ctx context.Context, owner ident.OwnerID, key, fingerprint string) (port.ValidationClaim, error) {
 	count, err := s.scope.Exec(ctx, s.pool, `
 INSERT INTO trading_idempotency(owner_member_id,operation_id,request_key,payload_fingerprint)
 VALUES($1,$4,$2,$3)
@@ -119,13 +118,13 @@ WHERE owner_member_id=$1 AND operation_id=$3 AND request_key=$2 FOR UPDATE`,
 		return port.ValidationClaim{}, safe(err)
 	}
 	if resource != nil {
-		claim.SessionID = importing.ID(*resource)
+		claim.SessionID = ident.SessionID(*resource)
 	}
 
 	return claim, nil
 }
 
-func (s *Store) CompleteValidationKey(ctx context.Context, owner account.OwnerID, key string, id importing.ID) error {
+func (s *Store) CompleteValidationKey(ctx context.Context, owner ident.OwnerID, key string, id ident.SessionID) error {
 	count, err := s.scope.Exec(ctx, s.pool, `
 UPDATE trading_idempotency SET resource_id=$3
 WHERE owner_member_id=$1 AND operation_id=$4 AND request_key=$2 AND resource_id IS NULL`,

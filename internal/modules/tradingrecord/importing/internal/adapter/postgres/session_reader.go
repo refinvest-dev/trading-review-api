@@ -11,7 +11,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins"
 	pins "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/strictjson"
@@ -44,7 +44,7 @@ func (r *SessionReader) GetForBook(ctx context.Context, owner, book, session int
 }
 
 // GetByID resolves the owning Book in the same statement that reads the Session.
-func (r *SessionReader) GetByID(ctx context.Context, owner account.OwnerID, session importing.ID, now time.Time) (importsession.SessionView, error) {
+func (r *SessionReader) GetByID(ctx context.Context, owner ident.OwnerID, session ident.SessionID, now time.Time) (importsession.SessionView, error) {
 	return r.read(ctx, int64(owner), nil, int64(session), now)
 }
 

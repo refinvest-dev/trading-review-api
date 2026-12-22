@@ -25,7 +25,7 @@ key/clientRequestReference는 Application 요청 동등성 값이므로 Domain �
 
 ## pin과 복사
 
-[Policy/Versions](../../internal/modules/tradingrecord/internal/domain/importing/pins.go)는 Domain 내부의 typed 값이다. HTTP/DB JSON 타입이나 등록 승인 token이 아니다.
+[Policy](../../internal/modules/tradingrecord/internal/domain/importing/policy.go)와 [Versions](../../internal/modules/tradingrecord/internal/domain/versionset/versions.go)는 Domain 내부의 typed 값이다. HTTP/DB JSON 타입이나 등록 승인 token이 아니다.
 Policy의 명시 ID와 BOOK_LIFECYCLE evidence 범위, Normalizer/Reconstruction 필수 구성·선택 Analytics 및 hash 형태를 검증한다.
 version ID는 유효 UTF-8·최대 200 code point·비공백/비제어 형태이며 latest/current 같은 명시 mutable label을 거절하고 원 값을 보존한다.
 Domain이 정책 V1을 default로 채우거나 source digest의 새로운 전용 형식을 도입하지 않는다.

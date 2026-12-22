@@ -12,6 +12,8 @@ import (
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -25,19 +27,19 @@ func New(pool *pgxpool.Pool, scope *database.Scope) *Reader { return &Reader{poo
 
 // Typed JSON fields preserve int64 exactly; they are private SQL projections, never HTTP models.
 type accountRow struct {
-	ID          int64          `json:"id"`
-	Owner       int64          `json:"owner_member_id"`
-	Venue       string         `json:"venue"`
-	DisplayName string         `json:"display_name"`
-	Status      account.Status `json:"status"`
-	Generation  int64          `json:"deletion_generation"`
-	CreatedAt   time.Time      `json:"created_at"`
+	ID          int64            `json:"id"`
+	Owner       int64            `json:"owner_member_id"`
+	Venue       string           `json:"venue"`
+	DisplayName string           `json:"display_name"`
+	Status      lifecycle.Status `json:"status"`
+	Generation  int64            `json:"deletion_generation"`
+	CreatedAt   time.Time        `json:"created_at"`
 }
 
 func (r accountRow) scope() account.Scope {
 	return account.Scope{
-		ID:         account.ID(r.ID),
-		Owner:      account.OwnerID(r.Owner),
+		ID:         ident.AccountID(r.ID),
+		Owner:      ident.OwnerID(r.Owner),
 		Venue:      r.Venue,
 		Status:     r.Status,
 		Generation: r.Generation,
@@ -71,7 +73,7 @@ SELECT current_setting('transaction_isolation')='read committed',row_to_json(a),
 WHERE owner_member_id=$2 AND target_type='TRADING_ACCOUNT' AND target_id=$1)
 FROM (SELECT 1) seed LEFT JOIN a ON true`
 
-func (r *Reader) Account(ctx context.Context, owner account.OwnerID, id account.ID) (port.AccountSnapshot, error) {
+func (r *Reader) Account(ctx context.Context, owner ident.OwnerID, id ident.AccountID) (port.AccountSnapshot, error) {
 	var data []byte
 	var readCommitted, deleted bool
 	if err := r.scope.Scan(ctx, r.pool, accountSQL, []any{int64(id), int64(owner)}, &readCommitted, &data, &deleted); err != nil {
@@ -115,7 +117,7 @@ EXISTS(SELECT 1 FROM trading_deleted_resources d JOIN b ON d.target_id=b.account
 WHERE d.owner_member_id=$2 AND d.target_type='TRADING_ACCOUNT')
 FROM (SELECT 1) seed LEFT JOIN b ON true LEFT JOIN a ON true`
 
-func (r *Reader) Book(ctx context.Context, owner account.OwnerID, id book.ID) (port.BookSnapshot, error) {
+func (r *Reader) Book(ctx context.Context, owner ident.OwnerID, id ident.BookID) (port.BookSnapshot, error) {
 	var data, parentData []byte
 	var readCommitted, deleted, parentDeleted bool
 	if err := r.scope.Scan(
@@ -148,9 +150,9 @@ func (r *Reader) Book(ctx context.Context, owner account.OwnerID, id book.ID) (p
 
 	result.Found = true
 	result.Scope = book.Scope{
-		ID:              book.ID(row.ID),
-		AccountID:       account.ID(row.AccountID),
-		Owner:           account.OwnerID(row.Owner),
+		ID:              ident.BookID(row.ID),
+		AccountID:       ident.AccountID(row.AccountID),
+		Owner:           ident.OwnerID(row.Owner),
 		Venue:           row.Venue,
 		Status:          row.Status,
 		Generation:      row.Generation,

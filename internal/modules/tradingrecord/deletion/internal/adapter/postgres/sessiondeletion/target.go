@@ -8,8 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 // LockTarget locks the Account control, Account, Book, Session and Artifacts in
@@ -21,8 +21,8 @@ func (s *Store) LockTarget(ctx context.Context, cmd sessiondelete.Command) (sess
 	}
 
 	locks := bookscope.New(s.pool, s.scope)
-	owner := account.OwnerID(cmd.OwnerID)
-	if err := locks.LockAccountControl(ctx, owner, account.ID(target.AccountID)); err != nil {
+	owner := ident.OwnerID(cmd.OwnerID)
+	if err := locks.LockAccountControl(ctx, owner, ident.AccountID(target.AccountID)); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return sessiondelete.Target{}, 0, sessiondelete.ErrIntegrity
 		}
@@ -76,29 +76,29 @@ WHERE i.id=$1 AND i.owner_member_id=$2`,
 
 // New admission needs both parents ACTIVE.
 func (s *Store) lockParents(ctx context.Context, locks bookscope.Locks, cmd sessiondelete.Command, target sessiondelete.Target) error {
-	owner := account.OwnerID(cmd.OwnerID)
-	parent, err := locks.LockAccountRow(ctx, owner, account.ID(target.AccountID))
+	owner := ident.OwnerID(cmd.OwnerID)
+	parent, err := locks.LockAccountRow(ctx, owner, ident.AccountID(target.AccountID))
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return storageError(err)
 	}
-	if checkErr := locks.CheckAccountTombstone(ctx, owner, account.ID(target.AccountID)); checkErr != nil {
+	if checkErr := locks.CheckAccountTombstone(ctx, owner, ident.AccountID(target.AccountID)); checkErr != nil {
 		return parentError(checkErr)
 	}
 	if err != nil {
 		return sessiondelete.ErrIntegrity
 	}
-	if parent.Status != account.Active {
+	if parent.Status != lifecycle.Active {
 		return sessiondelete.ErrDeleted
 	}
 
-	row, err := locks.LockBook(ctx, owner, book.ID(target.BookID))
+	row, err := locks.LockBook(ctx, owner, ident.BookID(target.BookID))
 	if err != nil {
 		return parentError(err)
 	}
 	if int64(row.AccountID) != target.AccountID {
 		return sessiondelete.ErrIntegrity
 	}
-	if row.Status != account.Active {
+	if row.Status != lifecycle.Active {
 		return sessiondelete.ErrDeleted
 	}
 

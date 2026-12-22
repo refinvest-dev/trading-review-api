@@ -192,11 +192,11 @@ New의 입력 실패와 Restore의 저장 이상을 발생 경로로 구분한�
 바꾸는 경우와 Store에서 Restore 실패를 invariant/dependency 문제로 변환하는 경우를 각각 정의한다.
 errors.Is/As와 공개 mapping은 [24번](../architecture/24-error-contracts.md)의 기준을 따른다.
 
-현재 Book은 account.Status·ValidateLifecycle·여러 account 오류를 재사용한다. 실제 두 소비자가 있는 재사용이나
-Book의 오류 의미가 Account 패키지에 종속되는 비용이 있다. **권장안은 Book의 입력/복원/전이 오류를 Book이
+현재 Account와 Book은 작은 `lifecycle` package의 Status·Validate·공통 오류를 함께 쓴다. 두 모델의 상태 값과 삭제 세대 규칙이
+같아 Account package에서 분리한 것이며 오류 값과 의미는 바꾸지 않았다. **권장안은 Book의 입력/복원/전이 오류를 Book이
 소유하도록 좁히고**, 같은 sentinel identity가 필요한 공통 의미만 실제 Application 소비 지점에서 비교하는 것이다.
-status 문자열이 같다고 조회/삭제 정책까지 공통 validator로 합치지 않는다. 작은 공유 lifecycle 값 package는
-두 모델의 정확한 의미·전이가 동일하다고 확인할 때만 검토한다. 현 단계에서 BaseError/공통 giant enum은 없다.
+status 문자열이 같다고 조회/삭제 정책까지 공통 validator로 합치지 않는다. `lifecycle`에는
+두 모델에서 의미가 같은 규칙만 두고 한쪽 정책이 달라지면 해당 모델로 옮긴다. 현 단계에서 BaseError/공통 giant enum은 없다.
 
 Account/Book별 package와 두 모델이 실제 공유하는 displayname 검증을 유지한다. 하나의 모델은 읽기 가능한
 크기면 account.go/book.go에 두고, 책임이 커졌을 때 lifecycle.go/publication.go 등 행동별 파일로 나눈다.

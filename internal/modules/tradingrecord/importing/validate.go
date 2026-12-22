@@ -13,7 +13,7 @@ import (
 	service "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/application"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -77,7 +77,7 @@ func NewValidator(pool *pgxpool.Pool, runner *database.Runner, options ValidateO
 }
 
 func runValidation(pool *pgxpool.Pool, runner *database.Runner) service.RunImportValidation {
-	return func(ctx context.Context, owner account.OwnerID, revision int64, fn func(context.Context, port.ImportValidationStore) error) error {
+	return func(ctx context.Context, owner ident.OwnerID, revision int64, fn func(context.Context, port.ImportValidationStore) error) error {
 		var decisionErr error
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 			decisionErr = store.RequireOpenTransition(ctx, pool, scope)

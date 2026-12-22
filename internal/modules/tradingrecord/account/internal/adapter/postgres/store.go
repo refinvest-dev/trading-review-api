@@ -11,6 +11,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -40,7 +42,7 @@ func (s *Store) check(ctx context.Context) error {
 	return nil
 }
 
-func (s *Store) Lookup(ctx context.Context, owner account.OwnerID, key string) (port.AccountCreationClaim, error) {
+func (s *Store) Lookup(ctx context.Context, owner ident.OwnerID, key string) (port.AccountCreationClaim, error) {
 	if err := s.check(ctx); err != nil {
 		return port.AccountCreationClaim{}, err
 	}
@@ -68,10 +70,10 @@ WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 FOR UPDATE`,
 		return port.AccountCreationClaim{}, command.ErrIntegrity
 	}
 
-	return port.AccountCreationClaim{AccountID: account.ID(*id), Fingerprint: fp}, nil
+	return port.AccountCreationClaim{AccountID: ident.AccountID(*id), Fingerprint: fp}, nil
 }
 
-func (s *Store) Claim(ctx context.Context, owner account.OwnerID, key, fingerprint string) (port.AccountCreationClaim, error) {
+func (s *Store) Claim(ctx context.Context, owner ident.OwnerID, key, fingerprint string) (port.AccountCreationClaim, error) {
 	if err := s.check(ctx); err != nil {
 		return port.AccountCreationClaim{}, err
 	}
@@ -102,7 +104,7 @@ VALUES($1,$2,$3,$4) ON CONFLICT(owner_member_id,operation_id,request_key) DO NOT
 	return claim, err
 }
 
-func (s *Store) LoadByID(ctx context.Context, owner account.OwnerID, id account.ID) (*account.Account, error) {
+func (s *Store) LoadByID(ctx context.Context, owner ident.OwnerID, id ident.AccountID) (*account.Account, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
@@ -159,7 +161,7 @@ func (s *Store) Insert(ctx context.Context, aggregate *account.Account) (*accoun
 
 	row, err := aggregate.Snapshot()
 	if err != nil ||
-		row.Status != account.Active ||
+		row.Status != lifecycle.Active ||
 		row.DeletionGeneration != 0 ||
 		row.Version != 0 ||
 		!row.CreatedAt.Equal(row.UpdatedAt) {
@@ -213,7 +215,7 @@ VALUES ($1,$2)`, int64(saved.ID), int64(saved.Owner))
 	return restored, nil
 }
 
-func (s *Store) Complete(ctx context.Context, owner account.OwnerID, key string, id account.ID) error {
+func (s *Store) Complete(ctx context.Context, owner ident.OwnerID, key string, id ident.AccountID) error {
 	if err := s.check(ctx); err != nil {
 		return err
 	}

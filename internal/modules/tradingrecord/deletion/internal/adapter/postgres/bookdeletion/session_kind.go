@@ -10,7 +10,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion/internal/adapter/postgres/deletionworkset"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -103,12 +103,12 @@ FOR UPDATE OF r,x`
 
 // lockSessionScope locks Account, Book and Session in that order under the
 // Account control. The parents may already be blocked by their own deletion.
-func lockSessionScope(ctx context.Context, s *Store, lease bookdelete.Lease) (account.ID, error) {
+func lockSessionScope(ctx context.Context, s *Store, lease bookdelete.Lease) (ident.AccountID, error) {
 	if _, err := s.scope.Exec(ctx, s.pool, "SET LOCAL row_security=off"); err != nil {
 		return 0, unavailable(err)
 	}
 
-	owner, parentID := account.OwnerID(lease.OwnerID), account.ID(lease.AccountID)
+	owner, parentID := ident.OwnerID(lease.OwnerID), ident.AccountID(lease.AccountID)
 	locks := bookscope.New(s.pool, s.scope)
 	parent, err := locks.LockAccountRow(ctx, owner, parentID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -121,7 +121,7 @@ func lockSessionScope(ctx context.Context, s *Store, lease bookdelete.Lease) (ac
 		return 0, bookdelete.ErrIntegrity
 	}
 
-	root, err := locks.LockBookRow(ctx, owner, book.ID(lease.BookID))
+	root, err := locks.LockBookRow(ctx, owner, ident.BookID(lease.BookID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, bookdelete.ErrExecutionControl
 	}

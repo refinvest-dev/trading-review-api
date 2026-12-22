@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
 )
 
@@ -42,7 +42,7 @@ func publishObject(t *testing.T, root string, plaintext []byte) (storage.RawRead
 	defer store.Close()
 
 	digest := sha256.Sum256(plaintext)
-	content := importing.ArtifactContent{Role: importing.TradeHistoryRole, ContentType: "text/csv", DialectCandidate: "AUTO", ByteSize: int64(len(plaintext)), SHA256: hex.EncodeToString(digest[:])}
+	content := rawartifact.Content{Role: rawartifact.TradeHistoryRole, ContentType: "text/csv", DialectCandidate: "AUTO", ByteSize: int64(len(plaintext)), SHA256: hex.EncodeToString(digest[:])}
 	key, err := store.Reserve(t.Context(), 101, content.Role, acceptReservation)
 	if err != nil {
 		t.Fatal(err)

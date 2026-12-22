@@ -6,7 +6,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion/internal/port"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 func storeNew(ctx context.Context, store port.BookDeletionStore, cmd bookdelete.Command, target bookdelete.Target, id int64, counts bookdelete.RelatedCounts) (bookdelete.Receipt, error) {
@@ -22,7 +22,7 @@ func storeNew(ctx context.Context, store port.BookDeletionStore, cmd bookdelete.
 	}
 
 	request := port.NewBookDeletion{
-		ID: id, Owner: account.OwnerID(owner), Target: target,
+		ID: id, Owner: ident.OwnerID(owner), Target: target,
 		Key: cmd.Key, Fingerprint: fingerprint(cmd.BookID), Counts: counts,
 	}
 	if err := store.StoreNew(ctx, request); err != nil {

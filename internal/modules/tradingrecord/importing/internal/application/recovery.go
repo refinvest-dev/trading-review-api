@@ -5,16 +5,15 @@ import (
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 // replayPreparedFailure makes one bounded, replay-only check after advisory miss.
 // The exact miss control forces rollback, including a provisional namespace row.
 func (s *Service) replayPreparedFailure(
 	ctx context.Context,
-	owner account.OwnerID,
-	parent book.ID,
+	owner ident.OwnerID,
+	parent ident.BookID,
 	cmd command.Command,
 	preparationErr error,
 ) (command.Result, error) {

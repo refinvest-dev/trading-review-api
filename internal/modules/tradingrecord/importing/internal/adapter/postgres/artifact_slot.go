@@ -7,18 +7,19 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 )
 
-func (s *Store) ArtifactByID(ctx context.Context, session importing.ID, id int64) (*importsession.ArtifactView, error) {
+func (s *Store) ArtifactByID(ctx context.Context, session ident.SessionID, id int64) (*importsession.ArtifactView, error) {
 	return s.readArtifactSlot(ctx, session, &id, nil)
 }
 
-func (s *Store) ArtifactByRole(ctx context.Context, session importing.ID, role string) (*importsession.ArtifactView, error) {
+func (s *Store) ArtifactByRole(ctx context.Context, session ident.SessionID, role string) (*importsession.ArtifactView, error) {
 	return s.readArtifactSlot(ctx, session, nil, &role)
 }
 
-func (s *Store) readArtifactSlot(ctx context.Context, session importing.ID, id *int64, role *string) (*importsession.ArtifactView, error) {
+func (s *Store) readArtifactSlot(ctx context.Context, session ident.SessionID, id *int64, role *string) (*importsession.ArtifactView, error) {
 	var view importsession.ArtifactView
 	err := s.scope.Scan(ctx, s.pool, `
 SELECT id::text, import_session_id::text, artifact_role, filename, content_type, byte_size, content_sha256,
@@ -38,7 +39,7 @@ FOR UPDATE`, []any{int64(session), id, role},
 		return nil, safe(err)
 	}
 
-	content := importing.ArtifactContent{Role: view.Role, ContentType: view.ContentType, ByteSize: view.ByteSize,
+	content := rawartifact.Content{Role: view.Role, ContentType: view.ContentType, ByteSize: view.ByteSize,
 		SHA256: view.SHA256, DialectCandidate: view.DialectCandidate}
 	if !content.Valid() || view.UploadedAt.IsZero() || !view.RawExpiresAt.After(view.UploadedAt) {
 		return nil, importartifact.ErrIntegrity
