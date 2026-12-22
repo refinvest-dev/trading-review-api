@@ -49,7 +49,7 @@ func TestImportPOSTStrictFieldsUnicodeAndByteLimit(t *testing.T) {
 		{"empty query", internalPath + "?", validImportBody, 400, "REQUEST_INVALID"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			h := NewCreate(func(_ context.Context, _ owneradmission.Request, decode func() (command.Command, error)) (query.SessionView, error) {
+			h := newCreate(func(_ context.Context, _ owneradmission.Request, decode func() (command.Command, error)) (query.SessionView, error) {
 				data, err := decode()
 				if err == nil && (data.BookID != "9223372036854775807" || data.OwnerID != "" || data.Key != "test-key") {
 					t.Fatalf("unexpected command identity %+v", data)

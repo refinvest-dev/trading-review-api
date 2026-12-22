@@ -97,8 +97,9 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	var createAccount, createBook, createImport, validateImport, getImportSession, listImportSessions, uploadArtifact, fallback http.Handler
+	var createAccount, createBook, fallback http.Handler
 	var deleteBook, deleteAccount, deleteArtifact, deleteSession http.Handler
+	var imports *importhttp.Handler
 	if o.CreateAccount != nil {
 		createAccount = createhttp.New(gate.CreateAccountInput, o.RequestTimeout)
 		fallback = createAccount
@@ -153,41 +154,32 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		}
 	}
 
+	importInputs := importhttp.Options{
+		Timeout: o.RequestTimeout, ListMaxInFlight: o.MaxInFlight, ListMaxResponseBytes: o.ImportSessionListResponseBytes,
+	}
 	if o.CreateImport != nil {
-		createImport = importhttp.NewCreate(gate.CreateImportInput, o.RequestTimeout)
-		if fallback == nil {
-			fallback = createImport
-		}
+		importInputs.Create = gate.CreateImportInput
 	}
-
 	if o.ValidateImport != nil {
-		validateImport = importhttp.NewValidate(gate.ValidateImportInput, o.RequestTimeout)
-		if fallback == nil {
-			fallback = validateImport
-		}
+		importInputs.Validate = gate.ValidateImportInput
 	}
-
 	if o.GetImportSession != nil {
-		getImportSession = importhttp.NewGet(gate.GetImportSessionInput, o.RequestTimeout)
-		if fallback == nil {
-			fallback = getImportSession
-		}
+		importInputs.Get = gate.GetImportSessionInput
 	}
-
 	if o.ListImportSessions != nil {
-		listImportSessions, err = importhttp.NewList(gate.ListImportSessionsInput, o.RequestTimeout, o.MaxInFlight, o.ImportSessionListResponseBytes)
+		importInputs.List = gate.ListImportSessionsInput
+	}
+	if o.UploadArtifact != nil {
+		importInputs.Upload = gate.UploadImportArtifactInput
+	}
+	if !importInputs.Empty() {
+		imports, err = importhttp.New(importInputs)
 		if err != nil {
 			close()
 			return nil, nil, err
 		}
 		if fallback == nil {
-			fallback = listImportSessions
-		}
-	}
-	if o.UploadArtifact != nil {
-		uploadArtifact = importhttp.NewUpload(gate.UploadImportArtifactInput, o.RequestTimeout)
-		if fallback == nil {
-			fallback = uploadArtifact
+			fallback = imports
 		}
 	}
 
@@ -227,16 +219,8 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			deleteArtifact.ServeHTTP(w, r)
 		case deleteSession != nil && deletion.MatchesSession(r):
 			deleteSession.ServeHTTP(w, r)
-		case createImport != nil && importhttp.MatchesCreate(r):
-			createImport.ServeHTTP(w, r)
-		case validateImport != nil && importhttp.MatchesValidate(r):
-			validateImport.ServeHTTP(w, r)
-		case getImportSession != nil && importhttp.MatchesGet(r):
-			getImportSession.ServeHTTP(w, r)
-		case listImportSessions != nil && importhttp.MatchesList(r):
-			listImportSessions.ServeHTTP(w, r)
-		case uploadArtifact != nil && importhttp.MatchesUpload(r):
-			uploadArtifact.ServeHTTP(w, r)
+		case imports != nil && imports.Matches(r):
+			imports.ServeHTTP(w, r)
 		default:
 			fallback.ServeHTTP(w, r)
 		}

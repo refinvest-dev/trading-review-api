@@ -39,7 +39,12 @@ func NewImportArtifactUploadHTTP(
 		_ = local.Close()
 		return nil, nil, owneradmission.ErrConfig
 	}
-	handler := importhttp.NewUpload(gate.UploadImportArtifactInput, admission.RequestTimeout)
+	handler, err := importhttp.New(importhttp.Options{Timeout: admission.RequestTimeout, Upload: gate.UploadImportArtifactInput})
+	if err != nil {
+		close()
+		_ = local.Close()
+		return nil, nil, err
+	}
 	return handler, func() error {
 		close()
 		return local.Close()

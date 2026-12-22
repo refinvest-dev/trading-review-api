@@ -18,13 +18,13 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/tracecontext"
 )
 
-type UploadHandler struct {
+type uploadHandler struct {
 	upload  func(context.Context, owneradmission.Request, string, importartifact.ReadUpload) (importartifact.Result, error)
 	timeout time.Duration
 }
 
-func NewUpload(upload func(context.Context, owneradmission.Request, string, importartifact.ReadUpload) (importartifact.Result, error), timeout time.Duration) *UploadHandler {
-	return &UploadHandler{upload: upload, timeout: timeout}
+func newUpload(upload func(context.Context, owneradmission.Request, string, importartifact.ReadUpload) (importartifact.Result, error), timeout time.Duration) *uploadHandler {
+	return &uploadHandler{upload: upload, timeout: timeout}
 }
 
 func uploadSessionSegment(r *http.Request) (string, bool) {
@@ -33,12 +33,12 @@ func uploadSessionSegment(r *http.Request) (string, bool) {
 	return session, r.Method == http.MethodPost && prefix && suffix && session != "" && !strings.Contains(session, "/")
 }
 
-func MatchesUpload(r *http.Request) bool {
+func matchesUpload(r *http.Request) bool {
 	_, matched := uploadSessionSegment(r)
 	return matched
 }
 
-func (h *UploadHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *uploadHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")

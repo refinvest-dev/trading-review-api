@@ -30,7 +30,7 @@ type validateResult struct {
 func serveValidate(t *testing.T, path, body string, mutate func(*http.Request), run func(importvalidate.Command) (query.SessionView, error)) validateResult {
 	t.Helper()
 	var result validateResult
-	h := NewValidate(func(_ context.Context, _ owneradmission.Request, decode func() (importvalidate.Command, error)) (query.SessionView, error) {
+	h := newValidate(func(_ context.Context, _ owneradmission.Request, decode func() (importvalidate.Command, error)) (query.SessionView, error) {
 		result.calls++
 		input, err := decode()
 		if err != nil {
@@ -73,13 +73,13 @@ func TestValidateRoutingMatchesOnlyThePostValidationPath(t *testing.T) {
 		{http.MethodPost, "/internal/trading-review/v1/books/1/validation", false},
 	} {
 		r := httptest.NewRequest(tc.method, "https://go.invalid"+tc.path, nil)
-		if MatchesValidate(r) != tc.want {
+		if matchesValidate(r) != tc.want {
 			t.Errorf("%s %s: matched=%v", tc.method, tc.path, !tc.want)
 		}
 	}
 	// The Session GET and the validation POST never share a route.
 	r := httptest.NewRequest(http.MethodGet, "https://go.invalid"+validatePath, nil)
-	if MatchesGet(r) {
+	if matchesGet(r) {
 		t.Fatal("the validation path was served as a Session read")
 	}
 }
@@ -221,7 +221,7 @@ func TestValidateRefusesAMismatchedSessionAndInvalidProjection(t *testing.T) {
 }
 
 func TestValidateKeepsOutcomeUnknownWhenTheDeadlinePasses(t *testing.T) {
-	h := NewValidate(func(ctx context.Context, _ owneradmission.Request, decode func() (importvalidate.Command, error)) (query.SessionView, error) {
+	h := newValidate(func(ctx context.Context, _ owneradmission.Request, decode func() (importvalidate.Command, error)) (query.SessionView, error) {
 		if _, err := decode(); err != nil {
 			return query.SessionView{}, err
 		}

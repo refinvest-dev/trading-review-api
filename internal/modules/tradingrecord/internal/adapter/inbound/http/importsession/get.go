@@ -15,21 +15,21 @@ import (
 
 const sessionPrefix = "/internal/trading-review/v1/import-sessions/"
 
-type GetHandler struct {
+type getHandler struct {
 	get     func(context.Context, owneradmission.Request, func() (string, error)) (query.SessionView, error)
 	timeout time.Duration
 }
 
-func NewGet(get func(context.Context, owneradmission.Request, func() (string, error)) (query.SessionView, error), timeout time.Duration) *GetHandler {
-	return &GetHandler{get: get, timeout: timeout}
+func newGet(get func(context.Context, owneradmission.Request, func() (string, error)) (query.SessionView, error), timeout time.Duration) *getHandler {
+	return &getHandler{get: get, timeout: timeout}
 }
 
-func MatchesGet(r *http.Request) bool {
+func matchesGet(r *http.Request) bool {
 	_, matched := sessionSegment(r)
 	return r.Method == http.MethodGet && matched
 }
 
-func (h *GetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *getHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
