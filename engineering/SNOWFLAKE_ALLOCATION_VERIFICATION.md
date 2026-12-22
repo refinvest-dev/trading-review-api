@@ -11,7 +11,7 @@
   pgx.ErrNoRows는 ID=0·기존 ErrState다. NewSnowflake는 무 I/O이며 삭제된 row를 다음 호출/재생성자가 복구하지 않는다.
 - 기존 epoch 2024-01-01 UTC·41/10/12 bits·양의 int64·명시 node/timeout·per-ID 실제 Tx·lock 뒤 DB clock·UPDATE 1건·commit 뒤 반환을 유지했다.
   오류 시 ID=0이며 UNKNOWN/cleanup 불확실성은 기존 ErrUncertain이 cancellation보다 우선한다.
-- [composition/identity.go](../internal/modules/tradingrecord/internal/composition/identity.go)는 실제 세 소비자 Account/Book/Import의 ID 준비 오류만 변환한다.
+- [platform/identity/preparation.go](../internal/platform/identity/preparation.go)는 실제 세 소비자 Account/Book/Import의 ID 준비 오류만 변환한다.
   취소/기한 초과는 보존하되 불확실성과 private 기술 원인은 각 command의 기존 ErrUnavailable로 분류하고 partial ID를 폐기한다.
   ID 준비는 업무 Tx 전이므로 이를 업무 OutcomeUnknown·입력 오류로 해석하지 않는다. provider 오류 변환은 별도다.
 - Account/Book fixture는 test setup SQL에서 node를 명시 준비한다. 생성자/helper의 암묵 provisioning은 없다.

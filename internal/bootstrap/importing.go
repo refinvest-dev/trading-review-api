@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -14,7 +14,7 @@ import (
 // ImportCreationOptions supplies independent deployment identity and required
 // request dependencies. ActualBuilds must not be inferred from approval files.
 type ImportCreationOptions struct {
-	ActualBuilds       tradingrecord.ImportPinBuildBindings
+	ActualBuilds       command.PinBuildBindings
 	NextID             func(context.Context) (int64, error)
 	Now                func() time.Time
 	AuthorizeOwner     func(context.Context, string) error
@@ -46,17 +46,12 @@ func PrepareImportCreator(
 		return nil, command.ErrUnavailable
 	}
 
-	records, err := tradingrecord.New(pool)
-	if err != nil {
-		return nil, command.ErrUnavailable
-	}
-
 	resolve, err := prepareImportPinResolver(startup, pins, options.ActualBuilds)
 	if err != nil {
 		return nil, err
 	}
 
-	create, err := records.NewImportCreator(runner, tradingrecord.ImportCreationOptions{
+	create, err := importing.NewCreator(pool, runner, importing.CreationOptions{
 		NextID:             options.NextID,
 		Now:                options.Now,
 		AuthorizeOwner:     options.AuthorizeOwner,
@@ -69,11 +64,11 @@ func PrepareImportCreator(
 	return create, err
 }
 
-func prepareImportPinResolver(startup context.Context, pins config.ImportPins, builds tradingrecord.ImportPinBuildBindings) (func(context.Context, *string) (tradingrecord.ImportPinProfile, error), error) {
+func prepareImportPinResolver(startup context.Context, pins config.ImportPins, builds command.PinBuildBindings) (func(context.Context, *string) (command.PinProfile, error), error) {
 	prepare, cancel := context.WithTimeout(startup, pins.PrepareTimeout)
 	defer cancel()
 
-	resolve, err := tradingrecord.NewInstalledImportPinResolver(prepare, tradingrecord.ImportPinInstallationOptions{
+	resolve, err := importing.NewInstalledPinResolver(prepare, importing.PinInstallationOptions{
 		ArtifactDirectory: pins.ArtifactDirectory,
 		ApprovalFile:      pins.ApprovalFile,
 		ReleaseSHA256:     pins.ExpectedReleaseSHA256,

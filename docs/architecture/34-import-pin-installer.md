@@ -8,18 +8,16 @@ local 파일·보호된 승인 기록 공급을 격리 구현했다. 실제 검�
 
 ```text
 보호된 배포 경로·expected release SHA·별도 actual build 확인 값
-  → root.NewInstalledImportPinResolver(유한 Context, Options)
-    → internal/composition
-      → importpins.LoadInstalledProvider
-        → local 파일 open/Close + strict approval record
-        → 기존 전체 공급 검증 + exact verifier + whole profile set 확인
+  → importing.NewInstalledPinResolver(유한 Context, Options)
+    → importpins.LoadInstalledProvider
+      → local 파일 open/Close + strict approval record
+      → 기존 전체 공급 검증 + exact verifier + whole profile set 확인
   ← 파일/Context를 보유하지 않는 immutable resolver
 ```
 
 | 위치 | 책임 |
 |---|---|
-| [root importing.go](../../internal/modules/tradingrecord/importing.go) | ImportPinInstallationOptions와 NewInstalledImportPinResolver. 상세 Adapter를 외부에 노출하지 않음 |
-| [composition](../../internal/modules/tradingrecord/internal/composition/import_supply.go) | primitive 입력을 연결하고 기존 resolver와 같은 안전한 오류 분류 적용 |
+| [공개 조립 pins.go](../../internal/modules/tradingrecord/importing/pins.go) | PinInstallationOptions와 NewInstalledPinResolver. 상세 Adapter를 외부에 노출하지 않고 기존 resolver와 같은 안전한 오류 분류 적용 |
 | [installer.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/installer.go) | Context/경로·anchor/build 형식, approval 읽기, 최대 35 entry 확인, 전체 provider·승인 집합 검증, 최종 Close |
 | [approval.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/approval.go) | strict decode·외부 anchor/build 대조·exact tuple·중복/미사용 승인 거절 |
 | [local_files.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/local_files.go) | 정규화된 절대 경로·approval 분리, count/byte 제한, 제한+1 읽기/Close |
@@ -73,7 +71,7 @@ runtime은 report 원문을 읽거나 실행하지 않는다. approvalID의 과�
 
 반환 resolver를 기존 ImportCreationOptions.ResolvePins에 전달할 수 있다. 준비는 DB Tx 밖에서 끝나며
 기존 Create가 선택한 원 pin/Origin/archive를 같은 Tx에 저장한다. 원 receipt는 현재 공급을 다시 열지 않는다.
-기존 callback 기반 NewImportPinResolver도 유지하며 두 factory는 안전한 오류 번역만 공유한다.
+기존 callback 기반 NewPinResolver도 유지하며 두 factory는 안전한 오류 번역만 공유한다.
 
 installer는 env를 읽거나 role을 시작하지 않는다. [runtime 연결 설계/IRT gate](../design/import-pin-runtime-integration.md)는 config 후보·startup/readiness·권위/DB/ID를 구체화한 후속 우선안이다. 해당 parser·runtime/HTTP/job 코드는 아직 없다.
 실제 승인 release/catalog·독립 report·실행물 측정·보호된 배포/회수·DB/legacy/운영 수용도 별도로 남아 있다.

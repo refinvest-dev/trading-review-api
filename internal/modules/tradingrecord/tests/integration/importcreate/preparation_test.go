@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -16,11 +16,11 @@ func TestPreparationFailureCleanMissReturnsOriginalErrorAndRollsBackFence(t *tes
 			h := setup(t)
 			providerCalls, idCalls := 0, 0
 			want := command.ErrIntegrity
-			create := h.creator(t, func(o *tradingrecord.ImportCreationOptions) {
-				o.ResolvePins = func(context.Context, *string) (tradingrecord.ImportPinProfile, error) {
+			create := h.creator(t, func(o *importing.CreationOptions) {
+				o.ResolvePins = func(context.Context, *string) (command.PinProfile, error) {
 					providerCalls++
 					if stage == "provider" {
-						return tradingrecord.ImportPinProfile{}, command.ErrVersionUnavailable
+						return command.PinProfile{}, command.ErrVersionUnavailable
 					}
 					p := profile("TRADING_DATA_POLICY_V1")
 					if stage == "binding" {
@@ -73,15 +73,15 @@ func TestPreparationFailureAfterAdvisoryMissReplaysCommittedWinner(t *testing.T)
 				}
 			}
 			providerCalls, idCalls := 0, 0
-			loser := h.creator(t, func(o *tradingrecord.ImportCreationOptions) {
-				o.ResolvePins = func(ctx context.Context, _ *string) (tradingrecord.ImportPinProfile, error) {
+			loser := h.creator(t, func(o *importing.CreationOptions) {
+				o.ResolvePins = func(ctx context.Context, _ *string) (command.PinProfile, error) {
 					providerCalls++
 					p := profile("TRADING_DATA_POLICY_V1")
 					if stage != "id" {
 						commitWinner(ctx)
 					}
 					if stage == "provider" {
-						return tradingrecord.ImportPinProfile{}, command.ErrVersionUnavailable
+						return command.PinProfile{}, command.ErrVersionUnavailable
 					}
 					if stage == "binding" {
 						p.ManifestJSON += " "
@@ -111,8 +111,8 @@ func TestReplayOnlyProbePrefersCurrentGuardConflictAndReceiptIntegrity(t *testin
 		t.Run(change, func(t *testing.T) {
 			h := setup(t)
 			winner := h.creator(t, nil)
-			loser := h.creator(t, func(o *tradingrecord.ImportCreationOptions) {
-				o.ResolvePins = func(ctx context.Context, _ *string) (tradingrecord.ImportPinProfile, error) {
+			loser := h.creator(t, func(o *importing.CreationOptions) {
+				o.ResolvePins = func(ctx context.Context, _ *string) (command.PinProfile, error) {
 					if _, err := winner(ctx, request()); err != nil {
 						t.Fatal(err)
 					}
@@ -126,7 +126,7 @@ func TestReplayOnlyProbePrefersCurrentGuardConflictAndReceiptIntegrity(t *testin
 					if err != nil {
 						t.Fatal(err)
 					}
-					return tradingrecord.ImportPinProfile{}, command.ErrVersionUnavailable
+					return command.PinProfile{}, command.ErrVersionUnavailable
 				}
 			})
 			cmd := request()
@@ -146,10 +146,10 @@ func TestCanceledPreparationDoesNotOpenReplayProbe(t *testing.T) {
 	h := setup(t)
 	ctx, cancel := context.WithCancel(h.ctx)
 	defer cancel()
-	create := h.creator(t, func(o *tradingrecord.ImportCreationOptions) {
-		o.ResolvePins = func(context.Context, *string) (tradingrecord.ImportPinProfile, error) {
+	create := h.creator(t, func(o *importing.CreationOptions) {
+		o.ResolvePins = func(context.Context, *string) (command.PinProfile, error) {
 			cancel()
-			return tradingrecord.ImportPinProfile{}, command.ErrVersionUnavailable
+			return command.PinProfile{}, command.ErrVersionUnavailable
 		}
 	})
 	if result, err := create(ctx, request()); err != context.Canceled || result.SessionID != "" {
@@ -160,7 +160,7 @@ func TestCanceledPreparationDoesNotOpenReplayProbe(t *testing.T) {
 
 func TestAuthorityUnknownIsNotImportAdmissionUnknown(t *testing.T) {
 	h := setup(t)
-	create := h.creator(t, func(o *tradingrecord.ImportCreationOptions) {
+	create := h.creator(t, func(o *importing.CreationOptions) {
 		o.AuthorizeOwner = func(context.Context, string) error { return database.ErrCommitUnknown }
 	})
 	if result, err := create(h.ctx, request()); err != command.ErrUnavailable || result.SessionID != "" {

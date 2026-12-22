@@ -7,7 +7,7 @@
 ## 변경 범위
 
 기존 importpins Adapter 안에 bounded loader/strict Schema·전체 profile/terms/build/report 검증과 immutable policy 선택을 구현했다.
-root NewImportPinResolver → internal/composition → Adapter의 명시적 준비 진입점과 작은 공개 신뢰 tuple을 추가했다.
+공개 조립 NewPinResolver(당시 root NewImportPinResolver) → Adapter의 명시적 준비 진입점과 작은 공개 신뢰 tuple을 추가했다.
 JSON Schema 데이터는 기존 네 정본으로부터 생성하며 새 검증 의존성 jsonschema/v6 v6.0.3을 고정했다.
 기존 Create/Prepare·원 receipt·Tx Runner/Store/SQL·hash/vector·원 synthetic artifact·환경 파일은 변경하지 않았다.
 

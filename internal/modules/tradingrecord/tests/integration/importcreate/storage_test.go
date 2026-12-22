@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -59,10 +59,10 @@ FROM trading_import_sessions s JOIN trading_idempotency i ON i.resource_id=s.id`
 	}
 
 	// Changed/unavailable current must not be consulted on committed replay.
-	replay := h.creator(t, func(o *tradingrecord.ImportCreationOptions) {
-		o.ResolvePins = func(context.Context, *string) (tradingrecord.ImportPinProfile, error) {
+	replay := h.creator(t, func(o *importing.CreationOptions) {
+		o.ResolvePins = func(context.Context, *string) (command.PinProfile, error) {
 			t.Error("replay selected current")
-			return tradingrecord.ImportPinProfile{}, command.ErrUnavailable
+			return command.PinProfile{}, command.ErrUnavailable
 		}
 	})
 
@@ -298,14 +298,14 @@ func TestCreateRejectsCorruptOrIncompleteMapping(t *testing.T) {
 
 func TestStoreRequiresLiveMatchingTxAndCommittedCreation(t *testing.T) {
 	h := setup(t)
-	if _, err := adapter.New(h.pool, nil).Lookup(h.ctx, account.OwnerID(owner), "key"); !errors.Is(err, command.ErrUnavailable) {
+	if _, err := testsupport.NewStore(h.pool, nil).Lookup(h.ctx, account.OwnerID(owner), "key"); !errors.Is(err, command.ErrUnavailable) {
 		t.Fatal("pool fallback")
 	}
 
-	var escaped *adapter.Store
+	var escaped testsupport.CreationStore
 	err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-		escaped = adapter.New(h.pool, scope)
-		if _, err := adapter.New(h.other, scope).Lookup(ctx, account.OwnerID(owner), "key"); !errors.Is(err, command.ErrUnavailable) {
+		escaped = testsupport.NewStore(h.pool, scope)
+		if _, err := testsupport.NewStore(h.other, scope).Lookup(ctx, account.OwnerID(owner), "key"); !errors.Is(err, command.ErrUnavailable) {
 			t.Fatal("foreign pool accepted")
 		}
 
@@ -330,11 +330,6 @@ func TestStoreRequiresLiveMatchingTxAndCommittedCreation(t *testing.T) {
 
 func TestCreationDependenciesAreMandatoryAndErrorsSafe(t *testing.T) {
 	h := setup(t)
-	m, err := tradingrecord.New(h.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	for _, missing := range []string{"id", "clock", "authority", "pins", "probe-budget"} {
 		opts := h.options(t)
 
@@ -351,15 +346,15 @@ func TestCreationDependenciesAreMandatoryAndErrorsSafe(t *testing.T) {
 			opts.ResolvePins = nil
 		}
 
-		if fn, err := m.NewImportCreator(h.runner, opts); fn != nil || !errors.Is(err, command.ErrUnavailable) {
+		if fn, err := importing.NewCreator(h.pool, h.runner, opts); fn != nil || !errors.Is(err, command.ErrUnavailable) {
 			t.Fatal("default dependency accepted")
 		}
 	}
 
 	secret := fmt.Errorf("sensitive provider diagnostic")
-	fn := h.creator(t, func(o *tradingrecord.ImportCreationOptions) {
-		o.ResolvePins = func(context.Context, *string) (tradingrecord.ImportPinProfile, error) {
-			return tradingrecord.ImportPinProfile{}, secret
+	fn := h.creator(t, func(o *importing.CreationOptions) {
+		o.ResolvePins = func(context.Context, *string) (command.PinProfile, error) {
+			return command.PinProfile{}, secret
 		}
 	})
 	if _, err := fn(h.ctx, request()); !errors.Is(err, command.ErrUnavailable) ||
@@ -382,11 +377,11 @@ func TestApprovalAuthorityAndIDAllocationAreOutsideBusinessTx(t *testing.T) {
 			t.Error("external capability ran inside business Tx", err)
 		}
 	}
-	create := h.creator(t, func(o *tradingrecord.ImportCreationOptions) {
+	create := h.creator(t, func(o *importing.CreationOptions) {
 		selectPin := o.ResolvePins
 		authorize := o.AuthorizeOwner
 		next := o.NextID
-		o.ResolvePins = func(ctx context.Context, v *string) (tradingrecord.ImportPinProfile, error) {
+		o.ResolvePins = func(ctx context.Context, v *string) (command.PinProfile, error) {
 			probe(ctx)
 			return selectPin(ctx, v)
 		}

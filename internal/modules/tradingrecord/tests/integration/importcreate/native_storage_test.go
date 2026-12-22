@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -111,7 +111,7 @@ func TestCompleteRequiresUnchangedNativeBindingAndCurrentParent(t *testing.T) {
 		t.Run(change, func(t *testing.T) {
 			h := setup(t)
 			err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-				store := adapter.New(h.pool, scope)
+				store := testsupport.NewStore(h.pool, scope)
 				if _, err := store.AcquireFence(ctx, account.OwnerID(owner), "binding"); err != nil {
 					return err
 				}
@@ -120,7 +120,7 @@ func TestCompleteRequiresUnchangedNativeBindingAndCurrentParent(t *testing.T) {
 					return err
 				}
 				prepared := preparation(t, profile("TRADING_DATA_POLICY_V1"))
-				session, err := importing.New(parent, importing.NewParams{
+				session, err := domain.New(parent, domain.NewParams{
 					ID: 9007199254741200, SourceTimezone: "Asia/Seoul", ReviewTimezone: "UTC", DeclaredPositionMode: "ONE_WAY",
 					Policy: prepared.Pins().Policy(), Versions: prepared.Pins().Versions(),
 				}, instant)
@@ -190,10 +190,10 @@ WHERE content_sha256=$1`, profile("TRADING_DATA_POLICY_V1").Origin.TermsSHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
-	create := h.creator(t, func(o *tradingrecord.ImportCreationOptions) {
-		o.ResolvePins = func(context.Context, *string) (tradingrecord.ImportPinProfile, error) {
+	create := h.creator(t, func(o *importing.CreationOptions) {
+		o.ResolvePins = func(context.Context, *string) (command.PinProfile, error) {
 			t.Error("receipt consulted current provider")
-			return tradingrecord.ImportPinProfile{}, command.ErrUnavailable
+			return command.PinProfile{}, command.ErrUnavailable
 		}
 	})
 	if result, err := create(h.ctx, request()); err != nil || result != first {
@@ -204,7 +204,7 @@ WHERE content_sha256=$1`, profile("TRADING_DATA_POLICY_V1").Origin.TermsSHA256)
 func TestInsertRejectsDomainPolicyThatDiffersFromPreparedSelection(t *testing.T) {
 	h := setup(t)
 	err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-		store := adapter.New(h.pool, scope)
+		store := testsupport.NewStore(h.pool, scope)
 		if _, err := store.AcquireFence(ctx, account.OwnerID(owner), "mismatch"); err != nil {
 			return err
 		}
@@ -215,7 +215,7 @@ func TestInsertRejectsDomainPolicyThatDiffersFromPreparedSelection(t *testing.T)
 		prepared := preparation(t, profile("TRADING_DATA_POLICY_V1"))
 		policy := prepared.Pins().Policy()
 		policy.DataPolicyVersion = "OTHER_POLICY"
-		session, err := importing.New(parent, importing.NewParams{
+		session, err := domain.New(parent, domain.NewParams{
 			ID: 9007199254741200, SourceTimezone: "Asia/Seoul", ReviewTimezone: "UTC", DeclaredPositionMode: "ONE_WAY",
 			Policy: policy, Versions: prepared.Pins().Versions(),
 		}, instant)

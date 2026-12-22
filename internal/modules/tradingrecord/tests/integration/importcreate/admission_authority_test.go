@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -42,20 +42,16 @@ CREATE TABLE trading_ledger_revisions(id uuid PRIMARY KEY,import_session_id bigi
 	return h
 }
 
-func (h *harness) admission(t *testing.T, modify func(*tradingrecord.ImportAdmissionOptions)) command.Admit {
+func (h *harness) admission(t *testing.T, modify func(*importing.AdmissionOptions)) command.Admit {
 	t.Helper()
-	module, err := tradingrecord.New(h.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
 	base := h.options(t)
-	options := tradingrecord.ImportAdmissionOptions{
+	options := importing.AdmissionOptions{
 		NextID: base.NextID, Now: base.Now, ResolvePins: base.ResolvePins, ReplayProbeTimeout: base.ReplayProbeTimeout,
 	}
 	if modify != nil {
 		modify(&options)
 	}
-	admit, err := module.NewImportAdmission(h.runner, options)
+	admit, err := importing.NewAdmission(h.pool, h.runner, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +61,7 @@ func (h *harness) admission(t *testing.T, modify func(*tradingrecord.ImportAdmis
 func TestImportAdmissionMemberLockSerializesAgainstRevocation(t *testing.T) {
 	h := admissionSetup(t)
 	err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-		if err := adapter.LockMember(ctx, h.pool, scope, owner, 1); err != nil {
+		if err := testsupport.LockMember(ctx, h.pool, scope, owner, 1); err != nil {
 			return err
 		}
 
@@ -87,7 +83,7 @@ func TestImportAdmissionMemberLockSerializesAgainstRevocation(t *testing.T) {
 
 func TestImportAdmissionRejectsMemberChangesInTheFinalTransaction(t *testing.T) {
 	h := admissionSetup(t)
-	admit := h.admission(t, func(options *tradingrecord.ImportAdmissionOptions) {
+	admit := h.admission(t, func(options *importing.AdmissionOptions) {
 		resolve := options.ResolvePins
 		options.ResolvePins = func(ctx context.Context, requested *string) (command.PinProfile, error) {
 			if _, err := h.other.Exec(ctx, `UPDATE auth_member_access SET revision=revision+1 WHERE member_id=$1`, owner); err != nil {
@@ -117,7 +113,7 @@ func TestImportAdmissionRejectsMemberChangesInTheFinalTransaction(t *testing.T) 
 func TestImportAdmissionPostCommitDenialPreservesReceiptAndCurrentReplay(t *testing.T) {
 	h := admissionSetup(t)
 	calls := 0
-	admit := h.admission(t, func(options *tradingrecord.ImportAdmissionOptions) {
+	admit := h.admission(t, func(options *importing.AdmissionOptions) {
 		options.Now = func() time.Time {
 			calls++
 			if calls == 2 {
@@ -137,7 +133,7 @@ func TestImportAdmissionPostCommitDenialPreservesReceiptAndCurrentReplay(t *test
 	if _, err := h.pool.Exec(h.ctx, `UPDATE auth_member_access SET allowed=true,revision=3 WHERE member_id=$1`, owner); err != nil {
 		t.Fatal(err)
 	}
-	admit = h.admission(t, func(options *tradingrecord.ImportAdmissionOptions) {
+	admit = h.admission(t, func(options *importing.AdmissionOptions) {
 		options.ResolvePins = func(context.Context, *string) (command.PinProfile, error) {
 			t.Fatal("known replay requested new pin approval")
 			return command.PinProfile{}, command.ErrUnavailable
@@ -194,10 +190,10 @@ INSERT INTO trading_source_artifacts VALUES(701,700,'TRADE_HISTORY',NULL,'text/c
 	}
 
 	err = h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-		if err := adapter.LockMember(ctx, h.pool, scope, owner, 1); err != nil {
+		if err := testsupport.LockMember(ctx, h.pool, scope, owner, 1); err != nil {
 			return err
 		}
-		view, err := adapter.NewSessionReader(h.pool, scope).GetForBook(ctx, owner, bookID, session, instant)
+		view, err := testsupport.NewSessionReader(h.pool, scope).GetForBook(ctx, owner, bookID, session, instant)
 		if err != nil {
 			return err
 		}

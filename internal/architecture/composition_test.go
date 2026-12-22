@@ -43,12 +43,12 @@ func TestCompositionImportsAllowOwnedAssembly(t *testing.T) {
 		dependency string
 	}{
 		{"root to composition", root + "account.go", root + "internal/composition"},
-		{"root to public contract", root + "importing.go", root + "contract/importcreate"},
+		{"root to public contract", root + "owner_admission.go", root + "contract/importvalidate"},
 		{"composition to application", root + "internal/composition/account.go", root + "internal/application/account"},
 		{"composition to adapter", root + "internal/composition/account.go", root + "internal/adapter/outbound/postgres/account"},
 		{"composition to port", root + "internal/composition/account.go", root + "internal/port/outbound/persistence"},
 		{"composition to domain", root + "internal/composition/account.go", root + "internal/domain/account"},
-		{"composition to public contract", root + "internal/composition/importing.go", root + "contract/importcreate"},
+		{"composition to public contract", root + "internal/composition/import_create_http.go", root + "contract/importcreate"},
 		{"composition to runner", root + "internal/composition/account.go", "internal/platform/database"},
 		{"application to port", root + "internal/application/account/create.go", root + "internal/port/outbound/persistence"},
 		{"adapter to domain", root + "internal/adapter/outbound/postgres/account/store.go", root + "internal/domain/account"},

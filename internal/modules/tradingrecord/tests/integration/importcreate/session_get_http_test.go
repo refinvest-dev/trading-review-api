@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/bootstrap"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -84,7 +85,7 @@ func TestImportSessionGETUsesCurrentAuthorityAndSharedProjection(t *testing.T) {
 	}
 
 	options := h.options(t)
-	creation := tradingrecord.ImportAdmissionOptions{
+	creation := importing.AdmissionOptions{
 		NextID: options.NextID, Now: options.Now, ResolvePins: options.ResolvePins, ReplayProbeTimeout: options.ReplayProbeTimeout,
 	}
 	handler, close, err := module.NewOwnerRuntimeHTTP(runner, identity.options, nil, nil, tradingrecord.OwnerListSelection{}, nil, nil, true, &creation, nil, nil, nil, nil, nil, nil)

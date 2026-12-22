@@ -6,10 +6,10 @@
 
 ## 호출과 저장 경계
 
-- [조립](../internal/modules/tradingrecord/import_session_query.go)은 호출자가 현재 Member를 확인했다는 전제에서
+- [조립](../internal/modules/tradingrecord/importing/session.go)은 호출자가 현재 Member를 확인했다는 전제에서
   `importsession.Get(ctx, Query{OwnerID, SessionID})`를 반환한다. Application은 canonical 양수 int64를 검사하고 typed
   OwnerID와 Session ID로 Reader를 호출한다. 저장 쿼리는 pin 공급, ID 발급, Compute와 멱등성 키에 의존하지 않는다.
-- [공유 projection](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing/session_query.go)은
+- [공유 projection](../internal/modules/tradingrecord/importing/internal/adapter/postgres/session_query.go)은
   owner와 Session ID로 실제 Book을 찾아 Account·Book 상태, tombstone, Session, Artifact와 해당 Session의 발행 결과를
   한 SQL statement snapshot에서 읽는다. 별도 선조회로 Book ID를 가져오면 두 스냅샷이 생기므로 한 문장에 묶었다.
   Query에는 소유한 tombstone과 부재·타인 ID를 구분하는 오류가 있다. 결과 불일치나 저장 손상은 별도 오류다.

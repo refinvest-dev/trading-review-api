@@ -13,14 +13,14 @@
   → 전용 config.ImportPins 로딩/검증
   → bootstrap.PrepareImportCreator(borrowed pool/Runner, pin config, 필수 의존성)
        → parent보다 길지 않은 pin child budget
-       → tradingrecord.NewInstalledImportPinResolver(파일 검증/Close, 불변 snapshot)
-       → tradingrecord.NewImportCreator(실행하지 않고 함수 연결)
+       → importing.NewInstalledPinResolver(파일 검증/Close, 불변 snapshot)
+       → importing.NewCreator(실행하지 않고 함수 연결)
   → Create 함수 반환
 요청 Context + Command → Create → 원래 authority/Guard·업무 Tx·receipt
 ```
 
-[bootstrap/importing.go](../../internal/bootstrap/importing.go)는 모듈 root와 공개 contract만 참조한다.
-자기 root → internal/composition → Application/Adapter의 기존 의존 방향은 바꾸지 않았다.
+[bootstrap/importing.go](../../internal/bootstrap/importing.go)는 기능 package `tradingrecord/importing`과 공개 contract만 참조한다.
+공개 조립 → 자기 internal의 Application/Adapter 방향은 [ADR-0008](../adr/0008-feature-packages-within-a-module.md)을 따른다.
 NewOwnerQueries와 같이 이미 생성된 pool/Runner를 **빌려 쓰는 조립 함수**이며 pool을 열거나 닫지 않는다.
 실패 시에도 pool 소유권을 가져오지 않는다. 생성한 프로세스 호출자가 실패 cleanup과 요청 join 뒤 최종 Close를 책임진다.
 

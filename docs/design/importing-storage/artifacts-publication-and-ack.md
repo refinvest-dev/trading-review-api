@@ -31,7 +31,7 @@ orphan service의 1시간 grace/20개 batch·600초 미만 중단 등 숫자는 
 
 [Go 등록 경계](../../../internal/modules/tradingrecord/contract/importartifact/register.go)는 신뢰된 호출자가
 현재 권위를 확인한 owner, 검증된 암호화 Object, 업로드 전 확인한 Book/Session/Session generation과
-미리 할당한 Artifact ID를 받는다. [저장 경로](../../../internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing/artifact_registration.go)는
+미리 할당한 Artifact ID를 받는다. [저장 경로](../../../internal/modules/tradingrecord/importing/internal/adapter/postgres/artifact_registration.go)는
 기존 PostgreSQL 테이블에서 Account→Book→Session을 잠그고 현재 owner, tombstone, ACTIVE 부모,
 RECEIVED 상태와 Session generation을 다시 확인한다. Object I/O는 이 경계 바깥이다.
 
@@ -54,7 +54,7 @@ multipart/filename 처리와 raw-only/Session 삭제 및 Validate의 운영 writ
 
 ## 로컬 Artifact 업로드의 격리 구현
 
-[업로드 경계](../../../internal/modules/tradingrecord/internal/application/importing/upload_artifact.go)는 신뢰된 호출자가 확인한
+[업로드 경계](../../../internal/modules/tradingrecord/importing/internal/application/upload_artifact.go)는 신뢰된 호출자가 확인한
 owner, 요청 입력과 업로드 권위 응답의 Member revision을 받는다. 짧은 DB preflight에서 Member와
 Account→Book→Session의 현재 세대를 확인한 뒤 Tx를 종료한다. Snowflake ID 할당, source 읽기, 암호화,
 키 보호와 파일 검증을 Tx 밖에서 수행한다. 등록·replay Tx에서 Member revision과 현재 Guard·세대를 다시

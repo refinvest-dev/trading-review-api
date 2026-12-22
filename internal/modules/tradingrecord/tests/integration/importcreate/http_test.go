@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 )
@@ -158,7 +159,7 @@ func (h *harness) serveImportHTTP(t *testing.T, pool *pgxpool.Pool, options trad
 		t.Fatal(err)
 	}
 	base := h.options(t)
-	creation := tradingrecord.ImportAdmissionOptions{NextID: base.NextID, Now: base.Now, ResolvePins: base.ResolvePins, ReplayProbeTimeout: base.ReplayProbeTimeout}
+	creation := importing.AdmissionOptions{NextID: base.NextID, Now: base.Now, ResolvePins: base.ResolvePins, ReplayProbeTimeout: base.ReplayProbeTimeout}
 	handler, close, err := module.NewImportCreateHTTP(runner, options, creation)
 	if err != nil {
 		t.Fatal(err)

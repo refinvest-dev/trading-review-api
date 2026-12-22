@@ -8,8 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 )
 
@@ -154,13 +155,9 @@ func (h *harness) validator(t *testing.T, pin domain.ResultPin) importvalidate.E
 }
 
 func (h *harness) newValidator(schema, hashSpecification string) (importvalidate.Execute, error) {
-	module, err := tradingrecord.New(h.pool)
-	if err != nil {
-		return nil, err
-	}
 	stored := profile("TRADING_DATA_POLICY_V1")
-	return module.NewImportValidator(h.runner, tradingrecord.ImportValidateOptions{
-		Supports: func(p tradingrecord.ImportPinProfile) bool {
+	return importing.NewValidator(h.pool, h.runner, importing.ValidateOptions{
+		Supports: func(p command.PinProfile) bool {
 			return p.DataPolicyVersion == stored.DataPolicyVersion && p.RetentionPolicy == stored.RetentionPolicy &&
 				p.MaskingPolicyVersion == stored.MaskingPolicyVersion && p.EvidenceRetention == stored.EvidenceRetention &&
 				p.DeletionPolicyVersion == stored.DeletionPolicyVersion && p.VersionSetJSON == stored.VersionSetJSON &&

@@ -13,7 +13,7 @@
 | HTTP | `POST …/import-sessions/{id}/validation`. 성공은 `202`와 현재 Session, `Cache-Control: no-store`. 본문은 `{}` 또는 `targetVersionSet`(객체 또는 `null`) |
 | 오류 | ADR-099 표대로 매핑한다. `CONCURRENT_MODIFICATION`만 4xx 중 `retryable`이고 commit 미확정은 `VALIDATE_IMPORT_SESSION_OUTCOME_UNKNOWN`이다 |
 | Use Case 변경 | `Command.Target`은 요청 JSON의 원문이다. Use Case가 `CanonicalText`로 정규화한 뒤 fingerprint와 pin 비교에 쓴다. 객체가 아니거나 정규화할 수 없는 값(부동소수 등)은 `REQUEST_INVALID`다 |
-| catalog | `importpins.Provider.SupportsProfile`과 `tradingrecord.NewInstalledImportPinCatalog`. 같은 release의 resolver와 exact 지원 확인을 한 번의 로드로 함께 준다 |
+| catalog | `importpins.Provider.SupportsProfile`과 `importing.NewInstalledPinCatalog`. 같은 release의 resolver와 exact 지원 확인을 한 번의 로드로 함께 준다 |
 | Main 선택 | owner runtime의 `importValidateEnabled`·`importValidateSettings`. 기본 `false` |
 
 ## 설정

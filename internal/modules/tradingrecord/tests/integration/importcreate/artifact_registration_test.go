@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
@@ -33,11 +33,7 @@ ALTER TABLE trading_source_artifacts ADD COLUMN upload_status text NOT NULL CHEC
 	if err != nil {
 		t.Fatal("create import:", err)
 	}
-	m, err := tradingrecord.New(h.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	register, err := m.NewImportArtifactRegistrar(h.runner)
+	register, err := importing.NewArtifactRegistrar(h.pool, h.runner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,11 +176,7 @@ func TestArtifactRegistrationRecoversLostCommitResponseWithSameKey(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := tradingrecord.New(wire.Pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	interrupted, err := m.NewImportArtifactRegistrar(runner)
+	interrupted, err := importing.NewArtifactRegistrar(wire.Pool, runner)
 	if err != nil {
 		t.Fatal(err)
 	}

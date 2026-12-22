@@ -9,16 +9,15 @@
 ```text
 보호된 조립: expected release SHA + 허용 SHA inventory + byte opener
             + 측정 build bindings + 독립 support verifier
-       ↓ 명시적 NewImportPinResolver(유한 deadline)
+       ↓ 명시적 importing.NewPinResolver(유한 deadline)
 전체 공급 검증 → 한 immutable provider → ResolvePins 함수
        ↓ 별도 요청 Context
-기존 NewImportCreator → 선택한 Native profile 준비 → 기존 접수 Tx
+기존 importing.NewCreator → 선택한 Native profile 준비 → 기존 접수 Tx
 ```
 
 | 위치 | 책임 |
 |---|---|
-| [모듈 root](../../internal/modules/tradingrecord/importing.go) | ImportPinSupplyOptions와 NewImportPinResolver 공개. 상세 조립은 internal/composition에 위임 |
-| [composition/import_supply.go](../../internal/modules/tradingrecord/internal/composition/import_supply.go) | 검증한 provider의 Resolve 함수 반환. 실패 시 resolver 없음; 안전한 기존 오류로 번역 |
+| [공개 조립 pins.go](../../internal/modules/tradingrecord/importing/pins.go) | PinSupplyOptions와 NewPinResolver 공개. 검증한 provider의 Resolve 함수 반환. 실패 시 resolver 없음; 안전한 기존 오류로 번역 |
 | [공개 값](../../internal/modules/tradingrecord/contract/importcreate/pin_supply.go) | 측정 build와 support 검증 tuple. Domain/SQL/Schema SDK 타입은 노출하지 않음 |
 | [provider.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/provider.go) | 전체 준비·외부 신뢰 입력·독립 report 검증·불변 policy 선택 |
 | [supply_bundle.go](../../internal/modules/tradingrecord/internal/adapter/outbound/importpins/supply_bundle.go) | 제한된 SHA→bytes 읽기, 전체 profile closure·build·Native binding·archive 공유 |
@@ -30,7 +29,7 @@
 
 ## 준비와 요청의 수명
 
-NewImportPinResolver는 자동 startup hook이 아니다. 호출자가 유한 deadline의 Context와 보호된 의존성을 명시적으로 전달한다.
+NewPinResolver는 자동 startup hook이 아니다. 호출자가 유한 deadline의 Context와 보호된 의존성을 명시적으로 전달한다.
 OpenArtifact는 SHA inventory key만 받으며 사용자 경로/URL을 받지 않는다. opener가 실제 어떤 경로를 허용하고
 read-only artifact와 외부 anchor를 어떻게 보호할지는 배포 installer의 책임으로 남아 있다.
 

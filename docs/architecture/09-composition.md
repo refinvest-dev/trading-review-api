@@ -181,10 +181,10 @@ HTTP/Worker는 같은 Application 규칙을 거치며 Worker가 Repository를 �
 
 ## 현재 코드와 전환 검증
 
-현재 root는 module.go·account.go·book.go·importing.go의 공개 표면이며 실제 연결은 internal/composition의 account/book/importing/ownerquery.go에 있다.
-삭제와 정규화 조립은 공개 package `tradingrecord/deletion`과 `tradingrecord/normalization`에 있고 bootstrap이 직접 호출한다. 위임·권위 확인과 결합하는 삭제 HTTP 생성자만 root의 owner_admission.go와 internal/composition에 남는다.
+현재 root는 module.go·account.go·book.go 등의 공개 표면이며 실제 연결은 internal/composition의 account/book/ownerquery.go에 있다.
+삭제·정규화·Import 조립은 공개 package `tradingrecord/deletion`·`tradingrecord/normalization`·`tradingrecord/importing`에 있고 bootstrap이 직접 호출한다. 위임·권위 확인과 결합하는 삭제·Import HTTP 생성자만 root의 owner_admission.go와 internal/composition에 남는다.
 `workflow/application/deletion`과 package 이름이 같으므로 기록 쪽은 `recorddeletion` alias로 import한다.
-기존 Options·생성/목록·Bind 호출을 유지하고, ImportPinProfile/ImportPinOrigin은 공개 importcreate.PinProfile/PinOrigin을 공유하는 root alias다. Native archive 필드와 필수 ReplayProbeTimeout도 유지한다. 내부 구현 타입을 공개한 것이 아니다.
+기존 Options·생성/목록·Bind 호출을 유지한다. Import pin 값은 공개 importcreate.PinProfile/PinOrigin을 직접 쓴다. Native archive 필드와 필수 ReplayProbeTimeout도 유지한다. 내부 구현 타입을 공개한 것이 아니다.
 원래 command Store/Reader·Tx별 binding·ID/권위/pin·오류 분류는 유지하며 도구/route/job·DB를 추가하지 않았다.
 
 직접 import 검사는 root 우회·composition 역참조·adapter→composition 등을 검사한다. 15개 금지/11개 허용 사례와 실제 회귀 결과는 [검증 기록](../../engineering/COMPOSITION_REFACTOR_VERIFICATION.md)에 둔다.

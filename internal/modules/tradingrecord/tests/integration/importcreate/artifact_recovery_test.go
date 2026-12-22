@@ -12,7 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
-	adapter "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
@@ -310,7 +310,7 @@ func TestRawRecoveryWaitsForRegistrationCandidateRow(t *testing.T) {
 	if err != nil {
 		t.Fatal("original pending row was not visible before commit:", err)
 	}
-	journal := adapter.NewRawUploadJournal(h.pool, h.runner, storageID, time.Minute)
+	journal := testsupport.NewRawUploadJournal(h.pool, h.runner, storageID, time.Minute)
 	marked := make(chan error, 1)
 	go func() {
 		got, err := journal.MarkDiscard(ctx, key, false)
@@ -368,7 +368,7 @@ func blockCandidateSession(t *testing.T, h *harness) {
 	if err := h.pool.QueryRow(h.ctx, `SELECT storage_id::text, object_key FROM trading_raw_upload_candidates`).Scan(&storageID, &key); err != nil {
 		t.Fatal(err)
 	}
-	journal := adapter.NewRawCandidateJournal(h.pool, h.runner, storageID)
+	journal := testsupport.NewRawCandidateJournal(h.pool, h.runner, storageID)
 	tombstone := func(values string) {
 		t.Helper()
 		tag, err := h.pool.Exec(h.ctx, `

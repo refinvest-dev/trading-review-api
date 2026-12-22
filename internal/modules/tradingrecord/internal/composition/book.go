@@ -16,6 +16,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 )
 
 // NewBookCreator connects command dependencies without executing a request.
@@ -72,7 +73,7 @@ func NewBookCreator(
 		func(ctx context.Context) (book.ID, error) {
 			id, err := nextID(ctx)
 			if err != nil {
-				return 0, idPreparationError(err, command.ErrUnavailable)
+				return 0, identity.PreparationError(err, command.ErrUnavailable)
 			}
 			return book.ID(id), nil
 		},

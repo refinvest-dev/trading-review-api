@@ -18,6 +18,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 )
 
 func TestImportArtifactUploadHTTPUsesAuthorityAndReplaysAcrossPartOrders(t *testing.T) {
@@ -222,7 +223,7 @@ func (b *observedUploadBody) Read(p []byte) (int, error) {
 }
 
 func serveArtifactUpload(t *testing.T, h *harness, identity *importHTTPIdentity,
-	options tradingrecord.LocalArtifactUploadOptions, observe func(*http.Request),
+	options importing.LocalUploadOptions, observe func(*http.Request),
 ) *httptest.Server {
 	t.Helper()
 	module, err := tradingrecord.New(h.pool)

@@ -18,8 +18,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 	"github.com/refinvest-dev/trading-review-api/internal/workflow/application/deletion"
@@ -27,7 +27,7 @@ import (
 
 var fixtureCSV = []byte("time,quantity\n2026-01-01,1\n")
 
-func uploadFixture(t *testing.T, h *harness) (tradingrecord.LocalArtifactUploadOptions, importartifact.UploadCommand) {
+func uploadFixture(t *testing.T, h *harness) (importing.LocalUploadOptions, importartifact.UploadCommand) {
 	t.Helper()
 	_, registration := h.artifactRegistrar(t)
 	migration, err := os.ReadFile("../../../../../../migrations/tradingrecord/0001_raw_upload_candidates.sql")
@@ -60,7 +60,7 @@ REVOKE ALL ON FUNCTION lock_trading_import_upload_member(bigint,bigint) FROM PUB
 	if err != nil {
 		t.Fatal(err)
 	}
-	return tradingrecord.LocalArtifactUploadOptions{
+	return importing.LocalUploadOptions{
 		Root: t.TempDir(), MaxConcurrent: 1, CandidateTTL: time.Minute,
 		NextID:         func(context.Context) (int64, error) { return h.ids.Add(1), nil },
 		ObserveCleanup: func(error) { t.Error("unexpected upload cleanup failure") },
@@ -80,13 +80,9 @@ REVOKE ALL ON FUNCTION lock_trading_import_upload_member(bigint,bigint) FROM PUB
 	}, cmd
 }
 
-func makeUploader(t *testing.T, pool *pgxpool.Pool, runner *database.Runner, options tradingrecord.LocalArtifactUploadOptions) importartifact.UploadCapabilities {
+func makeUploader(t *testing.T, pool *pgxpool.Pool, runner *database.Runner, options importing.LocalUploadOptions) importartifact.UploadCapabilities {
 	t.Helper()
-	record, err := tradingrecord.New(pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	capabilities, err := record.NewLocalImportArtifactUploader(runner, options)
+	capabilities, err := importing.NewLocalUploader(pool, runner, options)
 	if err != nil {
 		t.Fatal(err)
 	}

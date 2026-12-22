@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 )
 
@@ -24,7 +24,7 @@ sequence integer NOT NULL CHECK(sequence BETWEEN 0 AND 4095),CHECK(last_millisec
 	}
 
 	calls := 0
-	create := h.creator(t, func(o *tradingrecord.ImportCreationOptions) {
+	create := h.creator(t, func(o *importing.CreationOptions) {
 		o.NextID = func(ctx context.Context) (int64, error) {
 			calls++
 			return g.Next(ctx)
@@ -68,7 +68,7 @@ sequence integer NOT NULL CHECK(sequence BETWEEN 0 AND 4095),CHECK(last_millisec
 
 func TestImportUncertainIDIsNotBusinessUnknownOrCancellation(t *testing.T) {
 	h := setup(t)
-	create := h.creator(t, func(o *tradingrecord.ImportCreationOptions) {
+	create := h.creator(t, func(o *importing.CreationOptions) {
 		o.NextID = func(context.Context) (int64, error) {
 			return 12345, errors.Join(identity.ErrUncertain, context.Canceled)
 		}

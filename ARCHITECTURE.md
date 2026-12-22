@@ -37,7 +37,7 @@ Go Worker → PostgreSQL: lease/claim/checkpoint
 | [Package 기준](docs/architecture/22-package-organization.md) | 역할별 Port·구현별 Adapter·파일/패키지 분리 판단 |
 | [구조와 계층](docs/architecture/01-structure.md) | 폴더·허용 의존·모듈 조립 |
 | [조립과 실행](docs/architecture/09-composition.md) | [ADR-0004](docs/adr/0004-explicit-module-composition.md) 명시적 DI·root/내부 composition·기능별 파일·객체/Tx 수명. [현재 적용/회귀](engineering/COMPOSITION_REFACTOR_VERIFICATION.md) |
-| [기능 package](docs/adr/0008-feature-packages-within-a-module.md) | 모듈 안의 `<feature>/`와 자기 `internal`·import 방향. `deletion`과 `normalization`에 적용 |
+| [기능 package](docs/adr/0008-feature-packages-within-a-module.md) | 모듈 안의 `<feature>/`와 자기 `internal`·import 방향. `deletion`·`normalization`·`importing`에 적용 |
 | [실행 기반](docs/architecture/16-runtime-foundation.md) | 현재 cmd/config/logging/DB/health/drain 구현·실행 방법 |
 | [Import 생성 모델](docs/architecture/29-import-session-creation-model.md) | 신규 RECEIVED·typed pin·creation Snapshot·공유 timezone·미구현 경계 |
 | [Import 원 출처/terms 계약](docs/design/import-pin-provenance-storage.md) | 논리 값·[물리 관계/Tx](docs/design/import-pin-physical-storage.md)·[artifact 공급](docs/design/import-pin-artifact-supply.md)·native/legacy·실제 수용 gate |

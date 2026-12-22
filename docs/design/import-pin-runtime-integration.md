@@ -9,7 +9,7 @@
 ## 현재 코드와 준비의 의미
 
 현재 Main → config.ReadSettings 한 번/Settings.Runtime → Run/prepareRuntime의 단일 parent → open의 pool/Runner·health handler → 같은 parent의 listener bind/확인 → process Context의 Serve 흐름이다.
-pin installer·NewImportCreator는 bootstrap.PrepareImportCreator에서도 명시 조립하며 in-process 테스트로 검증했다. Main에는 연결되지 않았다.
+pin installer·importing.NewCreator는 bootstrap.PrepareImportCreator에서도 명시 조립하며 in-process 테스트로 검증했다. Main에는 연결되지 않았다.
 API readyz는 DB 기술 Tx 검사이고 Worker는 job 없는 standby/ready 503이다.
 installer 성공은 공급 snapshot이 입력 계약을 만족했다는 뜻이다. 권위·business schema·ID 인계·HTTP 준비 완료를 뜻하지 않는다.
 

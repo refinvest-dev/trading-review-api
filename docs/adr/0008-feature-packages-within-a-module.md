@@ -1,7 +1,7 @@
 # ADR-0008 — 업무 모듈 안의 기능 package
 
 상태: **시범 채택(2026-12-23)**. 구조 재검토 후 `tradingrecord`의 삭제 기능부터 적용하라는 사용자 요청에 따른다.
-삭제 시범 뒤 사용자 결정으로 [정규화까지 확대](#정규화-확대)했다.
+삭제 시범 뒤 사용자 결정으로 [정규화](#정규화-확대)와 [Import](#import-확대)까지 확대했다.
 [ADR-0004](0004-explicit-module-composition.md)의 명시적 DI·자원/Tx 수명은 유지하고, 조립 위치와 폴더 기준만 넓힌다.
 이 문서는 규칙 채택이며 코드 이동의 완료 기록이 아니다. 나머지 기능의 적용은 [판단 기준](#시범-범위와-판단)을 다시 보고 정한다.
 
@@ -75,6 +75,17 @@ SQL·잠금 순서·Tx 경계·오류·HTTP 동작·`contract`·Workflow는 바�
 - 옮긴 것: dispatch·poll·수신/발행·ACK·cleanup·읽기 grant의 Application·Port·PostgreSQL/Compute adapter·grant HTTP handler와 조립.
 - 남긴 것: `internal/domain/normalization`은 Import 검증과 분석 revision 조회도 쓴다. 파일 저장소 adapter와 그 Port는 Import·삭제와 공유한다.
 - 공개 함수·타입은 root의 17개에서 12개로 줄었다. 통합 테스트용 `testsupport` 함수 2개는 따로 센다.
+
+### Import 확대
+
+정규화 이전 결과를 확인한 뒤 사용자가 Import를 다음 대상으로 정했다. 크기가 커서 단계를 나눈다.
+
+- 옮긴 것: 생성·검증·업로드/등록·복구·조회의 Application·Port·PostgreSQL adapter와 pin 공급을 포함한 조립.
+- 아직 공유 위치에 있는 것: pin 공급 adapter와 그 Port, HTTP handler. 다음 단계에서 옮긴다.
+- 남기는 것: `internal/domain/importing`의 ID·원본·버전 타입은 삭제·정규화·파일 저장소도 쓴다. 파일 저장소 adapter도 공유한다.
+  위임·권위 확인과 결합하는 HTTP 생성자 3개는 root와 `internal/composition`이 맡는다.
+- 공개 이름은 root의 27개에서 `importing` 19개와 root 4개로 줄었다. 오류 주입 테스트가 Store와 Use Case를 직접 조립하므로
+  `testsupport`에는 9개를 열었다. 이 수가 계속 늘면 테스트 구조를 먼저 다시 본다.
 
 ## 검사
 

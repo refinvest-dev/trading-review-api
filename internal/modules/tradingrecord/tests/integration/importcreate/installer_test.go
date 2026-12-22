@@ -9,11 +9,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 )
 
 // localInstallation supplies synthetic approval/build fixtures, not deployment evidence.
-func localInstallation(t *testing.T) tradingrecord.ImportPinInstallationOptions {
+func localInstallation(t *testing.T) importing.PinInstallationOptions {
 	t.Helper()
 	root := t.TempDir()
 	directory := filepath.Join(root, "artifacts")
@@ -61,8 +62,8 @@ func localInstallation(t *testing.T) tradingrecord.ImportPinInstallationOptions 
 	if err := os.WriteFile(approvalFile, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
-	options := tradingrecord.ImportPinInstallationOptions{ArtifactDirectory: directory, ApprovalFile: approvalFile, ReleaseSHA256: expected.Release,
-		ActualBuilds: tradingrecord.ImportPinBuildBindings{ProducerSHA256: expected.Builds["producerArtifactSha256"], ReaderSHA256: expected.Builds["readerArtifactSha256"], ComputeSHA256: expected.Builds["computeArtifactSha256"]}}
+	options := importing.PinInstallationOptions{ArtifactDirectory: directory, ApprovalFile: approvalFile, ReleaseSHA256: expected.Release,
+		ActualBuilds: command.PinBuildBindings{ProducerSHA256: expected.Builds["producerArtifactSha256"], ReaderSHA256: expected.Builds["readerArtifactSha256"], ComputeSHA256: expected.Builds["computeArtifactSha256"]}}
 	return options
 }
 
@@ -70,12 +71,12 @@ func TestLocalInstallerFeedsNativeCreateAndOriginalReceipt(t *testing.T) {
 	h := setup(t)
 	options := localInstallation(t)
 	prepare, cancel := context.WithCancel(h.ctx)
-	resolver, err := tradingrecord.NewInstalledImportPinResolver(prepare, options)
+	resolver, err := importing.NewInstalledPinResolver(prepare, options)
 	cancel()
 	if err != nil {
 		t.Fatal(err)
 	}
-	create := h.creator(t, func(o *tradingrecord.ImportCreationOptions) { o.ResolvePins = resolver })
+	create := h.creator(t, func(o *importing.CreationOptions) { o.ResolvePins = resolver })
 	first, err := create(h.ctx, request())
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +88,7 @@ func TestLocalInstallerFeedsNativeCreateAndOriginalReceipt(t *testing.T) {
 	if replay, err := create(h.ctx, request()); err != nil || replay != first {
 		t.Fatal("original receipt consulted files", err)
 	}
-	if next, err := tradingrecord.NewInstalledImportPinResolver(h.ctx, options); next != nil || err == nil {
+	if next, err := importing.NewInstalledPinResolver(h.ctx, options); next != nil || err == nil {
 		t.Fatal("bad replacement installed")
 	}
 	nativeCounts(t, h, 1, 3)

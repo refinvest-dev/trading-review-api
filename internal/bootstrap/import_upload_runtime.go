@@ -9,8 +9,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -49,7 +50,7 @@ func decodeImportUploadRuntime(raw []byte, requestTimeout time.Duration) (import
 }
 
 func prepareImportUploadRuntime(
-	ctx context.Context, records *tradingrecord.Module, runner *database.Runner,
+	ctx context.Context, pool *pgxpool.Pool, runner *database.Runner,
 	settings importUploadRuntime, maxInFlight int, nextID func(context.Context) (int64, error), observeCleanup func(error),
 ) (importartifact.UploadCapabilities, error) {
 	if err := ctx.Err(); err != nil {
@@ -59,7 +60,7 @@ func prepareImportUploadRuntime(
 	if err != nil {
 		return importartifact.UploadCapabilities{}, err
 	}
-	return records.PrepareLocalImportArtifactUploader(ctx, runner, settings.storageID, tradingrecord.LocalArtifactUploadOptions{
+	return importing.PrepareLocalUploader(ctx, pool, runner, settings.storageID, importing.LocalUploadOptions{
 		Root: settings.root, MaxConcurrent: maxInFlight, CandidateTTL: settings.candidateTTL, NextID: nextID,
 		WrapDEK: key.wrap, UnwrapDEK: key.unwrap, ObserveCleanup: observeCleanup,
 	})

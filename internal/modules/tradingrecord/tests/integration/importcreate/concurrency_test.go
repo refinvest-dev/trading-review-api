@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 )
 
 func TestConcurrentSameKeyPublishesOneSession(t *testing.T) {
@@ -230,15 +230,15 @@ func TestPreflightLoserUsesCommittedWinnerPins(t *testing.T) {
 	errs := make(chan error, 1)
 	var once sync.Once
 	unblock := func() { once.Do(func() { close(release) }) }
-	loser := h.creator(t, func(o *tradingrecord.ImportCreationOptions) {
-		o.ResolvePins = func(ctx context.Context, _ *string) (tradingrecord.ImportPinProfile, error) {
+	loser := h.creator(t, func(o *importing.CreationOptions) {
+		o.ResolvePins = func(ctx context.Context, _ *string) (command.PinProfile, error) {
 			close(selected)
 
 			select {
 			case <-release:
 				return profile("OTHER_APPROVED_POLICY"), nil
 			case <-ctx.Done():
-				return tradingrecord.ImportPinProfile{}, ctx.Err()
+				return command.PinProfile{}, ctx.Err()
 			}
 		}
 	})

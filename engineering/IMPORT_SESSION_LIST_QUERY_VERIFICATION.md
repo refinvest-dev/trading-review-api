@@ -5,15 +5,15 @@
 
 ## 호출과 저장 경계
 
-- [모듈 조립](../internal/modules/tradingrecord/import_session_query.go)의 `NewImportSessionList`는
-  현재 Member 권위를 확인한 호출자에게 `importsession.List`를 제공한다. [Application](../internal/modules/tradingrecord/internal/application/importing/list_sessions.go)은
+- [공개 조립](../internal/modules/tradingrecord/importing/session.go)의 `NewSessionList`는
+  현재 Member 권위를 확인한 호출자에게 `importsession.List`를 제공한다. [Application](../internal/modules/tradingrecord/importing/internal/application/list_sessions.go)은
   정규화된 Owner·Book ID와 page 0~2,147,483,647, size 1~100을 검증한다.
   offset은 int64로 계산하고, `total`과 페이지 항목 수가 맞지 않으면 무결성 오류로 종료한다.
-- [Reader](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing/session_list.go)는 READ COMMITTED 단일 SELECT에서
+- [Reader](../internal/modules/tradingrecord/importing/internal/adapter/postgres/session_list.go)는 READ COMMITTED 단일 SELECT에서
   현재 Account·Book과 tombstone을 확인한다. Book이 없거나 타인 소유면 부재, 같은 owner의 삭제 근거 또는 비활성 부모가 있으면 삭제 상태다.
   같은 owner의 Session tombstone과 삭제 대기는 같은 조건으로 count와 page에서 제외한다.
 - 같은 필터를 count와 page에 인라인해 PostgreSQL이 각각 실행 계획을 선택하게 한다.
-  `created_at DESC, id DESC`로 정한 페이지 키에만 [단건과 공유하는 전체 projection](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing/session_query.go)을 적용한다.
+  `created_at DESC, id DESC`로 정한 페이지 키에만 [단건과 공유하는 전체 projection](../internal/modules/tradingrecord/importing/internal/adapter/postgres/session_query.go)을 적용한다.
   Artifact와 해당 Session의 발행 Revision까지 같은 SQL 문에서 읽는다. 빈 페이지는 빈 slice와 정확한 count를 반환한다.
   저장 pin·quality 손상이나 ACCEPTED의 발행 링크 누락은 페이지 전체를 무결성 오류로 처리한다.
 - 페이지마다 새 스냅샷을 읽으므로 페이지 요청 사이의 생성·삭제는 offset 결과에 영향을 줄 수 있다.

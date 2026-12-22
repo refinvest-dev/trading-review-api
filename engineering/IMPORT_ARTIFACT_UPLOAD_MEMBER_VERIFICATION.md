@@ -16,7 +16,7 @@ Go 로컬 업로드 경로에 승인 Member revision을 연결했다. 기존 [�
    요청 취소와 기한 만료는 별도로 전달한다. 신규 저장과 replay는 모두 최종 Member와 Guard를 확인하며,
    등록 결과가 미확정이면 기존 후보 보존과 같은 키 복구 규칙을 적용한다.
 
-[Go SQL 경계](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/importing/authority.go)는
+[Go SQL 경계](../internal/modules/tradingrecord/importing/internal/adapter/postgres/authority.go)는
 Auth 소유의 `lock_trading_import_upload_member(bigint,bigint)` 호출 규약을 사용한다. 격리 PostgreSQL
 fixture가 해당 함수와 실제 `FOR SHARE` 잠금을 설치한다. Core의 운영 후보 SQL·최소권한 EXECUTE,
 issuer·Member Authority의 업로드 허용과 실제 구성 검증은 다음 적용 범위다.
