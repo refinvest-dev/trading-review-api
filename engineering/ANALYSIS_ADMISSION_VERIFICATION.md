@@ -91,12 +91,13 @@ Run이 참조할 `UNIQUE (id, owner_member_id, trading_book_id)`만 더했다. �
 | ANA-A09 | Book·Account·Session 삭제와의 두 commit 순서와 잠금 대기 | 통과 | [삭제 경합 test](../internal/modules/tradingrecord/tests/integration/importcreate/analysis_admission_deletion_test.go), production 삭제 접수 조립 |
 | ANA-A10 | 기간 표기를 UTC canonical로 정규화하고 `400`·`422` 대상을 나눠 거절하며, 다른 표기의 재호출은 원 Run | 통과 | [parser test](../internal/modules/analysis/internal/domain/config_test.go), [Use Case test](../internal/modules/analysis/admission/internal/application/admit_test.go), 통합 test의 `respelled` |
 
-ANA-A09의 삭제별 결과:
+ANA-A09의 삭제별 결과(삭제 정리 후속 반영):
 
 | 삭제 | 접수가 먼저 | 삭제가 먼저 |
 |---|---|---|
-| Book·Account | 삭제가 Run을 1개로 센다. 이후 접수는 `ErrDeleted` | 접수가 `ErrDeleted`, 행 없음 |
-| Session | 삭제가 `ErrUnavailable`로 거절되고 요청을 남기지 않는다(fail closed) | 접수가 `ErrDeleted`, 행 없음 |
+| Book·Account·Session | 삭제가 Run을 1개로 센다. 이후 접수는 `ErrDeleted` | 접수가 `ErrDeleted`, 행 없음 |
+
+접수를 구현한 시점의 Session 삭제는 Run이 있으면 `ErrUnavailable`로 거절했다. 위 표는 그 뒤의 동작이다.
 
 ### 검사
 
@@ -123,10 +124,9 @@ Go 1.27.4 windows/amd64에서 2026-12-23에 실행했다.
 
 접수를 사용자에게 열 수 없는 이유다.
 
-- **삭제 정리가 없다.** Account·Book 삭제 접수는 Run을 세지만 [삭제 Worker](BOOK_DELETION_COMPUTE_RUNTIME_CHECKPOINT.md)는
-  Analysis 범위가 있으면 보류하므로 그 삭제는 끝나지 않는다. Session 삭제는 Book에 Run이 하나라도 있으면 거절한다
-  ([`run_count = 0`](../migrations/analysis/0002_session_deletion_inventory.sql)). Run은 Revision ID를 저장하므로 Session별
-  집계를 만들 수 있다. Run·Dispatch·key의 중단과 삭제를 함께 구현해야 한다.
+- **삭제 정리는 발송한 적 없는 Run까지다.** 후속 [삭제의 Run 정리](ANALYSIS_RUN_DELETION_VERIFICATION.md)에서 Session·Book·
+  Account 삭제가 그런 Run·Dispatch를 지우고 key를 폐기한다. Worker가 진행시킨 Run은 여전히 삭제를 보류시키므로 Worker
+  단위에서 정리를 넓혀야 한다.
 - 상태·목록 조회, owner HTTP, Core 중계.
 - Worker(입력 artifact, Compute 제출·poll, 준비 기한, 결과 발행, 최신 포인터).
 - 결과 조회 채택, ADR-104의 V2 활성화, Auth의 Member 잠금 함수.

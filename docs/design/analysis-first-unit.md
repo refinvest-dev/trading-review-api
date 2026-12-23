@@ -100,8 +100,8 @@ F1(1·2는 F1 구현에서 처리했다):
   [켜기 전 확인 목록](normalization-worker/result-v2-supplement.md#v2-선택을-켜는-방법)을 확인하고
   [남은 참조 검사](../../engineering/NORMALIZATION_RESULT_SIZE_VERIFICATION.md#남은-검사)를 판단한다. 권장 시점은 Go 정규화
   접수를 운영에서 켤 때다. 그러면 분석하려고 원본을 다시 올려야 하는 V1 Revision이 Go에서 생기지 않는다.
-- Session·Book·Account 삭제의 분석 집계·중단·정리를 함께 연결한다. 지금 Session 작업 집합은
-  [`run_count = 0`만 허용](../../migrations/analysis/0002_session_deletion_inventory.sql)한다.
+- Session·Book·Account 삭제의 분석 집계·중단·정리를 함께 연결한다. 발송한 적 없는 Run은
+  [격리 구현](../../engineering/ANALYSIS_RUN_DELETION_VERIFICATION.md)했고, Worker가 진행시킨 Run의 정리는 Worker와 함께 만든다.
 
 ## 사용자 결정이 필요한 질문
 
