@@ -11,6 +11,8 @@ AP01~06·ADR-071/073~078 DRAFT의 채택이나 업무 구현 전환을 의미하
 |---|---|
 | 이 문서 | 전체 AW01~11·identity/counter/clock·Go 소비자 경계 |
 | [준비·제출](preparation-and-submission.md) | AW01~03 claim·두 입력·create/UNKNOWN |
+| [D8 입력 artifact 저장·grant·정리](input-artifact-storage.md) | AW02·AW03·AW10의 입력 파일 저장·단일 사용 grant·삭제 정합 결정 |
+| [D9 준비 기한·lease·재시도 예산](preparation-deadline-and-leases.md) | AW01~03의 기한·claim·예산·UNKNOWN·실패 mapping과 구현 후속 단위 |
 | [poll·grant·재시도](polling-grants-and-retries.md) | AW04~06 status·update receipt·Compute attempt/terminal |
 | [결과·발행](results-and-publication.md) | AW07~08 descriptor/단일 payload·sealed stage·일반/복합 공개 |
 | [ACK·정리·종료](ack-cleanup-and-shutdown.md) | AW09~11 outbox·실제 부재·drain/join |
