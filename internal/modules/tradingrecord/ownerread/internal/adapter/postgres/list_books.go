@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
@@ -92,7 +92,7 @@ func (r *Reader) ListBooks(
 			}
 
 			found := len(parentData) != 0 && string(parentData) != "null"
-			var parent account.Scope
+			var parent accountstate.Scope
 			if found {
 				var row accountRow
 				if err := json.Unmarshal(parentData, &row); err != nil {

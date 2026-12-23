@@ -9,7 +9,6 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
@@ -238,18 +237,17 @@ func loadParent(
 	store port.BookCreationStore,
 	owner ident.OwnerID,
 	id ident.AccountID,
-) (*account.Account, error) {
+) (domain.AccountParent, error) {
 	parent, err := store.LoadParentByID(ctx, owner, id)
 	if err != nil {
-		return nil, err
+		return domain.AccountParent{}, err
 	}
 
-	snapshot, err := parent.Snapshot()
-	if err != nil || snapshot.ID != id || snapshot.Owner != owner || snapshot.Venue != "BINANCE" {
-		return nil, command.ErrIntegrity
+	if parent.ID != id || parent.Owner != owner || parent.Venue != "BINANCE" {
+		return domain.AccountParent{}, command.ErrIntegrity
 	}
-	if snapshot.Status != lifecycle.Active {
-		return nil, command.ErrDeleted
+	if parent.Status != lifecycle.Active {
+		return domain.AccountParent{}, command.ErrDeleted
 	}
 
 	return parent, nil

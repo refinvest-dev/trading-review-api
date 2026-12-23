@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -94,7 +93,7 @@ func (s Store) lockLiveAccount(ctx context.Context, offered accountdelete.Lease)
 	if err != nil {
 		return unavailable(err)
 	}
-	if _, err := account.Restore(root); err != nil {
+	if root.ValidatePersistedMetadata() != nil {
 		return accountdelete.ErrIntegrity
 	}
 	if root.Status != lifecycle.DeletionPending || root.DeletionGeneration != offered.Generation {

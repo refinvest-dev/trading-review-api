@@ -87,7 +87,7 @@ tradingrecord/
     internal/{domain,application,port,adapter}/
     testsupport/               # 테스트만 import
   internal/                    # 둘 이상의 기능이 쓰는 코드와 admission 조립
-    domain/{ident,lifecycle,bookstate,versionset,rawartifact,displayname}/  # 공유 값과 순수 규칙
+    domain/{ident,lifecycle,accountstate,bookstate,versionset,rawartifact,displayname}/  # 공유 값과 순수 규칙
     domain/{account,normalization}/                               # 각 기능으로 옮길 예정
 analysis/
   contract/

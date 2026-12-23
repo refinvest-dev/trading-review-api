@@ -1,5 +1,4 @@
-// Package account owns the Account Aggregate and its read access policy.
-package account
+package accountstate
 
 import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"

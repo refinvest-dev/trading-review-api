@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
@@ -44,18 +43,17 @@ type NewParams struct {
 	ReviewTimezone  string
 }
 
-func New(parent *account.Account, params NewParams, now time.Time) (*Book, error) {
-	scope, err := parent.Snapshot()
-	if err != nil || scope.Status != lifecycle.Active {
+func New(parent AccountParent, params NewParams, now time.Time) (*Book, error) {
+	if !parent.acceptsBook() {
 		return nil, ErrInvalidParent
 	}
 
 	at := now.UTC().Round(0)
 	b := &Book{
 		id:              params.ID,
-		accountID:       scope.ID,
-		owner:           scope.Owner,
-		venue:           scope.Venue,
+		accountID:       parent.ID,
+		owner:           parent.Owner,
+		venue:           parent.Venue,
 		displayName:     params.DisplayName,
 		productFamily:   params.ProductFamily,
 		positionMode:    params.PositionMode,

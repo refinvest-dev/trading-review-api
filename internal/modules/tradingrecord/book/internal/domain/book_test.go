@@ -6,22 +6,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
-func fixture(t *testing.T) (*account.Account, NewParams, time.Time) {
+func fixture(t *testing.T) (AccountParent, NewParams, time.Time) {
 	t.Helper()
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	parent, err := account.New(account.NewParams{
-		ID:          1,
-		Owner:       2,
-		Venue:       "BINANCE",
-		DisplayName: "account",
-	}, now)
-	if err != nil {
-		t.Fatal(err)
+	parent := AccountParent{
+		ID:     1,
+		Owner:  2,
+		Venue:  "BINANCE",
+		Status: lifecycle.Active,
 	}
 
 	return parent, NewParams{
@@ -42,7 +38,7 @@ func TestBookCreationRestoreLegacyReferenceAndCopies(t *testing.T) {
 	}
 
 	s, _ := b.Snapshot()
-	if s.AccountID != parent.ID() ||
+	if s.AccountID != parent.ID ||
 		s.Owner != 2 ||
 		s.Status != lifecycle.Active ||
 		s.Version != 0 ||
@@ -136,30 +132,33 @@ func TestBookRejectsInvalidStateParentAndZeroValues(t *testing.T) {
 		})
 	}
 
-	var absent *account.Account
-	if got, err := New(absent, params, now); got != nil || !errors.Is(err, ErrInvalidParent) {
-		t.Fatal("nil parent accepted")
+	for name, change := range map[string]func(*AccountParent){
+		"zero":           func(p *AccountParent) { *p = AccountParent{} },
+		"identity":       func(p *AccountParent) { p.ID = 0 },
+		"owner":          func(p *AccountParent) { p.Owner = 0 },
+		"venue":          func(p *AccountParent) { p.Venue = "OTHER" },
+		"unknown status": func(p *AccountParent) { p.Status = "OTHER" },
+	} {
+		invalid := parent
+		change(&invalid)
+		if got, err := New(invalid, params, now); got != nil || !errors.Is(err, ErrInvalidParent) {
+			t.Fatalf("invalid parent accepted: %s", name)
+		}
 	}
 
 	for _, status := range []lifecycle.Status{lifecycle.Archived, lifecycle.DeletionPending, lifecycle.DeletionFailed} {
-		s, _ := parent.Snapshot()
-		s.Status = status
-		if status != lifecycle.Archived {
-			s.DeletionGeneration = 1
-		}
-
-		p, err := account.Restore(s)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if got, err := New(p, params, now); got != nil || !errors.Is(err, ErrInvalidParent) {
+		inactive := parent
+		inactive.Status = status
+		if got, err := New(inactive, params, now); got != nil || !errors.Is(err, ErrInvalidParent) {
 			t.Fatal("inactive parent accepted")
 		}
 
 		bs := base
 		bs.Status = status
-		bs.DeletionGeneration = s.DeletionGeneration
+		if status != lifecycle.Archived {
+			bs.DeletionGeneration = 1
+		}
+
 		stored, err := Restore(bs)
 		if err != nil {
 			t.Fatal(err)
@@ -198,7 +197,7 @@ func TestBookCreationDoesNotOrderIndependentMetadataClocks(t *testing.T) {
 	if err != nil ||
 		!snapshot.CreatedAt.Equal(earlier) ||
 		!snapshot.UpdatedAt.Equal(earlier) ||
-		snapshot.AccountID != parent.ID() {
+		snapshot.AccountID != parent.ID {
 		t.Fatal("child clock was clamped or changed")
 	}
 

@@ -2,7 +2,7 @@
 package domain
 
 import (
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
@@ -20,7 +20,7 @@ type BookScope struct {
 	SettlementAsset string
 }
 
-func (s BookScope) RequireRead(owner ident.OwnerID, parent account.Scope) error {
+func (s BookScope) RequireRead(owner ident.OwnerID, parent accountstate.Scope) error {
 	if owner <= 0 || s.Owner != owner {
 		return lifecycle.ErrNotOwned
 	}

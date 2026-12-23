@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -36,21 +36,21 @@ func (l Locks) LockAccountControl(ctx context.Context, owner ident.OwnerID, id i
 WHERE account_id=$1 AND owner_member_id=$2 FOR UPDATE`, []any{int64(id), int64(owner)}, &locked)
 }
 
-func (l Locks) LockAccount(ctx context.Context, owner ident.OwnerID, id ident.AccountID) (account.Snapshot, error) {
+func (l Locks) LockAccount(ctx context.Context, owner ident.OwnerID, id ident.AccountID) (accountstate.Snapshot, error) {
 	err := l.LockAccountControl(ctx, owner, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return account.Snapshot{}, l.missingAccountControl(ctx, owner, id)
+		return accountstate.Snapshot{}, l.missingAccountControl(ctx, owner, id)
 	}
 	if err != nil {
-		return account.Snapshot{}, err
+		return accountstate.Snapshot{}, err
 	}
 
 	row, rowErr := l.LockAccountRow(ctx, owner, id)
 	if rowErr != nil && !errors.Is(rowErr, pgx.ErrNoRows) {
-		return account.Snapshot{}, rowErr
+		return accountstate.Snapshot{}, rowErr
 	}
 	if err := l.CheckAccountTombstone(ctx, owner, id); err != nil {
-		return account.Snapshot{}, err
+		return accountstate.Snapshot{}, err
 	}
 
 	return row, rowErr
@@ -58,8 +58,8 @@ func (l Locks) LockAccount(ctx context.Context, owner ident.OwnerID, id ident.Ac
 
 // LockAccountRow requires the caller to have locked the Account control already.
 // An execution path must prove any authority to work under a tombstoned Account.
-func (l Locks) LockAccountRow(ctx context.Context, owner ident.OwnerID, id ident.AccountID) (account.Snapshot, error) {
-	var row account.Snapshot
+func (l Locks) LockAccountRow(ctx context.Context, owner ident.OwnerID, id ident.AccountID) (accountstate.Snapshot, error) {
+	var row accountstate.Snapshot
 	rowErr := l.scope.Scan(
 		ctx,
 		l.pool,

@@ -7,11 +7,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
-func (s *Store) checkExecutionParent(ctx context.Context, locks bookscope.Locks, parent account.Snapshot, lease bookdelete.Lease) error {
+func (s *Store) checkExecutionParent(ctx context.Context, locks bookscope.Locks, parent accountstate.Snapshot, lease bookdelete.Lease) error {
 	if parent.Status == lifecycle.Active || parent.Status == lifecycle.Archived {
 		err := locks.CheckAccountTombstone(ctx, parent.Owner, parent.ID)
 		if errors.Is(err, bookscope.ErrTombstoned) {

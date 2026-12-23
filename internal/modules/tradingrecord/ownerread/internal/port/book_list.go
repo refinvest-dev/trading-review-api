@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/domain"
 )
@@ -17,7 +17,7 @@ type BookListItem struct {
 type BookListSnapshot struct {
 	ParentFound   bool
 	ParentDeleted bool
-	Parent        account.Scope
+	Parent        accountstate.Scope
 	Items         []BookListItem
 	Total         int64
 }

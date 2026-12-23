@@ -243,7 +243,7 @@ func TestForbiddenImportsAreDetected(t *testing.T) {
 	for _, tc := range []struct{ path, dependency string }{
 		{"cmd/api/main.go", module + "internal/platform/database"},
 		{
-			"internal/modules/tradingrecord/internal/domain/account/access.go",
+			"internal/modules/tradingrecord/internal/domain/account/account.go",
 			module + "internal/modules/tradingrecord/contract/ownerquery",
 		},
 		{

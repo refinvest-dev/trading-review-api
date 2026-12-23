@@ -4,12 +4,12 @@ import (
 	"context"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 type AccountListItem struct {
-	Scope account.Scope
+	Scope accountstate.Scope
 	View  ownerquery.Account
 }
 

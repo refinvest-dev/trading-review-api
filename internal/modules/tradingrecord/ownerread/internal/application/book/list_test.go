@@ -10,7 +10,7 @@ import (
 	"time"
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/application/book"
@@ -62,7 +62,7 @@ func bookListItem(id int64) port.BookListItem {
 func bookListSnapshot() port.BookListSnapshot {
 	return port.BookListSnapshot{
 		ParentFound: true,
-		Parent: account.Scope{
+		Parent: accountstate.Scope{
 			ID:     11,
 			Owner:  7,
 			Venue:  "BINANCE",

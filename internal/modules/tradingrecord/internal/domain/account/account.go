@@ -1,9 +1,11 @@
+// Package account owns the Account Aggregate.
 package account
 
 import (
 	"errors"
 	"time"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
@@ -30,17 +32,6 @@ type NewParams struct {
 	Venue, DisplayName string
 }
 
-// Snapshot is a detached value for restoration/persistence mapping, not internal state, a DB row or an HTTP response.
-type Snapshot struct {
-	ID                   ident.AccountID
-	Owner                ident.OwnerID
-	Venue, DisplayName   string
-	Status               lifecycle.Status
-	DeletionGeneration   int64
-	CreatedAt, UpdatedAt time.Time
-	Version              int64
-}
-
 // New uses an explicitly supplied identity and instant; it never generates either.
 func New(params NewParams, now time.Time) (*Account, error) {
 	at := now.UTC().Round(0)
@@ -61,7 +52,7 @@ func New(params NewParams, now time.Time) (*Account, error) {
 }
 
 // Restore preserves saved identity/state/version and performs no creation side effects.
-func Restore(saved Snapshot) (*Account, error) {
+func Restore(saved accountstate.Snapshot) (*Account, error) {
 	a := &Account{
 		id:                 saved.ID,
 		owner:              saved.Owner,
@@ -84,22 +75,12 @@ func (a *Account) ID() ident.AccountID { return a.id }
 
 func (a *Account) Name() string { return a.displayName }
 
-func (a *Account) Snapshot() (Snapshot, error) {
+func (a *Account) Snapshot() (accountstate.Snapshot, error) {
 	if err := a.validate(); err != nil {
-		return Snapshot{}, err
+		return accountstate.Snapshot{}, err
 	}
 
-	return Snapshot{
-		ID:                 a.id,
-		Owner:              a.owner,
-		Venue:              a.venue,
-		DisplayName:        a.displayName,
-		Status:             a.status,
-		DeletionGeneration: a.deletionGeneration,
-		CreatedAt:          a.createdAt,
-		UpdatedAt:          a.updatedAt,
-		Version:            a.version,
-	}, nil
+	return a.snapshot(), nil
 }
 
 // Rename changes only business metadata. Persistence advances the expected version.
@@ -133,19 +114,26 @@ func (a *Account) Rename(name string, now time.Time) (bool, error) {
 	return true, nil
 }
 
+func (a *Account) snapshot() accountstate.Snapshot {
+	return accountstate.Snapshot{
+		ID:                 a.id,
+		Owner:              a.owner,
+		Venue:              a.venue,
+		DisplayName:        a.displayName,
+		Status:             a.status,
+		DeletionGeneration: a.deletionGeneration,
+		CreatedAt:          a.createdAt,
+		UpdatedAt:          a.updatedAt,
+		Version:            a.version,
+	}
+}
+
 func (a *Account) validate() error {
 	if a == nil {
 		return lifecycle.ErrInvalidState
 	}
-	if a.id <= 0 || a.owner <= 0 || a.venue != "BINANCE" || displayname.Validate(a.displayName) != nil ||
-		a.version < 0 || lifecycle.Validate(a.status, a.deletionGeneration) != nil {
-		return lifecycle.ErrInvalidState
-	}
-	if !validInstant(a.createdAt) || !validInstant(a.updatedAt) || a.updatedAt.Before(a.createdAt) {
-		return lifecycle.ErrInvalidState
-	}
 
-	return nil
+	return a.snapshot().ValidatePersistedMetadata()
 }
 
 func validInstant(value time.Time) bool {

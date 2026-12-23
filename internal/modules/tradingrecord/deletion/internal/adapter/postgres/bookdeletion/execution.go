@@ -9,7 +9,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
@@ -91,7 +90,7 @@ func lockBookScope(ctx context.Context, s *Store, lease bookdelete.Lease) (ident
 	if err != nil {
 		return 0, unavailable(err)
 	}
-	if _, err := account.Restore(parent); err != nil {
+	if parent.ValidatePersistedMetadata() != nil {
 		return 0, bookdelete.ErrIntegrity
 	}
 	if err := s.checkExecutionParent(ctx, locks, parent, lease); err != nil {

@@ -12,7 +12,8 @@ CreateAccount·CreateBook의 격리 Store/멱등 접수는 각 [Account](../../e
   [Book](../../internal/modules/tradingrecord/book/internal/domain/book.go)은 자기 private state를 소유한다.
 - typed ID는 [ident](../../internal/modules/tradingrecord/internal/domain/ident/ident.go), 두 모델이 같은 의미로 쓰는 상태·삭제 세대 규칙은
   [lifecycle](../../internal/modules/tradingrecord/internal/domain/lifecycle/lifecycle.go)에 있다. 여러 기능이 Aggregate 없이 쓰기 위한 값이다.
-- 저장된 Book의 `Snapshot`과 무결성 검사는 [bookstate](../../internal/modules/tradingrecord/internal/domain/bookstate/snapshot.go)에 있다. 삭제와 Import는 이 값만 읽고 `Book`을 만들지 않는다.
+- 저장된 `Snapshot`과 무결성 검사는 [accountstate](../../internal/modules/tradingrecord/internal/domain/accountstate/snapshot.go)와
+  [bookstate](../../internal/modules/tradingrecord/internal/domain/bookstate/snapshot.go)에 있다. 삭제와 Import는 이 값만 읽고 `Account`와 `Book`을 만들지 않는다.
 - [displayname](../../internal/modules/tradingrecord/internal/domain/displayname/name.go)은 두 모델이 실제 공유하는
   작은 값 검증이다. 공통 BaseAggregate/Entity/Store나 사용하지 않는 event queue를 만들지 않았다.
 - 신규 Root ID는 [Snowflake ADR](../adr/0002-durable-snowflake-allocation.md)의 생성 능력에서 받아 명시 전달한다.
@@ -23,7 +24,7 @@ CreateAccount·CreateBook의 격리 Store/멱등 접수는 각 [Account](../../e
 | 경계 | 현재 구현 |
 |---|---|
 | New(params, now) | 양의 typed ID·필수 값·MVP 조합·시각 검증, ACTIVE/generation 0/version 0 |
-| Book.New(parent, params, now) | 유효한 ACTIVE Account의 owner/account/venue 계승. parent-child 시각 순서는 강제하지 않고 자기 시각 불변식 유지 |
+| Book.New(parent, params, now) | ACTIVE Account의 `AccountParent` 값에서 owner/account/venue 계승. 저장된 Account 전체의 검증은 Book Store가 잠금 안에서 한다. parent-child 시각 순서는 강제하지 않고 자기 시각 불변식 유지 |
 | Restore(snapshot) | 저장 identity/status/generation/version/latest reference 보존, 불변식 재검증, ID/시각/이벤트 생성 없음 |
 | private validate | zero/nil 객체·필수 값·상태/generation·음수 version·시각 순서·Book 조합 검증 |
 | Rename(name, now) | 유효/ACTIVE 상태·이름·시각 확인 후 candidate 검증과 대입; 실패 시 원본 보존 |
