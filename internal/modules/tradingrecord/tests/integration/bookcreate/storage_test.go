@@ -10,8 +10,6 @@ import (
 	bookcreation "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/testsupport"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
@@ -448,37 +446,29 @@ func TestBookStoreRejectsInvalidScopes(t *testing.T) {
 	h.unchanged(t)
 }
 
-func TestBookInsertChecksCurrentParentWithoutApplication(t *testing.T) {
+func TestBookInsertRechecksParentLoadedByUseCase(t *testing.T) {
 	h := setup(t)
-	parent, _ := account.New(account.NewParams{
-		ID:          ident.AccountID(parentID),
-		Owner:       ident.OwnerID(owner),
-		Venue:       "BINANCE",
-		DisplayName: "parent",
-	}, metadata)
-	child, err := book.New(
-		parent,
-		book.NewParams{
-			ID:              1001,
-			DisplayName:     "new",
-			ProductFamily:   "LINEAR_PERPETUAL",
-			PositionMode:    "ONE_WAY",
-			SettlementAsset: "USDT",
-			ReviewTimezone:  "UTC",
-		},
-		metadata,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
+	var claimed, archived bool
+	service := h.service(t, func(ctx context.Context, scope *database.Scope, event string) error {
+		if event == "claim" {
+			claimed = true
+		}
+		if event != "parent" || !claimed {
+			return nil // The preflight transaction loads the parent without a claim.
+		}
 
-	h.exec(t, "UPDATE trading_accounts SET status='ARCHIVED' WHERE id=$1", parentID)
-	err = h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-		_, err := testsupport.NewStore(h.pool, scope).Insert(ctx, child)
+		// The use case already holds an ACTIVE parent. Only Insert can see this change.
+		rows, err := scope.Exec(ctx, h.pool, "UPDATE trading_accounts SET status='ARCHIVED' WHERE id=$1", parentID)
+		archived = err == nil && rows == 1
 		return err
 	})
-	if !errors.Is(err, command.ErrDeleted) {
-		t.Fatal("stale parent snapshot authorized insertion", err)
+
+	got, err := service.Execute(h.ctx, request())
+	if !archived {
+		t.Fatalf("parent was not archived before Insert: %v", err)
+	}
+	if !errors.Is(err, command.ErrDeleted) || got != (command.Result{}) {
+		t.Fatalf("stale parent authorized insertion: %+v %v", got, err)
 	}
 
 	h.unchanged(t)

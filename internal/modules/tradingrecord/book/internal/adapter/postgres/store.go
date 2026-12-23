@@ -7,11 +7,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
@@ -134,7 +134,7 @@ func (s *Store) LoadReplayByID(ctx context.Context, owner ident.OwnerID, id iden
 	return row, nil
 }
 
-func (s *Store) Insert(ctx context.Context, aggregate *book.Book) (*book.Book, error) {
+func (s *Store) Insert(ctx context.Context, aggregate *domain.Book) (*domain.Book, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
@@ -192,7 +192,7 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NULL) RETURNING `+bookscop
 		return nil, err
 	}
 
-	restored, err := book.Restore(saved)
+	restored, err := domain.Restore(saved)
 	if err != nil {
 		return nil, errors.Join(command.ErrIntegrity, err)
 	}

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
@@ -68,7 +68,7 @@ func (f *fakeStore) LoadReplayByID(context.Context, ident.OwnerID, ident.BookID)
 	return f.existing, nil
 }
 
-func (f *fakeStore) Insert(_ context.Context, b *book.Book) (*book.Book, error) {
+func (f *fakeStore) Insert(_ context.Context, b *domain.Book) (*domain.Book, error) {
 	f.calls = append(f.calls, "insert")
 	return b, nil
 }
@@ -90,9 +90,9 @@ func fixture(t *testing.T) *fakeStore {
 		t.Fatal(err)
 	}
 
-	existing, err := book.New(
+	existing, err := domain.New(
 		parent,
-		book.NewParams{
+		domain.NewParams{
 			ID:              21,
 			DisplayName:     input().DisplayName,
 			ProductFamily:   "LINEAR_PERPETUAL",

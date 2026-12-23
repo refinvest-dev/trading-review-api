@@ -5,10 +5,12 @@ package testsupport
 import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/adapter/postgres"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/application"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/port"
 )
 
 type (
+	Book          = domain.Book
 	Service       = application.Service
 	Store         = postgres.Store
 	CreationStore = port.BookCreationStore

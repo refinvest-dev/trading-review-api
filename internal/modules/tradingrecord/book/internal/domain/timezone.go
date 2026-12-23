@@ -1,4 +1,4 @@
-package book
+package domain
 
 import "github.com/refinvest-dev/trading-review-api/internal/platform/ianazone"
 

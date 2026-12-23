@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
@@ -101,7 +101,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 		}
 
 		if claim.New {
-			if !book.ValidReviewTimezone(cmd.ReviewTimezone) {
+			if !domain.ValidReviewTimezone(cmd.ReviewTimezone) {
 				return command.ErrInvalidTimezone
 			}
 
@@ -175,7 +175,7 @@ func createOrReplay(
 		return replay(ctx, store, owner, parentID, claim, requestFingerprint, cmd.ReviewTimezone)
 	}
 
-	newBook, err := book.New(parent, book.NewParams{
+	newBook, err := domain.New(parent, domain.NewParams{
 		ID:              allocatedID,
 		DisplayName:     cmd.DisplayName,
 		ProductFamily:   cmd.ProductFamily,
@@ -205,7 +205,7 @@ func createOrReplay(
 }
 
 func validateInserted(
-	storedBook *book.Book,
+	storedBook *domain.Book,
 	allocatedID ident.BookID,
 	parentID ident.AccountID,
 	owner ident.OwnerID,

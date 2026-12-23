@@ -139,19 +139,20 @@ Aggregate를 소유한 기능의 `internal/domain`으로 옮긴다. 다른 기�
 |---|---|---|---|
 | 1 | 공유 값 분리 | 없음 | 적용 |
 | 2 | `Session` → `importing/internal/domain` | 통합 테스트의 `Session` 생성 | 적용 |
-| 3 | `Book` → `book/internal/domain` | `Session` 생성과 Import Store의 부모 입력, `bookscope`의 `book.Snapshot`, 조회의 `book.Scope` | 의존 분리 적용, 이동 예정 |
+| 3 | `Book` → `book/internal/domain` | `Session` 생성과 Import Store의 부모 입력, `bookscope`의 `book.Snapshot`, 조회의 `book.Scope` | 적용 |
 | 4 | `Account` → `account/internal/domain` | `Book` 생성의 부모 입력, `bookscope`의 `account.Snapshot`, 삭제·Import의 `account.Restore` 검사, 조회의 `account.Scope` | 예정 |
 | 5 | 정규화 규칙 → `normalization/internal/domain` | Import Validate의 Run 생성 규칙, revision 조회의 `ResultPin` | 예정 |
 
 2단계에서 `Session`과 `Policy`를 옮겼다. `Session`을 직접 만들던 통합 테스트 2개는 이미 열린 Use Case와 Store를 감싸는 방식으로 바꿔
 `importing/testsupport`는 10개를 유지한다.
 
-3단계는 의존 분리와 파일 이동으로 나눈다. 의존 분리에서 다음을 바꿔 `Book`을 쓰는 실행 코드는 `book` 기능만 남았다.
+3단계는 의존 분리와 파일 이동으로 나눈다. 의존 분리에서 다음을 바꿔 `Book`을 쓰는 실행 코드가 `book` 기능만 남은 뒤 파일을 옮겼다.
 
 - `bookscope`와 삭제·Import는 `Book` 대신 `bookstate.Snapshot`을 읽는다. 잠금 순서와 SQL은 그대로다.
 - `Session`은 부모로 `importing/internal/domain`의 `BookParent` 값을 받는다. 저장된 Book 전체의 검사는 Import Store가 잠금 안에서 한다.
   `BookParent`는 ID·소유자·ACTIVE 상태만 다시 확인하므로, 값만으로 저장된 Book이 온전하다는 증거가 되지 않는다.
 - 조회 권한 규칙 `book.Scope`는 조회만 쓰므로 `ownerread/internal/domain`의 `BookScope`로 옮겼다.
+- 통합 테스트가 Store를 감싸려면 `Book` 타입 이름이 필요해 `book/testsupport`에 하나를 더 열었다(7개). `Book`을 직접 만들던 테스트는 Use Case로 바꿨다.
 
 3·4단계는 잠금과 무결성 검사 코드의 입력·반환 타입을 바꾸므로 파일 이동과 나누고, 검사 조건과 오류가 같은지 PostgreSQL 테스트로 확인한다.
 공유 값이나 변환 코드가 줄어드는 결합보다 커지면 그 단계에서 멈추고 Aggregate를 `internal/domain`에 둔다.

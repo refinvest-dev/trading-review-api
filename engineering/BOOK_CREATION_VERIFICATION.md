@@ -16,7 +16,7 @@ Core에 없는 부모·자식 metadata 시각 비교를 제거했다. HTTP·실�
 | [Store/Tx port](../internal/modules/tradingrecord/book/internal/port/book_creation.go) | 실제 소비하는 Lookup/Claim·parent/Book Load·Insert/Complete와 작은 Tx 함수 |
 | [PostgreSQL](../internal/modules/tradingrecord/book/internal/adapter/postgres/store.go) | 동일 Scope·namespace/parent/Book 순서, 현재 tombstone·관계, RETURNING·NULL/완료 0건 처리 |
 | [module 조립](https://github.com/refinvest-dev/trading-review-api/blob/e0edf30a0342d70f231faae1e1660023312b2292/internal/modules/tradingrecord/book_wiring.go) | Runner binding·필수 ID/clock/authority 능력, business commit UNKNOWN 분류. 함수 값 반환, route 미연결 |
-| [Book Domain](../internal/modules/tradingrecord/internal/domain/book/book.go)·[zone](../internal/modules/tradingrecord/internal/domain/book/timezone.go) | 자체 시각 불변식·생성/복원·참조 복사 유지, parent 시각 비교 제거·실제 Application 소비를 위한 ValidReviewTimezone 제공 |
+| [Book Domain](../internal/modules/tradingrecord/book/internal/domain/book.go)·[zone](../internal/modules/tradingrecord/book/internal/domain/timezone.go) | 자체 시각 불변식·생성/복원·참조 복사 유지, parent 시각 비교 제거·실제 Application 소비를 위한 ValidReviewTimezone 제공 |
 
 Aggregate struct 우선·직접 private field·얕은 기능 package·unit 인접/통합 테스트 별도 배치 기준을 따른다.
 거대 Repository/UoW·BaseService·계층별 Module·사용하지 않는 빈 package를 추가하지 않았다.
@@ -61,7 +61,7 @@ test support가 loopback/refinvest_integration을 실제 확인하고 고유 sch
 
 숫자는 root/subtest 실행 이벤트 수다. local race는 실행하지 않았으며 Linux/PostgreSQL/race CI는 exact PR head로 별도 확인한다.
 
-- [Domain 회귀](../internal/modules/tradingrecord/internal/domain/book/book_test.go): parent가 child metadata보다 늦어도 허용, 자기 시각·상태 불변식과 기존 복원/UUID 복사 검증 유지.
+- [Domain 회귀](../internal/modules/tradingrecord/book/internal/domain/book_test.go): parent가 child metadata보다 늦어도 허용, 자기 시각·상태 불변식과 기존 복원/UUID 복사 검증 유지.
 - [Application](../internal/modules/tradingrecord/book/internal/application/create_test.go): source-derived 고정 fingerprint·입력/권위·상태/관계·race loser·commit 실패/UNKNOWN의 성공 Result 억제.
 - [module/저장](../internal/modules/tradingrecord/tests/integration/bookcreate/storage_test.go): 실제 durable Snowflake와 모듈 조립, 정상 replay 무발급, 저장/재조회 시각 일치, parent 거절·잘못된 mapping·namespace·최종 parent 재검증.
 - 같은 파일의 실패 주입: claim/Insert/완료 전후 4개 지점 × 오류/취소/panic 3종 전체 rollback·원 key 재접수, 완료 0건, FK commit 실패/unique SQLSTATE, missing/closed/foreign/nested Scope.

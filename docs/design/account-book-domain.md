@@ -252,5 +252,5 @@ DB 전파가 필요한 이벤트가 생기면 private 합성과 committed Outbox
   [Core Book](https://github.com/refinvest-dev/core-api/blob/38a804392af4f83f748da204f0265c4f8fc60215/tradingreview/domain/src/main/kotlin/com/refinvest/core/tradingreview/domain/TradingBook.kt)
 - [현재 Go 모델 설명](../architecture/27-account-book-models.md),
   [실제 Account](../../internal/modules/tradingrecord/internal/domain/account/account.go),
-  [실제 Book](../../internal/modules/tradingrecord/internal/domain/book/book.go),
+  [실제 Book](../../internal/modules/tradingrecord/book/internal/domain/book.go),
   [현재 구현 상태](../../engineering/IMPLEMENTATION_STATUS.md)
