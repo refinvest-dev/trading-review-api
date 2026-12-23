@@ -54,6 +54,9 @@ type OwnerAdmissionCaller struct {
 	GetImportSessionAllowed    bool
 	ListImportSessionsAllowed  bool
 	UploadArtifactAllowed      bool
+	AdmitAnalysisAllowed       bool
+	GetAnalysisRunAllowed      bool
+	ListAnalysisRunsAllowed    bool
 }
 
 type OwnerAdmissionOptions struct {
@@ -83,6 +86,7 @@ type OwnerAdmissionOptions struct {
 	ListImportSessions             importsession.List
 	UploadArtifact                 importartifact.UploadSession
 	ImportSessionListResponseBytes int
+	Analysis                       bool
 }
 
 func NewOwnerAdmission(o OwnerAdmissionOptions) (owneradmission.Queries, func(), error) {
@@ -241,6 +245,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 		DeleteAccount:       o.DeleteAccount,
 		DeleteArtifact:      o.DeleteArtifact,
 		DeleteImportSession: o.DeleteImportSession,
+		Analysis:            o.Analysis,
 	}
 	var forbidden []string
 	for _, key := range o.Keys {
@@ -263,6 +268,9 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 			GetImportSessionAllowed:    caller.GetImportSessionAllowed,
 			ListImportSessionsAllowed:  caller.ListImportSessionsAllowed,
 			UploadArtifactAllowed:      caller.UploadArtifactAllowed,
+			AdmitAnalysisAllowed:       caller.AdmitAnalysisAllowed,
+			GetAnalysisRunAllowed:      caller.GetAnalysisRunAllowed,
+			ListAnalysisRunsAllowed:    caller.ListAnalysisRunsAllowed,
 		})
 		forbidden = append(forbidden, caller.Credentials...)
 	}

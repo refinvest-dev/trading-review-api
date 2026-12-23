@@ -73,6 +73,9 @@ type Caller struct {
 	GetImportSessionAllowed    bool
 	ListImportSessionsAllowed  bool
 	UploadArtifactAllowed      bool
+	AdmitAnalysisAllowed       bool
+	GetAnalysisRunAllowed      bool
+	ListAnalysisRunsAllowed    bool
 }
 
 type Options struct {
@@ -95,8 +98,10 @@ type Options struct {
 	GetImportSession    importsession.Get
 	ListImportSessions  importsession.List
 	UploadArtifact      importartifact.UploadSession
-	Timeout             time.Duration
-	MaxInFlight         int
+	// Analysis serves the Authorize capabilities of the ADR-102 operations, which hold no use case here.
+	Analysis    bool
+	Timeout     time.Duration
+	MaxInFlight int
 }
 
 type credential struct {
@@ -116,6 +121,9 @@ type credential struct {
 	importSessionGetAllowed  bool
 	importSessionListAllowed bool
 	artifactUploadAllowed    bool
+	analysisAdmitAllowed     bool
+	analysisRunGetAllowed    bool
+	analysisRunListAllowed   bool
 }
 
 var actorPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
@@ -125,7 +133,7 @@ func New(o Options) (*Gate, error) {
 	hasOperation := o.Account != nil || o.ListAccounts != nil || o.ListBooks != nil || o.GetImportSession != nil ||
 		o.ListImportSessions != nil || o.CreateAccount != nil || o.CreateBook != nil || o.CreateImport != nil ||
 		o.UploadArtifact != nil || o.DeleteBook != nil || o.DeleteAccount != nil || o.DeleteArtifact != nil ||
-		o.ValidateImport != nil || o.DeleteImportSession != nil
+		o.ValidateImport != nil || o.DeleteImportSession != nil || o.Analysis
 	if len(o.Keys) == 0 || len(o.Keys) > 32 || len(o.Callers) == 0 || len(o.Callers) > 64 ||
 		o.Check == nil || o.Now == nil || (o.Account == nil) != (o.Book == nil) ||
 		!hasOperation || o.Timeout <= 0 || o.MaxInFlight < 1 || o.MaxInFlight > 1024 {
@@ -197,6 +205,10 @@ func New(o Options) (*Gate, error) {
 		if caller.UploadArtifactAllowed && (o.UploadArtifact == nil || caller.ID != "core-api") {
 			return nil, owneradmission.ErrConfig
 		}
+		if (caller.AdmitAnalysisAllowed || caller.GetAnalysisRunAllowed || caller.ListAnalysisRunsAllowed) &&
+			(!o.Analysis || caller.ID != "core-api") {
+			return nil, owneradmission.ErrConfig
+		}
 		actors[caller.ID] = true
 		for _, raw := range caller.Credentials {
 			hash := sha256.Sum256([]byte(raw))
@@ -220,6 +232,9 @@ func New(o Options) (*Gate, error) {
 				importSessionGetAllowed:  caller.GetImportSessionAllowed,
 				importSessionListAllowed: caller.ListImportSessionsAllowed,
 				artifactUploadAllowed:    caller.UploadArtifactAllowed,
+				analysisAdmitAllowed:     caller.AdmitAnalysisAllowed,
+				analysisRunGetAllowed:    caller.GetAnalysisRunAllowed,
+				analysisRunListAllowed:   caller.ListAnalysisRunsAllowed,
 			})
 		}
 	}
@@ -360,6 +375,12 @@ func (g *Gate) runWithDecision(
 				allowed = candidate.importSessionListAllowed
 			case authority.ImportArtifactUploadProfile:
 				allowed = candidate.artifactUploadAllowed
+			case authority.AnalysisAdmitProfile:
+				allowed = candidate.analysisAdmitAllowed
+			case authority.AnalysisRunGetProfile:
+				allowed = candidate.analysisRunGetAllowed
+			case authority.AnalysisRunListProfile:
+				allowed = candidate.analysisRunListAllowed
 			}
 		}
 	}
@@ -397,7 +418,8 @@ func (g *Gate) runWithDecision(
 	}
 
 	err = execute(ctx, decision)
-	if err == nil || profile.IsWrite() {
+	// The Analysis module classifies its own errors.
+	if err == nil || profile.IsWrite() || profile.IsAnalysis() {
 		return err
 	}
 	if profile == authority.ImportSessionGetProfile || profile == authority.ImportSessionListProfile {

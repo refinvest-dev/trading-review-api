@@ -1,5 +1,6 @@
-// Package domain owns the values the Analysis features share: the AnalysisConfig and the target
-// VersionSet of ADR-069 and their hashes. It has no SQL, HTTP or clock.
+// Package domain owns what the Analysis features share: the AnalysisConfig and the target VersionSet
+// of ADR-069 with their hashes, and the admitted AnalysisRun with its identity (ADR-102). It has no
+// SQL, HTTP or clock.
 package domain
 
 import (

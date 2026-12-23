@@ -2,7 +2,8 @@
 
 Context [ADR-102 접수 정책](https://github.com/refinvest-dev/context/blob/c8d2f32/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md) 가운데
 접수(`runTradingAnalysis`)의 저장까지를 격리 구현했다(2026-12-23). **Main·HTTP·Worker에 연결하지 않았고 접수는 열려 있지
-않다.** 상태·목록 조회, owner HTTP, Worker, Compute 호출, 결과 발행은 없다. 어떤 환경에도 migration을 적용하지 않았고 V2
+않다.** 상태·목록 조회와 owner HTTP는 [후속 단위](ANALYSIS_HTTP_VERIFICATION.md)에서 격리 구현했다.
+Worker, Compute 호출, 결과 발행은 없다. 어떤 환경에도 migration을 적용하지 않았고 V2
 선택과 배포 설정 값도 바꾸지 않았다. 같은 날 [context#118](https://github.com/refinvest-dev/context/pull/118)이 채택한
 [분석 기간 표기와 정규화](https://github.com/refinvest-dev/context/blob/29f222f/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md#분석-기간-표기와-정규화)를
 반영했다.
@@ -14,7 +15,7 @@ Context [ADR-102 접수 정책](https://github.com/refinvest-dev/context/blob/c8
 | 호출 | [`contract/admission`](../internal/modules/analysis/contract/admission/admission.go)의 `Admit(ctx, Command) (Run, error)` |
 | Command | owner, 위임의 Member revision, Revision ID, `Idempotency-Key`, `analyticsVersionSet`(생략 가능), `analysisConfig`, `publishAsLatest`(생략은 true) |
 | Result | 현재 Run(ID, Book, Revision, 상태·단계, 고정한 VersionSet·config·hash, quality, 시각, 실패). `retryOf`는 저장만 한다 |
-| Domain | [`admission/internal/domain`](../internal/modules/analysis/admission/internal/domain/run.go) `Run`, `analysisLogicalKey` |
+| Domain | [`analysis/internal/domain`](../internal/modules/analysis/internal/domain/run.go) `Run`, `analysisLogicalKey` |
 | Use Case | [`Admit`](../internal/modules/analysis/admission/internal/application/admit.go). 형식 확인과 ID 발급은 Tx 밖, 나머지는 Tx 하나 |
 | Record contract | [`contract/analysisadmission`](../internal/modules/tradingrecord/contract/analysisadmission/source.go) `LockSource`. [PostgreSQL 구현](../internal/modules/tradingrecord/analysisadmission/internal/adapter/postgres/source.go) |
 | 저장 | [`0003`](../migrations/analysis/0003_run_identities_book_deletion_inventory.sql) identity, [`0004`](../migrations/analysis/0004_run_admission.sql) Run·Dispatch·key. [Record 등록 Guard](../migrations/tradingrecord/0011_run_identity_guard.sql) |
@@ -54,14 +55,14 @@ Run이 참조할 `UNIQUE (id, owner_member_id, trading_book_id)`만 더했다. �
 | 소수부 6자리 초과, 초 `60`, UTC 연도가 `0001`~`9999` 밖, start가 end보다 작지 않음 | `ErrInvalidConfig`(정책의 `422`) |
 
 두 값의 표기를 먼저 확인한 뒤 뜻을 확인한다. property가 빠지거나 더 있는 `analysisPeriod`는 다른 config 결함처럼
-`ErrInvalidConfig`로 남긴다. 그 가운데 어느 것을 `400`으로 낼지는 HTTP 단위에서 공개 schema와 함께 정한다.
+`ErrInvalidConfig`로 남긴다. HTTP 단위도 이를 `422`로 두었고 [정책에 확인할 것](ANALYSIS_HTTP_VERIFICATION.md#정책에-확인할-것)으로 남겼다.
 
 ### 오류
 
 `ErrInvalidArgument`, `ErrInvalidKey`, `ErrInvalidConfig`, `ErrVersionUnavailable`, `ErrInputUnavailable`, `ErrNotFound`,
 `ErrDeleted`, `ErrPayloadConflict`, `ErrStateConflict`, `ErrConcurrent`(40001·40P01), `ErrAuthorityDenied`,
-`ErrAuthorityUnavailable`, `ErrIntegrity`, `ErrUnavailable`, `ErrOutcomeUnknown`. HTTP 상태·코드 mapping은 HTTP 단위에서
-정한다. commit 결과를 모르면 `ErrOutcomeUnknown`이며 같은 key와 입력으로 다시 부른다.
+`ErrAuthorityUnavailable`, `ErrIntegrity`, `ErrUnavailable`, `ErrOutcomeUnknown`. HTTP 상태·코드는
+[HTTP 단위](ANALYSIS_HTTP_VERIFICATION.md#http)가 ADR-102 오류 표로 옮긴다. commit 결과를 모르면 `ErrOutcomeUnknown`이며 같은 key와 입력으로 다시 부른다.
 
 ### 설정
 
@@ -80,7 +81,7 @@ Run이 참조할 `UNIQUE (id, owner_member_id, trading_book_id)`만 더했다. �
 
 | ID | 조건 | 결과 | 증거 |
 |---|---|---|---|
-| ANA-A01 | 고정 vector의 `analyticsVersionSetHash`·`analysisLogicalKey`를 다시 만든다 | 통과 | [domain test](../internal/modules/analysis/admission/internal/domain/run_test.go), [vector 사본](../internal/modules/analysis/admission/testdata/README.md) |
+| ANA-A01 | 고정 vector의 `analyticsVersionSetHash`·`analysisLogicalKey`를 다시 만든다 | 통과 | [domain test](../internal/modules/analysis/internal/domain/run_test.go), [vector 사본](../internal/modules/analysis/admission/testdata/README.md) |
 | ANA-A02 | 접수는 identity·Run·Dispatch·key를 한 Tx에 남기고 거절은 아무것도 남기지 않는다 | 통과 | [통합 test](../internal/modules/tradingrecord/tests/integration/importcreate/analysis_admission_test.go) |
 | ANA-A03 | 같은 key·같은 요청은 원 Run(`FAILED` 포함), 다른 요청은 충돌 | 통과 | 같은 파일 |
 | ANA-A04 | 새 key는 진행·완료 Run에 결속, 의도가 다르면 충돌, 실패 뒤에는 `retryOf`를 가진 새 Run | 통과 | 같은 파일. 완료·실패 상태는 Worker가 없어 SQL로 만들었다 |
@@ -127,7 +128,7 @@ Go 1.27.4 windows/amd64에서 2026-12-23에 실행했다.
 - **삭제 정리는 발송한 적 없는 Run까지다.** 후속 [삭제의 Run 정리](ANALYSIS_RUN_DELETION_VERIFICATION.md)에서 Session·Book·
   Account 삭제가 그런 Run·Dispatch를 지우고 key를 폐기한다. Worker가 진행시킨 Run은 여전히 삭제를 보류시키므로 Worker
   단위에서 정리를 넓혀야 한다.
-- 상태·목록 조회, owner HTTP, Core 중계.
+- Main 선택과 Core 중계.
 - Worker(입력 artifact, Compute 제출·poll, 준비 기한, 결과 발행, 최신 포인터).
 - 결과 조회 채택, ADR-104의 V2 활성화, Auth의 Member 잠금 함수.
 

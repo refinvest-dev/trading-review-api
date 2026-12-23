@@ -42,6 +42,9 @@ type OwnerQueryCaller struct {
 	GetImportSessionAllowed    bool
 	ListImportSessionsAllowed  bool
 	UploadArtifactAllowed      bool
+	AdmitAnalysisAllowed       bool
+	GetAnalysisRunAllowed      bool
+	ListAnalysisRunsAllowed    bool
 }
 
 func (OwnerQueryCaller) String() string     { return "OwnerQueryCaller(redacted)" }
@@ -95,6 +98,12 @@ func NewRawArtifactDeletionHTTP(options OwnerQueryAdmissionOptions, execute arti
 	return composition.NewRawArtifactDeletionHTTP(ownerAdmissionOptions(options, nil, nil), execute)
 }
 
+// NewAnalysisAccess prepares the admission of the three ADR-102 operations with its own authority
+// client. It mounts no route; close is called after the caller has stopped and joined requests.
+func NewAnalysisAccess(options OwnerQueryAdmissionOptions) (owneradmission.AnalysisAccess, func(), error) {
+	return composition.NewAnalysisAccess(ownerAdmissionOptions(options, nil, nil))
+}
+
 // NewOwnerQueryHTTP prepares the two TLS metadata paths without changing Main or public Core routing.
 func NewOwnerQueryHTTP(o OwnerQueryAdmissionOptions,
 	account func(context.Context, ownerquery.Request) (ownerquery.Account, error),
@@ -133,6 +142,9 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 			GetImportSessionAllowed:    caller.GetImportSessionAllowed,
 			ListImportSessionsAllowed:  caller.ListImportSessionsAllowed,
 			UploadArtifactAllowed:      caller.UploadArtifactAllowed,
+			AdmitAnalysisAllowed:       caller.AdmitAnalysisAllowed,
+			GetAnalysisRunAllowed:      caller.GetAnalysisRunAllowed,
+			ListAnalysisRunsAllowed:    caller.ListAnalysisRunsAllowed,
 		})
 	}
 	return options

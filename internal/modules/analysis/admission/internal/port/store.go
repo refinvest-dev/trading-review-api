@@ -4,7 +4,7 @@ package port
 import (
 	"context"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/admission/internal/domain"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
 	record "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analysisadmission"
 )
 

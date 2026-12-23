@@ -7,10 +7,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/admission/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/admission/internal/port"
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/admission"
-	shared "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
 	record "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analysisadmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/idempotency"
 )
@@ -35,7 +34,7 @@ type Dependencies struct {
 
 type Service struct {
 	Dependencies
-	current          shared.VersionSet
+	current          domain.VersionSet
 	currentCanonical []byte
 	timezoneDatabase string
 	preparation      time.Duration
@@ -46,7 +45,7 @@ var ErrSettings = errors.New("invalid analysis admission settings")
 // New registers the approved set. A set whose declared hash is not the computed one is refused rather
 // than corrected.
 func New(deps Dependencies, settings Settings) (*Service, error) {
-	current, err := shared.ParseVersionSet(settings.VersionSet)
+	current, err := domain.ParseVersionSet(settings.VersionSet)
 	if err != nil {
 		return nil, ErrSettings
 	}
@@ -82,7 +81,7 @@ type request struct {
 	versionSet []byte
 	configJSON []byte
 	// config has the omitted timezoneDatabaseVersion filled with the current one.
-	config  shared.Config
+	config  domain.Config
 	publish bool
 }
 
@@ -130,7 +129,7 @@ func (s *Service) parse(cmd contract.Command) (request, error) {
 		publish:    cmd.PublishAsLatest == nil || *cmd.PublishAsLatest,
 	}
 	if len(cmd.VersionSet) != 0 {
-		stated, err := shared.ParseVersionSet(cmd.VersionSet)
+		stated, err := domain.ParseVersionSet(cmd.VersionSet)
 		if err != nil {
 			return request{}, contract.ErrInvalidArgument
 		}
@@ -139,9 +138,9 @@ func (s *Service) parse(cmd contract.Command) (request, error) {
 		}
 	}
 
-	config, err := shared.ParseRequestedConfig(req.configJSON, s.timezoneDatabase)
+	config, err := domain.ParseRequestedConfig(req.configJSON, s.timezoneDatabase)
 	// The public schema owns the notation of a period end, so its fault is a malformed request.
-	if errors.Is(err, shared.ErrRequestNotation) {
+	if errors.Is(err, domain.ErrRequestNotation) {
 		return request{}, contract.ErrInvalidArgument
 	}
 	if err != nil {
@@ -184,11 +183,11 @@ func replay(ctx context.Context, store port.Store, req request, runID int64) (do
 		return domain.Run{}, err
 	}
 
-	pinned, err := shared.ParseConfig(run.Config)
+	pinned, err := domain.ParseConfig(run.Config)
 	if err != nil {
 		return domain.Run{}, contract.ErrIntegrity
 	}
-	config, err := shared.ParseRequestedConfig(req.configJSON, pinned.TimezoneDatabaseVersion())
+	config, err := domain.ParseRequestedConfig(req.configJSON, pinned.TimezoneDatabaseVersion())
 	if err != nil {
 		return domain.Run{}, contract.ErrInvalidConfig
 	}
@@ -255,7 +254,7 @@ func (s *Service) create(
 	}
 
 	// The clock is read after every lock, so a Run admitted later is never dated earlier by the wait.
-	run, err := domain.New(domain.NewParams{
+	run, err := domain.NewRun(domain.RunParams{
 		ID:                        id,
 		OwnerID:                   req.ownerID,
 		BookID:                    source.BookID,

@@ -4,14 +4,14 @@ package postgres
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/admission/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/admission/internal/port"
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/admission"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/adapter/postgres/runrow"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -84,43 +84,11 @@ WHERE owner_member_id=$1 AND request_key=$2 AND run_id IS NULL`, ownerID, key, r
 	return nil
 }
 
-const columns = `id,owner_member_id,trading_book_id,import_session_id,ledger_revision_id::text,
-ledger_content_hash,reconciliation_manifest_hash,quality_status,
-analytics_version_set_json,analytics_version_set_hash,analysis_config_json,analysis_config_hash,logical_key,
-publish_as_latest,session_deletion_generation,book_deletion_generation,retry_of_run_id,preparation_deadline_at,
-created_at,status,progress_stage,failure_code,failure_retryable,updated_at,completed_at,version`
-
 func (s *Store) load(ctx context.Context, where string, args ...any) (domain.Run, error) {
-	var run domain.Run
-	var versionSet, config string
-	var retryOf pgtype.Int8
-	var failureCode pgtype.Text
-	var retryable pgtype.Bool
-	var completed *time.Time
-	err := s.scope.Scan(ctx, s.pool, `SELECT `+columns+` FROM trading_analysis_runs WHERE `+where, args,
-		&run.ID, &run.OwnerID, &run.BookID, &run.SessionID, &run.RevisionID,
-		&run.LedgerContentHash, &run.ManifestHash, &run.QualityStatus,
-		&versionSet, &run.VersionSetHash, &config, &run.ConfigHash, &run.LogicalKey,
-		&run.PublishAsLatest, &run.SessionDeletionGeneration, &run.BookDeletionGeneration, &retryOf,
-		&run.PreparationDeadline, &run.CreatedAt, &run.Status, &run.ProgressStage, &failureCode, &retryable,
-		&run.UpdatedAt, &completed, &run.Version)
-	if err != nil {
-		return domain.Run{}, err
-	}
-
-	run.VersionSet, run.Config = []byte(versionSet), []byte(config)
-	run.RetryOfRunID = retryOf.Int64
-	run.PreparationDeadline = run.PreparationDeadline.UTC()
-	run.CreatedAt, run.UpdatedAt = run.CreatedAt.UTC(), run.UpdatedAt.UTC()
-	if completed != nil {
-		at := completed.UTC()
-		run.CompletedAt = &at
-	}
-	if failureCode.Valid {
-		run.Failure = &domain.Failure{Code: failureCode.String, Retryable: retryable.Bool}
-	}
-
-	return run, nil
+	return runrow.Scan(func(destinations ...any) error {
+		return s.scope.Scan(ctx, s.pool, `SELECT `+runrow.Columns+` FROM trading_analysis_runs WHERE `+where, args,
+			destinations...)
+	})
 }
 
 // LoadByID is used for the Run a key is bound to, so a missing row is a fault.

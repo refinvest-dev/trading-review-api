@@ -5,8 +5,6 @@ import (
 	"os"
 	"testing"
 	"time"
-
-	shared "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
 )
 
 type keyVector struct {
@@ -29,7 +27,7 @@ type keyVector struct {
 // vector is the fixed copy of the context fixture of ADR-102.
 func vector(t *testing.T) keyVector {
 	t.Helper()
-	raw, err := os.ReadFile("../../testdata/analysis-admission-keys-v1.json")
+	raw, err := os.ReadFile("../../admission/testdata/analysis-admission-keys-v1.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +40,7 @@ func vector(t *testing.T) keyVector {
 
 func TestAdmissionHashesReproduceTheFixedVector(t *testing.T) {
 	v := vector(t)
-	set, err := shared.ParseVersionSet(v.AnalyticsVersionSet.Value)
+	set, err := ParseVersionSet(v.AnalyticsVersionSet.Value)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,24 +60,24 @@ func TestAdmissionHashesReproduceTheFixedVector(t *testing.T) {
 
 func newRun(t *testing.T) Run {
 	t.Helper()
-	set, err := shared.ParseVersionSet(vector(t).AnalyticsVersionSet.Value)
+	set, err := ParseVersionSet(vector(t).AnalyticsVersionSet.Value)
 	if err != nil {
 		t.Fatal(err)
 	}
-	config, err := shared.NewConfig(shared.ConfigParams{
-		Period:                  shared.Period{StartInclusive: "2025-01-01T00:00:00Z", EndExclusive: "2025-02-01T00:00:00Z"},
+	config, err := NewConfig(ConfigParams{
+		Period:                  Period{StartInclusive: "2025-01-01T00:00:00Z", EndExclusive: "2025-02-01T00:00:00Z"},
 		ReviewTimezone:          "UTC",
 		TimezoneDatabaseVersion: "2025a",
-		MetricMinimums: shared.MetricMinimums{ReentryEligibleLosses: 1, ExposurePairs: 2, PriorBaselineEpisodes: 3,
+		MetricMinimums: MetricMinimums{ReentryEligibleLosses: 1, ExposurePairs: 2, PriorBaselineEpisodes: 3,
 			HoldingWins: 2, HoldingLosses: 2},
-		FindingMinimums: shared.FindingMinimums{ReentryEligibleLosses: 5, ExposurePairs: 5, HoldingWins: 5,
+		FindingMinimums: FindingMinimums{ReentryEligibleLosses: 5, ExposurePairs: 5, HoldingWins: 5,
 			HoldingLosses: 5},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	digest := "0000000000000000000000000000000000000000000000000000000000000000"
-	run, err := New(NewParams{
+	run, err := NewRun(RunParams{
 		ID: 1, OwnerID: 2, BookID: 3, SessionID: 4, RevisionID: "revision", LedgerContentHash: digest,
 		ManifestHash: digest, QualityStatus: "ACCEPTABLE", VersionSet: set, Config: config, PublishAsLatest: true,
 		PreparationTimeout: time.Hour,
