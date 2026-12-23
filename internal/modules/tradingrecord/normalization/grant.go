@@ -10,12 +10,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/adapter/granttoken"
 	grantHTTP "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/adapter/http/artifactgrant"
 	store "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/adapter/postgres"
 	service "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/application"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/port"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/granttoken"
 )
 
 // GrantOptions are startup-validated inputs. UnwrapDEK follows the upload contract: it returns an
@@ -42,7 +42,7 @@ func NewGrants(pool *pgxpool.Pool, runner *database.Runner, options GrantOptions
 	if pool == nil || runner == nil || options.RequestTimeout <= 0 {
 		return Grants{}, artifactgrant.ErrInvalidArgument
 	}
-	tokens, err := granttoken.New(options.TokenSecret, options.BaseURL)
+	tokens, err := granttoken.New(options.TokenSecret, options.BaseURL, artifactgrant.RedemptionPath)
 	if err != nil {
 		return Grants{}, artifactgrant.ErrInvalidArgument
 	}
