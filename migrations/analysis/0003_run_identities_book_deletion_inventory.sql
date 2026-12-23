@@ -4,6 +4,7 @@ CREATE TABLE trading_analysis_run_identities (
     id bigint PRIMARY KEY CHECK (id > 0),
     owner_member_id bigint NOT NULL,
     trading_book_id bigint NOT NULL,
+    UNIQUE (id, owner_member_id, trading_book_id),
     FOREIGN KEY (trading_book_id, owner_member_id) REFERENCES trading_books(id, owner_member_id)
 );
 

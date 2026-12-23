@@ -118,6 +118,8 @@ Book 조회가 부모 Account를 같은 SQL에서 확인하고 행 타입을 함
 - root의 `Module`과 `internal/composition`은 남는 내용이 없어 제거했다. 여러 기능을 묶는 조립이 생기면 root에 다시 만든다.
 - 공개 이름은 11개에서 9개(`deletion` 7, `input` 2)로 줄었고 `testsupport`는 필요하지 않았다.
 - 분석 config와 hash를 접수도 쓰게 되면 6번 규칙에 따라 `analysis/internal/domain`으로 옮긴다.
+- 후속(2026-12-23): 접수는 처음부터 `analysis/admission`에 두고, config·VersionSet을 `analysis/internal/domain`으로 옮겼다.
+  접수가 읽는 Revision 잠금은 `tradingrecord/analysisadmission`이 공개 contract로 제공한다.
 
 ### Domain 이전
 

@@ -160,3 +160,35 @@ func TestParseVersionSetRefusesEveryOtherShape(t *testing.T) {
 		}
 	}
 }
+
+// An admission request may leave out timezoneDatabaseVersion and nothing else (ADR-102).
+func TestParseRequestedConfigFillsOnlyTheTimezoneDatabaseVersion(t *testing.T) {
+	document := vectorDocument(t, "analysisConfig")
+	stated, err := ParseRequestedConfig(encode(t, document), "other")
+	if err != nil || stated.TimezoneDatabaseVersion() != document["timezoneDatabaseVersion"] {
+		t.Fatal("a stated value was replaced", err)
+	}
+
+	version := document["timezoneDatabaseVersion"].(string)
+	delete(document, "timezoneDatabaseVersion")
+	filled, err := ParseRequestedConfig(encode(t, document), version)
+	if err != nil || filled.Hash() != stated.Hash() || filled.TimezoneDatabaseVersion() != version {
+		t.Fatal("an omitted value changed the config", err)
+	}
+
+	for name, value := range map[string]any{"null": nil, "empty": "", "number": 1} {
+		document["timezoneDatabaseVersion"] = value
+		if _, err := ParseRequestedConfig(encode(t, document), version); !errors.Is(err, ErrInvalidConfig) {
+			t.Error(name, err)
+		}
+	}
+	delete(document, "timezoneDatabaseVersion")
+	delete(document, "reviewTimezone")
+	if _, err := ParseRequestedConfig(encode(t, document), version); !errors.Is(err, ErrInvalidConfig) {
+		t.Error("a missing property was accepted", err)
+	}
+	document["reviewTimezone"], document["extra"] = "UTC", true
+	if _, err := ParseRequestedConfig(encode(t, document), version); !errors.Is(err, ErrInvalidConfig) {
+		t.Error("an unknown property was accepted", err)
+	}
+}

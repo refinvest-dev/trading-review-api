@@ -25,6 +25,21 @@ func (d *document) object(raw []byte, names ...string) map[string]json.RawMessag
 	return values
 }
 
+// objectWithOptional accepts the named properties and, at most, the optional one.
+func (d *document) objectWithOptional(raw []byte, optional string, names ...string) map[string]json.RawMessage {
+	values, err := strictjson.Object(raw, append([]string{optional}, names...)...)
+	if err != nil {
+		d.fail()
+		return nil
+	}
+	for _, name := range names {
+		if _, ok := values[name]; !ok {
+			d.fail()
+		}
+	}
+	return values
+}
+
 func (d *document) text(raw json.RawMessage) string {
 	var value string
 	if len(raw) == 0 || raw[0] != '"' || json.Unmarshal(raw, &value) != nil {

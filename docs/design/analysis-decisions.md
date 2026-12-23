@@ -4,6 +4,10 @@
 Go `ca1d1c8f3cce90bb315a896d2b0ce306c45770a5`, Context `d6eb79cb7b4308b21e2787c3387955476f29a78c`, Core `3eb596eda23c94ec883ade2b34f694988d364b6a`, Compute `113b0e20b6d660c55ac4a7f3eb00ad10eb9ac963`를 기준으로 대조했다.
 [리뷰 기록](../../engineering/ANALYSIS_INTEGRATED_DESIGN_REVIEW.md)은 실제 수정과 검증 범위를 구분한다.
 
+후속(2026-12-23): Context ADR-102가 접수·상태·목록을 채택해 AP01·05·06 가운데 그 범위는 더 이상 후보가 아니다. 접수는
+[격리 구현 기록](../../engineering/ANALYSIS_ADMISSION_VERIFICATION.md)을 따른다. 아래의 AT-T01 접수 문장과 logical key
+서술은 채택 전 내용이며, 다르면 ADR-102와 그 기록이 우선한다.
+
 ## 기존 결정과 이번 판정
 
 독립 Go·동일 PostgreSQL의 Trading Review만 인계·Core TR writer 중단·Core HTTP 중계/향후 Gateway·Python 계산은 유지한다.

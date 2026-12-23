@@ -1,0 +1,28 @@
+// Package port is what analysis admission needs from storage inside its transaction.
+package port
+
+import (
+	"context"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/admission/internal/domain"
+	record "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analysisadmission"
+)
+
+// Store is bound to one admission transaction.
+type Store interface {
+	// LockMember rechecks the Member authority revision and keeps the Member row share locked.
+	LockMember(ctx context.Context, ownerID, revision int64) error
+	// ClaimKey claims the key for this transaction and returns zero, or returns the Run it is bound to.
+	ClaimKey(ctx context.Context, ownerID int64, key string) (int64, error)
+	BindKey(ctx context.Context, ownerID int64, key string, runID int64) error
+	LoadByID(ctx context.Context, ownerID, runID int64) (domain.Run, error)
+	// LoadLive is the Run of a logical execution that has not failed. found is false when there is none.
+	LoadLive(ctx context.Context, logicalKey string) (run domain.Run, found bool, err error)
+	// LatestFailedID is zero when the logical execution never failed.
+	LatestFailedID(ctx context.Context, logicalKey string) (int64, error)
+	// Insert stores the Run identity, the Run and its Dispatch.
+	Insert(ctx context.Context, run domain.Run) error
+}
+
+// Tx runs one admission transaction with the Analysis store and the Record source lock of it.
+type Tx func(context.Context, func(context.Context, Store, record.LockSource) error) error

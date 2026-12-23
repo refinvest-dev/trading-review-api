@@ -8,21 +8,24 @@
 
 후속(2026-12-21): F1을 격리 구현했다. 결과와 남은 한계는 [F1 검증 기록](../../engineering/ANALYSIS_INPUT_VERIFICATION.md)에 있다.
 F1-A04는 Compute `a1c3e52`에서 실패하고, 수정이 merge된 main `4da0c9a`에서 통과한다(2026-12-22).
-아래 조사 내용은 구현 전 source 기준이다.
+
+후속(2026-12-23): Context가 [ADR-102](https://github.com/refinvest-dev/context/blob/c8d2f32/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md)(접수·상태·목록)와
+[ADR-104](https://github.com/refinvest-dev/context/blob/c8d2f32/docs/TRADING_REVIEW_NORMALIZATION_V2_ADMISSION_POLICY.md)(V2 신규 접수)를
+채택했다. 접수와 Run 저장을 [격리 구현](../../engineering/ANALYSIS_ADMISSION_VERIFICATION.md)했고 연결하지 않았다. 아래
+[미결 결정](#미결-결정) 표의 D1~D3·D5·D7은 이 시점의 상태로 고쳤다. 그 밖의 조사 내용은 구현 전 source 기준이다.
 
 ## 결론
 
 - 권장 첫 단위는 [F1](#f1-분석-입력-artifact와-identity-생성)이다. 발행된 V2 Revision에서 분석 입력 두 파일과
   `analysisInputHash`를 만든다. 채택된 ADR-069·070만 쓰고 HTTP·Worker·migration이 없다.
-- 분석 접수는 main에서 아직 미채택이다(ADR-078 DRAFT). 다만 접수·상태·목록을 채택하는 **ADR-102 작업본이 commit되지
-  않은 채** sibling checkout `context-analysis-admission-policy`(branch `docs/trading-analysis-admission-policy`)에 있다.
-  main과 PR에 없으므로 이 문서는 미채택으로 다룬다.
+- 조사 시점에 분석 접수는 미채택이었다(ADR-078 DRAFT). 이후 ADR-102가 접수·상태·목록을 채택했다. 결과 조회는 DRAFT이며
+  채택 전에는 접수를 사용자에게 열지 않는다.
 
 ## 지금 있는 것
 
 | 저장소 | 있음 | 없음 |
 |---|---|---|
-| Go | [V2 결과 수신·보충 입력 발행](normalization-worker/result-v2-supplement.md)(배포 값 V1), [삭제용 분석 code](../../internal/modules/analysis/deletion/deletion.go) | 분석 Domain·접수·Worker·조회. Run 식별자 table은 [설계 후보 SQL](../../migrations/analysis/0003_run_identities_book_deletion_inventory.sql)뿐 |
+| Go | [V2 결과 수신·보충 입력 발행](normalization-worker/result-v2-supplement.md)(배포 값 V1), [삭제용 분석 code](../../internal/modules/analysis/deletion/deletion.go) | 분석 Worker·상태/목록 조회·owner HTTP. 접수·Run 저장은 [격리 구현](../../engineering/ANALYSIS_ADMISSION_VERIFICATION.md)했고 연결하지 않음 |
 | Core | [입력 조립](https://github.com/refinvest-dev/core-api/blob/5e1fa9c/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/TradingAnalyticsInputBuilder.kt), [Revision reader](https://github.com/refinvest-dev/core-api/blob/5e1fa9c/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/JdbcTradingAnalyticsRevisionReader.kt), artifact 저장, 삭제의 `analysisRunCount` | 분석 route·중계·Run 저장. 입력 조립을 부르는 production code |
 | Compute | [분석 job API](https://github.com/refinvest-dev/compute-api/blob/a1c3e52/src/refinvest/api/routes/trading_analytics_jobs.py)·[Worker](https://github.com/refinvest-dev/compute-api/blob/a1c3e52/docs/ANALYTICS_WORKER_APPLICATION.md) | — |
 
@@ -32,13 +35,13 @@ F1-A04는 Compute `a1c3e52`에서 실패하고, 수정이 merge된 main `4da0c9a
 
 | ID | 결정 | 채택 상태 | 막는 구현 | 주체 | 권장안 |
 |---|---|---|---|---|---|
-| D1 | 접수·상태·목록(AP01·05·06 중 해당 범위) | 미채택. ADR-102 작업본만 있음 | 접수 Tx·Run 저장·상태/목록·최신 포인터·Worker 실패 mapping | 사용자(Context) | D2·D3를 더해 PR로 병합 |
-| D2 | 분석 `versionSetHash` 계산 규칙 | 정의·vector 없음. ADR-085는 analytics를 제외 | 접수의 logical key | Context | ADR-085 component처럼 자기 필드를 뺀 JCS SHA-256으로 정하고 vector 추가 |
-| D3 | `analysisLogicalKey`의 `ownerScope` 표현 | 작업본에도 표현·vector 없음 | 접수 유일성 | Context | Member ID 10진 문자열([Go 정규화 key](../../internal/modules/tradingrecord/internal/domain/normalizationrun/keys.go)와 같음) |
-| D4 | 현재 VersionSet·tzdb version의 공급 | 없음 | 접수 | Go·운영 | 필수 시작 설정. `implementationDigest`는 Compute 배포 값과 같아야 함 |
-| D5 | 정규화 결과 V2 선택 | 비활성(V1/V1) | 접수 활성화. F1은 막지 않음 | 사용자·Context·운영 | [선행 작업](#선행-작업) 참고 |
+| D1 | 접수·상태·목록(AP01·05·06 중 해당 범위) | **채택**(ADR-102). 접수 저장만 격리 구현 | 상태/목록·최신 포인터·Worker 실패 mapping은 미구현 | Go | 조회와 Worker를 후속 단위로 구현 |
+| D2 | 분석 `versionSetHash` 계산 규칙 | **채택**(ADR-102). 자기 필드를 뺀 JCS SHA-256, 고정 vector | 없음 | — | 구현했고 vector를 재현 |
+| D3 | `analysisLogicalKey`의 `ownerScope` 표현 | **채택**(ADR-102). Member ID 10진 문자열, 고정 vector | 없음 | — | 구현했고 vector를 재현 |
+| D4 | 현재 VersionSet·tzdb version의 공급 | 시작 설정을 구현. 배포 값 없음 | 접수 | Go·운영 | 필수 시작 설정. `implementationDigest`는 Compute 배포 값과 같아야 함 |
+| D5 | 정규화 결과 V2 선택 | **정책 채택**(ADR-104). 값은 V1/V1이며 켜지 않음 | 접수 활성화. 접수 구현은 막지 않음 | 운영 | 켜기 조건을 확인한 뒤 설정을 바꿈([선행 작업](#선행-작업)) |
 | D6 | 기존 V1 Revision의 분석 | 재처리 정책만 채택(ADR-080), 구현 없음 | V1 자료의 분석 | 사용자·Context | 자동 변환 없이 원본을 다시 올리게 안내 |
-| D7 | Run·Dispatch table | Go 설계 범위, 미작성 | 접수 저장·삭제 연동 | Go | [MIGRATION_PLAN](../../engineering/MIGRATION_PLAN.md#db-인계)대로 `migrations/analysis/`가 소유 |
+| D7 | Run·Dispatch table | [접수 범위를 작성](../../engineering/ANALYSIS_ADMISSION_VERIFICATION.md#설계). 적용한 환경 없음 | 삭제 정리 | Go | [MIGRATION_PLAN](../../engineering/MIGRATION_PLAN.md#db-인계)대로 `migrations/analysis/`가 소유 |
 | D8 | 입력 artifact 저장·grant 교환·정리 | 계약은 ADR-069, Go 저장은 미설계 | Worker 준비·제출 | Go | [정규화 원본 grant](../../engineering/NORMALIZATION_READ_GRANT_VERIFICATION.md) 방식 재사용 검토 |
 | D9 | 준비 기한·lease·재시도 예산 | 준비 1시간은 작업본, 나머지 미정. ADR-071 DRAFT | Worker | Go·운영 | 정규화 Worker의 방식. ADR-071 hard deadline은 채택하지 않음 |
 | D10 | 결과 조회(AP02·03·04·06 나머지, LP05 evidence) | DRAFT | 조회 operation 5개 | Context | 2단계로 미룸. 발행 저장은 검증한 원 결과를 보존 |

@@ -63,8 +63,9 @@ type ConfigParams struct {
 
 // Config is a valid InternalAnalysisConfig in its canonical form.
 type Config struct {
-	canonical []byte
-	hash      string
+	canonical        []byte
+	hash             string
+	timezoneDatabase string
 }
 
 func NewConfig(p ConfigParams) (Config, error) {
@@ -78,16 +79,36 @@ func NewConfig(p ConfigParams) (Config, error) {
 	}
 	sum := sha256.Sum256(raw)
 
-	return Config{canonical: raw, hash: hex.EncodeToString(sum[:])}, nil
+	return Config{canonical: raw, hash: hex.EncodeToString(sum[:]), timezoneDatabase: p.TimezoneDatabaseVersion}, nil
 }
+
+// configNames are the properties of an InternalAnalysisConfig without timezoneDatabaseVersion.
+var configNames = []string{"schemaVersion", "analysisPeriod", "reviewTimezone", "outcomeBasis", "fundingTreatment",
+	"eligibleReviewUnitPolicy", "reversalTreatment", "reentryWindow", "baselinePolicy", "metricMinimums",
+	"findingMinimums"}
 
 // ParseConfig reads an InternalAnalysisConfig. A missing, unknown, repeated or null property is refused;
 // nothing is defaulted.
 func ParseConfig(raw []byte) (Config, error) {
 	d := &document{failure: ErrInvalidConfig}
-	root := d.object(raw, "schemaVersion", "analysisPeriod", "reviewTimezone", "timezoneDatabaseVersion",
-		"outcomeBasis", "fundingTreatment", "eligibleReviewUnitPolicy", "reversalTreatment", "reentryWindow",
-		"baselinePolicy", "metricMinimums", "findingMinimums")
+	root := d.object(raw, append([]string{"timezoneDatabaseVersion"}, configNames...)...)
+
+	return parseConfig(d, root, d.text(root["timezoneDatabaseVersion"]))
+}
+
+// ParseRequestedConfig reads the config of an admission request (ADR-102). Only timezoneDatabaseVersion
+// may be omitted; it then takes the given value. Null is not an omission.
+func ParseRequestedConfig(raw []byte, timezoneDatabaseVersion string) (Config, error) {
+	d := &document{failure: ErrInvalidConfig}
+	root := d.objectWithOptional(raw, "timezoneDatabaseVersion", configNames...)
+	if stated, ok := root["timezoneDatabaseVersion"]; ok {
+		timezoneDatabaseVersion = d.text(stated)
+	}
+
+	return parseConfig(d, root, timezoneDatabaseVersion)
+}
+
+func parseConfig(d *document, root map[string]json.RawMessage, timezoneDatabaseVersion string) (Config, error) {
 
 	d.fixedNumber(root["schemaVersion"], configSchemaVersion)
 	d.fixed(root["outcomeBasis"], outcomeBasis)
@@ -109,7 +130,7 @@ func ParseConfig(raw []byte) (Config, error) {
 			EndExclusive:   d.text(period["endExclusive"]),
 		},
 		ReviewTimezone:          d.text(root["reviewTimezone"]),
-		TimezoneDatabaseVersion: d.text(root["timezoneDatabaseVersion"]),
+		TimezoneDatabaseVersion: timezoneDatabaseVersion,
 		MetricMinimums: MetricMinimums{
 			ReentryEligibleLosses: d.integer(metric["reentryEligibleLosses"]),
 			ExposurePairs:         d.integer(metric["exposurePairs"]),
@@ -136,6 +157,9 @@ func (c Config) CanonicalJSON() []byte { return append([]byte(nil), c.canonical.
 
 // Hash is analysisConfigHash.
 func (c Config) Hash() string { return c.hash }
+
+// TimezoneDatabaseVersion is the tzdb version the config is pinned to.
+func (c Config) TimezoneDatabaseVersion() string { return c.timezoneDatabase }
 
 func (p ConfigParams) validate() error {
 	start, startOK := parseInstant(p.Period.StartInclusive)
