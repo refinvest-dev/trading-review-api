@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 func TestBookReadRequiresConsistentCurrentParent(t *testing.T) {
@@ -12,14 +13,14 @@ func TestBookReadRequiresConsistentCurrentParent(t *testing.T) {
 		ID:     1,
 		Owner:  2,
 		Venue:  "BINANCE",
-		Status: account.Active,
+		Status: lifecycle.Active,
 	}
 	base := Scope{
 		ID:              3,
 		AccountID:       1,
 		Owner:           2,
 		Venue:           "BINANCE",
-		Status:          account.Active,
+		Status:          lifecycle.Active,
 		ProductFamily:   "LINEAR_PERPETUAL",
 		PositionMode:    "ONE_WAY",
 		SettlementAsset: "USDT",
@@ -34,78 +35,78 @@ func TestBookReadRequiresConsistentCurrentParent(t *testing.T) {
 		{
 			name:   "cross parent",
 			change: func(b *Scope, a *account.Scope) { b.AccountID = 9 },
-			want:   account.ErrInvalidState,
+			want:   lifecycle.ErrInvalidState,
 		},
 		{
 			name:   "cross owner",
 			change: func(b *Scope, a *account.Scope) { a.Owner = 9 },
-			want:   account.ErrInvalidState,
+			want:   lifecycle.ErrInvalidState,
 		},
 		{
 			name:   "wrong product",
 			change: func(b *Scope, a *account.Scope) { b.ProductFamily = "SPOT" },
-			want:   account.ErrInvalidState,
+			want:   lifecycle.ErrInvalidState,
 		},
 		{
 			name:   "wrong mode",
 			change: func(b *Scope, a *account.Scope) { b.PositionMode = "HEDGE" },
-			want:   account.ErrInvalidState,
+			want:   lifecycle.ErrInvalidState,
 		},
 		{
 			name:   "wrong settlement",
 			change: func(b *Scope, a *account.Scope) { b.SettlementAsset = "BTC" },
-			want:   account.ErrInvalidState,
+			want:   lifecycle.ErrInvalidState,
 		},
 		{
 			name: "parent blocked",
 			change: func(b *Scope, a *account.Scope) {
-				a.Status, a.Generation = account.DeletionPending, 1
+				a.Status, a.Generation = lifecycle.DeletionPending, 1
 			},
-			want: account.ErrDeleted,
+			want: lifecycle.ErrDeleted,
 		},
 		{
 			name: "book blocked",
 			change: func(b *Scope, a *account.Scope) {
-				b.Status, b.Generation = account.DeletionFailed, 1
+				b.Status, b.Generation = lifecycle.DeletionFailed, 1
 			},
-			want: account.ErrDeleted,
+			want: lifecycle.ErrDeleted,
 		},
 		{
 			name:   "archived book metadata",
-			change: func(b *Scope, a *account.Scope) { b.Status = account.Archived },
+			change: func(b *Scope, a *account.Scope) { b.Status = lifecycle.Archived },
 		},
 		{
 			name:   "archived parent metadata",
-			change: func(b *Scope, a *account.Scope) { a.Status = account.Archived },
+			change: func(b *Scope, a *account.Scope) { a.Status = lifecycle.Archived },
 		},
 		{
 			name: "both archived metadata",
 			change: func(b *Scope, a *account.Scope) {
-				b.Status, a.Status = account.Archived, account.Archived
+				b.Status, a.Status = lifecycle.Archived, lifecycle.Archived
 			},
 		},
 		{
 			name: "archived book under deleted parent",
 			change: func(b *Scope, a *account.Scope) {
-				b.Status = account.Archived
-				a.Status, a.Generation = account.DeletionPending, 1
+				b.Status = lifecycle.Archived
+				a.Status, a.Generation = lifecycle.DeletionPending, 1
 			},
-			want: account.ErrDeleted,
+			want: lifecycle.ErrDeleted,
 		},
 		{
 			name: "deleted book under archived parent",
 			change: func(b *Scope, a *account.Scope) {
-				a.Status = account.Archived
-				b.Status, b.Generation = account.DeletionFailed, 1
+				a.Status = lifecycle.Archived
+				b.Status, b.Generation = lifecycle.DeletionFailed, 1
 			},
-			want: account.ErrDeleted,
+			want: lifecycle.ErrDeleted,
 		},
 		{
 			name: "invalid archived generation",
 			change: func(b *Scope, a *account.Scope) {
-				b.Status, b.Generation = account.Archived, 1
+				b.Status, b.Generation = lifecycle.Archived, 1
 			},
-			want: account.ErrInvalidState,
+			want: lifecycle.ErrInvalidState,
 		},
 	}
 

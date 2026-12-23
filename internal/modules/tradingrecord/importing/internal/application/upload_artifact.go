@@ -9,13 +9,13 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/idempotency"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
 )
 
-type CheckArtifactUpload func(context.Context, account.OwnerID, book.ID, importing.ID, int64) (port.ArtifactSession, error)
+type CheckArtifactUpload func(context.Context, ident.OwnerID, ident.BookID, ident.SessionID, int64) (port.ArtifactSession, error)
 
 type ArtifactUploader struct {
 	CandidateRecovery
@@ -56,7 +56,7 @@ func (u ArtifactUploader) Upload(ctx context.Context, cmd importartifact.UploadC
 		return importartifact.Result{}, err
 	}
 
-	target, err := u.checkTarget(ctx, account.OwnerID(owner), book.ID(parent), importing.ID(sessionID), memberRevision)
+	target, err := u.checkTarget(ctx, ident.OwnerID(owner), ident.BookID(parent), ident.SessionID(sessionID), memberRevision)
 	if err != nil {
 		return importartifact.Result{}, err
 	}
@@ -77,7 +77,7 @@ func (u ArtifactUploader) UploadSession(
 		return importartifact.Result{}, importartifact.ErrAuthorityUnavailable
 	}
 
-	target, err := u.checkTarget(ctx, account.OwnerID(owner), 0, importing.ID(session), memberRevision)
+	target, err := u.checkTarget(ctx, ident.OwnerID(owner), 0, ident.SessionID(session), memberRevision)
 	if err != nil {
 		return importartifact.Result{}, err
 	}
@@ -95,25 +95,25 @@ func (u ArtifactUploader) UploadSession(
 	return u.storeUpload(ctx, target, input.Key, memberRevision, content, source)
 }
 
-func validateUpload(input importartifact.UploadInput) (importing.ArtifactContent, error) {
+func validateUpload(input importartifact.UploadInput) (rawartifact.Content, error) {
 	if !idempotency.ValidKey(input.Key) {
-		return importing.ArtifactContent{}, importartifact.ErrInvalidKey
+		return rawartifact.Content{}, importartifact.ErrInvalidKey
 	}
-	if input.ByteSize > importing.MaxRawArtifactBytes {
-		return importing.ArtifactContent{}, importartifact.ErrTooLarge
+	if input.ByteSize > rawartifact.MaxBytes {
+		return rawartifact.Content{}, importartifact.ErrTooLarge
 	}
 
-	content := importing.ArtifactContent{
+	content := rawartifact.Content{
 		Role: input.Role, ContentType: input.ContentType, ByteSize: input.ByteSize,
 		SHA256: input.SHA256, DialectCandidate: input.DialectCandidate,
 	}
 	if !content.Valid() {
-		return importing.ArtifactContent{}, importartifact.ErrInvalidArgument
+		return rawartifact.Content{}, importartifact.ErrInvalidArgument
 	}
 	return content, nil
 }
 
-func (u ArtifactUploader) checkTarget(ctx context.Context, owner account.OwnerID, parent book.ID, session importing.ID, revision int64) (port.ArtifactSession, error) {
+func (u ArtifactUploader) checkTarget(ctx context.Context, owner ident.OwnerID, parent ident.BookID, session ident.SessionID, revision int64) (port.ArtifactSession, error) {
 	target, err := u.check(ctx, owner, parent, session, revision)
 	if err != nil {
 		return port.ArtifactSession{}, err
@@ -126,7 +126,7 @@ func (u ArtifactUploader) checkTarget(ctx context.Context, owner account.OwnerID
 
 func (u ArtifactUploader) storeUpload(
 	ctx context.Context, target port.ArtifactSession, requestKey string, memberRevision int64,
-	content importing.ArtifactContent, source io.Reader,
+	content rawartifact.Content, source io.Reader,
 ) (importartifact.Result, error) {
 	if err := ctx.Err(); err != nil {
 		return importartifact.Result{}, err

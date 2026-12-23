@@ -13,6 +13,25 @@ var moduleFolders = map[string]bool{
 	"testdata": true,
 }
 
+// sharedValues are the domain packages that several tradingrecord features use. They hold identifiers,
+// values and pure rules only, so an Aggregate can move into its feature without them following it.
+var sharedValues = map[string]bool{
+	"internal/modules/tradingrecord/internal/domain/displayname": true,
+	"internal/modules/tradingrecord/internal/domain/ident":       true,
+	"internal/modules/tradingrecord/internal/domain/lifecycle":   true,
+	"internal/modules/tradingrecord/internal/domain/rawartifact": true,
+	"internal/modules/tradingrecord/internal/domain/versionset":  true,
+}
+
+// sharedValueViolation allows a shared value package the standard library and its siblings only.
+func sharedValueViolation(path, name string) bool {
+	if !sharedValues[path[:strings.LastIndex(path, "/")]] {
+		return false
+	}
+	first, _, _ := strings.Cut(name, "/")
+	return strings.Contains(first, ".") && !sharedValues[strings.TrimPrefix(name, module)]
+}
+
 // featureOf returns the feature directory of a package below internal/modules/<module>/ and the rest of
 // its path. Both are empty for the module root, its contracts and its shared internal packages.
 func featureOf(directory string) (feature, rest string) {
@@ -91,6 +110,8 @@ func TestFeatureImportsRejectReverseDependencies(t *testing.T) {
 		{"shared internal to feature", root + "internal/bookscope/locks.go", root + "deletion", "feature assembly imported outside composition"},
 		{"analysis to record feature", "internal/modules/analysis/deletion/internal/adapter/postgres/bookdeletion/store.go", root + "deletion", "feature assembly imported outside composition"},
 		{"analysis composition to record feature", "internal/modules/analysis/internal/composition/deletion.go", root + "deletion", "feature assembly imported outside composition"},
+		{"shared value to aggregate", root + "internal/domain/ident/ident.go", root + "internal/domain/account", "shared value imports business or external code"},
+		{"shared value to platform", root + "internal/domain/versionset/versions.go", "internal/platform/canonicaljson", "shared value imports business or external code"},
 		{"analysis assembly to record feature", "internal/modules/analysis/deletion/deletion.go", root + "deletion", "feature assembly imported outside composition"},
 		{"analysis assembly to record internal", "internal/modules/analysis/deletion/deletion.go", root + "internal/domain/book", "feature imports another module implementation"},
 		{"analysis input to analysis deletion", "internal/modules/analysis/input/input.go", "internal/modules/analysis/deletion", "feature assembly imported outside composition"},
@@ -151,7 +172,8 @@ func TestFeatureImportsAllowOwnedAssembly(t *testing.T) {
 		{"assembly to its application", feature + "book.go", private + "application/bookdeletion"},
 		{"assembly to its adapter", feature + "book.go", private + "adapter/postgres/bookdeletion"},
 		{"assembly to shared adapter", feature + "storage.go", root + "internal/adapter/outbound/storage/rawlocal"},
-		{"assembly to shared domain", feature + "storage.go", root + "internal/domain/importing"},
+		{"assembly to shared value", feature + "storage.go", root + "internal/domain/ident"},
+		{"shared value to shared value", root + "internal/domain/lifecycle/lifecycle.go", root + "internal/domain/ident"},
 		{"import adapter to its pin codec", root + "importing/internal/adapter/postgres/receipt.go", root + "importing/internal/adapter/importpins"},
 		{"module composition to account creation", root + "internal/composition/create_admission.go", root + "account"},
 		{"module composition to book creation", root + "internal/composition/create_admission.go", root + "book"},

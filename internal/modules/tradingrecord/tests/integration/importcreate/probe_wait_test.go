@@ -8,8 +8,7 @@ import (
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -66,7 +65,7 @@ func TestReplayOnlyProbeWaitsForActualNamespaceAndStopsAtBudget(t *testing.T) {
 					if err := scope.Scan(ctx, h.pool, "SELECT pg_backend_pid()", nil, &blockerPID); err != nil {
 						return err
 					}
-					if _, err := testsupport.NewStore(h.pool, scope).AcquireFence(ctx, account.OwnerID(owner), request().Key); err != nil {
+					if _, err := testsupport.NewStore(h.pool, scope).AcquireFence(ctx, ident.OwnerID(owner), request().Key); err != nil {
 						return err
 					}
 					close(held)
@@ -85,9 +84,9 @@ func TestReplayOnlyProbeWaitsForActualNamespaceAndStopsAtBudget(t *testing.T) {
 				return testsupport.PreparedPins{}, ctx.Err()
 			}
 		},
-		func(context.Context) (domain.ID, error) { t.Error("replay-only allocated ID"); return 0, nil },
+		func(context.Context) (ident.SessionID, error) { t.Error("replay-only allocated ID"); return 0, nil },
 		func() time.Time { return instant },
-		func(context.Context, account.OwnerID) error { return nil },
+		func(context.Context, ident.OwnerID) error { return nil },
 		2*time.Second,
 	)
 	if err != nil {

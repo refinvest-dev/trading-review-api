@@ -10,13 +10,16 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
 
 func fixture(t *testing.T) (*book.Book, NewParams, time.Time) {
 	t.Helper()
 
 	now := time.Date(2026, 11, 18, 13, 10, 0, 123456789, time.FixedZone("caller", 9*3600))
-	owner := account.OwnerID(9007199254740995)
+	owner := ident.OwnerID(9007199254740995)
 	parentAccount, err := account.New(account.NewParams{
 		ID:          9007199254740993,
 		Owner:       owner,
@@ -57,9 +60,9 @@ func fixture(t *testing.T) (*book.Book, NewParams, time.Time) {
 }
 
 // Synthetic structural pins. Their hashes/digests are not a registry or canonical hash oracle.
-func versionFixture() Versions {
-	return Versions{
-		Normalizer: NormalizerVersions{
+func versionFixture() versionset.Versions {
+	return versionset.Versions{
+		Normalizer: versionset.NormalizerVersions{
 			TradeHistoryDialectVersion:    "TRADE_V1",
 			PositionHistoryDialectVersion: "POSITION_V1",
 			AdapterVersion:                "ADAPTER_V1",
@@ -68,7 +71,7 @@ func versionFixture() Versions {
 			ImplementationDigest:          "digest-normalizer-example",
 			VersionSetHash:                strings.Repeat("a", 64),
 		},
-		Reconstruction: ReconstructionVersions{
+		Reconstruction: versionset.ReconstructionVersions{
 			InstrumentTermsVersionByInstrument: map[string]string{"BTCUSDT": "TERMS_V1"},
 			ReconstructionPolicyVersion:        "RECONSTRUCTION_V1",
 			ReconciliationVersion:              "RECONCILIATION_V1",
@@ -77,7 +80,7 @@ func versionFixture() Versions {
 			ImplementationDigest:               "digest-reconstruction-example",
 			VersionSetHash:                     strings.Repeat("b", 64),
 		},
-		Analytics: &AnalyticsVersions{
+		Analytics: &versionset.AnalyticsVersions{
 			MetricDefinitionVersionsByMetricID: map[string]string{
 				"ENTRY_WITHIN_WINDOW_AFTER_LOSS":       "1",
 				"INITIAL_EXPOSURE_CHANGE_AFTER_LOSS":   "1",
@@ -150,7 +153,7 @@ func TestNewSessionRejectsInvalidInput(t *testing.T) {
 		"mode missing":     func(p *NewParams) { p.DeclaredPositionMode = "" },
 		"hedge mode":       func(p *NewParams) { p.DeclaredPositionMode = "HEDGE" },
 		"policy absent":    func(p *NewParams) { p.Policy = Policy{} },
-		"versions absent":  func(p *NewParams) { p.Versions = Versions{} },
+		"versions absent":  func(p *NewParams) { p.Versions = versionset.Versions{} },
 	}
 
 	for name, change := range cases {
@@ -175,11 +178,11 @@ func TestNewSessionRejectsInvalidParent(t *testing.T) {
 		})
 	}
 
-	for _, status := range []account.Status{account.Archived, account.DeletionPending, account.DeletionFailed} {
+	for _, status := range []lifecycle.Status{lifecycle.Archived, lifecycle.DeletionPending, lifecycle.DeletionFailed} {
 		t.Run(string(status), func(t *testing.T) {
 			stored, _ := parent.Snapshot()
 			stored.Status = status
-			if status != account.Archived {
+			if status != lifecycle.Archived {
 				stored.DeletionGeneration = 1
 			}
 
@@ -210,7 +213,7 @@ func TestNewSessionRequiresExplicitValidTimeWithoutParentClockOrdering(t *testin
 		})
 	}
 
-	params.ID = ID(math.MaxInt64)
+	params.ID = ident.SessionID(math.MaxInt64)
 	params.SourceTimezone = "Etc/UTC"
 	params.ReviewTimezone = "UTC"
 	beforeParent := now.Add(-24 * time.Hour)
@@ -220,7 +223,7 @@ func TestNewSessionRequiresExplicitValidTimeWithoutParentClockOrdering(t *testin
 	}
 
 	got, _ := session.Snapshot()
-	if got.ID != ID(math.MaxInt64) || got.SourceTimezone != "Etc/UTC" || !got.CreatedAt.Equal(beforeParent) {
+	if got.ID != ident.SessionID(math.MaxInt64) || got.SourceTimezone != "Etc/UTC" || !got.CreatedAt.Equal(beforeParent) {
 		t.Fatal("explicit identity/timezone alias/instant changed")
 	}
 }

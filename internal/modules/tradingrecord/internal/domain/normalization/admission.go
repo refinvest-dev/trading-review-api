@@ -5,7 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
 
 // ArtifactInput is the pinned descriptor of one raw artifact as the Run input stores it.
@@ -23,7 +24,7 @@ type AdmissionInput struct {
 	Venue, ProductFamily, SettlementAsset, PositionMode string
 	SourceTimezone, ReviewTimezone                      string
 	Trade, Position                                     ArtifactInput
-	Versions                                            importing.Versions
+	Versions                                            versionset.Versions
 	// VersionSetJSON is the Session's stored text, kept verbatim as the Run's target version set.
 	VersionSetJSON string
 	// InstrumentTermsJSON is the canonical `instruments` array of the terms snapshot the Session was created under.
@@ -61,7 +62,7 @@ func NewAdmission(in AdmissionInput) (Admission, error) {
 		return Admission{}, ErrInvalidValue
 	}
 	if in.Retry.Validate() != nil || in.Delivery.Validate() != nil ||
-		!validDescriptor(in.Trade, importing.TradeHistoryRole) || !validDescriptor(in.Position, importing.PositionHistoryRole) {
+		!validDescriptor(in.Trade, rawartifact.TradeHistoryRole) || !validDescriptor(in.Position, rawartifact.PositionHistoryRole) {
 		return Admission{}, ErrInvalidValue
 	}
 

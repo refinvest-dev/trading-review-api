@@ -9,6 +9,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/testsupport"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -286,25 +287,25 @@ func TestAccountCreationStoreRequiresLiveMatchingScope(t *testing.T) {
 	h := setup(t)
 	aggregate, _ := account.New(account.NewParams{
 		ID:          1001,
-		Owner:       account.OwnerID(owner),
+		Owner:       ident.OwnerID(owner),
 		Venue:       "BINANCE",
 		DisplayName: "new",
 	}, metadata)
 	check := func(s *testsupport.Store, want error) {
 		t.Helper()
-		if err := s.LockOwnerAuthority(h.ctx, account.OwnerID(owner), 1); !errors.Is(err, want) {
+		if err := s.LockOwnerAuthority(h.ctx, ident.OwnerID(owner), 1); !errors.Is(err, want) {
 			t.Fatal(err)
 		}
 
-		if _, err := s.Lookup(h.ctx, account.OwnerID(owner), "key"); !errors.Is(err, want) {
+		if _, err := s.Lookup(h.ctx, ident.OwnerID(owner), "key"); !errors.Is(err, want) {
 			t.Fatal(err)
 		}
 
-		if _, err := s.Claim(h.ctx, account.OwnerID(owner), "key", "fp"); !errors.Is(err, want) {
+		if _, err := s.Claim(h.ctx, ident.OwnerID(owner), "key", "fp"); !errors.Is(err, want) {
 			t.Fatal(err)
 		}
 
-		if _, err := s.LoadByID(h.ctx, account.OwnerID(owner), 1001); !errors.Is(err, want) {
+		if _, err := s.LoadByID(h.ctx, ident.OwnerID(owner), 1001); !errors.Is(err, want) {
 			t.Fatal(err)
 		}
 
@@ -312,7 +313,7 @@ func TestAccountCreationStoreRequiresLiveMatchingScope(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := s.Complete(h.ctx, account.OwnerID(owner), "key", 1001); !errors.Is(err, want) {
+		if err := s.Complete(h.ctx, ident.OwnerID(owner), "key", 1001); !errors.Is(err, want) {
 			t.Fatal(err)
 		}
 	}

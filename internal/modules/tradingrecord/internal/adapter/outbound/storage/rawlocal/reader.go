@@ -8,7 +8,7 @@ import (
 	"io/fs"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
 )
 
@@ -56,7 +56,7 @@ func (r *Reader) Exists(ctx context.Context, objectKey string) (bool, error) {
 
 func (r *Reader) Read(ctx context.Context, request storage.RawReadRequest) (io.ReadCloser, error) {
 	if _, _, ok := objectParts(request.ObjectKey); !ok || request.ArtifactID <= 0 ||
-		request.ByteSize <= 0 || request.ByteSize > importing.MaxRawArtifactBytes {
+		request.ByteSize <= 0 || request.ByteSize > rawartifact.MaxBytes {
 		return nil, importartifact.ErrStorage
 	}
 	if err := ctx.Err(); err != nil {

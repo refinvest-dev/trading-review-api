@@ -10,14 +10,15 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 )
 
 // RunImportValidation runs fn in one transaction that already holds the transition gate and the Member lock
 // for the given revision.
-type RunImportValidation func(context.Context, account.OwnerID, int64, func(context.Context, port.ImportValidationStore) error) error
+type RunImportValidation func(context.Context, ident.OwnerID, int64, func(context.Context, port.ImportValidationStore) error) error
 
 // SupportsPin reports whether the approved catalog holds exactly this stored pin. It is never answered from
 // the current configuration, and a pin that is current today is not thereby executable.
@@ -75,7 +76,7 @@ func (v *Validator) Execute(ctx context.Context, cmd importvalidate.Command) (im
 	fingerprint := normalization.ValidateFingerprint(cmd.SessionID, target)
 
 	var view importsession.SessionView
-	err = v.run(ctx, account.OwnerID(cmd.OwnerID), cmd.MemberRevision, func(ctx context.Context, store port.ImportValidationStore) error {
+	err = v.run(ctx, ident.OwnerID(cmd.OwnerID), cmd.MemberRevision, func(ctx context.Context, store port.ImportValidationStore) error {
 		var err error
 		view, err = v.admit(ctx, store, cmd, fingerprint, ids)
 		return err
@@ -105,7 +106,7 @@ func canonicalTarget(raw string) (string, error) {
 func (v *Validator) admit(
 	ctx context.Context, store port.ImportValidationStore, cmd importvalidate.Command, fingerprint string, ids ValidationIDs,
 ) (importsession.SessionView, error) {
-	owner, sessionID := account.OwnerID(cmd.OwnerID), importing.ID(cmd.SessionID)
+	owner, sessionID := ident.OwnerID(cmd.OwnerID), ident.SessionID(cmd.SessionID)
 
 	parent, err := store.ValidationBook(ctx, owner, sessionID)
 	if err != nil {
@@ -243,11 +244,11 @@ func checkTarget(target string, scope port.ValidationScope) error {
 }
 
 func requiredArtifacts(rows []port.ValidationArtifact, now time.Time) (normalization.ArtifactInput, normalization.ArtifactInput, error) {
-	trade, err := requiredArtifact(rows, importing.TradeHistoryRole, now)
+	trade, err := requiredArtifact(rows, rawartifact.TradeHistoryRole, now)
 	if err != nil {
 		return normalization.ArtifactInput{}, normalization.ArtifactInput{}, err
 	}
-	position, err := requiredArtifact(rows, importing.PositionHistoryRole, now)
+	position, err := requiredArtifact(rows, rawartifact.PositionHistoryRole, now)
 	if err != nil {
 		return normalization.ArtifactInput{}, normalization.ArtifactInput{}, err
 	}
@@ -276,7 +277,7 @@ func requiredArtifact(rows []port.ValidationArtifact, role string, now time.Time
 		return normalization.ArtifactInput{}, importvalidate.ErrArtifactExpired
 	}
 
-	content := importing.ArtifactContent{
+	content := rawartifact.Content{
 		Role: artifact.Role, ContentType: artifact.ContentType, ByteSize: artifact.ByteSize,
 		SHA256: artifact.SHA256, DialectCandidate: artifact.DialectCandidate,
 	}
@@ -294,7 +295,7 @@ func requiredArtifact(rows []port.ValidationArtifact, role string, now time.Time
 }
 
 func roleDialect(role string) string {
-	if role == importing.TradeHistoryRole {
+	if role == rawartifact.TradeHistoryRole {
 		return "BINANCE_USDS_TRADE_HISTORY_V1"
 	}
 	return "BINANCE_USDS_POSITION_HISTORY_V1"

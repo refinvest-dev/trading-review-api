@@ -7,12 +7,11 @@ import (
 	"unicode/utf8"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/ianazone"
 )
 
-func validate(cmd command.Command) (account.OwnerID, book.ID, error) {
+func validate(cmd command.Command) (ident.OwnerID, ident.BookID, error) {
 	owner, err := parseID(cmd.OwnerID)
 	if err != nil {
 		return 0, 0, err
@@ -41,7 +40,7 @@ func validate(cmd command.Command) (account.OwnerID, book.ID, error) {
 		return 0, 0, command.ErrInvalidReviewTimezone
 	}
 
-	return account.OwnerID(owner), book.ID(parent), nil
+	return ident.OwnerID(owner), ident.BookID(parent), nil
 }
 
 func parseID(value string) (int64, error) {

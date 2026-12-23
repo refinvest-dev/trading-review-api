@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -140,7 +140,7 @@ func TestBookListAuthorityScopeAndIsolation(t *testing.T) {
 	}
 
 	read := func(r *testsupport.Reader) error {
-		_, err := r.ListBooks(h.ctx, account.OwnerID(owner), account.ID(parentID), 0, 20)
+		_, err := r.ListBooks(h.ctx, ident.OwnerID(owner), ident.AccountID(parentID), 0, 20)
 		return err
 	}
 	if err := read(testsupport.NewReader(h.pool, nil)); !errors.Is(err, database.ErrNoTx) {

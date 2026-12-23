@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
 )
 
@@ -49,8 +49,8 @@ func TestVerifyStageReadsJVMRIA1Envelope(t *testing.T) {
 
 	plaintext := []byte("time,quantity\n")
 	digest := sha256.Sum256(plaintext)
-	input := storage.RawCandidate{ArtifactID: 801, Content: importing.ArtifactContent{ByteSize: int64(len(plaintext)), SHA256: hex.EncodeToString(digest[:])}}
-	object := importing.RawObject{KeyVersion: "fixture-key", WrappedDEK: dek}
+	input := storage.RawCandidate{ArtifactID: 801, Content: rawartifact.Content{ByteSize: int64(len(plaintext)), SHA256: hex.EncodeToString(digest[:])}}
+	object := rawartifact.Object{KeyVersion: "fixture-key", WrappedDEK: dek}
 	if err := s.verifyStage(t.Context(), key, input, make([]byte, len(plaintext)+tagSize), object); err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestReservationCreatesNoFileUntilJournalAccepts(t *testing.T) {
 func acceptReservation(context.Context, string) error { return nil }
 
 func TestReadVerifiedPayloadChecksLimitHashAndTerminalError(t *testing.T) {
-	data := make([]byte, importing.MaxRawArtifactBytes)
+	data := make([]byte, rawartifact.MaxBytes)
 	reader := &countedSource{left: len(data) + 8}
 	err := readVerifiedPayload(t.Context(), reader, data, "")
 	if !errors.Is(err, importartifact.ErrTooLarge) || reader.read != len(data)+1 || reader.max > 64*1024 {

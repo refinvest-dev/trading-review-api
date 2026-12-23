@@ -9,8 +9,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion/internal/port"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 func (s *Store) Resolve(ctx context.Context, cmd artifactdelete.Command) (port.RawArtifactDeletionTarget, *artifactdelete.Receipt, error) {
@@ -42,8 +42,8 @@ WHERE a.id=$1 AND i.owner_member_id=$2`,
 	target.AccountID = parent
 
 	locks := bookscope.New(s.pool, s.scope)
-	owner := account.OwnerID(cmd.OwnerID)
-	if err := locks.LockAccountControl(ctx, owner, account.ID(parent)); err != nil {
+	owner := ident.OwnerID(cmd.OwnerID)
+	if err := locks.LockAccountControl(ctx, owner, ident.AccountID(parent)); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return target, nil, artifactdelete.ErrIntegrity
 		}
@@ -104,29 +104,29 @@ func (s *Store) lockLiveTarget(ctx context.Context, locks bookscope.Locks, cmd a
 		return artifactdelete.ErrIntegrity
 	}
 
-	owner := account.OwnerID(cmd.OwnerID)
-	parent, err := locks.LockAccountRow(ctx, owner, account.ID(target.AccountID))
+	owner := ident.OwnerID(cmd.OwnerID)
+	parent, err := locks.LockAccountRow(ctx, owner, ident.AccountID(target.AccountID))
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return storageError(err)
 	}
-	if err := locks.CheckAccountTombstone(ctx, owner, account.ID(target.AccountID)); err != nil {
+	if err := locks.CheckAccountTombstone(ctx, owner, ident.AccountID(target.AccountID)); err != nil {
 		return guardError(err)
 	}
 	if err != nil {
 		return artifactdelete.ErrNotFound
 	}
-	if parent.Status != account.Active {
+	if parent.Status != lifecycle.Active {
 		return artifactdelete.ErrDeleted
 	}
 
-	bookRow, err := locks.LockBook(ctx, owner, book.ID(target.BookID))
+	bookRow, err := locks.LockBook(ctx, owner, ident.BookID(target.BookID))
 	if err != nil {
 		return guardError(err)
 	}
 	if int64(bookRow.AccountID) != target.AccountID {
 		return artifactdelete.ErrIntegrity
 	}
-	if bookRow.Status != account.Active {
+	if bookRow.Status != lifecycle.Active {
 		return artifactdelete.ErrDeleted
 	}
 

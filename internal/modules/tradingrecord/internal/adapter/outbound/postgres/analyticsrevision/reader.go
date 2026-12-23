@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analyticsrevision"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -51,7 +51,7 @@ FROM visible v
 JOIN trading_ledger_revisions r ON r.id=v.id
 JOIN trading_normalization_runs n ON n.id=r.run_id AND n.import_session_id=r.import_session_id`
 
-func (r *Reader) Revision(ctx context.Context, owner account.OwnerID, revisionID string) (
+func (r *Reader) Revision(ctx context.Context, owner ident.OwnerID, revisionID string) (
 	persistence.AnalyticsRevisionHeader, error,
 ) {
 	var header persistence.AnalyticsRevisionHeader
@@ -152,7 +152,7 @@ LEFT JOIN page p ON true
 ORDER BY p.key COLLATE "C"`
 )
 
-func (r *Reader) Records(ctx context.Context, owner account.OwnerID, revisionID, after string, size int) (
+func (r *Reader) Records(ctx context.Context, owner ident.OwnerID, revisionID, after string, size int) (
 	[]query.Record, error,
 ) {
 	out := make([]query.Record, 0, size)
@@ -178,7 +178,7 @@ func (r *Reader) Records(ctx context.Context, owner account.OwnerID, revisionID,
 	return out, nil
 }
 
-func (r *Reader) SourceReferences(ctx context.Context, owner account.OwnerID, revisionID, after string, size int) (
+func (r *Reader) SourceReferences(ctx context.Context, owner ident.OwnerID, revisionID, after string, size int) (
 	[]query.SourceReference, error,
 ) {
 	out := make([]query.SourceReference, 0, size)
@@ -208,7 +208,7 @@ func (r *Reader) SourceReferences(ctx context.Context, owner account.OwnerID, re
 	return out, nil
 }
 
-func (r *Reader) EngineInputs(ctx context.Context, owner account.OwnerID, revisionID, after string, size int) (
+func (r *Reader) EngineInputs(ctx context.Context, owner ident.OwnerID, revisionID, after string, size int) (
 	[]query.EngineInput, error,
 ) {
 	out := make([]query.EngineInput, 0, size)

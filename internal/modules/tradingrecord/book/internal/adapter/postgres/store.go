@@ -12,6 +12,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -24,7 +26,7 @@ const operation = "createTradingBook"
 
 func New(pool *pgxpool.Pool, scope *database.Scope) *Store { return &Store{pool: pool, scope: scope} }
 
-func (s *Store) Lookup(ctx context.Context, owner account.OwnerID, key string) (port.BookCreationClaim, error) {
+func (s *Store) Lookup(ctx context.Context, owner ident.OwnerID, key string) (port.BookCreationClaim, error) {
 	if err := s.check(ctx); err != nil {
 		return port.BookCreationClaim{}, err
 	}
@@ -50,13 +52,13 @@ WHERE owner_member_id=$1 AND operation_id=$2 AND request_key=$3 FOR UPDATE`,
 
 	claim := port.BookCreationClaim{Fingerprint: fingerprint}
 	if id != nil {
-		claim.BookID = book.ID(*id)
+		claim.BookID = ident.BookID(*id)
 	}
 	// NULL/0 is an invalid existing mapping, never New. Application checks it after current parent Guard.
 	return claim, nil
 }
 
-func (s *Store) Claim(ctx context.Context, owner account.OwnerID, key, fingerprint string) (port.BookCreationClaim, error) {
+func (s *Store) Claim(ctx context.Context, owner ident.OwnerID, key, fingerprint string) (port.BookCreationClaim, error) {
 	if err := s.check(ctx); err != nil {
 		return port.BookCreationClaim{}, err
 	}
@@ -87,7 +89,7 @@ VALUES($1,$2,$3,$4) ON CONFLICT(owner_member_id,operation_id,request_key) DO NOT
 	return claim, err
 }
 
-func (s *Store) LoadParentByID(ctx context.Context, owner account.OwnerID, id account.ID) (*account.Account, error) {
+func (s *Store) LoadParentByID(ctx context.Context, owner ident.OwnerID, id ident.AccountID) (*account.Account, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
@@ -111,7 +113,7 @@ func (s *Store) LoadParentByID(ctx context.Context, owner account.OwnerID, id ac
 	return parent, nil
 }
 
-func (s *Store) LoadReplayByID(ctx context.Context, owner account.OwnerID, id book.ID) (book.Snapshot, error) {
+func (s *Store) LoadReplayByID(ctx context.Context, owner ident.OwnerID, id ident.BookID) (book.Snapshot, error) {
 	if err := s.check(ctx); err != nil {
 		return book.Snapshot{}, err
 	}
@@ -138,7 +140,7 @@ func (s *Store) Insert(ctx context.Context, aggregate *book.Book) (*book.Book, e
 
 	row, err := aggregate.Snapshot()
 	if err != nil ||
-		row.Status != account.Active ||
+		row.Status != lifecycle.Active ||
 		row.DeletionGeneration != 0 ||
 		row.Version != 0 ||
 		row.LatestLedgerRevisionID != nil ||
@@ -155,7 +157,7 @@ func (s *Store) Insert(ctx context.Context, aggregate *book.Book) (*book.Book, e
 	if err != nil || parentState.Venue != row.Venue {
 		return nil, command.ErrIntegrity
 	}
-	if parentState.Status != account.Active {
+	if parentState.Status != lifecycle.Active {
 		return nil, command.ErrDeleted
 	}
 
@@ -197,7 +199,7 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NULL) RETURNING `+bookscop
 	return restored, nil
 }
 
-func (s *Store) Complete(ctx context.Context, owner account.OwnerID, key string, id book.ID) error {
+func (s *Store) Complete(ctx context.Context, owner ident.OwnerID, key string, id ident.BookID) error {
 	if err := s.check(ctx); err != nil {
 		return err
 	}

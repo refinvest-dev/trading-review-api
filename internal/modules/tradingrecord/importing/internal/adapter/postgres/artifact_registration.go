@@ -8,15 +8,13 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 var _ port.ImportArtifactStore = (*Store)(nil)
 
-func (s *Store) ArtifactBook(ctx context.Context, owner account.OwnerID, session importing.ID) (book.ID, error) {
-	var parent book.ID
+func (s *Store) ArtifactBook(ctx context.Context, owner ident.OwnerID, session ident.SessionID) (ident.BookID, error) {
+	var parent ident.BookID
 	err := s.scope.Scan(ctx, s.pool, `SELECT trading_book_id FROM trading_import_sessions WHERE id=$1 AND owner_member_id=$2`,
 		[]any{int64(session), int64(owner)}, &parent)
 	switch {
@@ -34,7 +32,7 @@ func (s *Store) ArtifactBook(ctx context.Context, owner account.OwnerID, session
 	return 0, importartifact.ErrNotFound
 }
 
-func (s *Store) LockArtifactSession(ctx context.Context, owner account.OwnerID, parent book.ID, id importing.ID) (port.ArtifactSession, error) {
+func (s *Store) LockArtifactSession(ctx context.Context, owner ident.OwnerID, parent ident.BookID, id ident.SessionID) (port.ArtifactSession, error) {
 	if _, err := s.LoadParentByBookID(ctx, owner, parent); err != nil {
 		return port.ArtifactSession{}, err
 	}
@@ -64,7 +62,7 @@ FROM trading_import_sessions WHERE id=$1 AND owner_member_id=$2 AND trading_book
 	return target, nil
 }
 
-func (s *Store) ClaimArtifactKey(ctx context.Context, owner account.OwnerID, key, fp string) (port.ArtifactClaim, error) {
+func (s *Store) ClaimArtifactKey(ctx context.Context, owner ident.OwnerID, key, fp string) (port.ArtifactClaim, error) {
 	count, err := s.scope.Exec(ctx, s.pool, `
 INSERT INTO trading_idempotency(owner_member_id,operation_id,request_key,payload_fingerprint)
 VALUES($1,'uploadTradingImportArtifact',$2,$3)
@@ -97,7 +95,7 @@ WHERE owner_member_id=$1 AND operation_id='uploadTradingImportArtifact' AND requ
 	return claim, nil
 }
 
-func (s *Store) CompleteArtifactKey(ctx context.Context, owner account.OwnerID, key string, id int64) error {
+func (s *Store) CompleteArtifactKey(ctx context.Context, owner ident.OwnerID, key string, id int64) error {
 	count, err := s.scope.Exec(ctx, s.pool, `
 UPDATE trading_idempotency SET resource_id=$3
 WHERE owner_member_id=$1 AND operation_id='uploadTradingImportArtifact' AND request_key=$2 AND resource_id IS NULL`,

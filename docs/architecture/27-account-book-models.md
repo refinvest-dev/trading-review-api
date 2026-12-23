@@ -9,7 +9,9 @@ CreateAccount·CreateBook의 격리 Store/멱등 접수는 각 [Account](../../e
 ## 소유권과 코드
 
 - [Account](../../internal/modules/tradingrecord/internal/domain/account/account.go)와
-  [Book](../../internal/modules/tradingrecord/internal/domain/book/book.go)은 자기 typed ID·private state를 소유한다.
+  [Book](../../internal/modules/tradingrecord/internal/domain/book/book.go)은 자기 private state를 소유한다.
+- typed ID는 [ident](../../internal/modules/tradingrecord/internal/domain/ident/ident.go), 두 모델이 같은 의미로 쓰는 상태·삭제 세대 규칙은
+  [lifecycle](../../internal/modules/tradingrecord/internal/domain/lifecycle/lifecycle.go)에 있다. 여러 기능이 Aggregate 없이 쓰기 위한 값이다.
 - [displayname](../../internal/modules/tradingrecord/internal/domain/displayname/name.go)은 두 모델이 실제 공유하는
   작은 값 검증이다. 공통 BaseAggregate/Entity/Store나 사용하지 않는 event queue를 만들지 않았다.
 - 신규 Root ID는 [Snowflake ADR](../adr/0002-durable-snowflake-allocation.md)의 생성 능력에서 받아 명시 전달한다.

@@ -6,10 +6,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
-func (s *Store) LockMemberAuthority(ctx context.Context, owner account.OwnerID, revision int64) error {
+func (s *Store) LockMemberAuthority(ctx context.Context, owner ident.OwnerID, revision int64) error {
 	if err := s.requireReadCommitted(ctx); err != nil {
 		return authorityError(err)
 	}

@@ -14,8 +14,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/application"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 )
@@ -77,15 +76,15 @@ func NewCreator(
 
 	bookService, err := application.New(
 		withTx,
-		func(ctx context.Context) (domain.ID, error) {
+		func(ctx context.Context) (ident.BookID, error) {
 			id, err := options.NextID(ctx)
 			if err != nil {
 				return 0, identity.PreparationError(err, command.ErrUnavailable)
 			}
-			return domain.ID(id), nil
+			return ident.BookID(id), nil
 		},
 		options.Now,
-		func(ctx context.Context, owner account.OwnerID) (int64, error) {
+		func(ctx context.Context, owner ident.OwnerID) (int64, error) {
 			return options.AuthorizeOwner(ctx, strconv.FormatInt(int64(owner), 10))
 		},
 	)

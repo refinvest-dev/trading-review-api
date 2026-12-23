@@ -5,39 +5,37 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 // Account owns its fields and changes them only through validated domain operations.
 type Account struct {
-	id                 ID
-	owner              OwnerID
+	id                 ident.AccountID
+	owner              ident.OwnerID
 	venue              string
 	displayName        string
-	status             Status
+	status             lifecycle.Status
 	deletionGeneration int64
 	createdAt          time.Time
 	updatedAt          time.Time
 	version            int64
 }
 
-var (
-	ErrInvalidInput = errors.New("invalid new account")
-	ErrNotActive    = errors.New("account or book is not active")
-	ErrInvalidTime  = errors.New("invalid metadata time")
-)
+var ErrInvalidInput = errors.New("invalid new account")
 
 type NewParams struct {
-	ID                 ID
-	Owner              OwnerID
+	ID                 ident.AccountID
+	Owner              ident.OwnerID
 	Venue, DisplayName string
 }
 
 // Snapshot is a detached value for restoration/persistence mapping, not internal state, a DB row or an HTTP response.
 type Snapshot struct {
-	ID                   ID
-	Owner                OwnerID
+	ID                   ident.AccountID
+	Owner                ident.OwnerID
 	Venue, DisplayName   string
-	Status               Status
+	Status               lifecycle.Status
 	DeletionGeneration   int64
 	CreatedAt, UpdatedAt time.Time
 	Version              int64
@@ -51,7 +49,7 @@ func New(params NewParams, now time.Time) (*Account, error) {
 		owner:       params.Owner,
 		venue:       params.Venue,
 		displayName: params.DisplayName,
-		status:      Active,
+		status:      lifecycle.Active,
 		createdAt:   at,
 		updatedAt:   at,
 	}
@@ -82,7 +80,7 @@ func Restore(saved Snapshot) (*Account, error) {
 	return a, nil
 }
 
-func (a *Account) ID() ID { return a.id }
+func (a *Account) ID() ident.AccountID { return a.id }
 
 func (a *Account) Name() string { return a.displayName }
 
@@ -110,8 +108,8 @@ func (a *Account) Rename(name string, now time.Time) (bool, error) {
 		return false, err
 	}
 
-	if a.status != Active {
-		return false, ErrNotActive
+	if a.status != lifecycle.Active {
+		return false, lifecycle.ErrNotActive
 	}
 
 	if err := displayname.Validate(name); err != nil {
@@ -119,7 +117,7 @@ func (a *Account) Rename(name string, now time.Time) (bool, error) {
 	}
 
 	if !validInstant(now) || now.Before(a.updatedAt) {
-		return false, ErrInvalidTime
+		return false, lifecycle.ErrInvalidTime
 	}
 	if name == a.displayName {
 		return false, nil
@@ -137,14 +135,14 @@ func (a *Account) Rename(name string, now time.Time) (bool, error) {
 
 func (a *Account) validate() error {
 	if a == nil {
-		return ErrInvalidState
+		return lifecycle.ErrInvalidState
 	}
 	if a.id <= 0 || a.owner <= 0 || a.venue != "BINANCE" || displayname.Validate(a.displayName) != nil ||
-		a.version < 0 || ValidateLifecycle(a.status, a.deletionGeneration) != nil {
-		return ErrInvalidState
+		a.version < 0 || lifecycle.Validate(a.status, a.deletionGeneration) != nil {
+		return lifecycle.ErrInvalidState
 	}
 	if !validInstant(a.createdAt) || !validInstant(a.updatedAt) || a.updatedAt.Before(a.createdAt) {
-		return ErrInvalidState
+		return lifecycle.ErrInvalidState
 	}
 
 	return nil

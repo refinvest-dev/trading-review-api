@@ -10,6 +10,7 @@ import (
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
@@ -56,8 +57,8 @@ ORDER BY p.created_at DESC, p.id DESC`
 
 func (r *Reader) ListBooks(
 	ctx context.Context,
-	owner account.OwnerID,
-	parentID account.ID,
+	owner ident.OwnerID,
+	parentID ident.AccountID,
 	offset int64,
 	size int32,
 ) (port.BookListSnapshot, error) {
@@ -126,9 +127,9 @@ func (r *Reader) ListBooks(
 				}
 
 				scope := book.Scope{
-					ID:              book.ID(row.ID),
-					AccountID:       account.ID(row.AccountID),
-					Owner:           account.OwnerID(row.Owner),
+					ID:              ident.BookID(row.ID),
+					AccountID:       ident.AccountID(row.AccountID),
+					Owner:           ident.OwnerID(row.Owner),
 					Venue:           row.Venue,
 					Status:          row.Status,
 					Generation:      row.Generation,

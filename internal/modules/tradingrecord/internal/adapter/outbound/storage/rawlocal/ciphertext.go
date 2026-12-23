@@ -13,7 +13,7 @@ import (
 	"strconv"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
 )
 
@@ -69,7 +69,7 @@ func (s *Store) writeStage(key string, header [headerSize]byte, encrypted []byte
 	return file.Sync()
 }
 
-func (s *Store) verifyStage(ctx context.Context, stage string, input storage.RawCandidate, data []byte, object importing.RawObject) error {
+func (s *Store) verifyStage(ctx context.Context, stage string, input storage.RawCandidate, data []byte, object rawartifact.Object) error {
 	file, err := s.root.Open(stage)
 	if err != nil {
 		return importartifact.ErrStorage
@@ -160,7 +160,7 @@ func readVerifiedPayload(ctx context.Context, source io.Reader, data []byte, sha
 		return cause
 	}
 	if n != 0 {
-		if int64(len(data)) == importing.MaxRawArtifactBytes {
+		if int64(len(data)) == rawartifact.MaxBytes {
 			return importartifact.ErrTooLarge
 		}
 		return importartifact.ErrChecksum

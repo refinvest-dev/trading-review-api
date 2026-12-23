@@ -1,8 +1,9 @@
 # ADR-0008 — 업무 모듈 안의 기능 package
 
 상태: **채택(2026-12-23)**. 구조 재검토 후 `tradingrecord`의 삭제 기능부터 적용하라는 사용자 요청에 따라 시범 채택했다.
-이후 사용자 결정으로 [정규화](#정규화-확대)·[Import](#import-확대)·[Account/Book](#accountbook-확대)까지 확대해 `tradingrecord`의 이전을 마쳤다([결과](#적용-결과)).
+이후 사용자 결정으로 [정규화](#정규화-확대)·[Import](#import-확대)·[Account/Book](#accountbook-확대)까지 확대해 `tradingrecord`의 Application·Port·Adapter 이전을 마쳤다([결과](#적용-결과)).
 같은 날 사용자 결정으로 [`analysis`](#analysis-확대)에도 적용했다.
+`tradingrecord`의 domain은 아직 `internal/domain`에 있으며 [단계별로 기능 안으로 옮긴다](#domain-이전).
 [ADR-0004](0004-explicit-module-composition.md)의 명시적 DI·자원/Tx 수명은 유지하고, 조립 위치와 폴더 기준만 넓힌다.
 
 ## 문제
@@ -82,7 +83,7 @@ SQL·잠금 순서·Tx 경계·오류·HTTP 동작·`contract`·Workflow는 바�
 정규화 이전 결과를 확인한 뒤 사용자가 Import를 다음 대상으로 정했다. 크기가 커서 네 단계로 나눠 옮겼다.
 
 - 옮긴 것: 생성·검증·업로드/등록·복구·조회의 Application·Port·PostgreSQL adapter와 조립, pin 공급 adapter(`importpins`, `pinidentity`)와 그 Port, HTTP handler.
-- 남기는 것: `internal/domain/importing`의 ID·원본·버전 타입은 삭제·정규화·파일 저장소도 쓴다. 파일 저장소 adapter와 `ownertransport`도 공유한다.
+- 남기는 것: Import의 ID·원본·버전 타입은 삭제·정규화·파일 저장소도 쓴다([공유 값](#domain-이전)). 파일 저장소 adapter와 `ownertransport`도 공유한다.
   위임·권위 확인과 결합하는 HTTP 생성자 3개는 root와 `internal/composition`이 맡는다.
 - 공개 이름은 root의 27개에서 `importing` 23개와 root 3개로 바뀌었다. 전체 수는 거의 줄지 않았고, root에서 빠진 것이 주된 효과다. 오류 주입 테스트가 Store와 Use Case를 직접 조립하므로
   `testsupport`에는 10개를 열었다. pin 값은 타입을 하나씩 열지 않고 준비 함수 하나로 만든다. 더 늘려야 하면 테스트 구조를 먼저 다시 본다.
@@ -117,6 +118,32 @@ Book 조회가 부모 Account를 같은 SQL에서 확인하고 행 타입을 함
 - root의 `Module`과 `internal/composition`은 남는 내용이 없어 제거했다. 여러 기능을 묶는 조립이 생기면 root에 다시 만든다.
 - 공개 이름은 11개에서 9개(`deletion` 7, `input` 2)로 줄었고 `testsupport`는 필요하지 않았다.
 - 분석 config와 hash를 접수도 쓰게 되면 6번 규칙에 따라 `analysis/internal/domain`으로 옮긴다.
+
+### Domain 이전
+
+Aggregate를 소유한 기능의 `internal/domain`으로 옮긴다. 다른 기능에는 Aggregate 대신 ID·값·순수 규칙만 공유한다.
+첫 단계로 여러 기능이 쓰는 값을 Aggregate에서 떼어 `tradingrecord/internal/domain`의 작은 package로 나눴다.
+
+| 공유 package | 내용 |
+|---|---|
+| `ident` | `OwnerID`, `AccountID`, `BookID`, `SessionID` |
+| `lifecycle` | Account/Book의 상태·삭제 세대 규칙과 공통 오류. ImportSession·Artifact 상태는 의미가 달라 쓰지 않는다 |
+| `versionset` | Import가 고정하고 정규화가 hash에 쓰는 버전 묶음 |
+| `rawartifact` | 원본 파일 역할·크기·hash·암호화 위치 값 |
+| `displayname` | 표시 이름 규칙(기존) |
+
+이 package들은 표준 라이브러리와 서로만 import한다. 둘 이상의 기능이 지금 같은 의미로 쓰고 함께 바뀌어야 하는 값만 넣는다.
+
+| 단계 | 이동 | 먼저 풀 의존 | 상태 |
+|---|---|---|---|
+| 1 | 공유 값 분리 | 없음 | 적용 |
+| 2 | `Session` → `importing/internal/domain` | 통합 테스트의 `Session` 생성 | 예정 |
+| 3 | `Book` → `book/internal/domain` | `Session` 생성의 부모 입력, `bookscope`의 `book.Snapshot`, 조회의 `book.Scope` | 예정 |
+| 4 | `Account` → `account/internal/domain` | `Book` 생성의 부모 입력, `bookscope`의 `account.Snapshot`, 삭제·Import의 `account.Restore` 검사, 조회의 `account.Scope` | 예정 |
+| 5 | 정규화 규칙 → `normalization/internal/domain` | Import Validate의 Run 생성 규칙, revision 조회의 `ResultPin` | 예정 |
+
+3·4단계는 잠금과 무결성 검사 코드의 입력·반환 타입을 바꾸므로 파일 이동과 나누고, 검사 조건과 오류가 같은지 PostgreSQL 테스트로 확인한다.
+공유 값이나 변환 코드가 줄어드는 결합보다 커지면 그 단계에서 멈추고 Aggregate를 `internal/domain`에 둔다.
 
 ## 검사
 

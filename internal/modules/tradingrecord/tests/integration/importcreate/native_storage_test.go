@@ -9,7 +9,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -112,10 +112,10 @@ func TestCompleteRequiresUnchangedNativeBindingAndCurrentParent(t *testing.T) {
 			h := setup(t)
 			err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
 				store := testsupport.NewStore(h.pool, scope)
-				if _, err := store.AcquireFence(ctx, account.OwnerID(owner), "binding"); err != nil {
+				if _, err := store.AcquireFence(ctx, ident.OwnerID(owner), "binding"); err != nil {
 					return err
 				}
-				parent, err := store.LoadParentByBookID(ctx, account.OwnerID(owner), 9223372036854775807)
+				parent, err := store.LoadParentByBookID(ctx, ident.OwnerID(owner), 9223372036854775807)
 				if err != nil {
 					return err
 				}
@@ -138,7 +138,7 @@ func TestCompleteRequiresUnchangedNativeBindingAndCurrentParent(t *testing.T) {
 				if _, err := scope.Exec(ctx, h.pool, sql); err != nil {
 					return err
 				}
-				return store.Complete(ctx, account.OwnerID(owner), "binding", 9007199254741200, strings.Repeat("a", 64))
+				return store.Complete(ctx, ident.OwnerID(owner), "binding", 9007199254741200, strings.Repeat("a", 64))
 			})
 			want := command.ErrIntegrity
 			if change == "parent-blocked" {
@@ -205,10 +205,10 @@ func TestInsertRejectsDomainPolicyThatDiffersFromPreparedSelection(t *testing.T)
 	h := setup(t)
 	err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
 		store := testsupport.NewStore(h.pool, scope)
-		if _, err := store.AcquireFence(ctx, account.OwnerID(owner), "mismatch"); err != nil {
+		if _, err := store.AcquireFence(ctx, ident.OwnerID(owner), "mismatch"); err != nil {
 			return err
 		}
-		parent, err := store.LoadParentByBookID(ctx, account.OwnerID(owner), 9223372036854775807)
+		parent, err := store.LoadParentByBookID(ctx, ident.OwnerID(owner), 9223372036854775807)
 		if err != nil {
 			return err
 		}

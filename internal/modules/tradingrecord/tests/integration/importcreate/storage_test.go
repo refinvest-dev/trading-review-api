@@ -11,7 +11,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -298,14 +298,14 @@ func TestCreateRejectsCorruptOrIncompleteMapping(t *testing.T) {
 
 func TestStoreRequiresLiveMatchingTxAndCommittedCreation(t *testing.T) {
 	h := setup(t)
-	if _, err := testsupport.NewStore(h.pool, nil).Lookup(h.ctx, account.OwnerID(owner), "key"); !errors.Is(err, command.ErrUnavailable) {
+	if _, err := testsupport.NewStore(h.pool, nil).Lookup(h.ctx, ident.OwnerID(owner), "key"); !errors.Is(err, command.ErrUnavailable) {
 		t.Fatal("pool fallback")
 	}
 
 	var escaped testsupport.CreationStore
 	err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
 		escaped = testsupport.NewStore(h.pool, scope)
-		if _, err := testsupport.NewStore(h.other, scope).Lookup(ctx, account.OwnerID(owner), "key"); !errors.Is(err, command.ErrUnavailable) {
+		if _, err := testsupport.NewStore(h.other, scope).Lookup(ctx, ident.OwnerID(owner), "key"); !errors.Is(err, command.ErrUnavailable) {
 			t.Fatal("foreign pool accepted")
 		}
 
@@ -313,7 +313,7 @@ func TestStoreRequiresLiveMatchingTxAndCommittedCreation(t *testing.T) {
 			t.Fatal("nested accepted")
 		}
 
-		if err := escaped.Complete(ctx, account.OwnerID(owner), "key", 1, strings.Repeat("a", 64)); !errors.Is(err, command.ErrIntegrity) {
+		if err := escaped.Complete(ctx, ident.OwnerID(owner), "key", 1, strings.Repeat("a", 64)); !errors.Is(err, command.ErrIntegrity) {
 			t.Fatal("completion without fence/insert accepted")
 		}
 
@@ -323,7 +323,7 @@ func TestStoreRequiresLiveMatchingTxAndCommittedCreation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := escaped.Lookup(h.ctx, account.OwnerID(owner), "key"); !errors.Is(err, command.ErrUnavailable) {
+	if _, err := escaped.Lookup(h.ctx, ident.OwnerID(owner), "key"); !errors.Is(err, command.ErrUnavailable) {
 		t.Fatal("closed scope accepted")
 	}
 }

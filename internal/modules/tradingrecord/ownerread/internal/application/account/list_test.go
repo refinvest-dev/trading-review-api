@@ -11,25 +11,27 @@ import (
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/application/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
 type listReader struct {
-	read func(context.Context, account.OwnerID, int64, int32) (port.AccountListSnapshot, error)
+	read func(context.Context, ident.OwnerID, int64, int32) (port.AccountListSnapshot, error)
 }
 
-func (r listReader) ListAccounts(ctx context.Context, o account.OwnerID, offset int64, size int32) (port.AccountListSnapshot, error) {
+func (r listReader) ListAccounts(ctx context.Context, o ident.OwnerID, offset int64, size int32) (port.AccountListSnapshot, error) {
 	return r.read(ctx, o, offset, size)
 }
 
 func listItem(id int64) port.AccountListItem {
 	return port.AccountListItem{
 		Scope: account.Scope{
-			ID:     account.ID(id),
+			ID:     ident.AccountID(id),
 			Owner:  7,
 			Venue:  "BINANCE",
-			Status: account.Active,
+			Status: lifecycle.Active,
 		},
 		View: query.Account{
 			ID:          strconv.FormatInt(id, 10),
@@ -92,7 +94,7 @@ func TestListAccountsRejectsInputsBeforeAuthorityAndTx(t *testing.T) {
 			s, _ := app.NewLister(func(context.Context, func(context.Context, port.AccountListReader) error) error {
 				t.Fatal("invalid input reached Tx")
 				return nil
-			}, func(context.Context, account.OwnerID) error {
+			}, func(context.Context, ident.OwnerID) error {
 				t.Fatal("invalid input reached authority")
 				return nil
 			})
@@ -122,7 +124,7 @@ func TestListAccountsPaginationAndAuthority(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
 			reader := listReader{
-				func(_ context.Context, owner account.OwnerID, offset int64, size int32) (port.AccountListSnapshot, error) {
+				func(_ context.Context, owner ident.OwnerID, offset int64, size int32) (port.AccountListSnapshot, error) {
 					if owner != 7 || offset != tc.page*int64(tc.size) || size != tc.size || calls != 1 {
 						t.Fatal("wrong read inputs/authority ordering")
 					}
@@ -132,7 +134,7 @@ func TestListAccountsPaginationAndAuthority(t *testing.T) {
 			}
 			s, _ := app.NewLister(func(ctx context.Context, fn func(context.Context, port.AccountListReader) error) error {
 				return fn(ctx, reader)
-			}, func(context.Context, account.OwnerID) error {
+			}, func(context.Context, ident.OwnerID) error {
 				calls++
 				return nil
 			})
@@ -199,11 +201,11 @@ func TestListAccountsRejectsCorruptProjection(t *testing.T) {
 			case "view status":
 				item.View.Status = "ARCHIVED"
 			case "archived generation":
-				item.Scope.Status = account.Archived
+				item.Scope.Status = lifecycle.Archived
 				item.View.Status = "ARCHIVED"
 				item.Scope.Generation = 1
 			case "deleted":
-				item.Scope.Status = account.DeletionPending
+				item.Scope.Status = lifecycle.DeletionPending
 				item.View.Status = "DELETION_PENDING"
 				item.Scope.Generation = 1
 			case "empty name":
@@ -232,11 +234,11 @@ func TestListAccountsRejectsCorruptProjection(t *testing.T) {
 
 			s, _ := app.NewLister(func(ctx context.Context, fn func(context.Context, port.AccountListReader) error) error {
 				return fn(ctx, listReader{
-					func(context.Context, account.OwnerID, int64, int32) (port.AccountListSnapshot, error) {
+					func(context.Context, ident.OwnerID, int64, int32) (port.AccountListSnapshot, error) {
 						return snapshot, nil
 					},
 				})
-			}, func(context.Context, account.OwnerID) error { return nil })
+			}, func(context.Context, ident.OwnerID) error { return nil })
 			result, err := s.Execute(context.Background(), listRequest())
 			if !errors.Is(err, query.ErrUnavailable) || !reflect.DeepEqual(result, query.AccountPage{}) {
 				t.Fatal(result, err)
@@ -265,7 +267,7 @@ func TestListAccountsFailureNeverReturnsPartialSuccess(t *testing.T) {
 			defer cancel()
 
 			reader := listReader{
-				func(context.Context, account.OwnerID, int64, int32) (port.AccountListSnapshot, error) {
+				func(context.Context, ident.OwnerID, int64, int32) (port.AccountListSnapshot, error) {
 					if mode == "reader" {
 						return port.AccountListSnapshot{Items: []port.AccountListItem{listItem(9)}, Total: 1}, marker
 					}
@@ -291,7 +293,7 @@ func TestListAccountsFailureNeverReturnsPartialSuccess(t *testing.T) {
 
 				return nil
 			})
-			authorize := func(context.Context, account.OwnerID) error {
+			authorize := func(context.Context, ident.OwnerID) error {
 				if mode == "authority" {
 					return marker
 				}

@@ -10,6 +10,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -37,7 +39,7 @@ func (s Store) requireReadCommitted(ctx context.Context) error {
 
 func (s Store) lockTarget(ctx context.Context, cmd accountdelete.Command) (accountdelete.Target, error) {
 	locks := bookscope.New(s.pool, s.scope)
-	row, err := locks.LockAccount(ctx, account.OwnerID(cmd.OwnerID), account.ID(cmd.AccountID))
+	row, err := locks.LockAccount(ctx, ident.OwnerID(cmd.OwnerID), ident.AccountID(cmd.AccountID))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return accountdelete.Target{}, accountdelete.ErrNotFound
@@ -50,7 +52,7 @@ func (s Store) lockTarget(ctx context.Context, cmd accountdelete.Command) (accou
 	if _, err := account.Restore(row); err != nil {
 		return accountdelete.Target{}, accountdelete.ErrIntegrity
 	}
-	if row.Status != account.Active && row.Status != account.Archived {
+	if row.Status != lifecycle.Active && row.Status != lifecycle.Archived {
 		return accountdelete.Target{}, accountdelete.ErrDeleted
 	}
 	if row.DeletionGeneration == math.MaxInt64 || row.Version == math.MaxInt64 {

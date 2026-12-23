@@ -49,7 +49,7 @@ format·architecture·build·vet이 통과했다. 로컬 전체 Go/PostgreSQL·r
 
 대조 중 Python 공급 검사기가 version의 200자 상한을 implementationDigest에도 적용하는 차이를 발견했다.
 [Context Schema](https://github.com/refinvest-dev/context/blob/61f29035bbb1547af0be4a6d98a1f99f600d4828/fixtures/trading-import-pins/normalization-pin-hash-v1.schema.json)의 digest는 nonempty text이며,
-기존 [Domain pins](../internal/modules/tradingrecord/internal/domain/importing/pins.go)도 version scalar 상한과 digest exact text를 분리한다.
+기존 [Domain pins](../internal/modules/tradingrecord/internal/domain/versionset/versions.go)도 version scalar 상한과 digest exact text를 분리한다.
 Python **정적 도구**의 digest cap만 바로잡고 전체 pin byte 한도·문자열 무결성·version/key 상한은 유지했다.
 201자 digest 허용/201자 version 거절 회귀를 추가했다. Verify는 identity 단계이며 Domain 정책·실제 immutable digest/지원 승인까지 대체하지 않는다.
 

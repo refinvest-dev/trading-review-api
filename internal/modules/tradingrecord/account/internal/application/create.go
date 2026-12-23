@@ -10,20 +10,22 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 type Service struct {
 	withTx    port.AccountCreationTx
-	nextID    func(context.Context) (account.ID, error)
+	nextID    func(context.Context) (ident.AccountID, error)
 	now       func() time.Time
-	authorize func(context.Context, account.OwnerID) (int64, error)
+	authorize func(context.Context, ident.OwnerID) (int64, error)
 }
 
 func New(
 	withTx port.AccountCreationTx,
-	nextID func(context.Context) (account.ID, error),
+	nextID func(context.Context) (ident.AccountID, error),
 	now func() time.Time,
-	authorize func(context.Context, account.OwnerID) (int64, error),
+	authorize func(context.Context, ident.OwnerID) (int64, error),
 ) (*Service, error) {
 	if withTx == nil || nextID == nil || now == nil || authorize == nil {
 		return nil, command.ErrUnavailable
@@ -56,7 +58,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 		return command.Result{}, command.ErrInvalidArgument
 	}
 
-	owner := account.OwnerID(ownerID)
+	owner := ident.OwnerID(ownerID)
 	// The verified authority receipt is obtained before either business transaction.
 	revision, err := s.authorize(ctx, owner)
 	if err != nil {
@@ -140,10 +142,10 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 func createOrReplay(
 	ctx context.Context,
 	store port.AccountCreationStore,
-	owner account.OwnerID,
+	owner ident.OwnerID,
 	cmd command.Command,
 	newAccount *account.Account,
-	allocatedID account.ID,
+	allocatedID ident.AccountID,
 	requestFingerprint string,
 ) (command.Result, error) {
 	claim, err := store.Claim(ctx, owner, cmd.Key, requestFingerprint)
@@ -174,8 +176,8 @@ func createOrReplay(
 
 func validateInserted(
 	storedAccount *account.Account,
-	allocatedID account.ID,
-	owner account.OwnerID,
+	allocatedID ident.AccountID,
+	owner ident.OwnerID,
 	cmd command.Command,
 ) (account.Snapshot, error) {
 	snapshot, err := storedAccount.Snapshot()
@@ -184,7 +186,7 @@ func validateInserted(
 		snapshot.Owner != owner ||
 		snapshot.Venue != cmd.Venue ||
 		snapshot.DisplayName != cmd.DisplayName ||
-		snapshot.Status != account.Active ||
+		snapshot.Status != lifecycle.Active ||
 		snapshot.DeletionGeneration != 0 ||
 		snapshot.Version != 0 {
 		return account.Snapshot{}, command.ErrIntegrity
@@ -196,7 +198,7 @@ func validateInserted(
 func replay(
 	ctx context.Context,
 	store port.AccountCreationStore,
-	owner account.OwnerID,
+	owner ident.OwnerID,
 	claim port.AccountCreationClaim,
 	requestFingerprint string,
 ) (command.Result, error) {
@@ -222,7 +224,7 @@ func replay(
 		Generation: snapshot.DeletionGeneration,
 	}
 	if err := scope.RequireRead(owner); err != nil {
-		if errors.Is(err, account.ErrDeleted) {
+		if errors.Is(err, lifecycle.ErrDeleted) {
 			return command.Result{}, command.ErrDeleted
 		}
 

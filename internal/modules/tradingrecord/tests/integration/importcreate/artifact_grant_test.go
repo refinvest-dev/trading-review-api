@@ -22,8 +22,9 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
 )
@@ -100,9 +101,9 @@ func newGrantRigAdmitting(t *testing.T, pin domain.ResultPin) grantRig {
 	defer writer.Close()
 
 	digest := sha256.Sum256(r.payload)
-	content := importing.ArtifactContent{Role: importing.TradeHistoryRole, ContentType: "text/csv", DialectCandidate: "AUTO",
+	content := rawartifact.Content{Role: rawartifact.TradeHistoryRole, ContentType: "text/csv", DialectCandidate: "AUTO",
 		ByteSize: int64(len(r.payload)), SHA256: hex.EncodeToString(digest[:])}
-	session := importing.ID(r.session)
+	session := ident.SessionID(r.session)
 	candidate, err := writer.Reserve(r.ctx, session, content.Role, func(context.Context, string) error { return nil })
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +119,7 @@ func newGrantRigAdmitting(t *testing.T, pin domain.ResultPin) grantRig {
 
 	// The second role gets its own ciphertext so a Worker can obtain both grants of a dispatch.
 	position := content
-	position.Role = importing.PositionHistoryRole
+	position.Role = rawartifact.PositionHistoryRole
 	second, err := writer.Reserve(r.ctx, session, position.Role, func(context.Context, string) error { return nil })
 	if err != nil {
 		t.Fatal(err)

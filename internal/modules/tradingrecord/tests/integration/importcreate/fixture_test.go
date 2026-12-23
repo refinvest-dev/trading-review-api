@@ -14,8 +14,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
 )
@@ -173,9 +172,9 @@ type hookedStore struct {
 
 func (s hookedStore) Complete(
 	ctx context.Context,
-	o account.OwnerID,
+	o ident.OwnerID,
 	key string,
-	id domain.ID,
+	id ident.SessionID,
 	fp string,
 ) error {
 	if err := s.hook(); err != nil {
@@ -210,9 +209,9 @@ func (h *harness) application(
 			h.selected.Add(1)
 			return preparation(t, profile("TRADING_DATA_POLICY_V1")), nil
 		},
-		func(context.Context) (domain.ID, error) { return domain.ID(h.ids.Add(1)), nil },
+		func(context.Context) (ident.SessionID, error) { return ident.SessionID(h.ids.Add(1)), nil },
 		func() time.Time { return instant },
-		func(context.Context, account.OwnerID) error { return nil },
+		func(context.Context, ident.OwnerID) error { return nil },
 		5*time.Second,
 	)
 	if err != nil {

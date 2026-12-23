@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 func fixture(t *testing.T) (*account.Account, NewParams, time.Time) {
@@ -42,7 +43,7 @@ func TestBookCreationRestoreLegacyReferenceAndCopies(t *testing.T) {
 	s, _ := b.Snapshot()
 	if s.AccountID != parent.ID() ||
 		s.Owner != 2 ||
-		s.Status != account.Active ||
+		s.Status != lifecycle.Active ||
 		s.Version != 0 ||
 		s.LatestLedgerRevisionID != nil ||
 		s.DeletionGeneration != 0 {
@@ -128,7 +129,7 @@ func TestBookRejectsInvalidStateParentAndZeroValues(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := base
 			change(&s)
-			if got, err := Restore(s); got != nil || !errors.Is(err, account.ErrInvalidState) {
+			if got, err := Restore(s); got != nil || !errors.Is(err, lifecycle.ErrInvalidState) {
 				t.Fatal("invalid persisted book accepted")
 			}
 		})
@@ -139,10 +140,10 @@ func TestBookRejectsInvalidStateParentAndZeroValues(t *testing.T) {
 		t.Fatal("nil parent accepted")
 	}
 
-	for _, status := range []account.Status{account.Archived, account.DeletionPending, account.DeletionFailed} {
+	for _, status := range []lifecycle.Status{lifecycle.Archived, lifecycle.DeletionPending, lifecycle.DeletionFailed} {
 		s, _ := parent.Snapshot()
 		s.Status = status
-		if status != account.Archived {
+		if status != lifecycle.Archived {
 			s.DeletionGeneration = 1
 		}
 
@@ -163,7 +164,7 @@ func TestBookRejectsInvalidStateParentAndZeroValues(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if _, err = stored.Rename(bs.DisplayName, now); !errors.Is(err, account.ErrNotActive) {
+		if _, err = stored.Rename(bs.DisplayName, now); !errors.Is(err, lifecycle.ErrNotActive) {
 			t.Fatal("inactive no-op accepted")
 		}
 	}
@@ -174,12 +175,12 @@ func TestBookRejectsInvalidStateParentAndZeroValues(t *testing.T) {
 	}
 
 	var zero Book
-	if _, err := zero.Snapshot(); !errors.Is(err, account.ErrInvalidState) {
+	if _, err := zero.Snapshot(); !errors.Is(err, lifecycle.ErrInvalidState) {
 		t.Fatal("zero book saved")
 	}
 
 	var nilBook *Book
-	if _, err := nilBook.Snapshot(); !errors.Is(err, account.ErrInvalidState) {
+	if _, err := nilBook.Snapshot(); !errors.Is(err, lifecycle.ErrInvalidState) {
 		t.Fatal("nil book saved")
 	}
 }
@@ -207,7 +208,7 @@ func TestBookCreationDoesNotOrderIndependentMetadataClocks(t *testing.T) {
 	}
 
 	snapshot.UpdatedAt = snapshot.CreatedAt.Add(-time.Nanosecond)
-	if value, err := Restore(snapshot); value != nil || !errors.Is(err, account.ErrInvalidState) {
+	if value, err := Restore(snapshot); value != nil || !errors.Is(err, lifecycle.ErrInvalidState) {
 		t.Fatal("own timestamp order no longer enforced")
 	}
 }

@@ -9,11 +9,11 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 )
 
-func (s *Store) LoadCreationReceiptByID(ctx context.Context, owner account.OwnerID, id importing.ID) (port.ImportCreationReceipt, error) {
+func (s *Store) LoadCreationReceiptByID(ctx context.Context, owner ident.OwnerID, id ident.SessionID) (port.ImportCreationReceipt, error) {
 	if err := s.check(ctx); err != nil {
 		return port.ImportCreationReceipt{}, err
 	}

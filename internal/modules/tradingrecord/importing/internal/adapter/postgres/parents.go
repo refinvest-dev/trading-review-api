@@ -9,9 +9,11 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
-func (s *Store) LoadParentByBookID(ctx context.Context, owner account.OwnerID, id book.ID) (*book.Book, error) {
+func (s *Store) LoadParentByBookID(ctx context.Context, owner ident.OwnerID, id ident.BookID) (*book.Book, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
@@ -37,14 +39,14 @@ func (s *Store) LoadParentByBookID(ctx context.Context, owner account.OwnerID, i
 		return nil, command.ErrNotFound
 	}
 
-	parent, err := locks.LockAccount(ctx, owner, account.ID(accountID))
+	parent, err := locks.LockAccount(ctx, owner, ident.AccountID(accountID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, command.ErrIntegrity
 	}
 	if err != nil {
 		return nil, parentLockError(err)
 	}
-	if parent.ID != account.ID(accountID) {
+	if parent.ID != ident.AccountID(accountID) {
 		return nil, command.ErrIntegrity
 	}
 
@@ -52,7 +54,7 @@ func (s *Store) LoadParentByBookID(ctx context.Context, owner account.OwnerID, i
 		return nil, command.ErrIntegrity
 	}
 
-	if parent.Status != account.Active {
+	if parent.Status != lifecycle.Active {
 		return nil, command.ErrDeleted
 	}
 
@@ -73,7 +75,7 @@ func (s *Store) LoadParentByBookID(ctx context.Context, owner account.OwnerID, i
 		return nil, command.ErrIntegrity
 	}
 
-	if row.Status != account.Active {
+	if row.Status != lifecycle.Active {
 		return nil, command.ErrDeleted
 	}
 

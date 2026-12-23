@@ -10,8 +10,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/idempotency"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion/internal/port"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 func Bind(store port.BookDeletionStore) bookdelete.Admission {
@@ -25,12 +24,12 @@ func Bind(store port.BookDeletionStore) bookdelete.Admission {
 			return nil, bookdelete.ErrInvalidKey
 		}
 
-		mapping, err := store.LockExistingKey(ctx, account.OwnerID(owner), cmd.Key)
+		mapping, err := store.LockExistingKey(ctx, ident.OwnerID(owner), cmd.Key)
 		if err != nil || mapping == nil {
 			return nil, err
 		}
 
-		return replay(ctx, store, account.OwnerID(owner), bookID, cmd.BookID, *mapping)
+		return replay(ctx, store, ident.OwnerID(owner), bookID, cmd.BookID, *mapping)
 	}
 	lockTarget := func(ctx context.Context, ownerID, targetID string) (bookdelete.Target, error) {
 		owner, ownerOK := canonicalID(ownerID)
@@ -39,7 +38,7 @@ func Bind(store port.BookDeletionStore) bookdelete.Admission {
 			return bookdelete.Target{}, bookdelete.ErrInvalidArgument
 		}
 
-		return store.LockTarget(ctx, account.OwnerID(owner), book.ID(bookID))
+		return store.LockTarget(ctx, ident.OwnerID(owner), ident.BookID(bookID))
 	}
 
 	return bookdelete.Admission{
@@ -49,7 +48,7 @@ func Bind(store port.BookDeletionStore) bookdelete.Admission {
 				return bookdelete.ErrAuthorityUnavailable
 			}
 
-			return store.LockMemberAuthority(ctx, account.OwnerID(owner), revision)
+			return store.LockMemberAuthority(ctx, ident.OwnerID(owner), revision)
 		},
 		LockKey: func(ctx context.Context, cmd bookdelete.Command) error {
 			if err := cmd.Validate(); err != nil {
@@ -57,7 +56,7 @@ func Bind(store port.BookDeletionStore) bookdelete.Admission {
 			}
 			owner, _ := canonicalID(cmd.OwnerID)
 
-			return store.LockKey(ctx, account.OwnerID(owner), cmd.Key)
+			return store.LockKey(ctx, ident.OwnerID(owner), cmd.Key)
 		},
 		Replay:     findReplay,
 		LockTarget: lockTarget,
@@ -67,7 +66,7 @@ func Bind(store port.BookDeletionStore) bookdelete.Admission {
 	}
 }
 
-func replay(ctx context.Context, store port.BookDeletionStore, owner account.OwnerID, bookID int64, canonicalBookID string, mapping port.BookDeletionMapping) (*bookdelete.Receipt, error) {
+func replay(ctx context.Context, store port.BookDeletionStore, owner ident.OwnerID, bookID int64, canonicalBookID string, mapping port.BookDeletionMapping) (*bookdelete.Receipt, error) {
 	if mapping.RequestID <= 0 || !validFingerprint(mapping.Fingerprint) {
 		return nil, bookdelete.ErrIntegrity
 	}

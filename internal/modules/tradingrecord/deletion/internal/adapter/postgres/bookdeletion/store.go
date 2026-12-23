@@ -10,7 +10,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion/internal/port"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -29,7 +30,7 @@ func New(pool *pgxpool.Pool, scope *database.Scope) *Store {
 	return &Store{pool: pool, scope: scope, kind: &bookKind}
 }
 
-func (s *Store) LockExistingKey(ctx context.Context, owner account.OwnerID, key string) (*port.BookDeletionMapping, error) {
+func (s *Store) LockExistingKey(ctx context.Context, owner ident.OwnerID, key string) (*port.BookDeletionMapping, error) {
 	if err := s.requireReadCommitted(ctx); err != nil {
 		return nil, err
 	}
@@ -53,12 +54,12 @@ WHERE owner_member_id=$1 AND operation_id='deleteTradingBook' AND request_key=$2
 	return &mapping, nil
 }
 
-func (s *Store) LockTarget(ctx context.Context, owner account.OwnerID, id book.ID) (bookdelete.Target, error) {
+func (s *Store) LockTarget(ctx context.Context, owner ident.OwnerID, id ident.BookID) (bookdelete.Target, error) {
 	if err := s.requireReadCommitted(ctx); err != nil {
 		return bookdelete.Target{}, err
 	}
 
-	var accountID account.ID
+	var accountID ident.AccountID
 	err := s.scope.Scan(ctx, s.pool, `SELECT account_id FROM trading_books
 WHERE id=$1 AND owner_member_id=$2`, []any{int64(id), int64(owner)}, &accountID)
 	locks := bookscope.New(s.pool, s.scope)
@@ -97,8 +98,8 @@ WHERE id=$1 AND owner_member_id=$2`, []any{int64(id), int64(owner)}, &accountID)
 	if _, err := account.Restore(parent); err != nil || row.ValidatePersistedMetadata() != nil {
 		return bookdelete.Target{}, bookdelete.ErrIntegrity
 	}
-	if parent.Status == account.DeletionPending || parent.Status == account.DeletionFailed ||
-		row.Status == account.DeletionPending || row.Status == account.DeletionFailed {
+	if parent.Status == lifecycle.DeletionPending || parent.Status == lifecycle.DeletionFailed ||
+		row.Status == lifecycle.DeletionPending || row.Status == lifecycle.DeletionFailed {
 		return bookdelete.Target{}, bookdelete.ErrDeleted
 	}
 

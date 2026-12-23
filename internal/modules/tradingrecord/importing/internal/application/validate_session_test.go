@@ -11,10 +11,10 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
 
 const (
@@ -28,13 +28,13 @@ var vNow = time.Date(2026, 12, 17, 3, 0, 0, 0, time.UTC)
 
 func hex64(c string) string { return strings.Repeat(c, 64) }
 
-func vVersions() importing.Versions {
-	return importing.Versions{
-		Normalizer: importing.NormalizerVersions{
+func vVersions() versionset.Versions {
+	return versionset.Versions{
+		Normalizer: versionset.NormalizerVersions{
 			TradeHistoryDialectVersion: "TRADE_V1", PositionHistoryDialectVersion: "POSITION_V1", AdapterVersion: "ADAPTER_V1",
 			NormalizerVersion: "NORMALIZER_V1", CanonicalSchemaVersion: "CANONICAL_V1", ImplementationDigest: "digest-n", VersionSetHash: hex64("c"),
 		},
-		Reconstruction: importing.ReconstructionVersions{
+		Reconstruction: versionset.ReconstructionVersions{
 			InstrumentTermsVersionByInstrument: map[string]string{"BTCUSDT": "TERMS_V1"},
 			ReconstructionPolicyVersion:        "R_V1", ReconciliationVersion: "C_V1", ReviewUnitSchemaVersion: "U_V1",
 			EvidenceSchemaVersion: "E_V1", ImplementationDigest: "digest-r", VersionSetHash: hex64("d"),
@@ -81,15 +81,15 @@ func (f *fakeValidationStore) step(name string) error {
 	return f.fail[name]
 }
 
-func (f *fakeValidationStore) ValidationBook(context.Context, account.OwnerID, importing.ID) (book.ID, error) {
+func (f *fakeValidationStore) ValidationBook(context.Context, ident.OwnerID, ident.SessionID) (ident.BookID, error) {
 	return f.scope.BookID, f.step("book")
 }
 
-func (f *fakeValidationStore) LockValidationScope(context.Context, account.OwnerID, book.ID, importing.ID) (port.ValidationScope, error) {
+func (f *fakeValidationStore) LockValidationScope(context.Context, ident.OwnerID, ident.BookID, ident.SessionID) (port.ValidationScope, error) {
 	return f.scope, f.step("scope")
 }
 
-func (f *fakeValidationStore) ClaimValidationKey(context.Context, account.OwnerID, string, string) (port.ValidationClaim, error) {
+func (f *fakeValidationStore) ClaimValidationKey(context.Context, ident.OwnerID, string, string) (port.ValidationClaim, error) {
 	return f.claim, f.step("claim")
 }
 
@@ -113,7 +113,7 @@ func (f *fakeValidationStore) InsertAdmission(_ context.Context, _ port.Validati
 	return nil
 }
 
-func (f *fakeValidationStore) CompleteValidationKey(context.Context, account.OwnerID, string, importing.ID) error {
+func (f *fakeValidationStore) CompleteValidationKey(context.Context, ident.OwnerID, string, ident.SessionID) error {
 	return f.step("complete")
 }
 
@@ -130,7 +130,7 @@ type validatorRig struct {
 func newRig(t *testing.T, store *fakeValidationStore, supported bool) validatorRig {
 	t.Helper()
 	asked := 0
-	run := func(ctx context.Context, _ account.OwnerID, _ int64, fn func(context.Context, port.ImportValidationStore) error) error {
+	run := func(ctx context.Context, _ ident.OwnerID, _ int64, fn func(context.Context, port.ImportValidationStore) error) error {
 		return fn(ctx, store)
 	}
 	validator, err := NewValidator(run,
@@ -476,7 +476,7 @@ func TestInvalidCommandIsRejectedBeforeAnyTransaction(t *testing.T) {
 func TestValidatorRequiresItsDependencies(t *testing.T) {
 	retry := normalization.RetryPolicy{Version: "R", MaxAttempts: 1, MaxElapsed: time.Minute, InitialDelay: time.Second, MaxDelay: time.Second, Jitter: "NONE"}
 	delivery := normalization.DeliveryPolicy{MaxAcceptedPayloadBytes: 1}
-	run := func(context.Context, account.OwnerID, int64, func(context.Context, port.ImportValidationStore) error) error {
+	run := func(context.Context, ident.OwnerID, int64, func(context.Context, port.ImportValidationStore) error) error {
 		return nil
 	}
 	supports := func(pinport.NativeOrigin, importing.Policy, string) bool { return true }

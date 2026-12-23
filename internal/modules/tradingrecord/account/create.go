@@ -14,7 +14,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/application"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 )
@@ -74,15 +74,15 @@ func NewCreator(
 
 	s, err := application.New(
 		withTx,
-		func(ctx context.Context) (domain.ID, error) {
+		func(ctx context.Context) (ident.AccountID, error) {
 			id, err := options.NextID(ctx)
 			if err != nil {
 				return 0, identity.PreparationError(err, command.ErrUnavailable)
 			}
-			return domain.ID(id), nil
+			return ident.AccountID(id), nil
 		},
 		options.Now,
-		func(ctx context.Context, owner domain.OwnerID) (int64, error) {
+		func(ctx context.Context, owner ident.OwnerID) (int64, error) {
 			return options.AuthorizeOwner(ctx, strconv.FormatInt(int64(owner), 10))
 		},
 	)

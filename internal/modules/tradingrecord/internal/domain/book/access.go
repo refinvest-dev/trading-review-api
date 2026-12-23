@@ -1,39 +1,41 @@
 // Package book owns the immutable Account/Book chain and the Book read policy.
 package book
 
-import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-
-type ID int64
+import (
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
+)
 
 type Scope struct {
-	ID              ID
-	AccountID       account.ID
-	Owner           account.OwnerID
+	ID              ident.BookID
+	AccountID       ident.AccountID
+	Owner           ident.OwnerID
 	Venue           string
-	Status          account.Status
+	Status          lifecycle.Status
 	Generation      int64
 	ProductFamily   string
 	PositionMode    string
 	SettlementAsset string
 }
 
-func (s Scope) RequireRead(owner account.OwnerID, parent account.Scope) error {
+func (s Scope) RequireRead(owner ident.OwnerID, parent account.Scope) error {
 	if owner <= 0 || s.Owner != owner {
-		return account.ErrNotOwned
+		return lifecycle.ErrNotOwned
 	}
 	if s.ID <= 0 || s.AccountID <= 0 || s.Venue != "BINANCE" {
-		return account.ErrInvalidState
+		return lifecycle.ErrInvalidState
 	}
 
 	if s.ProductFamily != "LINEAR_PERPETUAL" || s.PositionMode != "ONE_WAY" || s.SettlementAsset != "USDT" {
-		return account.ErrInvalidState
+		return lifecycle.ErrInvalidState
 	}
 
 	if s.AccountID != parent.ID || s.Owner != parent.Owner || s.Venue != parent.Venue {
-		return account.ErrInvalidState
+		return lifecycle.ErrInvalidState
 	}
 
-	if err := account.ValidateLifecycle(s.Status, s.Generation); err != nil {
+	if err := lifecycle.Validate(s.Status, s.Generation); err != nil {
 		return err
 	}
 
@@ -41,8 +43,8 @@ func (s Scope) RequireRead(owner account.OwnerID, parent account.Scope) error {
 		return err
 	}
 
-	if s.Status == account.DeletionPending || s.Status == account.DeletionFailed {
-		return account.ErrDeleted
+	if s.Status == lifecycle.DeletionPending || s.Status == lifecycle.DeletionFailed {
+		return lifecycle.ErrDeleted
 	}
 
 	// ADR-083 permits ACTIVE/ARCHIVED metadata reads only; write admission is separate.

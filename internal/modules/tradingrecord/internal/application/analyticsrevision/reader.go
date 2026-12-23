@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analyticsrevision"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 )
@@ -63,7 +63,7 @@ func (r *Reader) EngineInputs(ctx context.Context, request query.PageRequest) ([
 }
 
 func page[T any](ctx context.Context, r *Reader, request query.PageRequest,
-	read func(persistence.AnalyticsRevisionReader, context.Context, account.OwnerID, string, string, int) ([]T, error),
+	read func(persistence.AnalyticsRevisionReader, context.Context, ident.OwnerID, string, string, int) ([]T, error),
 ) ([]T, error) {
 	owner, err := r.parse(request.Request)
 	if err != nil {
@@ -85,7 +85,7 @@ func page[T any](ctx context.Context, r *Reader, request query.PageRequest,
 	return rows, nil
 }
 
-func (r *Reader) parse(request query.Request) (account.OwnerID, error) {
+func (r *Reader) parse(request query.Request) (ident.OwnerID, error) {
 	if r == nil || r.withTx == nil {
 		return 0, query.ErrUnavailable
 	}
@@ -96,5 +96,5 @@ func (r *Reader) parse(request query.Request) (account.OwnerID, error) {
 		return 0, query.ErrInvalidArgument
 	}
 
-	return account.OwnerID(owner), nil
+	return ident.OwnerID(owner), nil
 }

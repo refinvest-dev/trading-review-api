@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 func (s *Store) PlanNormalization(ctx context.Context, lease bookdelete.Lease, limit int) (bookdelete.NormalizationPlan, error) {
@@ -61,7 +61,7 @@ func (s *Store) cancellationExecutionWindow(ctx context.Context, lease bookdelet
 }
 
 func (s *Store) loadNormalizationTargets(
-	ctx context.Context, lease bookdelete.Lease, parentID account.ID, limit int,
+	ctx context.Context, lease bookdelete.Lease, parentID ident.AccountID, limit int,
 ) ([]bookdelete.NormalizationTarget, error) {
 	targets := make([]bookdelete.NormalizationTarget, 0, limit)
 	err := s.scope.ReadRows(ctx, s.pool, normalizationTargets,

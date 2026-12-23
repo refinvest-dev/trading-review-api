@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"strconv"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 )
 
 // StoredRun is the immutable input of one Run as the database returns it. jsonb does not keep key order.
@@ -74,8 +74,8 @@ func VerifySubmission(run StoredRun) ([]ArtifactInput, error) {
 		}
 		pinned[a.Role] = descriptor
 	}
-	trade, hasTrade := pinned[importing.TradeHistoryRole]
-	position, hasPosition := pinned[importing.PositionHistoryRole]
+	trade, hasTrade := pinned[rawartifact.TradeHistoryRole]
+	position, hasPosition := pinned[rawartifact.PositionHistoryRole]
 	if !hasTrade || !hasPosition {
 		return nil, ErrInvalidValue
 	}

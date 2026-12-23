@@ -11,20 +11,22 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 type Service struct {
 	withTx    port.BookCreationTx
-	nextID    func(context.Context) (book.ID, error)
+	nextID    func(context.Context) (ident.BookID, error)
 	now       func() time.Time
-	authorize func(context.Context, account.OwnerID) (int64, error)
+	authorize func(context.Context, ident.OwnerID) (int64, error)
 }
 
 func New(
 	withTx port.BookCreationTx,
-	nextID func(context.Context) (book.ID, error),
+	nextID func(context.Context) (ident.BookID, error),
 	now func() time.Time,
-	authorize func(context.Context, account.OwnerID) (int64, error),
+	authorize func(context.Context, ident.OwnerID) (int64, error),
 ) (*Service, error) {
 	if withTx == nil || nextID == nil || now == nil || authorize == nil {
 		return nil, command.ErrUnavailable
@@ -66,7 +68,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 		return command.Result{}, command.ErrInvalidArgument
 	}
 
-	owner := account.OwnerID(ownerID)
+	owner := ident.OwnerID(ownerID)
 	// The authority receipt is obtained outside both business transactions.
 	revision, err := s.authorize(ctx, owner)
 	if err != nil {
@@ -93,7 +95,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 			return err
 		}
 
-		if _, err := loadParent(ctx, store, owner, account.ID(parentID)); err != nil {
+		if _, err := loadParent(ctx, store, owner, ident.AccountID(parentID)); err != nil {
 			return err
 		}
 
@@ -106,7 +108,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 		}
 
 		replayed = true
-		result, err = replay(ctx, store, owner, account.ID(parentID), claim, requestFingerprint, cmd.ReviewTimezone)
+		result, err = replay(ctx, store, owner, ident.AccountID(parentID), claim, requestFingerprint, cmd.ReviewTimezone)
 		return err
 	})
 	if err != nil {
@@ -133,7 +135,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 			return err
 		}
 
-		created, err := createOrReplay(ctx, store, owner, account.ID(parentID), cmd, allocatedID, createdAt, requestFingerprint)
+		created, err := createOrReplay(ctx, store, owner, ident.AccountID(parentID), cmd, allocatedID, createdAt, requestFingerprint)
 		if err != nil {
 			return err
 		}
@@ -151,10 +153,10 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 func createOrReplay(
 	ctx context.Context,
 	store port.BookCreationStore,
-	owner account.OwnerID,
-	parentID account.ID,
+	owner ident.OwnerID,
+	parentID ident.AccountID,
 	cmd command.Command,
-	allocatedID book.ID,
+	allocatedID ident.BookID,
 	createdAt time.Time,
 	requestFingerprint string,
 ) (command.Result, error) {
@@ -203,15 +205,15 @@ func createOrReplay(
 
 func validateInserted(
 	storedBook *book.Book,
-	allocatedID book.ID,
-	parentID account.ID,
-	owner account.OwnerID,
+	allocatedID ident.BookID,
+	parentID ident.AccountID,
+	owner ident.OwnerID,
 	cmd command.Command,
 ) (book.Snapshot, error) {
 	snapshot, err := storedBook.Snapshot()
 	if err != nil ||
 		snapshot.ID != allocatedID ||
-		snapshot.AccountID != account.ID(parentID) ||
+		snapshot.AccountID != ident.AccountID(parentID) ||
 		snapshot.Owner != owner ||
 		snapshot.Venue != "BINANCE" ||
 		snapshot.DisplayName != cmd.DisplayName ||
@@ -219,7 +221,7 @@ func validateInserted(
 		snapshot.PositionMode != cmd.PositionMode ||
 		snapshot.SettlementAsset != cmd.SettlementAsset ||
 		snapshot.ReviewTimezone != cmd.ReviewTimezone ||
-		snapshot.Status != account.Active ||
+		snapshot.Status != lifecycle.Active ||
 		snapshot.Version != 0 ||
 		snapshot.DeletionGeneration != 0 ||
 		snapshot.LatestLedgerRevisionID != nil ||
@@ -233,8 +235,8 @@ func validateInserted(
 func loadParent(
 	ctx context.Context,
 	store port.BookCreationStore,
-	owner account.OwnerID,
-	id account.ID,
+	owner ident.OwnerID,
+	id ident.AccountID,
 ) (*account.Account, error) {
 	parent, err := store.LoadParentByID(ctx, owner, id)
 	if err != nil {
@@ -245,7 +247,7 @@ func loadParent(
 	if err != nil || snapshot.ID != id || snapshot.Owner != owner || snapshot.Venue != "BINANCE" {
 		return nil, command.ErrIntegrity
 	}
-	if snapshot.Status != account.Active {
+	if snapshot.Status != lifecycle.Active {
 		return nil, command.ErrDeleted
 	}
 
@@ -255,8 +257,8 @@ func loadParent(
 func replay(
 	ctx context.Context,
 	store port.BookCreationStore,
-	owner account.OwnerID,
-	parentID account.ID,
+	owner ident.OwnerID,
+	parentID ident.AccountID,
 	claim port.BookCreationClaim,
 	requestFingerprint, reviewTimezone string,
 ) (command.Result, error) {
@@ -280,7 +282,7 @@ func replay(
 		snapshot.ReviewTimezone != reviewTimezone {
 		return command.Result{}, command.ErrIntegrity
 	}
-	if snapshot.Status != account.Active {
+	if snapshot.Status != lifecycle.Active {
 		return command.Result{}, command.ErrDeleted
 	}
 

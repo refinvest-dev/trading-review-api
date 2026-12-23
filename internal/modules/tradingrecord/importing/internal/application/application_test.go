@@ -10,8 +10,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 func request() command.Command {
@@ -62,11 +61,11 @@ func TestMalformedInputStopsBeforeAuthorityAndTx(t *testing.T) {
 					called = true
 					return pinport.PreparedSelection{}, nil
 				},
-				func(context.Context) (importing.ID, error) {
+				func(context.Context) (ident.SessionID, error) {
 					called = true
 					return 1, nil
 				}, time.Now,
-				func(context.Context, account.OwnerID) error {
+				func(context.Context, ident.OwnerID) error {
 					called = true
 					return nil
 				}, time.Second)
@@ -94,11 +93,11 @@ func TestCanceledAndDeniedCallsDoNotReachTransaction(t *testing.T) {
 			called = true
 			return pinport.PreparedSelection{}, nil
 		},
-		func(context.Context) (importing.ID, error) {
+		func(context.Context) (ident.SessionID, error) {
 			called = true
 			return 1, nil
 		}, time.Now,
-		func(context.Context, account.OwnerID) error { return want }, time.Second)
+		func(context.Context, ident.OwnerID) error { return want }, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

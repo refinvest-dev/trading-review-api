@@ -8,26 +8,27 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 type Service struct {
 	withTx       port.ImportCreationTx
 	selectPins   pinport.Prepare
-	nextID       func(context.Context) (importing.ID, error)
+	nextID       func(context.Context) (ident.SessionID, error)
 	now          func() time.Time
-	authorize    func(context.Context, account.OwnerID) error
+	authorize    func(context.Context, ident.OwnerID) error
 	probeTimeout time.Duration
 }
 
 func New(
 	withTx port.ImportCreationTx,
 	selectPins pinport.Prepare,
-	nextID func(context.Context) (importing.ID, error),
+	nextID func(context.Context) (ident.SessionID, error),
 	now func() time.Time,
-	authorize func(context.Context, account.OwnerID) error,
+	authorize func(context.Context, ident.OwnerID) error,
 	probeTimeout time.Duration,
 ) (*Service, error) {
 	if withTx == nil || selectPins == nil || nextID == nil || now == nil || authorize == nil || probeTimeout <= 0 {
@@ -147,10 +148,10 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 func createOrReplay(
 	ctx context.Context,
 	store port.ImportCreationStore,
-	owner account.OwnerID,
-	parentID book.ID,
+	owner ident.OwnerID,
+	parentID ident.BookID,
 	cmd command.Command,
-	id importing.ID,
+	id ident.SessionID,
 	prepared pinport.PreparedSelection,
 	at time.Time,
 ) (command.Result, error) {
@@ -210,8 +211,8 @@ func createOrReplay(
 func parentGuard(
 	ctx context.Context,
 	store port.ImportCreationStore,
-	owner account.OwnerID,
-	id book.ID,
+	owner ident.OwnerID,
+	id ident.BookID,
 ) error {
 	parent, err := store.LoadParentByBookID(ctx, owner, id)
 	if err != nil {
@@ -221,12 +222,12 @@ func parentGuard(
 	return validParent(parent, owner, id)
 }
 
-func validParent(parent *book.Book, owner account.OwnerID, id book.ID) error {
+func validParent(parent *book.Book, owner ident.OwnerID, id ident.BookID) error {
 	state, err := parent.Snapshot()
 	if err != nil || state.ID != id || state.Owner != owner {
 		return command.ErrIntegrity
 	}
-	if state.Status != account.Active {
+	if state.Status != lifecycle.Active {
 		return command.ErrDeleted
 	}
 

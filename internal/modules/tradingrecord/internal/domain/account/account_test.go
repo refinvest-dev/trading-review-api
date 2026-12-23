@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
 func TestAccountCreationRestoreAndRename(t *testing.T) {
@@ -23,7 +25,7 @@ func TestAccountCreationRestoreAndRename(t *testing.T) {
 	if err != nil ||
 		s.ID != 41 ||
 		s.Owner != 7 ||
-		s.Status != Active ||
+		s.Status != lifecycle.Active ||
 		s.Version != 0 ||
 		s.DeletionGeneration != 0 ||
 		s.DisplayName != "  원문  " ||
@@ -104,7 +106,7 @@ func TestAccountRejectsInvalidCreationAndRestore(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := base
 			change(&s)
-			if got, err := Restore(s); got != nil || !errors.Is(err, ErrInvalidState) {
+			if got, err := Restore(s); got != nil || !errors.Is(err, lifecycle.ErrInvalidState) {
 				t.Fatal("invalid persistence accepted")
 			}
 		})
@@ -120,10 +122,10 @@ func TestAccountRejectsInvalidCreationAndRestore(t *testing.T) {
 		t.Fatal("new input not distinguished from restore")
 	}
 
-	for _, status := range []Status{Archived, DeletionPending, DeletionFailed} {
+	for _, status := range []lifecycle.Status{lifecycle.Archived, lifecycle.DeletionPending, lifecycle.DeletionFailed} {
 		s := base
 		s.Status = status
-		if status != Archived {
+		if status != lifecycle.Archived {
 			s.DeletionGeneration = 3
 		}
 
@@ -132,18 +134,18 @@ func TestAccountRejectsInvalidCreationAndRestore(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if _, err = restored.Rename(s.DisplayName, now); !errors.Is(err, ErrNotActive) {
+		if _, err = restored.Rename(s.DisplayName, now); !errors.Is(err, lifecycle.ErrNotActive) {
 			t.Fatal("inactive no-op bypassed lifecycle")
 		}
 	}
 
 	var zero Account
-	if _, err := zero.Snapshot(); !errors.Is(err, ErrInvalidState) {
+	if _, err := zero.Snapshot(); !errors.Is(err, lifecycle.ErrInvalidState) {
 		t.Fatal("zero aggregate saved")
 	}
 
 	var absent *Account
-	if _, err := absent.Snapshot(); !errors.Is(err, ErrInvalidState) {
+	if _, err := absent.Snapshot(); !errors.Is(err, lifecycle.ErrInvalidState) {
 		t.Fatal("nil aggregate saved")
 	}
 }

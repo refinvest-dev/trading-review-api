@@ -10,8 +10,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 func (s *Store) adoptArchives(ctx context.Context, inputs pinport.ArchiveInputs) error {
@@ -45,7 +44,7 @@ FROM trading_import_pin_artifacts WHERE content_sha256=$1 FOR UPDATE`,
 	return nil
 }
 
-func (s *Store) insertOrigin(ctx context.Context, owner account.OwnerID, id importing.ID, o pinport.NativeOrigin) error {
+func (s *Store) insertOrigin(ctx context.Context, owner ident.OwnerID, id ident.SessionID, o pinport.NativeOrigin) error {
 	n, err := s.scope.Exec(ctx, s.pool, `
 INSERT INTO trading_import_pin_origins
 (session_id,owner_member_id,hash_rule_id,manifest_sha256,profile_id,approval_evidence_sha256,terms_snapshot_id,terms_sha256)

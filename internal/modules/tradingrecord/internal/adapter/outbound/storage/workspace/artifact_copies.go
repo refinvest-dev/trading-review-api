@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 )
 
 type ArtifactDirectory struct {
@@ -59,7 +59,7 @@ func artifactCopyKey(target bookdelete.ArtifactCopyTarget) (string, error) {
 	}
 	switch target.Kind {
 	case bookdelete.RawSlotCopy:
-		if target.Role == importing.TradeHistoryRole || target.Role == importing.PositionHistoryRole {
+		if target.Role == rawartifact.TradeHistoryRole || target.Role == rawartifact.PositionHistoryRole {
 			return scopeKey("RAW:" + strconv.FormatInt(target.SessionID, 10) + ":" + target.Role), nil
 		}
 	case bookdelete.LegacyArtifactCopy:

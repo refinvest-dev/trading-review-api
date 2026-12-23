@@ -9,18 +9,19 @@ import (
 	"strings"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 )
 
 // SessionCopiesAbsent checks the flat staging and discard areas for both
 // supported Raw slots. The caller must have blocked candidate admission and
 // drained the journal for the Session. Published Objects are checked separately.
-func (s *Files) SessionCopiesAbsent(ctx context.Context, id importing.ID) (bool, error) {
+func (s *Files) SessionCopiesAbsent(ctx context.Context, id ident.SessionID) (bool, error) {
 	if id <= 0 || !s.sameStorageLayout() {
 		return false, importartifact.ErrUploadCleanup
 	}
-	prefixes := [2]string{path.Base(slotDirectory(id, importing.TradeHistoryRole)) + "-",
-		path.Base(slotDirectory(id, importing.PositionHistoryRole)) + "-"}
+	prefixes := [2]string{path.Base(slotDirectory(id, rawartifact.TradeHistoryRole)) + "-",
+		path.Base(slotDirectory(id, rawartifact.PositionHistoryRole)) + "-"}
 	for _, name := range []string{stagingDir, discardDir} {
 		absent, err := s.noSessionEntries(ctx, name, prefixes)
 		if err != nil || !absent {

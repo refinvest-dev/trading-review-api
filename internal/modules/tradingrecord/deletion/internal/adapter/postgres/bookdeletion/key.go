@@ -3,10 +3,10 @@ package bookdeletion
 import (
 	"context"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
-func (s *Store) LockKey(ctx context.Context, owner account.OwnerID, key string) error {
+func (s *Store) LockKey(ctx context.Context, owner ident.OwnerID, key string) error {
 	if err := s.requireReadCommitted(ctx); err != nil {
 		return err
 	}

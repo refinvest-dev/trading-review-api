@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
@@ -25,7 +27,7 @@ SELECT current_setting('transaction_isolation')='read committed',total.n,
 p.id,p.owner_member_id,p.venue,p.display_name,p.status,p.deletion_generation,p.created_at
 FROM total LEFT JOIN page_items p ON true ORDER BY p.created_at DESC,p.id DESC`
 
-func (r *Reader) ListAccounts(ctx context.Context, owner account.OwnerID, offset int64, size int32) (port.AccountListSnapshot, error) {
+func (r *Reader) ListAccounts(ctx context.Context, owner ident.OwnerID, offset int64, size int32) (port.AccountListSnapshot, error) {
 	if r == nil {
 		return port.AccountListSnapshot{}, query.ErrUnavailable
 	}
@@ -84,10 +86,10 @@ func (r *Reader) ListAccounts(ctx context.Context, owner account.OwnerID, offset
 					}
 
 					scope := account.Scope{
-						ID:         account.ID(id.Int64),
-						Owner:      account.OwnerID(ownerID.Int64),
+						ID:         ident.AccountID(id.Int64),
+						Owner:      ident.OwnerID(ownerID.Int64),
 						Venue:      venue.String,
-						Status:     account.Status(status.String),
+						Status:     lifecycle.Status(status.String),
 						Generation: generation.Int64,
 					}
 					view := query.Account{

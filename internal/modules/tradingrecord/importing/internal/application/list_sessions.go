@@ -4,12 +4,11 @@ import (
 	"context"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 func NewListSessions(
-	read func(ctx context.Context, owner account.OwnerID, bookID book.ID, offset int64, size int32) ([]importsession.SessionView, int64, error),
+	read func(ctx context.Context, owner ident.OwnerID, bookID ident.BookID, offset int64, size int32) ([]importsession.SessionView, int64, error),
 ) importsession.List {
 	return func(ctx context.Context, query importsession.ListQuery) (importsession.Page, error) {
 		owner, ownerOK := parsePositiveID(query.OwnerID)
@@ -20,7 +19,7 @@ func NewListSessions(
 		}
 
 		offset := query.Page * int64(query.Size)
-		items, total, err := read(ctx, account.OwnerID(owner), book.ID(bookID), offset, query.Size)
+		items, total, err := read(ctx, ident.OwnerID(owner), ident.BookID(bookID), offset, query.Size)
 		if err != nil {
 			return importsession.Page{}, err
 		}

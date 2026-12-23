@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 // kind holds what differs between the deletion scopes that run these steps.
@@ -16,7 +16,7 @@ type kind struct {
 	lockRequest string
 
 	// lockLive locks the live rows under the already locked Account control.
-	lockLive    func(context.Context, *Store, bookdelete.Lease) (account.ID, error)
+	lockLive    func(context.Context, *Store, bookdelete.Lease) (ident.AccountID, error)
 	primaryRows func(context.Context, *Store) (primaryRows, error)
 
 	// rootPresent takes the request ID.

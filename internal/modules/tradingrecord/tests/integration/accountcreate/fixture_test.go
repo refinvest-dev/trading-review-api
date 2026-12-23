@@ -13,6 +13,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/testsupport"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
@@ -92,7 +93,7 @@ type hookedStore struct {
 	hook func(string) error
 }
 
-func (s hookedStore) LockOwnerAuthority(ctx context.Context, owner account.OwnerID, revision int64) error {
+func (s hookedStore) LockOwnerAuthority(ctx context.Context, owner ident.OwnerID, revision int64) error {
 	if err := s.hook("before authority"); err != nil {
 		return err
 	}
@@ -100,7 +101,7 @@ func (s hookedStore) LockOwnerAuthority(ctx context.Context, owner account.Owner
 	return s.CreationStore.LockOwnerAuthority(ctx, owner, revision)
 }
 
-func (s hookedStore) Claim(ctx context.Context, o account.OwnerID, key, fp string) (testsupport.CreationClaim, error) {
+func (s hookedStore) Claim(ctx context.Context, o ident.OwnerID, key, fp string) (testsupport.CreationClaim, error) {
 	if err := s.hook("before claim"); err != nil {
 		return testsupport.CreationClaim{}, err
 	}
@@ -122,7 +123,7 @@ func (s hookedStore) Insert(ctx context.Context, a *account.Account) (*account.A
 	return saved, err
 }
 
-func (s hookedStore) Complete(ctx context.Context, o account.OwnerID, key string, id account.ID) error {
+func (s hookedStore) Complete(ctx context.Context, o ident.OwnerID, key string, id ident.AccountID) error {
 	if err := s.hook("before complete"); err != nil {
 		return err
 	}
@@ -134,7 +135,7 @@ func (s hookedStore) Complete(ctx context.Context, o account.OwnerID, key string
 	return s.hook("complete")
 }
 
-func (s hookedStore) LoadByID(ctx context.Context, o account.OwnerID, id account.ID) (*account.Account, error) {
+func (s hookedStore) LoadByID(ctx context.Context, o ident.OwnerID, id ident.AccountID) (*account.Account, error) {
 	if err := s.hook("before load"); err != nil {
 		return nil, err
 	}
@@ -154,8 +155,8 @@ func (h *harness) service(t *testing.T, hook func(context.Context, *database.Sco
 			return fn(ctx, store)
 		})
 	}
-	s, err := testsupport.NewService(tx, func(context.Context) (account.ID, error) { return account.ID(h.ids.Add(1)), nil },
-		func() time.Time { return metadata }, func(context.Context, account.OwnerID) (int64, error) { return 1, nil }) // Test receipt, real SQL fence.
+	s, err := testsupport.NewService(tx, func(context.Context) (ident.AccountID, error) { return ident.AccountID(h.ids.Add(1)), nil },
+		func() time.Time { return metadata }, func(context.Context, ident.OwnerID) (int64, error) { return 1, nil }) // Test receipt, real SQL fence.
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,7 @@ import (
 	store "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/postgres"
 	service "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/application"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -34,7 +34,7 @@ func newArtifactRegistrar(
 	}
 
 	return func(ctx context.Context, cmd importartifact.Command, memberRevision int64) (importartifact.Result, error) {
-		run := func(ctx context.Context, owner account.OwnerID, fn func(context.Context, port.ImportArtifactStore) error) error {
+		run := func(ctx context.Context, owner ident.OwnerID, fn func(context.Context, port.ImportArtifactStore) error) error {
 			var decisionErr error
 			err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
 				if journal != nil {

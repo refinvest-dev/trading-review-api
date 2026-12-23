@@ -16,7 +16,8 @@ import (
 	"strings"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
 )
 
@@ -83,7 +84,7 @@ func (s *Files) StorageID() string { return s.storageID }
 
 // Reserve creates an empty staging inode only after the journal commits. The
 // same lock prevents recovery removing the row before this inode is created.
-func (s *Store) Reserve(ctx context.Context, sessionID importing.ID, role string, record func(context.Context, string) error) (string, error) {
+func (s *Store) Reserve(ctx context.Context, sessionID ident.SessionID, role string, record func(context.Context, string) error) (string, error) {
 	if record == nil {
 		return "", importartifact.ErrInvalidArgument
 	}
@@ -127,75 +128,75 @@ func (s *Files) Close() error {
 	return nil
 }
 
-func (s *Store) Prepare(ctx context.Context, input storage.RawCandidate, source io.Reader) (importing.RawObject, error) {
+func (s *Store) Prepare(ctx context.Context, input storage.RawCandidate, source io.Reader) (rawartifact.Object, error) {
 	if input.SessionID <= 0 || input.ArtifactID <= 0 || !input.Content.Valid() || source == nil {
-		return importing.RawObject{}, importartifact.ErrInvalidArgument
+		return rawartifact.Object{}, importartifact.ErrInvalidArgument
 	}
 	select {
 	case <-ctx.Done():
-		return importing.RawObject{}, ctx.Err()
+		return rawartifact.Object{}, ctx.Err()
 	case s.slots <- struct{}{}:
 		defer func() { <-s.slots }()
 	}
 
 	if err := ctx.Err(); err != nil {
-		return importing.RawObject{}, err
+		return rawartifact.Object{}, err
 	}
 
 	data := make([]byte, int(input.Content.ByteSize), int(input.Content.ByteSize)+tagSize)
 	defer clear(data[:cap(data)])
 	if err := readVerifiedPayload(ctx, source, data, input.Content.SHA256); err != nil {
-		return importing.RawObject{}, err
+		return rawartifact.Object{}, err
 	}
 	return s.encryptAndPublish(ctx, input, data)
 }
 
-func (s *Store) encryptAndPublish(ctx context.Context, input storage.RawCandidate, data []byte) (importing.RawObject, error) {
+func (s *Store) encryptAndPublish(ctx context.Context, input storage.RawCandidate, data []byte) (rawartifact.Object, error) {
 	scope, id, ok := objectParts(input.ObjectKey)
 	directory := slotDirectory(input.SessionID, input.Content.Role)
 	if !ok || directory != path.Dir(input.ObjectKey) {
-		return importing.RawObject{}, importartifact.ErrInvalidArgument
+		return rawartifact.Object{}, importartifact.ErrInvalidArgument
 	}
 
 	header, encrypted, keyVersion, wrapped, err := s.encrypt(ctx, input.ArtifactID, data)
 	if err != nil {
-		return importing.RawObject{}, err
+		return rawartifact.Object{}, err
 	}
-	object := importing.RawObject{Key: input.ObjectKey, KeyVersion: keyVersion, WrappedDEK: wrapped}
+	object := rawartifact.Object{Key: input.ObjectKey, KeyVersion: keyVersion, WrappedDEK: wrapped}
 	if !object.Valid() {
-		return importing.RawObject{}, importartifact.ErrStorage
+		return rawartifact.Object{}, importartifact.ErrStorage
 	}
 
 	lock, err := s.lockPublication(ctx, object.Key)
 	if err != nil {
-		return importing.RawObject{}, storageError(ctx)
+		return rawartifact.Object{}, storageError(ctx)
 	}
 	defer lock.Close()
 
 	stage := path.Join(stagingDir, scope+"-"+id)
 	info, err := s.root.Lstat(stage)
 	if err != nil || !info.Mode().IsRegular() {
-		return importing.RawObject{}, importartifact.ErrStorage
+		return rawartifact.Object{}, importartifact.ErrStorage
 	}
 	if err := s.writeStage(stage, header, encrypted); err != nil {
-		return importing.RawObject{}, importartifact.ErrStorage
+		return rawartifact.Object{}, importartifact.ErrStorage
 	}
 	// In the event of a process interruption the staged ciphertext remains private.
 	defer s.removeStage(stage)
 
 	if err := s.verifyStage(ctx, stage, input, encrypted, object); err != nil {
-		return importing.RawObject{}, err
+		return rawartifact.Object{}, err
 	}
 	if err := ctx.Err(); err != nil {
-		return importing.RawObject{}, err
+		return rawartifact.Object{}, err
 	}
 
 	// Link publishes the verified inode without replacing an existing Object.
 	if err := ensureDirectory(s.root, directory); err != nil {
-		return importing.RawObject{}, importartifact.ErrStorage
+		return rawartifact.Object{}, importartifact.ErrStorage
 	}
 	if err := s.root.Link(stage, object.Key); err != nil {
-		return importing.RawObject{}, importartifact.ErrStorage
+		return rawartifact.Object{}, importartifact.ErrStorage
 	}
 	return object, nil
 }
@@ -294,7 +295,7 @@ func (s *Files) SweepDiscarded(ctx context.Context, limit int) (int, error) {
 	return removed, nil
 }
 
-func slotDirectory(sessionID importing.ID, role string) string {
+func slotDirectory(sessionID ident.SessionID, role string) string {
 	digest := sha256.Sum256(fmt.Appendf(nil, "RAW:%d:%s", sessionID, role))
 	return path.Join(objectsDir, hex.EncodeToString(digest[:]))
 }
