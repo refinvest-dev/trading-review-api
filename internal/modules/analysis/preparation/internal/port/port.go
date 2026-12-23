@@ -1,4 +1,4 @@
-// Package port is what the preparation of analysis inputs needs from the database and from file storage.
+// Package port is what preparing and granting analysis inputs need from the database and from file storage.
 package port
 
 import (
@@ -41,18 +41,36 @@ type Binding struct {
 	CapabilitySnapshot  []string
 }
 
-// Store is bound to one transaction.
-type Store interface {
+// Grant is one single-use read of a bound file. Only the SHA-256 of its token is stored.
+type Grant struct {
+	TokenHash          string
+	RunID              int64
+	RevisionID         string
+	Role               string
+	SHA256             string
+	AttemptToken       string
+	DeletionGeneration int64
+	CreatedAt          time.Time
+	ExpiresAt          time.Time
+}
+
+// RunReader reads a Run and what is bound to it in one transaction.
+type RunReader interface {
 	// Now is the database clock at the time of the call, not the start of the transaction.
 	Now(ctx context.Context) (time.Time, error)
 	// LoadRun reads without a lock; found is false when the Run is gone.
 	LoadRun(ctx context.Context, runID int64) (run domain.Run, found bool, err error)
 	LockRun(ctx context.Context, runID int64) (run domain.Run, found bool, err error)
-	// DispatchPending is true while nothing has taken the Run past its queue entry.
-	DispatchPending(ctx context.Context, runID int64) (bool, error)
 	LoadBinding(ctx context.Context, runID int64) (binding Binding, found bool, err error)
 	// ListFiles returns the stored files of the Revision, at most one of each role.
 	ListFiles(ctx context.Context, revisionID string) ([]File, error)
+}
+
+// Store is bound to one transaction.
+type Store interface {
+	RunReader
+	// DispatchPending is true while nothing has taken the Run past its queue entry.
+	DispatchPending(ctx context.Context, runID int64) (bool, error)
 	// InsertFile keeps an existing row of the same Revision and role.
 	InsertFile(ctx context.Context, file File, at time.Time) error
 	// InsertBinding reports false when the Run already has one.
@@ -63,6 +81,31 @@ type Store interface {
 
 // Tx runs one transaction with the store and the Record source lock of it.
 type Tx func(context.Context, func(context.Context, Store, record.LockSource) error) error
+
+// GrantStore is bound to one transaction that issues or consumes grants.
+type GrantStore interface {
+	RunReader
+	InsertGrant(ctx context.Context, grant Grant) error
+	// FindGrantRun reads without a lock which Run an unconsumed grant belongs to.
+	FindGrantRun(ctx context.Context, tokenHash string) (runID int64, found bool, err error)
+	// ConsumeGrant marks the grant used in one statement and returns its file. It finds nothing unless the
+	// grant is unused and unexpired, carries the given deletion generation and still names the file bound to
+	// a PENDING or RUNNING Run. The caller holds the parents of the Run.
+	ConsumeGrant(ctx context.Context, tokenHash string, deletionGeneration int64, at time.Time) (
+		file File, found bool, err error,
+	)
+}
+
+// GrantTx runs one transaction with the grant store and the Record source lock of it.
+type GrantTx func(context.Context, func(context.Context, GrantStore, record.LockSource) error) error
+
+// StoredFiles reads the input files without writing them.
+type StoredFiles interface {
+	// Present is true when the file under its final name has the recorded size and format.
+	Present(ctx context.Context, file File) (bool, error)
+	// Read returns the whole verified plaintext. The caller clears it.
+	Read(ctx context.Context, file File) ([]byte, error)
+}
 
 // Staged is a file written under a temporary name.
 type Staged interface {

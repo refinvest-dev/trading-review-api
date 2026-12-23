@@ -153,8 +153,7 @@ func (s *Service) inspect(ctx context.Context, runID int64) (state, error) {
 		if !now.Before(run.PreparationDeadline) {
 			return failed(contract.CodeTemporaryDependency, true)
 		}
-		if source.BookID != run.BookID || source.SessionID != run.SessionID ||
-			source.LedgerContentHash != run.LedgerContentHash || source.ManifestHash != run.ManifestHash {
+		if !pinnedBy(run, source) {
 			return failed(contract.CodeInternal, false)
 		}
 		if !source.InputAvailable {
@@ -179,29 +178,16 @@ func (s *Service) withRun(ctx context.Context, runID int64,
 	fn func(context.Context, port.Store, domain.Run, record.Source) error,
 ) error {
 	return s.dependencies.WithTx(ctx, func(ctx context.Context, store port.Store, lock record.LockSource) error {
-		seen, found, err := store.LoadRun(ctx, runID)
-		if err != nil {
-			return err
-		}
-		if !found {
-			return obsolete()
-		}
-
-		source, err := lock(ctx, seen.OwnerID, seen.RevisionID)
+		run, source, err := lockRun(ctx, store, lock, runID)
 		switch {
-		case errors.Is(err, record.ErrNotFound), errors.Is(err, record.ErrDeleted):
+		case errors.Is(err, errRunGone), errors.Is(err, record.ErrNotFound), errors.Is(err, record.ErrDeleted):
 			return obsolete()
 		case errors.Is(err, record.ErrIntegrity):
 			return failed(contract.CodeInternal, false)
 		case err != nil:
 			return err
 		}
-
-		run, found, err := store.LockRun(ctx, runID)
-		if err != nil {
-			return err
-		}
-		if !found || run.Status != domain.StatusPending {
+		if run.Status != domain.StatusPending {
 			return obsolete()
 		}
 		pending, err := store.DispatchPending(ctx, runID)
@@ -216,7 +202,7 @@ func (s *Service) withRun(ctx context.Context, runID int64,
 	})
 }
 
-func loadFiles(ctx context.Context, store port.Store, revisionID string) (map[string]port.File, error) {
+func loadFiles(ctx context.Context, store port.RunReader, revisionID string) (map[string]port.File, error) {
 	listed, err := store.ListFiles(ctx, revisionID)
 	if err != nil {
 		return nil, err

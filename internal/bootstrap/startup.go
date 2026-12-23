@@ -191,6 +191,23 @@ func openWithSettings(startup context.Context, cfg config.Config, logger *slog.L
 				close()
 			}
 		}
+		if owner.analysisGrantsEnabled {
+			var closeInputGrants func()
+			handler, closeInputGrants, err = prepareAnalysisInputGrantRoute(startup, pool, runner, owner.analysisGrants,
+				handler)
+			if err != nil {
+				r.closeResources()
+				if cause := startup.Err(); cause != nil {
+					return nil, cause
+				}
+				return nil, errOwnerRuntime
+			}
+			closeOwner := r.ownerClose
+			r.ownerClose = func() {
+				closeInputGrants()
+				closeOwner()
+			}
+		}
 		r.tlsConfig = owner.tls
 		r.maxConnections = owner.maxConnections
 		health := r.handler

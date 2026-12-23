@@ -209,11 +209,13 @@ D8의 [C1~C5](input-artifact-storage.md#context에서-먼저-정할-것)와 아�
 |---|---|---|
 | **U1** 입력 준비·저장·binding | token 기법·저장소 이전, Go 소유 암호화 파일 저장소, Revision 파일 행과 Run binding(`analysis/0007`), 준비 Use Case(F1 호출→쓰기→bind), 자기 치유 | 한도 초과 code는 ADR-105 C3 |
 | **U2** 입력 grant | grant table, 발급, redemption handler와 API 조립(분석 전용 flag) | U1 |
-| **U3** claim·lease·create 제출 | Dispatch phase·lease column(`analysis/0008`), 선점, Compute analytics client, create 의도·send fence, 응답 해석, UNKNOWN·보류, 기한, 실패 mapping | U1, U2. `deletionGeneration`은 ADR-105 C1의 Run 실행 fence |
+| **U3** claim·lease·create 제출 | Dispatch phase·lease column(`analysis/0009`), 선점, Compute analytics client, create 의도·send fence, 응답 해석, UNKNOWN·보류, 기한, 실패 mapping | U1, U2. `deletionGeneration`은 ADR-105 C1의 Run 실행 fence |
 | **U4** 삭제 연동 | Removable 범위 확대, binding·grant 정리, Go root의 Revision 파일 정리, 경합 test | U1. U3와 병행 가능하나 phase 이름은 U3 뒤에 확정 |
 | **U5** Worker 모드·서비스 확인 | 명시 Worker 모드, drain, 실제 Compute 확인, 큰 Revision 측정 | U1~U4 |
 
 U1은 [격리 구현](../../../engineering/ANALYSIS_INPUT_STORE_VERIFICATION.md)했다(2026-12-23, 미연결). AIW-A01~A08의 결과는 그 기록에 있다.
+U2는 [격리 구현](../../../engineering/ANALYSIS_INPUT_GRANT_VERIFICATION.md)했다(2026-12-24, 발급 소비자 없음). AIW-A09~A13의 결과와
+U3에 남긴 attempt token·send fence 조건은 그 기록에 있다. U2가 grant table에 `analysis/0008`을 썼으므로 U3의 column은 그 다음 번호다.
 
 ### 수용 기준 초안
 
