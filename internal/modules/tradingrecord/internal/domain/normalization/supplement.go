@@ -9,12 +9,9 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
-// The V2 supplement is staged as a singleton with an empty array and one row per review unit, as Core stores it.
-// The rows section never appears in a section digest.
-const (
-	AnalyticsInputSupplement     = "ANALYTICS_INPUT_SUPPLEMENT"
-	AnalyticsInputSupplementRows = "ANALYTICS_INPUT_SUPPLEMENT_ROWS"
-)
+// AnalyticsInputSupplementRows holds one row per review unit. The supplement itself is staged as a singleton with
+// an empty array, as Core stores it. The rows section never appears in a section digest.
+const AnalyticsInputSupplementRows = "ANALYTICS_INPUT_SUPPLEMENT_ROWS"
 
 // The names of the supplement in the result document.
 const (

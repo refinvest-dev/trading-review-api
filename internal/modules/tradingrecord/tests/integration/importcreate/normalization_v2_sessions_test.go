@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
 // The same Sessions as the V1 overlap documents, written as V2 by testdata/generate_overlapping_import.py.
@@ -132,7 +133,7 @@ FROM trading_ledger_revisions v WHERE v.import_session_id=$1`, session, domain.A
 		Scan(&rows, &units, &stored, &kept); err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := domain.DecodeStored(stored)
+	decoded, err := canonicaljson.Decode(stored)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +141,7 @@ FROM trading_ledger_revisions v WHERE v.import_session_id=$1`, session, domain.A
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rebuilt, err = domain.CanonicalHash(normalized); err != nil {
+	if rebuilt, err = canonicaljson.Hash(normalized); err != nil {
 		t.Fatal(err)
 	}
 	return rows, units, rebuilt, kept

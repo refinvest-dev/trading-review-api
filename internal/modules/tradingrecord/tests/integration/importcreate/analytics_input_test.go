@@ -17,6 +17,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analyticsrevision"
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
 // F1 of docs/design/analysis-first-unit.md on Revisions this service published itself.
@@ -151,7 +152,7 @@ func keepAnalysisFiles(t *testing.T, name string, built analysisFiles) {
 
 func decodedObject(t *testing.T, body []byte) object {
 	t.Helper()
-	decoded, err := domain.DecodeStored(string(body))
+	decoded, err := canonicaljson.Decode(string(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +161,7 @@ func decodedObject(t *testing.T, body []byte) object {
 
 func hashOf(t *testing.T, value any) string {
 	t.Helper()
-	sum, err := domain.CanonicalHash(value)
+	sum, err := canonicaljson.Hash(value)
 	if err != nil {
 		t.Fatal(err)
 	}

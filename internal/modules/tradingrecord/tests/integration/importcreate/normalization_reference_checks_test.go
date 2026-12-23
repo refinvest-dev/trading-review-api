@@ -17,13 +17,13 @@ func changeRows(section, identity, json string) string {
 		`' AND item_identity='` + identity + `'`
 }
 
-func changeRecord(id, json string) string { return changeRows(domain.CanonicalRecords, id, json) }
+func changeRecord(id, json string) string { return changeRows(sectionCanonicalRecords, id, json) }
 
 func changeRow(json string) string {
-	return changeRows(domain.AnalyticsInputSupplementRows, "unit-synthetic-1", json)
+	return changeRows(sectionSupplementRows, "unit-synthetic-1", json)
 }
 
-func changeUnit(json string) string { return changeRows(domain.ReviewUnits, "unit-synthetic-1", json) }
+func changeUnit(json string) string { return changeRows(sectionReviewUnits, "unit-synthetic-1", json) }
 
 func setField(path, value string) string {
 	return `jsonb_set(item_json,'{` + path + `}','` + value + `')`
@@ -35,7 +35,7 @@ func dropField(path string) string { return `item_json #- '{` + path + `}'` }
 func addRecord(id, from, change string) string {
 	return `INSERT INTO trading_normalization_staged_items (run_id,section_type,item_identity,item_sha256,item_json)
 SELECT run_id,section_type,'` + id + `',item_sha256,item_json||'{"recordId":"` + id + `"}'||'` + change + `'
-FROM trading_normalization_staged_items WHERE section_type='` + domain.CanonicalRecords + `' AND item_identity='` + from + `'`
+FROM trading_normalization_staged_items WHERE section_type='` + sectionCanonicalRecords + `' AND item_identity='` + from + `'`
 }
 
 func listInUnitEvidence(id string) string {
@@ -65,13 +65,13 @@ func onRecords(change string, ids ...string) []string {
 func addRow(section, id, json string) string {
 	return `INSERT INTO trading_normalization_staged_items (run_id,section_type,item_identity,item_sha256,item_json)
 SELECT run_id,'` + section + `','` + id + `',item_sha256,'` + json + `'
-FROM trading_normalization_staged_items WHERE section_type='` + domain.CanonicalRecords +
+FROM trading_normalization_staged_items WHERE section_type='` + sectionCanonicalRecords +
 		`' AND item_identity='record-synthetic-1'`
 }
 
-func addMatch(id, json string) string { return addRow(domain.ReconciliationMatches, id, json) }
+func addMatch(id, json string) string { return addRow(sectionReconciliationMatches, id, json) }
 
-func addIssue(id, json string) string { return addRow(domain.ReconciliationIssues, id, json) }
+func addIssue(id, json string) string { return addRow(sectionReconciliationIssues, id, json) }
 
 // naming writes the references of a match or an issue.
 func naming(record, unit string, candidates ...string) string {
@@ -101,11 +101,11 @@ func secondUnit(record string) []string {
 	return []string{
 		`INSERT INTO trading_normalization_staged_items (run_id,section_type,item_identity,item_sha256,item_json)
 SELECT run_id,section_type,'unit-synthetic-2',item_sha256,item_json||'{"reviewUnitId":"unit-synthetic-2","allocations":[]}'
-FROM trading_normalization_staged_items WHERE section_type='` + domain.ReviewUnits + `'`,
+FROM trading_normalization_staged_items WHERE section_type='` + sectionReviewUnits + `'`,
 		`INSERT INTO trading_normalization_staged_items (run_id,section_type,item_identity,item_sha256,item_json)
 SELECT run_id,section_type,'unit-synthetic-2',item_sha256,item_json||'{"reviewUnitId":"unit-synthetic-2",` +
 			`"allocationEvidence":[],"evidenceRecordIds":["` + record + `"]}'
-FROM trading_normalization_staged_items WHERE section_type='` + domain.AnalyticsInputSupplementRows +
+FROM trading_normalization_staged_items WHERE section_type='` + sectionSupplementRows +
 			`' AND item_identity='unit-synthetic-1'`,
 	}
 }
@@ -127,7 +127,7 @@ func TestStagedReferenceChecks(t *testing.T) {
 	}
 	var artifact string
 	if err := r.pool.QueryRow(r.ctx, `SELECT item_json->>'coreArtifactId' FROM trading_normalization_staged_items
-WHERE section_type=$1 LIMIT 1`, domain.SourceEvidenceSnapshots).Scan(&artifact); err != nil {
+WHERE section_type=$1 LIMIT 1`, sectionSourceEvidenceSnapshots).Scan(&artifact); err != nil {
 		t.Fatal(err)
 	}
 	artifactID, err := strconv.ParseInt(artifact, 10, 64)
@@ -140,7 +140,7 @@ WHERE section_type=$1 LIMIT 1`, domain.SourceEvidenceSnapshots).Scan(&artifact);
 	r.exec(t, listInUnitEvidence("record-extra"))
 	r.exec(t, `CREATE TABLE staged_fixture AS SELECT * FROM trading_normalization_staged_items`)
 
-	const invalid = domain.EvidenceInvalid
+	const invalid = codeEvidenceInvalid
 	allKeys := []string{"record-synthetic-1", "record-fee-1", "record-pnl-1"}
 	for name, tc := range map[string]struct {
 		changes    []string
@@ -336,7 +336,7 @@ WHERE section_type=$1 LIMIT 1`, domain.SourceEvidenceSnapshots).Scan(&artifact);
 			}
 
 			results := testsupport.NewResults(r.pool)
-			err := results.Stage(r.ctx, run).(domain.SupplementStage).CheckSupplementReferences()
+			err := results.Stage(r.ctx, run).(interface{ CheckSupplementReferences() error }).CheckSupplementReferences()
 			code, known := domain.ResultCode(err)
 			if (err != nil && !known) || code != tc.supplement {
 				t.Errorf("supplement = %v; want %q", err, tc.supplement)

@@ -21,6 +21,10 @@ var ResultPinV2 = ResultPin{
 	HashSpecificationVersion: "TRADING_NORMALIZATION_RESULT_HASH_V2",
 }
 
+// AnalyticsInputSupplement is the stored section that only a ResultPinV2 result has. Normalization writes it and
+// the Revision read finds it by this name.
+const AnalyticsInputSupplement = "ANALYTICS_INPUT_SUPPLEMENT"
+
 // Supported reports whether the pair can be calculated and verified. A crossed pair is not supported. What a
 // Worker claims is its own list.
 func (p ResultPin) Supported() bool { return p == ResultPinV1 || p == ResultPinV2 }

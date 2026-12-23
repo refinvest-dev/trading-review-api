@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
 // The section hash of a supplement without rows, from the JCS text of the empty object.
@@ -21,13 +22,13 @@ func withoutReviewUnits(t *testing.T) func(object) {
 				counts.(object)[name] = json.Number("0")
 			}
 		}
-		empty, err := domain.CanonicalHash([]any{})
+		empty, err := canonicaljson.Hash([]any{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, digest := range items(d["sectionDigests"]) {
 			switch digest["sectionType"] {
-			case domain.ReviewUnits:
+			case sectionReviewUnits:
 				digest["itemCount"], digest["sectionHash"] = json.Number("0"), empty
 			case domain.AnalyticsInputSupplement:
 				digest["sectionHash"] = emptySupplementHash
@@ -53,7 +54,7 @@ FROM trading_ledger_revisions v WHERE v.result_schema_version=$2 AND v.result_ha
 		Scan(&rows, &stored, &kept); err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := domain.DecodeStored(stored)
+	decoded, err := canonicaljson.Decode(stored)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,7 @@ FROM trading_ledger_revisions v WHERE v.result_schema_version=$2 AND v.result_ha
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rebuilt, err = domain.CanonicalHash(normalized); err != nil {
+	if rebuilt, err = canonicaljson.Hash(normalized); err != nil {
 		t.Fatal(err)
 	}
 	return rows, rebuilt, kept
