@@ -23,6 +23,7 @@ import (
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/testsupport"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -174,7 +175,7 @@ func TestNormalizationResultSizeParser(t *testing.T) {
 		dir := generateSized(t, shape)
 		for _, version := range sizedPins {
 			payload := readSized(t, dir, version.name)
-			decoded, err := domain.DecodeStored(string(payload))
+			decoded, err := canonicaljson.Decode(string(payload))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -223,11 +224,11 @@ func storeSized(pin domain.ResultPin) func(*testing.T, dispatchRig) {
 			Scan(&run, &token, &identity, &versions, &owner, &generation); err != nil {
 			t.Fatal(err)
 		}
-		decoded, err := domain.DecodeStored(identity)
+		decoded, err := canonicaljson.Decode(identity)
 		if err != nil {
 			t.Fatal(err)
 		}
-		fingerprint, err := domain.CanonicalHash(decoded)
+		fingerprint, err := canonicaljson.Hash(decoded)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -297,7 +298,7 @@ type sizedRig struct {
 // newSizedRig serves one generated payload, bound to the submitted job, to a receiver whose statements are traced.
 func newSizedRig(t *testing.T, pin domain.ResultPin, payload []byte, lease, requestTimeout time.Duration) sizedRig {
 	t.Helper()
-	decoded, err := domain.DecodeStored(string(payload))
+	decoded, err := canonicaljson.Decode(string(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,7 +311,7 @@ func newSizedRig(t *testing.T, pin domain.ResultPin, payload []byte, lease, requ
 
 	jobID := r.current(t).job
 	bound := rebind(t, decoded.(object), r.compute.requests()[0], jobID, r.jobs.job(jobID).token)
-	served, err := domain.Canonical(bound)
+	served, err := canonicaljson.Marshal(bound)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -707,7 +708,7 @@ WHERE base_json IS NOT NULL`).Scan(&run); err != nil {
 				t.Logf("STAGED-TOTAL shape=%v nestloop=%s ms=%d", shape, planner, total.Milliseconds())
 			}
 			stage := testsupport.NewResults(r.pool).Stage(r.ctx, run)
-			for _, section := range []string{domain.CanonicalRecords, domain.SourceEvidenceSnapshots, domain.ReviewUnits} {
+			for _, section := range []string{sectionCanonicalRecords, sectionSourceEvidenceSnapshots, sectionReviewUnits} {
 				rows, started := 0, time.Now()
 				if err := stage.Visit(section, func(domain.StagedItem) error { rows++; return nil }); err != nil {
 					t.Fatal(err)

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
 // The ledger, immutability triggers, supplement and ACK outbox Core V5, V8, V9 and V22 add. The admission fixture's stand-in for the
@@ -181,7 +182,7 @@ func TestPublicationMakesTheWholeRevisionVisibleOnce(t *testing.T) {
 FROM trading_ledger_revisions`).Scan(&stored, &announced); err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := domain.DecodeStored(stored)
+	decoded, err := canonicaljson.Decode(stored)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +191,7 @@ FROM trading_ledger_revisions`).Scan(&stored, &announced); err != nil {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sum, err := domain.CanonicalHash(normalized); err != nil || sum != announced || sum != manifest["manifestHash"] {
+	if sum, err := canonicaljson.Hash(normalized); err != nil || sum != announced || sum != manifest["manifestHash"] {
 		t.Fatal("manifest hash", sum, announced, err)
 	}
 

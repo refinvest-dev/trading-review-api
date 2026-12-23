@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
 const vectorV2Path = "../../../internal/domain/normalization/testdata/result-integrity-v2.json"
@@ -36,11 +37,11 @@ func bindRunKeys(t *testing.T, r dispatchRig, pin domain.ResultPin) {
 		Scan(&run, &token, &identity, &versions, &owner, &generation); err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := domain.DecodeStored(identity)
+	decoded, err := canonicaljson.Decode(identity)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fingerprint, err := domain.CanonicalHash(decoded)
+	fingerprint, err := canonicaljson.Hash(decoded)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +91,7 @@ func newResultV2Rig(t *testing.T, edit func(object), prepare ...func(*testing.T,
 	r := newResultRig(t, append([]func(*testing.T, dispatchRig){storeAsV2}, prepare...)...)
 	create := r.compute.requests()[0]
 	jobID := r.current(t).job
-	decoded, err := domain.DecodeStored(string(loadVectorV2(t).Payload))
+	decoded, err := canonicaljson.Decode(string(loadVectorV2(t).Payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +135,7 @@ func addSummary(d object) {
 	summary := maps(recordOf(d, "record-synthetic-1"))
 	summary["recordId"], summary["recordType"] = "record-summary-1", "VENUE_POSITION_SUMMARY"
 	d["canonicalRecords"] = append(d["canonicalRecords"].([]any), summary)
-	declare(d, domain.CanonicalRecords, "7")
+	declare(d, sectionCanonicalRecords, "7")
 	row := unitRow(d)
 	evidence := append(row["evidenceRecordIds"].([]any), "record-summary-1")
 	slices.SortFunc(evidence, func(a, b any) int {
@@ -162,7 +163,7 @@ func TestResultV2StageIsVerified(t *testing.T) {
 	var singletons, rows int
 	if err := r.pool.QueryRow(r.ctx, `
 SELECT count(*) FILTER (WHERE section_type=$1),count(*) FILTER (WHERE section_type=$2)
-FROM trading_normalization_staged_items`, domain.AnalyticsInputSupplement, domain.AnalyticsInputSupplementRows).
+FROM trading_normalization_staged_items`, domain.AnalyticsInputSupplement, sectionSupplementRows).
 		Scan(&singletons, &rows); err != nil || singletons != 1 || rows != 1 {
 		t.Fatal(singletons, rows, err)
 	}
@@ -183,7 +184,7 @@ func TestResultV2ContextInvalidCases(t *testing.T) {
 
 // Each case breaks one rule. No hash is recomputed for the change, so a hash-only check would report another code.
 func TestResultV2RowsAndReferencesAreRefused(t *testing.T) {
-	const invalid, schema = domain.EvidenceInvalid, domain.SchemaUnsupported
+	const invalid, schema = codeEvidenceInvalid, codeSchemaUnsupported
 	supplement := func(d object) object { return d["analyticsInputSupplement"].(object) }
 	appendRow := func(d object, id string) {
 		row := maps(unitRow(d))
@@ -201,7 +202,7 @@ func TestResultV2RowsAndReferencesAreRefused(t *testing.T) {
 		"rows not an array":    {func(d object) { supplement(d)["reviewUnitEngineInputs"] = object{} }, schema},
 		"unknown member":       {func(d object) { supplement(d)["extra"] = "x" }, schema},
 		"other schema version": {func(d object) { supplement(d)["schemaVersion"] = "x" }, schema},
-		"identical row twice":  {func(d object) { appendRow(d, "unit-synthetic-1") }, domain.ItemConflict},
+		"identical row twice":  {func(d object) { appendRow(d, "unit-synthetic-1") }, codeItemConflict},
 		"rows out of order":    {func(d object) { appendRow(d, "unit-a") }, schema},
 		"row beyond the units": {func(d object) { appendRow(d, "unit-z") }, invalid},
 		"row of another unit":  {func(d object) { unitRow(d)["reviewUnitId"] = "unit-other" }, invalid},
@@ -225,9 +226,9 @@ func TestResultV2RowsAndReferencesAreRefused(t *testing.T) {
 			unit["reviewUnitId"] = "unit-z"
 			manifest["reviewUnits"] = append(manifest["reviewUnits"].([]any), unit)
 			appendRow(d, "unit-z")
-			declare(d, domain.ReviewUnits, "2")
+			declare(d, sectionReviewUnits, "2")
 			d["counts"].(object)["reviewUnitCount"] = json.Number("2")
-		}, domain.ItemConflict},
+		}, codeItemConflict},
 		"unexplained summary": {addSummary, invalid},
 		// A match that names the summary and the unit passes the references; the added record then shows in the counts.
 		"explained summary": {func(d object) {
@@ -235,8 +236,8 @@ func TestResultV2RowsAndReferencesAreRefused(t *testing.T) {
 			d["reconciliationManifest"].(object)["reconciliationMatches"] = []any{object{"matchId": "match-1",
 				"summaryRecordId": "record-summary-1", "reviewUnitId": "unit-synthetic-1",
 				"candidateReviewUnitIds": []any{}, "evidenceRecordIds": []any{}, "deltas": []any{}}}
-			declare(d, domain.ReconciliationMatches, "1")
-		}, domain.CountMismatch},
+			declare(d, sectionReconciliationMatches, "1")
+		}, codeCountMismatch},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newResultV2Rig(t, tc.edit)
@@ -252,7 +253,7 @@ func TestResultV2PnLFollowsThePinnedSettlementAsset(t *testing.T) {
 	r.exec(t, `UPDATE trading_normalization_runs SET
   instrument_terms_json=replace(instrument_terms_json::text,'"USDT"','"BUSD"')::jsonb`)
 	r.mustReceive(t, true)
-	r.mustFail(t, domain.EvidenceInvalid)
+	r.mustFail(t, codeEvidenceInvalid)
 }
 
 // A complete payload of the other pair is a mismatch in both directions, and V1 takes no supplement.
@@ -274,27 +275,27 @@ func TestResultPayloadOfTheOtherPair(t *testing.T) {
 			})
 		}
 		r.mustReceive(t, true)
-		r.mustFail(t, domain.PinMismatch)
+		r.mustFail(t, codePinMismatch)
 	})
 	t.Run("V1 payload on a V2 Run", func(t *testing.T) {
 		r := newResultRig(t, storeAsV2)
 		r.results.describe = pinned(domain.ResultPinV2)
 		r.mustReceive(t, true)
-		r.mustFail(t, domain.PinMismatch)
+		r.mustFail(t, codePinMismatch)
 	})
 	t.Run("V1 payload with a supplement", func(t *testing.T) {
 		r := newResultRig(t)
 		r.results.document["analyticsInputSupplement"] = newResultV2Document(t, r)["analyticsInputSupplement"]
 		r.results.payload = encode(t, r.results.document)
 		r.mustReceive(t, true)
-		r.mustFail(t, domain.SchemaUnsupported)
+		r.mustFail(t, codeSchemaUnsupported)
 	})
 }
 
 // newResultV2Document binds the V2 oracle to the job of a rig without changing what the rig serves.
 func newResultV2Document(t *testing.T, r resultRig) object {
 	t.Helper()
-	decoded, err := domain.DecodeStored(string(loadVectorV2(t).Payload))
+	decoded, err := canonicaljson.Decode(string(loadVectorV2(t).Payload))
 	if err != nil {
 		t.Fatal(err)
 	}

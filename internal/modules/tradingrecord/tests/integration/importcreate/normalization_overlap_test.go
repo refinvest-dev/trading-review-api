@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
 // overlapDocument reads one payload the Compute serializer wrote; testdata/generate_overlapping_import.py is its source.
@@ -26,7 +26,7 @@ func documentOf(t *testing.T, path, name string) object {
 	if err := json.Unmarshal(raw, &documents); err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := domain.DecodeStored(string(documents[name]))
+	decoded, err := canonicaljson.Decode(string(documents[name]))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ WHERE v.import_session_id=$1`, session)
 		if owner != session {
 			t.Fatalf("the Revision of %d names evidence of %d", session, owner)
 		}
-		record, err := domain.DecodeStored(stored)
+		record, err := canonicaljson.Decode(stored)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -145,7 +145,7 @@ WHERE v.import_session_id=$1`, session)
 	if want := len(items(document["canonicalRecords"])); len(records) != want || want == 0 {
 		t.Fatalf("records %d, want %d", len(records), want)
 	}
-	sum := sectionHash(t, domain.CanonicalRecords, "recordId", "recordHash", records)
+	sum := sectionHash(t, sectionCanonicalRecords, "recordId", "recordHash", records)
 	if sum != announced || sum != document["ledgerContentHash"] {
 		t.Fatal("ledger content hash", sum, announced, document["ledgerContentHash"])
 	}

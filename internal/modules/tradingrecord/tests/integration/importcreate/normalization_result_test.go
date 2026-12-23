@@ -18,6 +18,7 @@ import (
 
 	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
 // The staging tables and result counter Core V5 to V7 add.
@@ -65,7 +66,7 @@ func sectionHash(t *testing.T, section, identity, omit string, members []object)
 		delete(value.(object), omit)
 		values = append(values, value)
 	}
-	sum, err := domain.CanonicalHash(values)
+	sum, err := canonicaljson.Hash(values)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +86,7 @@ func resultFor(t *testing.T, create sentCreate, jobID, token string) object {
 	if err := json.Unmarshal(raw, &vector); err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := domain.DecodeStored(string(vector.Payload))
+	decoded, err := canonicaljson.Decode(string(vector.Payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,9 +126,9 @@ func rebind(t *testing.T, document object, create sentCreate, jobID, token strin
 
 	ordered := maps(manifest)
 	delete(ordered, "manifestHash")
-	for name, section := range map[string][2]string{"reviewUnits": {domain.ReviewUnits, "reviewUnitId"},
-		"reconciliationMatches": {domain.ReconciliationMatches, "matchId"},
-		"reconciliationIssues":  {domain.ReconciliationIssues, "issueId"}} {
+	for name, section := range map[string][2]string{"reviewUnits": {sectionReviewUnits, "reviewUnitId"},
+		"reconciliationMatches": {sectionReconciliationMatches, "matchId"},
+		"reconciliationIssues":  {sectionReconciliationIssues, "issueId"}} {
 		members := items(manifest[name])
 		slices.SortFunc(members, func(a, b object) int { return strings.Compare(a[section[1]].(string), b[section[1]].(string)) })
 		values := []any{}
@@ -148,7 +149,7 @@ func rebind(t *testing.T, document object, create sentCreate, jobID, token strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifestHash, err := domain.CanonicalHash(normalized)
+	manifestHash, err := canonicaljson.Hash(normalized)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,10 +159,10 @@ func rebind(t *testing.T, document object, create sentCreate, jobID, token strin
 	for _, digest := range digests {
 		entry := digest.(object)
 		switch entry["sectionType"] {
-		case domain.ReconciliationManifest:
+		case sectionReconciliationManifest:
 			entry["sectionHash"] = manifestHash
-		case domain.SourceEvidenceSnapshots:
-			entry["sectionHash"] = sectionHash(t, domain.SourceEvidenceSnapshots, "snapshotId", "capturedAt",
+		case sectionSourceEvidenceSnapshots:
+			entry["sectionHash"] = sectionHash(t, sectionSourceEvidenceSnapshots, "snapshotId", "capturedAt",
 				items(document["sourceEvidenceSnapshots"]))
 		}
 	}
@@ -171,7 +172,7 @@ func rebind(t *testing.T, document object, create sentCreate, jobID, token strin
 	digestManifest["targetVersionSet"] = target
 	digestManifest["sectionDigests"] = digests
 	digestManifest["reconciliationManifestHash"] = manifestHash
-	resultHash, err := domain.CanonicalHash(digestManifest)
+	resultHash, err := canonicaljson.Hash(digestManifest)
 	if err != nil {
 		t.Fatal(err)
 	}
