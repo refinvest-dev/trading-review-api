@@ -18,6 +18,9 @@ const (
 	ImportArtifactDeleteProfile
 	ImportValidateProfile
 	ImportSessionDeleteProfile
+	AnalysisAdmitProfile
+	AnalysisRunGetProfile
+	AnalysisRunListProfile
 )
 
 const AccountListScope = "trading-review:owner:accounts:list"
@@ -33,23 +36,35 @@ const ImportArtifactUploadScope = "trading-review:import:upload"
 const ImportArtifactDeleteScope = "trading-review:import:artifact:delete"
 const ImportValidateScope = "trading-review:import:validate"
 const ImportSessionDeleteScope = "trading-review:import:session:delete"
+const AnalysisAdmitScope = "trading-review:analysis:admit"
+const AnalysisRunGetScope = "trading-review:analysis:run:read"
+const AnalysisRunListScope = "trading-review:analysis:runs:list"
 const ImportAudience = "refinvest:trading-review:import:v1"
+const AnalysisAudience = "refinvest:trading-review:analysis:v1"
 const AccountBookWriteAudience = "refinvest:trading-review:account-book:v1"
 
 func (p Profile) Valid() bool {
 	return p == MetadataProfile || p == AccountListProfile || p == BookListProfile ||
-		p == ImportSessionGetProfile || p == ImportSessionListProfile || p.IsWrite()
+		p == ImportSessionGetProfile || p == ImportSessionListProfile || p.IsAnalysis() || p.IsWrite()
+}
+
+// IsAnalysis reports an ADR-102 operation.
+func (p Profile) IsAnalysis() bool {
+	return p == AnalysisAdmitProfile || p == AnalysisRunGetProfile || p == AnalysisRunListProfile
 }
 
 func (p Profile) IsWrite() bool {
 	return p == AccountCreateProfile || p == BookCreateProfile || p == BookDeleteProfile || p == AccountDeleteProfile ||
 		p == ImportCreateProfile || p == ImportArtifactUploadProfile || p == ImportArtifactDeleteProfile ||
-		p == ImportValidateProfile || p == ImportSessionDeleteProfile
+		p == ImportValidateProfile || p == ImportSessionDeleteProfile || p == AnalysisAdmitProfile
 }
 
 func (p Profile) Audience() string {
 	if !p.Valid() {
 		return ""
+	}
+	if p.IsAnalysis() {
+		return AnalysisAudience
 	}
 	if p == ImportCreateProfile || p == ImportSessionGetProfile || p == ImportSessionListProfile || p == ImportArtifactUploadProfile ||
 		p == ImportArtifactDeleteProfile || p == ImportValidateProfile || p == ImportSessionDeleteProfile {
@@ -91,6 +106,12 @@ func (p Profile) Scope() string {
 		return ImportValidateScope
 	case ImportSessionDeleteProfile:
 		return ImportSessionDeleteScope
+	case AnalysisAdmitProfile:
+		return AnalysisAdmitScope
+	case AnalysisRunGetProfile:
+		return AnalysisRunGetScope
+	case AnalysisRunListProfile:
+		return AnalysisRunListScope
 	default:
 		return ""
 	}
