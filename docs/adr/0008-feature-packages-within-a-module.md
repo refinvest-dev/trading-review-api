@@ -3,7 +3,7 @@
 상태: **채택(2026-12-23)**. 구조 재검토 후 `tradingrecord`의 삭제 기능부터 적용하라는 사용자 요청에 따라 시범 채택했다.
 이후 사용자 결정으로 [정규화](#정규화-확대)·[Import](#import-확대)·[Account/Book](#accountbook-확대)까지 확대해 `tradingrecord`의 Application·Port·Adapter 이전을 마쳤다([결과](#적용-결과)).
 같은 날 사용자 결정으로 [`analysis`](#analysis-확대)에도 적용했다.
-`tradingrecord`의 domain은 아직 `internal/domain`에 있으며 [단계별로 기능 안으로 옮긴다](#domain-이전).
+`tradingrecord`의 domain은 [단계별로 기능 안으로 옮기는 중이다](#domain-이전).
 [ADR-0004](0004-explicit-module-composition.md)의 명시적 DI·자원/Tx 수명은 유지하고, 조립 위치와 폴더 기준만 넓힌다.
 
 ## 문제
@@ -137,10 +137,13 @@ Aggregate를 소유한 기능의 `internal/domain`으로 옮긴다. 다른 기�
 | 단계 | 이동 | 먼저 풀 의존 | 상태 |
 |---|---|---|---|
 | 1 | 공유 값 분리 | 없음 | 적용 |
-| 2 | `Session` → `importing/internal/domain` | 통합 테스트의 `Session` 생성 | 예정 |
-| 3 | `Book` → `book/internal/domain` | `Session` 생성의 부모 입력, `bookscope`의 `book.Snapshot`, 조회의 `book.Scope` | 예정 |
+| 2 | `Session` → `importing/internal/domain` | 통합 테스트의 `Session` 생성 | 적용 |
+| 3 | `Book` → `book/internal/domain` | `Session` 생성과 Import Store의 부모 입력, `bookscope`의 `book.Snapshot`, 조회의 `book.Scope` | 예정 |
 | 4 | `Account` → `account/internal/domain` | `Book` 생성의 부모 입력, `bookscope`의 `account.Snapshot`, 삭제·Import의 `account.Restore` 검사, 조회의 `account.Scope` | 예정 |
 | 5 | 정규화 규칙 → `normalization/internal/domain` | Import Validate의 Run 생성 규칙, revision 조회의 `ResultPin` | 예정 |
+
+2단계에서 `Session`과 `Policy`를 옮겼다. `Session`을 직접 만들던 통합 테스트 2개는 이미 열린 Use Case와 Store를 감싸는 방식으로 바꿔
+`importing/testsupport`는 10개를 유지한다. `Session`은 아직 `internal/domain/book`의 `*Book`을 부모로 받는다.
 
 3·4단계는 잠금과 무결성 검사 코드의 입력·반환 타입을 바꾸므로 파일 이동과 나누고, 검사 조건과 오류가 같은지 PostgreSQL 테스트로 확인한다.
 공유 값이나 변환 코드가 줄어드는 결합보다 커지면 그 단계에서 멈추고 Aggregate를 `internal/domain`에 둔다.

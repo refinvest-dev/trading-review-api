@@ -6,8 +6,8 @@ import (
 	"io"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 )
 
 // Provider publishes one fully checked, immutable release. It owns no live I/O.
@@ -146,7 +146,7 @@ func (p *Provider) SupportsProfile(profile command.PinProfile) bool {
 			HashRule: profile.Origin.HashRule, ManifestSHA256: profile.Origin.ManifestSHA256, ProfileID: profile.Origin.ProfileID,
 			EvidenceSHA256: profile.Origin.EvidenceSHA256, TermsID: profile.Origin.TermsID, TermsSHA256: profile.Origin.TermsSHA256,
 		},
-		importing.Policy{
+		domain.Policy{
 			DataPolicyVersion: profile.DataPolicyVersion, RetentionPolicy: profile.RetentionPolicy,
 			MaskingPolicyVersion: profile.MaskingPolicyVersion, EvidenceRetention: profile.EvidenceRetention,
 			DeletionPolicyVersion: profile.DeletionPolicyVersion,
@@ -157,7 +157,7 @@ func (p *Provider) SupportsProfile(profile command.PinProfile) bool {
 // Supports reports whether this release holds exactly the stored pin: the same profile, origin references
 // (manifest, approval evidence and terms digests), policy and version document. It answers from the
 // release already loaded and never substitutes a nearby or current profile.
-func (p *Provider) Supports(origin pinport.NativeOrigin, policy importing.Policy, versionsJSON string) bool {
+func (p *Provider) Supports(origin pinport.NativeOrigin, policy domain.Policy, versionsJSON string) bool {
 	if p == nil || versionsJSON == "" {
 		return false
 	}

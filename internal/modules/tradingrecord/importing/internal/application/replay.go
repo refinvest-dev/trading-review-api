@@ -9,10 +9,10 @@ import (
 	"time"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/ianazone"
 )
 
@@ -84,7 +84,7 @@ func validReceipt(r port.ImportCreationReceipt) error {
 		r.DeclaredPositionMode != "ONE_WAY" ||
 		!ianazone.Valid(r.SourceTimezone) ||
 		!ianazone.Valid(r.ReviewTimezone) ||
-		!importing.ValidPins(r.Pins.Policy(), r.Pins.Versions()) ||
+		!domain.ValidPins(r.Pins.Policy(), r.Pins.Versions()) ||
 		r.Pins.VersionsJSON() == "" ||
 		r.CreatedAt.IsZero() ||
 		r.CreatedAt.Year() < 1 ||
@@ -103,7 +103,7 @@ func validReceipt(r port.ImportCreationReceipt) error {
 	}
 }
 
-func validateInserted(r port.ImportCreationReceipt, s *importing.Session, prepared pinport.PreparedSelection) error {
+func validateInserted(r port.ImportCreationReceipt, s *domain.Session, prepared pinport.PreparedSelection) error {
 	if err := validReceipt(r); err != nil {
 		return err
 	}

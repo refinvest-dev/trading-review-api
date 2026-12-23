@@ -9,10 +9,10 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
@@ -58,14 +58,14 @@ type fakeValidationStore struct {
 func newFakeStore() *fakeValidationStore {
 	return &fakeValidationStore{
 		scope: port.ValidationScope{
-			Owner: vOwner, ID: vSession, BookID: vBook, Status: importing.Received, Generation: 2, Version: 4,
+			Owner: vOwner, ID: vSession, BookID: vBook, Status: domain.Received, Generation: 2, Version: 4,
 			UpdatedAt: vNow.Add(-time.Hour), SourceTimezone: "Asia/Seoul", ReviewTimezone: "UTC", DeclaredPositionMode: "ONE_WAY",
 			DataPolicyVersion: "DATA_POLICY_V1", VersionSetJSON: `{"v":"1"}`, HasNativeOrigin: true,
 			Venue: "BINANCE", ProductFamily: "LINEAR_PERPETUAL", SettlementAsset: "USDT", BookMode: "ONE_WAY",
 		},
 		claim: port.ValidationClaim{New: true},
 		pins: port.ValidationPins{
-			Policy: importing.Policy{DataPolicyVersion: "DATA_POLICY_V1"}, Versions: vVersions(), VersionsJSON: `{"v":"1"}`,
+			Policy: domain.Policy{DataPolicyVersion: "DATA_POLICY_V1"}, Versions: vVersions(), VersionsJSON: `{"v":"1"}`,
 			Origin: pinport.NativeOrigin{ProfileID: "profile"}, InstrumentsJSON: `[]`,
 		},
 		rows: []port.ValidationArtifact{
@@ -134,7 +134,7 @@ func newRig(t *testing.T, store *fakeValidationStore, supported bool) validatorR
 		return fn(ctx, store)
 	}
 	validator, err := NewValidator(run,
-		func(pinport.NativeOrigin, importing.Policy, string) bool { asked++; return supported },
+		func(pinport.NativeOrigin, domain.Policy, string) bool { asked++; return supported },
 		normalization.ResultPinV1,
 		normalization.RetryPolicy{Version: "RETRY_V1", MaxAttempts: 5, MaxElapsed: 30 * time.Minute, InitialDelay: 2 * time.Second, MaxDelay: time.Minute, Jitter: "FULL_JITTER"},
 		normalization.DeliveryPolicy{MaxAcceptedPayloadBytes: 52428800},
@@ -196,7 +196,7 @@ func TestReplayNeverReachesPinsCatalogOrExpiry(t *testing.T) {
 	store := newFakeStore()
 	fingerprint := normalization.ValidateFingerprint(vSession, "")
 	store.claim = port.ValidationClaim{SessionID: vSession, Fingerprint: fingerprint}
-	store.scope.Status = importing.Accepted
+	store.scope.Status = domain.Accepted
 	store.rows = nil
 	rig := newRig(t, store, false)
 
@@ -262,11 +262,11 @@ func TestExplicitTargetMustEqualTheStoredPin(t *testing.T) {
 			c.Target = `{"v":"1"}`
 		},
 		"in VALIDATING": func(s *fakeValidationStore, c *importvalidate.Command) {
-			s.scope.Status = importing.Validating
+			s.scope.Status = domain.Validating
 			c.Target = `{"v":"2"}`
 		},
 		"after acceptance": func(s *fakeValidationStore, c *importvalidate.Command) {
-			s.scope.Status = importing.Accepted
+			s.scope.Status = domain.Accepted
 			c.Target = `{"v":"2"}`
 		},
 	} {
@@ -299,7 +299,7 @@ func TestOmittedAndExplicitTargetsUseDifferentFingerprints(t *testing.T) {
 
 func TestStateBranches(t *testing.T) {
 	store := newFakeStore()
-	store.scope.Status = importing.Validating
+	store.scope.Status = domain.Validating
 	if view, err := newRig(t, store, true).validate.Execute(context.Background(), validateCommand()); err != nil || view.ID == "" {
 		t.Fatalf("a new key joining the active Run must succeed: %v", err)
 	}
@@ -308,7 +308,7 @@ func TestStateBranches(t *testing.T) {
 	}
 
 	store = newFakeStore()
-	store.scope.Status = importing.Validating
+	store.scope.Status = domain.Validating
 	store.current = false
 	if _, err := newRig(t, store, true).validate.Execute(context.Background(), validateCommand()); !errors.Is(err, importvalidate.ErrStateConflict) {
 		t.Fatalf("an inactive Run must conflict: %v", err)
@@ -317,7 +317,7 @@ func TestStateBranches(t *testing.T) {
 		t.Fatal("a conflicting request must not leave a mapping")
 	}
 
-	for _, status := range []importing.Status{importing.Accepted, importing.Rejected, importing.ProcessingFailed} {
+	for _, status := range []domain.Status{domain.Accepted, domain.Rejected, domain.ProcessingFailed} {
 		store := newFakeStore()
 		store.scope.Status = status
 		if _, err := newRig(t, store, true).validate.Execute(context.Background(), validateCommand()); !errors.Is(err, importvalidate.ErrStateConflict) {
@@ -479,7 +479,7 @@ func TestValidatorRequiresItsDependencies(t *testing.T) {
 	run := func(context.Context, ident.OwnerID, int64, func(context.Context, port.ImportValidationStore) error) error {
 		return nil
 	}
-	supports := func(pinport.NativeOrigin, importing.Policy, string) bool { return true }
+	supports := func(pinport.NativeOrigin, domain.Policy, string) bool { return true }
 	now := func() time.Time { return vNow }
 	ids := func() (ValidationIDs, error) { return ValidationIDs{}, nil }
 	pin := normalization.ResultPinV1

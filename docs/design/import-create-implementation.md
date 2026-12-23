@@ -82,7 +82,7 @@ tradingrecord/
   contract/importcreate/command.go           # 실제 모듈 외부 caller용 C/Result·safe 오류
   importing.go                              # 공개 Options/생성 진입점
   internal/composition/importing.go          # Runner/ID/권위/pin 상세 연결
-  internal/domain/importing/session.go       # Session·New·private validate, 필요한 복원 경계
+  importing/internal/domain/session.go       # Session·New·private validate, 필요한 복원 경계
   internal/application/importing/create.go   # 입력/Guard·원 pin/replay·신규 접수 흐름
   internal/port/outbound/persistence/import_creation.go
   internal/adapter/outbound/postgres/importing/create.go

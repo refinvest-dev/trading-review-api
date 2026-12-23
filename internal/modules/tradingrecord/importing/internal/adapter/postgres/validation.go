@@ -10,10 +10,10 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 )
 
@@ -166,7 +166,7 @@ func (s *Store) LoadValidationPins(ctx context.Context, scope port.ValidationSco
 		return port.ValidationPins{}, importvalidate.ErrVersionUnavailable
 	}
 
-	var policy importing.Policy
+	var policy domain.Policy
 	err := s.scope.Scan(ctx, s.pool, `
 SELECT data_policy_version,retention_policy,masking_policy_version,evidence_retention,deletion_policy_version
 FROM trading_import_sessions WHERE id=$1 AND owner_member_id=$2`,

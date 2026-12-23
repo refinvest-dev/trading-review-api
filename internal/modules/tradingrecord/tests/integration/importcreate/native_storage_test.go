@@ -3,14 +3,11 @@ package importcreate_test
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -110,36 +107,25 @@ func TestCompleteRequiresUnchangedNativeBindingAndCurrentParent(t *testing.T) {
 	for _, change := range []string{"input", "origin-removed", "parent-blocked"} {
 		t.Run(change, func(t *testing.T) {
 			h := setup(t)
-			err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-				store := testsupport.NewStore(h.pool, scope)
-				if _, err := store.AcquireFence(ctx, ident.OwnerID(owner), "binding"); err != nil {
+			sql := map[string]string{
+				"input":          "UPDATE trading_import_sessions SET source_timezone='UTC'",
+				"origin-removed": "DELETE FROM trading_import_pin_origins",
+				"parent-blocked": "UPDATE trading_books SET status='DELETION_PENDING',deletion_generation=1 WHERE id=9223372036854775807",
+			}[change]
+			var changed bool
+			create := h.wrappedApplication(t, func(
+				ctx context.Context, scope *database.Scope, store testsupport.CreationStore,
+			) testsupport.CreationStore {
+				return hookedStore{CreationStore: store, hook: func() error {
+					rows, err := scope.Exec(ctx, h.pool, sql)
+					changed = err == nil && rows == 1
 					return err
-				}
-				parent, err := store.LoadParentByBookID(ctx, ident.OwnerID(owner), 9223372036854775807)
-				if err != nil {
-					return err
-				}
-				prepared := preparation(t, profile("TRADING_DATA_POLICY_V1"))
-				session, err := domain.New(parent, domain.NewParams{
-					ID: 9007199254741200, SourceTimezone: "Asia/Seoul", ReviewTimezone: "UTC", DeclaredPositionMode: "ONE_WAY",
-					Policy: prepared.Pins().Policy(), Versions: prepared.Pins().Versions(),
-				}, instant)
-				if err != nil {
-					return err
-				}
-				if _, err := store.Insert(ctx, session, prepared); err != nil {
-					return err
-				}
-				sql := map[string]string{
-					"input":          "UPDATE trading_import_sessions SET source_timezone='UTC'",
-					"origin-removed": "DELETE FROM trading_import_pin_origins",
-					"parent-blocked": "UPDATE trading_books SET status='DELETION_PENDING',deletion_generation=1 WHERE id=9223372036854775807",
-				}[change]
-				if _, err := scope.Exec(ctx, h.pool, sql); err != nil {
-					return err
-				}
-				return store.Complete(ctx, ident.OwnerID(owner), "binding", 9007199254741200, strings.Repeat("a", 64))
-			})
+				}}
+			}, nil)
+			_, err := create(h.ctx, request())
+			if !changed {
+				t.Fatalf("binding was not changed before completion: %v", err)
+			}
 			want := command.ErrIntegrity
 			if change == "parent-blocked" {
 				want = command.ErrDeleted
@@ -201,32 +187,40 @@ WHERE content_sha256=$1`, profile("TRADING_DATA_POLICY_V1").Origin.TermsSHA256)
 	}
 }
 
+// otherSelectionStore inserts the Session of the use case with another prepared selection and keeps the
+// store's own answer. S and R are the store's Session and receipt, which tests outside Import cannot name.
+type otherSelectionStore[S, R any] struct {
+	testsupport.CreationStore
+	insert   func(context.Context, S, testsupport.PreparedPins) (R, error)
+	prepared testsupport.PreparedPins
+	answer   *error
+}
+
+func (s otherSelectionStore[S, R]) Insert(ctx context.Context, session S, _ testsupport.PreparedPins) (R, error) {
+	receipt, err := s.insert(ctx, session, s.prepared)
+	*s.answer = err
+	return receipt, err
+}
+
+func withOtherSelection[S, R any](
+	store testsupport.CreationStore, insert func(context.Context, S, testsupport.PreparedPins) (R, error),
+	prepared testsupport.PreparedPins, answer *error,
+) otherSelectionStore[S, R] {
+	return otherSelectionStore[S, R]{CreationStore: store, insert: insert, prepared: prepared, answer: answer}
+}
+
 func TestInsertRejectsDomainPolicyThatDiffersFromPreparedSelection(t *testing.T) {
 	h := setup(t)
-	err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
-		store := testsupport.NewStore(h.pool, scope)
-		if _, err := store.AcquireFence(ctx, ident.OwnerID(owner), "mismatch"); err != nil {
-			return err
-		}
-		parent, err := store.LoadParentByBookID(ctx, ident.OwnerID(owner), 9223372036854775807)
-		if err != nil {
-			return err
-		}
-		prepared := preparation(t, profile("TRADING_DATA_POLICY_V1"))
-		policy := prepared.Pins().Policy()
-		policy.DataPolicyVersion = "OTHER_POLICY"
-		session, err := domain.New(parent, domain.NewParams{
-			ID: 9007199254741200, SourceTimezone: "Asia/Seoul", ReviewTimezone: "UTC", DeclaredPositionMode: "ONE_WAY",
-			Policy: policy, Versions: prepared.Pins().Versions(),
-		}, instant)
-		if err != nil {
-			return err
-		}
-		_, err = store.Insert(ctx, session, prepared)
-		return err
-	})
-	if !errors.Is(err, command.ErrIntegrity) {
-		t.Fatalf("mismatched Domain/selection accepted: %v", err)
+	other := preparation(t, profile("OTHER_POLICY"))
+	var inserted error
+	create := h.wrappedApplication(t, func(
+		_ context.Context, _ *database.Scope, store testsupport.CreationStore,
+	) testsupport.CreationStore {
+		return withOtherSelection(store, store.Insert, other, &inserted)
+	}, nil)
+	// The use case checks the receipt too, so the store's own answer is asserted.
+	if _, err := create(h.ctx, request()); err == nil || !errors.Is(inserted, command.ErrIntegrity) {
+		t.Fatalf("mismatched Domain/selection accepted: insert=%v create=%v", inserted, err)
 	}
 	nativeCounts(t, h, 0, 0)
 }

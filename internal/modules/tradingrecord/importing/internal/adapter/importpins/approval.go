@@ -4,8 +4,8 @@ import (
 	"context"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 )
 
 const maxApprovalBytes = 262144
@@ -47,7 +47,7 @@ func decodeApproval(ctx context.Context, raw string, schemas supplySchemas, expe
 	verifier := &approvalVerifier{approved: map[string]command.PinSupportBinding{}, seen: map[string]bool{}}
 	policies := map[string]bool{}
 	for _, entry := range record.Bindings {
-		policy := importing.Policy{
+		policy := domain.Policy{
 			DataPolicyVersion: entry.Policy["dataPolicyVersion"], RetentionPolicy: entry.Policy["retentionPolicy"],
 			MaskingPolicyVersion: entry.Policy["maskingPolicyVersion"], EvidenceRetention: entry.Policy["evidenceRetention"],
 			DeletionPolicyVersion: entry.Policy["deletionPolicyVersion"],

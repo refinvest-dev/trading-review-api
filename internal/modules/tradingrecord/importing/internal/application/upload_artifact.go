@@ -8,9 +8,9 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/idempotency"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
 )
@@ -118,7 +118,7 @@ func (u ArtifactUploader) checkTarget(ctx context.Context, owner ident.OwnerID, 
 	if err != nil {
 		return port.ArtifactSession{}, err
 	}
-	if target.Status != importing.Received {
+	if target.Status != domain.Received {
 		return port.ArtifactSession{}, importartifact.ErrStateConflict
 	}
 	return target, nil

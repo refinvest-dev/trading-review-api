@@ -8,8 +8,8 @@ import (
 	"unicode/utf8"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
 
@@ -46,7 +46,7 @@ type versions struct {
 }
 
 // Decode preserves the exact JSON text. Registration/canonical hash approval belongs to the provider.
-func Decode(policy importing.Policy, raw string) (pinport.Selection, error) {
+func Decode(policy domain.Policy, raw string) (pinport.Selection, error) {
 	if !strictObject(raw) {
 		return pinport.Selection{}, command.ErrIntegrity
 	}
@@ -90,7 +90,7 @@ func Decode(policy importing.Policy, raw string) (pinport.Selection, error) {
 		}
 	}
 
-	if !importing.ValidPins(policy, v) {
+	if !domain.ValidPins(policy, v) {
 		return pinport.Selection{}, command.ErrIntegrity
 	}
 

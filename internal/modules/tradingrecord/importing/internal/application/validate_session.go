@@ -8,10 +8,10 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/idempotency"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 )
@@ -22,7 +22,7 @@ type RunImportValidation func(context.Context, ident.OwnerID, int64, func(contex
 
 // SupportsPin reports whether the approved catalog holds exactly this stored pin. It is never answered from
 // the current configuration, and a pin that is current today is not thereby executable.
-type SupportsPin func(pinport.NativeOrigin, importing.Policy, string) bool
+type SupportsPin func(pinport.NativeOrigin, domain.Policy, string) bool
 
 // ValidationIDs are the identifiers of a new Run; they are discarded when the request ends as a replay.
 type ValidationIDs struct{ RunID, DispatchID, AttemptToken string }
@@ -132,8 +132,8 @@ func (v *Validator) admit(
 		return importsession.SessionView{}, err
 	}
 	switch scope.Status {
-	case importing.Received:
-	case importing.Validating:
+	case domain.Received:
+	case domain.Validating:
 		return v.joinActive(ctx, store, scope, cmd.Key)
 	default:
 		return importsession.SessionView{}, importvalidate.ErrStateConflict

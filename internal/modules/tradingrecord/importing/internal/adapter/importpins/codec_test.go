@@ -6,13 +6,13 @@ import (
 	"testing"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 )
 
 const validJSON = `{"normalizer":{"sourceDialectVersionsByArtifactRole":{"TRADE_HISTORY":"TRADE_V1","POSITION_HISTORY":"POSITION_V1"},"adapterVersion":"ADAPTER_V1","normalizerVersion":"NORMALIZER_V1","canonicalSchemaVersion":"CANONICAL_V1","implementationDigest":"digest-n","versionSetHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"reconstruction":{"instrumentTermsVersionByInstrument":{},"reconstructionPolicyVersion":"RECONSTRUCTION_V1","reconciliationVersion":"RECONCILIATION_V1","reviewUnitSchemaVersion":"REVIEW_V1","evidenceSchemaVersion":"EVIDENCE_V1","implementationDigest":"digest-r","versionSetHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},"versionSetHash":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}`
 
-func policy() importing.Policy {
-	return importing.Policy{
+func policy() domain.Policy {
+	return domain.Policy{
 		DataPolicyVersion:     "TRADING_DATA_POLICY_V1",
 		RetentionPolicy:       "TRADING_RETENTION_V1",
 		MaskingPolicyVersion:  "SOURCE_EVIDENCE_MASK_V1",

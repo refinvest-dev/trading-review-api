@@ -10,9 +10,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pins "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/strictjson"
 )
@@ -78,7 +78,7 @@ func decodeSessionProjection(raw []byte) (importsession.SessionView, error) {
 		return importsession.SessionView{}, importsession.ErrIntegrity
 	}
 	view := row.SessionView
-	policy := importing.Policy{
+	policy := domain.Policy{
 		DataPolicyVersion: view.DataPolicyVersion, RetentionPolicy: view.RetentionPolicy,
 		MaskingPolicyVersion: view.MaskingPolicyVersion, EvidenceRetention: view.EvidenceRetention,
 		DeletionPolicyVersion: view.DeletionPolicyVersion,

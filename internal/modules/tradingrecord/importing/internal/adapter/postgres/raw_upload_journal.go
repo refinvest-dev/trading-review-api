@@ -8,8 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -42,7 +42,7 @@ func (j RawUploadJournal) Reserve(ctx context.Context, candidate port.RawUploadC
 		if current.Generation != session.Generation {
 			return importartifact.ErrDeleted
 		}
-		if current.Status != importing.Received {
+		if current.Status != domain.Received {
 			return importartifact.ErrStateConflict
 		}
 

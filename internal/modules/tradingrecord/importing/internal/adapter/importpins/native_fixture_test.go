@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	codec "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pins "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 )
 
 type nativeBundle struct {
-	policy                    importing.Policy
+	policy                    domain.Policy
 	rawPin                    string
 	origin                    pins.NativeOrigin
 	manifest, evidence, terms []byte
@@ -30,7 +30,7 @@ func nativeFixture(t testing.TB) nativeBundle {
 	m := document(t, b.manifest)
 	profile := m["profiles"].([]any)[0].(map[string]any)
 	policy := profile["policy"].(map[string]any)
-	b.policy = importing.Policy{
+	b.policy = domain.Policy{
 		DataPolicyVersion: policy["dataPolicyVersion"].(string), RetentionPolicy: policy["retentionPolicy"].(string),
 		MaskingPolicyVersion: policy["maskingPolicyVersion"].(string), EvidenceRetention: policy["evidenceRetention"].(string),
 		DeletionPolicyVersion: policy["deletionPolicyVersion"].(string),
