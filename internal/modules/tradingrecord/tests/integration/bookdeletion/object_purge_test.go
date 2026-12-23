@@ -58,7 +58,7 @@ func TestBookWorkerObjectPurgeRejectsInvalidRetainedEvidence(t *testing.T) {
 		{"unconfirmed Revision files", `UPDATE trading_deletion_revision_tasks SET verified_at=NULL`, bookdelete.ErrIntegrity},
 		{"spool proof after copy checkpoint", `UPDATE trading_deletion_worksets SET legacy_copies_verified_at=clock_timestamp()+interval '1 hour'`, bookdelete.ErrIntegrity},
 		{"missing copy item", `DELETE FROM trading_deletion_copy_tasks WHERE scope_type='RUN'`, bookdelete.ErrIntegrity},
-		{"analysis not covered", `UPDATE trading_deletion_requests SET analysis_run_count=1`, bookdelete.ErrIntegrity},
+		{"analysis not covered", `UPDATE trading_analysis_book_deletion_worksets SET run_count=1`, bookdelete.ErrIntegrity},
 		{"lost Book tombstone", `DELETE FROM trading_deleted_resources WHERE target_type='TRADING_BOOK'`, bookdelete.ErrLeaseLost},
 		{"phase update failure", `ALTER TABLE trading_deletion_requests ADD CHECK (state<>'PURGING_OBJECTS')`, bookdelete.ErrUnavailable},
 		{"derived checkpoint failure", `ALTER TABLE trading_deletion_checkpoints ADD CHECK (component<>'DERIVED_RESULTS')`, bookdelete.ErrUnavailable},

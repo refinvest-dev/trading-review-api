@@ -33,8 +33,10 @@ func (s Store) purgeInternalBookPrimary(
 	if err != nil || state.count == 0 {
 		return unconfirmed, err
 	}
-	if err := verifyEmptyAnalysis(ctx, lease); err != nil {
-		return unconfirmed, err
+	if state.recorded {
+		if err := verifyEmptyAnalysis(ctx, lease); err != nil {
+			return unconfirmed, err
+		}
 	}
 	if err := s.requireInternalReprocessingAbsent(ctx, lease); err != nil {
 		return unconfirmed, err
@@ -53,6 +55,16 @@ func (s Store) purgeInternalBookPrimary(
 		return unconfirmed, accountdelete.ErrIntegrity
 	}
 	if err := s.requirePrimaryCancellationEvidence(ctx, lease); err != nil {
+		return unconfirmed, err
+	}
+	// Runs reference their Revision, so they go first.
+	if s.runs.Purge == nil {
+		return unconfirmed, accountdelete.ErrIntegrity
+	}
+	if err := s.runs.Purge(ctx, lease); err != nil {
+		return unconfirmed, err
+	}
+	if err := verifyEmptyAnalysis(ctx, lease); err != nil {
 		return unconfirmed, err
 	}
 	if err := s.removeInternalPrimaryRows(ctx, lease, state.count); err != nil {

@@ -27,6 +27,18 @@ type Lease struct {
 	ExpiresAt  time.Time
 }
 
+// AnalysisRuns is what the deletion steps ask of Analysis about the Runs an
+// admitted deletion captured. Each call joins the caller's transaction after
+// Record locked its own scope.
+type AnalysisRuns struct {
+	// Removable reports false while a captured Run may still have a Compute job,
+	// input files or a result.
+	Removable func(context.Context, Lease) (bool, error)
+	// Purge removes the captured Runs before Record removes their Revisions.
+	Purge        func(context.Context, Lease) error
+	VerifyAbsent func(context.Context, Lease) error
+}
+
 // Execution supplies Record capabilities bound to one Workflow transaction.
 type Execution struct {
 	Claim                 func(context.Context, time.Duration) (*Lease, error)

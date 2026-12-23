@@ -63,7 +63,7 @@ SELECT isfinite(w.captured_at) AND w.captured_at=r.requested_at
        AND NOT EXISTS (SELECT 1 FROM item_proofs p WHERE p.verified_at IS NOT NULL
            AND (NOT isfinite(p.verified_at) OR p.verified_at<w.captured_at OR p.verified_at>r.updated_at))
        AND (c.verified_at IS NULL OR (isfinite(c.verified_at) AND c.verified_at<=r.updated_at)),
-       proofs.all_verified AND r.analysis_run_count=0 AND r.reprocessing_run_count=0
+       proofs.all_verified AND r.reprocessing_run_count=0
        AND NOT EXISTS (SELECT 1 FROM unresolved_children) AND ` + deletionworkset.DelegatedSessionsRemoved + `
        AND NOT EXISTS (SELECT 1 FROM trading_raw_upload_candidates u WHERE ` + candidateScope + `),
        GREATEST(CASE WHEN isfinite(w.captured_at) THEN w.captured_at ELSE statement_timestamp() END, proofs.latest),

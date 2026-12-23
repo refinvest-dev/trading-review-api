@@ -21,13 +21,13 @@ func NewAccountDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*del
 
 	withTx := func(ctx context.Context, fn func(context.Context, accountdelete.Execution) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			return fn(ctx, recorddeletion.BindAccountExecution(pool, scope))
+			return fn(ctx, recorddeletion.BindAccountExecution(pool, scope, analysisdeletion.BindAccountRuns(pool, scope)))
 		})
 		return accountWorkerCommitError(err)
 	}
 	withParticipantsTx := func(ctx context.Context, fn func(context.Context, deletion.AccountDeletionParticipants) error) error {
 		err := runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			execution := recorddeletion.BindAccountExecution(pool, scope)
+			execution := recorddeletion.BindAccountExecution(pool, scope, analysisdeletion.BindAccountRuns(pool, scope))
 			return fn(ctx, deletion.AccountDeletionParticipants{
 				Dependency:                 recorddeletion.BindAccountBookDependencyVerification(pool, scope),
 				VerifyRecord:               recorddeletion.BindCompletedBookVerification(pool, scope),

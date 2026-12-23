@@ -55,9 +55,14 @@ ON CONFLICT(owner_member_id,request_key) DO NOTHING`, ownerID, key)
 
 	// A separate READ COMMITTED statement observes the winner after a unique-index wait.
 	var runID pgtype.Int8
+	var retired bool
 	err = s.scope.Scan(ctx, s.pool, `
-SELECT run_id FROM trading_analysis_run_keys WHERE owner_member_id=$1 AND request_key=$2 FOR UPDATE`,
-		[]any{ownerID, key}, &runID)
+SELECT run_id,deletion_request_id IS NOT NULL FROM trading_analysis_run_keys
+WHERE owner_member_id=$1 AND request_key=$2 FOR UPDATE`, []any{ownerID, key}, &runID, &retired)
+	// The Run of a retired key belonged to a deleted Revision, so this request names another one.
+	if err == nil && retired {
+		return 0, contract.ErrPayloadConflict
+	}
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && !runID.Valid {
 		return 0, contract.ErrIntegrity
 	}

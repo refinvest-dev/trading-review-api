@@ -17,8 +17,11 @@ func BindAccount(pool *pgxpool.Pool, scope *database.Scope) accountdelete.Admiss
 	return accountdeletion.Bind(pool, scope)
 }
 
-func BindAccountExecution(pool *pgxpool.Pool, scope *database.Scope) accountdelete.Execution {
-	return accountdeletion.BindExecution(pool, scope)
+// BindAccountExecution supplies the Record steps of an admitted Account
+// deletion. The steps call Analysis for the captured Runs inside the same
+// transaction.
+func BindAccountExecution(pool *pgxpool.Pool, scope *database.Scope, runs accountdelete.AnalysisRuns) accountdelete.Execution {
+	return accountdeletion.BindExecution(pool, scope, runs)
 }
 
 func BindAccountBookDependencyVerification(pool *pgxpool.Pool, scope *database.Scope) accountdelete.BookDependencyVerification {

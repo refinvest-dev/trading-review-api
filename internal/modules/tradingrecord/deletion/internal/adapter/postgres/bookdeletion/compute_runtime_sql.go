@@ -45,7 +45,7 @@ SELECT (isfinite(w.captured_at) AND w.captured_at=r.requested_at
                  OR (t.verified_at IS NOT NULL
                      AND (NOT isfinite(t.verified_at) OR t.verified_at<w.captured_at OR t.verified_at>r.updated_at))))
         AND (c.verified_at IS NULL OR (isfinite(c.verified_at) AND c.verified_at<=r.updated_at))),
-       proofs.all_verified AND r.analysis_run_count=0 AND r.reprocessing_run_count=0
+       proofs.all_verified AND r.reprocessing_run_count=0
            AND NOT EXISTS (SELECT 1 FROM unresolved_children) AND ` + deletionworkset.DelegatedSessionsRemoved + `,
        GREATEST(CASE WHEN isfinite(w.captured_at) THEN w.captured_at ELSE statement_timestamp() END, proofs.latest),
        CASE WHEN isfinite(c.verified_at) THEN c.verified_at END

@@ -116,6 +116,16 @@ const (
 	DerivedRecorded
 )
 
+// AnalysisRuns is what the Account steps ask of Analysis while the captured Runs
+// are still stored. Each call joins the caller's transaction.
+type AnalysisRuns struct {
+	// Removable reports false while a captured Run may still have a Compute job,
+	// input files or a result.
+	Removable func(context.Context, Lease) (bool, error)
+	// Purge removes the captured Runs before Record removes their Revisions.
+	Purge func(context.Context, Lease) error
+}
+
 // VerifyEmptyAnalysis checks the Account admission inventory under the same
 // transaction and Account control as the Record purge.
 type VerifyEmptyAnalysis func(context.Context, Lease) error

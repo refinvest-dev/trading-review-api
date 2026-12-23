@@ -110,15 +110,17 @@ count는 Account·Book 0, Session 1이고 Artifact·Revision은 현재 행 수�
 지금의 Run identity([Analysis](../../../migrations/analysis/0003_run_identities_book_deletion_inventory.sql),
 [재처리 후보](../../../engineering/sql/book-deletion-inventory/reprocessing.sql))는 Run이 속한 Book만 저장한다. identity만으로는
 Session의 영향을 셀 수 없다. Analysis의 [Run 행](../../../migrations/analysis/0004_run_admission.sql)은 Revision ID를
-저장하지만 Session 삭제는 아직 읽지 않는다. 다음 두 단계로 나눈다.
+저장하므로 Analysis는 [Session의 Run을 세고 정리한다](../../../engineering/ANALYSIS_RUN_DELETION_VERIFICATION.md). 재처리는
+아직 연결이 없어 0만 허용한다.
 
 | 상태 | 접수 |
 |---|---|
-| 그 Book에 Run identity가 하나도 없음 | Book 잠금 아래에서 확인한 정확한 0이다. 각 모듈의 작업 집합에 0을 저장한다. |
-| 하나라도 있는데 Revision 연결이 없음 | 세지 못하므로 접수하지 않는다. rollback 후 `503 TRADING_REVIEW_UNAVAILABLE`이다. |
+| Analysis: Book의 identity마다 Run 행이 있음 | 그 Session의 Run 수와 ID를 저장한다. |
+| 재처리: 그 Book에 Run identity가 하나도 없음 | Book 잠금 아래에서 확인한 정확한 0이다. 작업 집합에 0을 저장한다. |
+| Run 행 없는 Analysis identity 또는 재처리 identity가 있음 | 세지 못하므로 접수하지 않는다. rollback 후 `503 TRADING_REVIEW_UNAVAILABLE`이다. |
 
-Analysis·재처리의 쓰기를 켜기 전에 Session이 Revision으로 종속 Run을 세게 하고, `lock_trading_book_for_run_identity`가
-삭제 중인 Session의 Revision을 거절하게 한다. 지금 함수는 Account·Book만 검사한다.
+삭제 중인 Session의 Revision은 분석 접수가 Session 행을 잠그고 거절한다. `lock_trading_book_for_run_identity`는 identity에
+Revision이 없어 Account·Book만 검사한다. 재처리의 쓰기를 켜기 전에 같은 연결을 만든다.
 테이블이 없거나 조회가 실패한 경우를 0으로 저장하지 않는다.
 
 ## 결과와 오류

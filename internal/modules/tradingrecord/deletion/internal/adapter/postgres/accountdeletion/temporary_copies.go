@@ -121,6 +121,10 @@ func (s Store) verifyTemporaryCopies(ctx context.Context, lease accountdelete.Le
 	if !evidence.ready {
 		return bookdelete.TemporaryCopiesPending, nil
 	}
+	removable, err := s.analysisRemovable(ctx, lease)
+	if err != nil || !removable {
+		return bookdelete.TemporaryCopiesPending, err
+	}
 	if err := s.recordCancellationCheckpoint(ctx, lease, temporaryCopiesComponent); err != nil {
 		return bookdelete.TemporaryCopiesPending, err
 	}
