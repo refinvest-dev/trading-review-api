@@ -1,6 +1,6 @@
 // Package account assembles Account creation. It borrows the pool and Runner of
-// its caller. The Account Aggregate stays in the module's internal/domain/account
-// because deletion and Import also use it (ADR-0008).
+// its caller. Other features read a stored Account as accountstate, not as the
+// Aggregate that this feature owns (ADR-0008).
 package account
 
 import (

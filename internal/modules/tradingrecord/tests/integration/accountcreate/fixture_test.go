@@ -12,7 +12,6 @@ import (
 	accountcreation "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/testsupport"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
@@ -114,7 +113,7 @@ func (s hookedStore) Claim(ctx context.Context, o ident.OwnerID, key, fp string)
 	return c, err
 }
 
-func (s hookedStore) Insert(ctx context.Context, a *account.Account) (*account.Account, error) {
+func (s hookedStore) Insert(ctx context.Context, a *testsupport.Account) (*testsupport.Account, error) {
 	saved, err := s.CreationStore.Insert(ctx, a)
 	if err == nil {
 		err = s.hook("insert")
@@ -135,7 +134,7 @@ func (s hookedStore) Complete(ctx context.Context, o ident.OwnerID, key string, 
 	return s.hook("complete")
 }
 
-func (s hookedStore) LoadByID(ctx context.Context, o ident.OwnerID, id ident.AccountID) (*account.Account, error) {
+func (s hookedStore) LoadByID(ctx context.Context, o ident.OwnerID, id ident.AccountID) (*testsupport.Account, error) {
 	if err := s.hook("before load"); err != nil {
 		return nil, err
 	}

@@ -8,7 +8,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/testsupport"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -285,12 +284,6 @@ func TestAccountCreationCASAndSQLFailuresRollBack(t *testing.T) {
 
 func TestAccountCreationStoreRequiresLiveMatchingScope(t *testing.T) {
 	h := setup(t)
-	aggregate, _ := account.New(account.NewParams{
-		ID:          1001,
-		Owner:       ident.OwnerID(owner),
-		Venue:       "BINANCE",
-		DisplayName: "new",
-	}, metadata)
 	check := func(s *testsupport.Store, want error) {
 		t.Helper()
 		if err := s.LockOwnerAuthority(h.ctx, ident.OwnerID(owner), 1); !errors.Is(err, want) {
@@ -309,7 +302,7 @@ func TestAccountCreationStoreRequiresLiveMatchingScope(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if _, err := s.Insert(h.ctx, aggregate); !errors.Is(err, want) {
+		if _, err := s.Insert(h.ctx, nil); !errors.Is(err, want) {
 			t.Fatal(err)
 		}
 

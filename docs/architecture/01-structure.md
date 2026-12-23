@@ -81,14 +81,14 @@ tradingrecord/
     internal/{domain,application,port,adapter}/
     testsupport/               # 테스트만 import
   account/                     # Account 생성
-    internal/{application,port,adapter}/
+    internal/{domain,application,port,adapter}/
     testsupport/               # 테스트만 import
   book/                        # Book 생성
     internal/{domain,application,port,adapter}/
     testsupport/               # 테스트만 import
   internal/                    # 둘 이상의 기능이 쓰는 코드와 admission 조립
     domain/{ident,lifecycle,accountstate,bookstate,versionset,rawartifact,displayname}/  # 공유 값과 순수 규칙
-    domain/{account,normalization}/                               # 각 기능으로 옮길 예정
+    domain/normalization/                                         # normalization 기능으로 옮길 예정
 analysis/
   contract/
   deletion/                    # Account·Book·ImportSession 삭제의 Analysis 참여
@@ -105,6 +105,7 @@ analysis/
 
 | 변경 | 위치 예시 |
 |---|---|
+| Account 불변식 | tradingrecord/account/internal/domain/account.go. 저장 상태 검사는 internal/domain/accountstate |
 | Book 불변식 | tradingrecord/book/internal/domain/book.go. ID·상태는 internal/domain/ident·lifecycle, 저장 상태 검사는 internal/domain/bookstate |
 | Book 생성 Command/Result | tradingrecord/contract/bookcreate/create.go |
 | Book 생성 순서 | tradingrecord/book/internal/application/create.go |

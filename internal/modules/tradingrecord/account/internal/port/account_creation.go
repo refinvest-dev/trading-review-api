@@ -3,7 +3,7 @@ package port
 import (
 	"context"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
@@ -22,8 +22,8 @@ type AccountCreationStore interface {
 	LockOwnerAuthority(ctx context.Context, owner ident.OwnerID, revision int64) error
 	Lookup(context.Context, ident.OwnerID, string) (AccountCreationClaim, error)
 	Claim(context.Context, ident.OwnerID, string, string) (AccountCreationClaim, error)
-	LoadByID(context.Context, ident.OwnerID, ident.AccountID) (*account.Account, error)
-	Insert(context.Context, *account.Account) (*account.Account, error)
+	LoadByID(context.Context, ident.OwnerID, ident.AccountID) (*domain.Account, error)
+	Insert(context.Context, *domain.Account) (*domain.Account, error)
 	Complete(context.Context, ident.OwnerID, string, ident.AccountID) error
 }
 
