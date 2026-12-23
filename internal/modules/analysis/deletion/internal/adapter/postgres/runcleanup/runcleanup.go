@@ -20,7 +20,8 @@ const (
 
 // Removable reports whether every captured Run still stored is only database rows. That holds for a Run that was
 // admitted and never dispatched. A Run that moved on, or an identity without a Run, may have left a Compute job,
-// input files or a result behind, and nothing here can prove those absent.
+// input files or a result behind, and nothing here can prove those absent. Binding input files raises a Run's
+// version, so such a Run stays held until deletion also removes bindings and files.
 func (t Tasks) Removable(ctx context.Context, pool *pgxpool.Pool, scope *database.Scope, requestID int64) (bool, error) {
 	var removable bool
 	err := scope.Scan(ctx, pool, `

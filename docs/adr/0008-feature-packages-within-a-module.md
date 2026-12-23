@@ -123,6 +123,8 @@ Book 조회가 부모 Account를 같은 SQL에서 확인하고 행 타입을 함
 - 후속(2026-12-23): 상태·목록 조회는 `analysis/runquery`, 세 operation의 HTTP는 `analysis/ownerhttp`에 두었다. 두 기능이 함께 읽는
   `Run`과 행 해석은 `analysis/internal`로 옮겼다. 조회가 쓰는 현재 접근은 `tradingrecord/analysisaccess`가, 위임 확인은
   `contract/owneradmission`의 `Authorize`가 공개 contract로 제공한다.
+- 후속(2026-12-23): 입력 파일 저장과 Run binding은 `analysis/preparation`에 두었다. 입력 생성은 `contract/analyticsinput`의
+  `Build`로 받고 `analysis/input`을 import하지 않는다. Revision 파일의 잠금·삭제 표식은 `tradingrecord/contract/revisionfiles`로 빌린다.
 
 ### Domain 이전
 

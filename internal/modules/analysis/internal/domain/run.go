@@ -156,6 +156,18 @@ func NewRun(p RunParams, now time.Time) (Run, error) {
 	return run, run.Validate()
 }
 
+// InputBound records that the input files of the Run are bound to it (ADR-105). The public state stays
+// PENDING. Version counts what a Worker did to the Run: deletion holds a Run whose version is not zero, because
+// it cannot yet prove what the Run left outside the database.
+func (r Run) InputBound(now time.Time) Run {
+	if at := now.UTC().Truncate(time.Microsecond); at.After(r.UpdatedAt) {
+		r.UpdatedAt = at
+	}
+	r.Version++
+
+	return r
+}
+
 // Validate checks that the pinned documents still produce the stored hashes and that the state is one
 // a Run can be in.
 func (r Run) Validate() error {

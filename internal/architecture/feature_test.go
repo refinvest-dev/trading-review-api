@@ -120,6 +120,8 @@ func TestFeatureImportsRejectReverseDependencies(t *testing.T) {
 		{"analysis assembly to record internal", "internal/modules/analysis/deletion/deletion.go", root + "internal/domain/bookstate", "feature imports another module implementation"},
 		{"analysis input to analysis deletion", "internal/modules/analysis/input/input.go", "internal/modules/analysis/deletion", "feature assembly imported outside composition"},
 		{"record feature to analysis feature", feature + "book.go", "internal/modules/analysis/deletion", "record imports analysis"},
+		{"analysis preparation to analysis input", "internal/modules/analysis/preparation/preparation.go", "internal/modules/analysis/input", "feature assembly imported outside composition"},
+		{"analysis preparation to record feature", "internal/modules/analysis/preparation/preparation.go", root + "analysisadmission", "feature assembly imported outside composition"},
 		{"workflow to analysis feature", "internal/workflow/application/deletion/book.go", "internal/modules/analysis/deletion", "feature assembly imported outside composition"},
 		{"workflow to feature", "internal/workflow/application/deletion/book.go", root + "deletion", "feature assembly imported outside composition"},
 		{"assembly to another module", feature + "book.go", "internal/modules/other", "feature imports another module implementation"},
@@ -169,6 +171,8 @@ func TestFeatureImportsAllowOwnedAssembly(t *testing.T) {
 	for _, tc := range []struct{ name, path, dependency string }{
 		{"bootstrap to analysis feature", "internal/bootstrap/book_deletion.go", "internal/modules/analysis/deletion"},
 		{"analysis feature to record contract", "internal/modules/analysis/input/input.go", root + "contract/analyticsrevision"},
+		{"analysis preparation to revision file contract", "internal/modules/analysis/preparation/preparation.go", root + "contract/revisionfiles"},
+		{"bootstrap to analysis preparation", "internal/bootstrap/analysis_preparation.go", "internal/modules/analysis/preparation"},
 		{"bootstrap to feature", "internal/bootstrap/book_deletion.go", root + "deletion"},
 		{"feature to shared run domain", root + "normalization/internal/application/dispatch.go", root + "internal/domain/normalizationrun"},
 		{"module root to feature", root + "owner_admission.go", root + "importing"},

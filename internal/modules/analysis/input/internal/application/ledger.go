@@ -94,9 +94,11 @@ func (b *Builder) writeRecords(ctx context.Context, out *file, request revision.
 				return err
 			}
 			instrument, _ := value["instrumentId"].(string)
-			if value["recordId"] != record.RecordID || value["sourceEvidenceSnapshotId"] != record.SnapshotID ||
-				instrument == "" {
+			if value["recordId"] != record.RecordID {
 				return contract.ErrIntegrity
+			}
+			if value["sourceEvidenceSnapshotId"] != record.SnapshotID || instrument == "" {
+				return contract.ErrEvidenceReference
 			}
 			referenced[instrument] = true
 
@@ -135,8 +137,11 @@ func (b *Builder) writeEngineInputs(ctx context.Context, out *file, request revi
 			if err != nil {
 				return err
 			}
-			if value["reviewUnitId"] != row.ReviewUnitID || !published.units[row.ReviewUnitID] {
+			if value["reviewUnitId"] != row.ReviewUnitID {
 				return contract.ErrIntegrity
+			}
+			if !published.units[row.ReviewUnitID] {
+				return contract.ErrEvidenceReference
 			}
 			if err := array.write(value); err != nil {
 				return err
@@ -168,7 +173,7 @@ func (b *Builder) writeReferences(ctx context.Context, out *file, request revisi
 		func(reference revision.SourceReference) error {
 			if reference.SnapshotID == "" || reference.CoreArtifactID == "" || reference.SourceRowNumber < 1 ||
 				!sha256Text.MatchString(reference.SourceRowHash) {
-				return contract.ErrIntegrity
+				return contract.ErrEvidenceReference
 			}
 
 			return array.write(map[string]any{
@@ -210,7 +215,7 @@ func descriptors(terms []revision.Instrument, referenced map[string]bool) ([]any
 	for i, id := range ids {
 		term, ok := byID[id]
 		if !ok {
-			return nil, contract.ErrIntegrity
+			return nil, contract.ErrEvidenceReference
 		}
 		out[i] = map[string]any{
 			"instrumentId": id, "sourceSymbol": term.VenueSymbol, "venueSymbol": term.VenueSymbol,

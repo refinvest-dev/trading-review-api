@@ -2,6 +2,7 @@ package tradingrecord
 
 import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analyticsrevision"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/revisionfiles"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/composition"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -14,4 +15,10 @@ func (m *Module) NewAnalyticsRevisionReader(runner *database.Runner) (analyticsr
 	}
 
 	return composition.NewAnalyticsRevisionReader(m.pool, runner)
+}
+
+// OpenRevisionFileGuard lets Analysis keep its input files under the deletion rules of the Revision's files.
+// workspaceRoot is the one Book deletion uses; the returned function releases it.
+func OpenRevisionFileGuard(workspaceRoot string) (revisionfiles.Guard, func(), error) {
+	return composition.OpenRevisionFileGuard(workspaceRoot)
 }
