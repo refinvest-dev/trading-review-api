@@ -15,8 +15,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-func BindExecution(pool *pgxpool.Pool, scope *database.Scope) accountdelete.Execution {
-	s := Store{pool: pool, scope: scope}
+func BindExecution(pool *pgxpool.Pool, scope *database.Scope, runs accountdelete.AnalysisRuns) accountdelete.Execution {
+	s := Store{pool: pool, scope: scope, runs: runs}
 	return accountdelete.Execution{
 		Claim: s.claim, Plan: s.plan, Defer: s.deferExecution,
 		NextCancellationBook:      s.nextCancellationBook,

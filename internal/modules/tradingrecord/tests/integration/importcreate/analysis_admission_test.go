@@ -67,7 +67,8 @@ func newAnalysisRig(t *testing.T) analysisRig {
 	r, revision := publishedForAnalysis(t)
 	bookdeletion.InstallRequests(t, r.ctx, r.pool)
 	r.installMigrations(t, "tradingrecord/0011_run_identity_guard.sql",
-		"analysis/0003_run_identities_book_deletion_inventory.sql", "analysis/0004_run_admission.sql")
+		"analysis/0003_run_identities_book_deletion_inventory.sql", "analysis/0002_session_deletion_inventory.sql",
+		"analysis/0004_run_admission.sql", "analysis/0005_run_deletion.sql")
 	return openAnalysis(t, r, revision)
 }
 

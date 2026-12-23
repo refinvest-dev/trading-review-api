@@ -19,7 +19,7 @@ WITH internal_books AS (
     SELECT run_id,session_id,attempt_token,deletion_generation,current_deletion_generation,verified_at
     FROM trading_deletion_runtime_tasks WHERE request_id=$1
 ), unresolved_children AS (` + unresolvedAccountChildren + `)
-SELECT r.analysis_run_count=0 AND r.reprocessing_run_count=0
+SELECT r.reprocessing_run_count=0
        AND isfinite(w.captured_at) AND w.captured_at=r.requested_at
        AND (EXISTS (SELECT 1 FROM trading_account_deletion_books b WHERE b.request_id=$1
                     AND b.live_at_admission AND b.independent_request_id IS NOT NULL)

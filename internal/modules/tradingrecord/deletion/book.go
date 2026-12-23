@@ -24,8 +24,10 @@ func BindReprocessingBookInventory(pool *pgxpool.Pool, scope *database.Scope) bo
 	return store.New(pool, scope).CaptureReprocessing
 }
 
-func BindBookExecution(pool *pgxpool.Pool, scope *database.Scope) bookdelete.Execution {
-	return bookExecution(store.New(pool, scope))
+// BindBookExecution supplies the Record steps of an admitted Book deletion. The
+// steps call Analysis for the captured Runs inside the same transaction.
+func BindBookExecution(pool *pgxpool.Pool, scope *database.Scope, runs bookdelete.AnalysisRuns) bookdelete.Execution {
+	return bookExecution(store.NewExecution(pool, scope, runs))
 }
 
 // The store's kind decides which request the steps claim and fence.

@@ -42,8 +42,11 @@ func (s *Store) BeginObjectPurge(ctx context.Context, lease bookdelete.Lease) (*
 	if err != nil {
 		return nil, unavailable(err)
 	}
-	if !covered {
+	if !covered || s.runs.VerifyAbsent == nil {
 		return nil, bookdelete.ErrIntegrity
+	}
+	if err := s.runs.VerifyAbsent(ctx, lease); err != nil {
+		return nil, err
 	}
 
 	// Re-read the lease after checking the retained rows, including on replay.

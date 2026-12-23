@@ -58,6 +58,10 @@ func (s *Store) PurgePrimary(ctx context.Context, lease bookdelete.Lease) (bookd
 			return unconfirmed, err
 		}
 	}
+	// Runs reference their Revision, so they go first.
+	if err := s.purgeAnalysisRuns(ctx, lease, recorded); err != nil {
+		return unconfirmed, err
+	}
 	if err := s.purgePrimaryRows(ctx, lease.RequestID, recorded); err != nil {
 		return unconfirmed, err
 	}
@@ -70,6 +74,19 @@ func (s *Store) PurgePrimary(ctx context.Context, lease bookdelete.Lease) (bookd
 	}
 
 	return bookdelete.PrimaryPurgeRecorded, nil
+}
+
+// purgeAnalysisRuns removes the captured Runs, or on a replay confirms that they
+// stayed removed.
+func (s *Store) purgeAnalysisRuns(ctx context.Context, lease bookdelete.Lease, recorded bool) error {
+	if s.runs.Purge == nil || s.runs.VerifyAbsent == nil {
+		return bookdelete.ErrIntegrity
+	}
+	if recorded {
+		return s.runs.VerifyAbsent(ctx, lease)
+	}
+
+	return s.runs.Purge(ctx, lease)
 }
 
 func (s *Store) checkPrimaryPurge(ctx context.Context, lease bookdelete.Lease) (bool, error) {

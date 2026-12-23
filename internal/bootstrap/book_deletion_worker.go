@@ -15,14 +15,20 @@ import (
 // NewBookDeletionWorker prepares in-process execution using a borrowed pool and Runner.
 func NewBookDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*deletion.BookWorker, error) {
 	return newScopedDeletionWorker(pool, runner,
-		recorddeletion.BindBookExecution, analysisdeletion.BindEmptyBook)
+		func(pool *pgxpool.Pool, scope *database.Scope) bookdelete.Execution {
+			return recorddeletion.BindBookExecution(pool, scope, analysisdeletion.BindBookRuns(pool, scope))
+		},
+		analysisdeletion.BindBookAbsence)
 }
 
 // NewSessionDeletionWorker prepares execution of admitted ImportSession
 // deletions. It runs the Book steps over one Session of a Book that stays.
 func NewSessionDeletionWorker(pool *pgxpool.Pool, runner *database.Runner) (*deletion.BookWorker, error) {
 	return newScopedDeletionWorker(pool, runner,
-		recorddeletion.BindSessionExecution, analysisdeletion.BindEmptySession)
+		func(pool *pgxpool.Pool, scope *database.Scope) bookdelete.Execution {
+			return recorddeletion.BindSessionExecution(pool, scope, analysisdeletion.BindSessionRuns(pool, scope))
+		},
+		analysisdeletion.BindSessionAbsence)
 }
 
 func newScopedDeletionWorker(

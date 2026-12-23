@@ -84,6 +84,7 @@ Go 1.27.4 windows/amd64에서 2026-12-23에 실행했다. 기준은 접수 branc
 | 위에서 실패한 17개를 하나씩 재실행 | 모두 통과. 둘은 여러 번 시도했다(2회, 3회) |
 | 새 test(`TestAnalysisHTTP…`, `TestAnalysisRunQueries…`, gate·handler·조회 단위 test) | 통과 |
 | `importcreate`의 `-run Analysis`(접수 test 포함) 4회 | **1회만 전부 통과.** 나머지 3회는 접수·분석 입력 test의 준비 단계에서 실패. 새 조회·HTTP test는 4회 모두 실패 없음 |
+| `main`(접수 #299, Run 정리 #300) merge 뒤 build·vet·architecture·단위 test, `importcreate`의 `-run Analysis` 1회 | 통과. 전체 suite는 merge 뒤에 다시 실행하지 않음 |
 | `-race` | 미실행(로컬 Windows). Linux CI 몫 |
 | 실제 Core 위임·권위 서버, Core→Go 경로, 운영 DB migration | 미실행 |
 
@@ -93,8 +94,7 @@ Go 1.27.4 windows/amd64에서 2026-12-23에 실행했다. 기준은 접수 branc
 
 ## 열기 전에 남은 것
 
-- [접수 기록](ANALYSIS_ADMISSION_VERIFICATION.md#열기-전에-남은-것)의 삭제 정리. 지금은 Run이 있으면 상위 삭제가 끝나지 않거나
-  거절된다.
+- [삭제의 Run 정리](ANALYSIS_RUN_DELETION_VERIFICATION.md)는 발송한 적 없는 Run까지다. Worker가 진행시킨 Run은 삭제를 보류시킨다.
 - 결과 조회 채택과 결과 column. 그 전에는 `COMPLETED`를 낼 수 없다.
 - Main mode·runtime 설정 선택, Core 중계, 실제 Core 위임 발급과 권위 서버, Auth의 Member 잠금 함수.
 - Worker, `startedAt`, 100건 목록 응답의 크기·지연 측정.
@@ -104,4 +104,4 @@ Go 1.27.4 windows/amd64에서 2026-12-23에 실행했다. 기준은 접수 branc
 - `analysisConfig` 안의 property가 빠지거나 더 있을 때 `400`과 `422` 가운데 무엇인지. 지금은 기간 표기만 `400`이고 나머지는
   `422 INVALID_ANALYSIS_CONFIG`다.
 - canonical UUID가 아닌 Revision ID의 접수는 `404`다(Use Case의 기존 판정).
-- 삭제 정리가 Run 행을 지우면 그 Run의 단건 조회는 `410`이 아니라 `404`가 된다.
+- 삭제 Worker가 Run 행을 지운 뒤의 단건 조회는 `410`이 아니라 `404`다. 이 조합은 test하지 않았다(삭제 접수 직후의 `410`만 확인).

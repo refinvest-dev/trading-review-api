@@ -13,6 +13,7 @@ type Store interface {
 	// LockMember rechecks the Member authority revision and keeps the Member row share locked.
 	LockMember(ctx context.Context, ownerID, revision int64) error
 	// ClaimKey claims the key for this transaction and returns zero, or returns the Run it is bound to.
+	// A key whose Run a deletion removed is a payload conflict.
 	ClaimKey(ctx context.Context, ownerID int64, key string) (int64, error)
 	BindKey(ctx context.Context, ownerID int64, key string, runID int64) error
 	LoadByID(ctx context.Context, ownerID, runID int64) (domain.Run, error)

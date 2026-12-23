@@ -18,6 +18,16 @@ type cancellationEvidence struct {
 	recorded bool
 }
 
+// analysisRemovable holds a checkpoint back while Analysis cannot prove that a
+// captured Run left nothing outside the database.
+func (s Store) analysisRemovable(ctx context.Context, lease accountdelete.Lease) (bool, error) {
+	if s.runs.Removable == nil {
+		return false, accountdelete.ErrIntegrity
+	}
+
+	return s.runs.Removable(ctx, lease)
+}
+
 func (s Store) loadCancellationCheckpoint(
 	ctx context.Context, lease accountdelete.Lease, query, component string,
 ) (cancellationEvidence, error) {
