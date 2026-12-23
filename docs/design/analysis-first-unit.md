@@ -15,6 +15,10 @@ F1-A04는 Compute `a1c3e52`에서 실패하고, 수정이 merge된 main `4da0c9a
 HTTP를 [격리 구현](../../engineering/ANALYSIS_HTTP_VERIFICATION.md)했다. 둘 다 연결하지 않았다. 아래
 [미결 결정](#미결-결정) 표의 D1~D3·D5·D7은 이 시점의 상태로 고쳤다. 그 밖의 조사 내용은 구현 전 source 기준이다.
 
+후속(2026-12-23): D8(입력 artifact 저장·grant 교환·정리)과 D9(준비 기한·lease·재시도 예산)의 **설계 결정 문서**를 썼다.
+[D8](analysis-worker/input-artifact-storage.md)·[D9](analysis-worker/preparation-deadline-and-leases.md)는 구현과 채택이 아니라 제안이며,
+Context가 먼저 정할 질문(C1~C6)과 구현 후속 단위(U1~U5)를 적었다.
+
 ## 결론
 
 - 권장 첫 단위는 [F1](#f1-분석-입력-artifact와-identity-생성)이다. 발행된 V2 Revision에서 분석 입력 두 파일과
@@ -43,8 +47,8 @@ HTTP를 [격리 구현](../../engineering/ANALYSIS_HTTP_VERIFICATION.md)했다. 
 | D5 | 정규화 결과 V2 선택 | **정책 채택**(ADR-104). 값은 V1/V1이며 켜지 않음 | 접수 활성화. 접수 구현은 막지 않음 | 운영 | 켜기 조건을 확인한 뒤 설정을 바꿈([선행 작업](#선행-작업)) |
 | D6 | 기존 V1 Revision의 분석 | 재처리 정책만 채택(ADR-080), 구현 없음 | V1 자료의 분석 | 사용자·Context | 자동 변환 없이 원본을 다시 올리게 안내 |
 | D7 | Run·Dispatch table | [접수 범위를 작성](../../engineering/ANALYSIS_ADMISSION_VERIFICATION.md#설계). 적용한 환경 없음 | 삭제 정리 | Go | [MIGRATION_PLAN](../../engineering/MIGRATION_PLAN.md#db-인계)대로 `migrations/analysis/`가 소유 |
-| D8 | 입력 artifact 저장·grant 교환·정리 | 계약은 ADR-069, Go 저장은 미설계 | Worker 준비·제출 | Go | [정규화 원본 grant](../../engineering/NORMALIZATION_READ_GRANT_VERIFICATION.md) 방식 재사용 검토 |
-| D9 | 준비 기한·lease·재시도 예산 | 준비 1시간은 작업본, 나머지 미정. ADR-071 DRAFT | Worker | Go·운영 | 정규화 Worker의 방식. ADR-071 hard deadline은 채택하지 않음 |
+| D8 | 입력 artifact 저장·grant 교환·정리 | 계약은 ADR-069. Go 저장·grant·정리는 **설계 결정 문서 작성**([D8](analysis-worker/input-artifact-storage.md)), 구현·채택 없음 | Worker 준비·제출 | Go. `deletionGeneration`·입력 한도 code 등은 Context | Revision 단위·내용 주소 파일을 Go 소유 root에 저장, 정규화 grant(S1)의 단일 사용 token을 분석 전용 table·route·secret으로 재사용 |
+| D9 | 준비 기한·lease·재시도 예산 | 준비 1시간은 ADR-102가 채택하고 접수가 Run에 고정한다. lease·예산은 **설계 결정 문서 작성**([D9](analysis-worker/preparation-deadline-and-leases.md)), 수치는 측정 전 기본값. ADR-071 DRAFT | Worker | Go·운영. 기한 뒤 UNKNOWN의 해석은 Context | 정규화 Worker의 방식. 기한은 새 작업의 시작 기준이며 UNKNOWN은 기한만으로 실패시키지 않고 예산 뒤 보류. ADR-071 hard deadline은 채택하지 않음 |
 | D10 | 결과 조회(AP02·03·04·06 나머지, LP05 evidence) | DRAFT | 조회 operation 5개 | Context | 2단계로 미룸. 발행 저장은 검증한 원 결과를 보존 |
 | D11 | 실제 Member 권위·Core 중계·scope 등록 | operation profile은 작업본 | HTTP 활성화 | Context·Core | 비활성 유지 |
 | D12 | 재처리의 private R2/A2 수명(ADR-073) | DRAFT | 재처리 재분석 | Context | 첫 범위에서 제외 |
@@ -116,5 +120,5 @@ F1(1·2는 F1 구현에서 처리했다):
 
 ## F1 다음 순서
 
-D1~D4 채택 → 접수 Tx와 Run·Dispatch 저장, 삭제 연동 → 입력 artifact 저장·grant와 준비 Worker → Compute 제출·poll →
+D1~D4 채택 → 접수 Tx와 Run·Dispatch 저장, 삭제 연동 → 입력 artifact 저장·grant와 준비 Worker([설계 문서](analysis-worker/preparation-deadline-and-leases.md#구현-후속-단위)) → Compute 제출·poll →
 결과 검증·발행·ACK → 상태·목록 HTTP와 Core 중계 → 결과 조회(D10).
