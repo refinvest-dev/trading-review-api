@@ -120,6 +120,9 @@ Book 조회가 부모 Account를 같은 SQL에서 확인하고 행 타입을 함
 - 분석 config와 hash를 접수도 쓰게 되면 6번 규칙에 따라 `analysis/internal/domain`으로 옮긴다.
 - 후속(2026-12-23): 접수는 처음부터 `analysis/admission`에 두고, config·VersionSet을 `analysis/internal/domain`으로 옮겼다.
   접수가 읽는 Revision 잠금은 `tradingrecord/analysisadmission`이 공개 contract로 제공한다.
+- 후속(2026-12-23): 상태·목록 조회는 `analysis/runquery`, 세 operation의 HTTP는 `analysis/ownerhttp`에 두었다. 두 기능이 함께 읽는
+  `Run`과 행 해석은 `analysis/internal`로 옮겼다. 조회가 쓰는 현재 접근은 `tradingrecord/analysisaccess`가, 위임 확인은
+  `contract/owneradmission`의 `Authorize`가 공개 contract로 제공한다.
 
 ### Domain 이전
 

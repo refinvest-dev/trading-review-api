@@ -11,7 +11,8 @@ F1-A04는 Compute `a1c3e52`에서 실패하고, 수정이 merge된 main `4da0c9a
 
 후속(2026-12-23): Context가 [ADR-102](https://github.com/refinvest-dev/context/blob/c8d2f32/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md)(접수·상태·목록)와
 [ADR-104](https://github.com/refinvest-dev/context/blob/c8d2f32/docs/TRADING_REVIEW_NORMALIZATION_V2_ADMISSION_POLICY.md)(V2 신규 접수)를
-채택했다. 접수와 Run 저장을 [격리 구현](../../engineering/ANALYSIS_ADMISSION_VERIFICATION.md)했고 연결하지 않았다. 아래
+채택했다. 접수와 Run 저장을 [격리 구현](../../engineering/ANALYSIS_ADMISSION_VERIFICATION.md)하고, 이어 상태·목록 조회와 owner
+HTTP를 [격리 구현](../../engineering/ANALYSIS_HTTP_VERIFICATION.md)했다. 둘 다 연결하지 않았다. 아래
 [미결 결정](#미결-결정) 표의 D1~D3·D5·D7은 이 시점의 상태로 고쳤다. 그 밖의 조사 내용은 구현 전 source 기준이다.
 
 ## 결론
@@ -25,7 +26,7 @@ F1-A04는 Compute `a1c3e52`에서 실패하고, 수정이 merge된 main `4da0c9a
 
 | 저장소 | 있음 | 없음 |
 |---|---|---|
-| Go | [V2 결과 수신·보충 입력 발행](normalization-worker/result-v2-supplement.md)(배포 값 V1), [삭제용 분석 code](../../internal/modules/analysis/deletion/deletion.go) | 분석 Worker·상태/목록 조회·owner HTTP. 접수·Run 저장은 [격리 구현](../../engineering/ANALYSIS_ADMISSION_VERIFICATION.md)했고 연결하지 않음 |
+| Go | [V2 결과 수신·보충 입력 발행](normalization-worker/result-v2-supplement.md)(배포 값 V1), [삭제용 분석 code](../../internal/modules/analysis/deletion/deletion.go) | 분석 Worker. 접수·Run 저장([검증](../../engineering/ANALYSIS_ADMISSION_VERIFICATION.md))과 상태·목록·owner HTTP([검증](../../engineering/ANALYSIS_HTTP_VERIFICATION.md))는 격리 구현했고 연결하지 않음 |
 | Core | [입력 조립](https://github.com/refinvest-dev/core-api/blob/5e1fa9c/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/TradingAnalyticsInputBuilder.kt), [Revision reader](https://github.com/refinvest-dev/core-api/blob/5e1fa9c/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/JdbcTradingAnalyticsRevisionReader.kt), artifact 저장, 삭제의 `analysisRunCount` | 분석 route·중계·Run 저장. 입력 조립을 부르는 production code |
 | Compute | [분석 job API](https://github.com/refinvest-dev/compute-api/blob/a1c3e52/src/refinvest/api/routes/trading_analytics_jobs.py)·[Worker](https://github.com/refinvest-dev/compute-api/blob/a1c3e52/docs/ANALYTICS_WORKER_APPLICATION.md) | — |
 
@@ -35,7 +36,7 @@ F1-A04는 Compute `a1c3e52`에서 실패하고, 수정이 merge된 main `4da0c9a
 
 | ID | 결정 | 채택 상태 | 막는 구현 | 주체 | 권장안 |
 |---|---|---|---|---|---|
-| D1 | 접수·상태·목록(AP01·05·06 중 해당 범위) | **채택**(ADR-102). 접수 저장만 격리 구현 | 상태/목록·최신 포인터·Worker 실패 mapping은 미구현 | Go | 조회와 Worker를 후속 단위로 구현 |
+| D1 | 접수·상태·목록(AP01·05·06 중 해당 범위) | **채택**(ADR-102). 접수 저장과 상태·목록·owner HTTP를 격리 구현 | 최신 포인터·Worker 실패 mapping은 미구현 | Go | Worker를 후속 단위로 구현 |
 | D2 | 분석 `versionSetHash` 계산 규칙 | **채택**(ADR-102). 자기 필드를 뺀 JCS SHA-256, 고정 vector | 없음 | — | 구현했고 vector를 재현 |
 | D3 | `analysisLogicalKey`의 `ownerScope` 표현 | **채택**(ADR-102). Member ID 10진 문자열, 고정 vector | 없음 | — | 구현했고 vector를 재현 |
 | D4 | 현재 VersionSet·tzdb version의 공급 | 시작 설정을 구현. 배포 값 없음 | 접수 | Go·운영 | 필수 시작 설정. `implementationDigest`는 Compute 배포 값과 같아야 함 |
