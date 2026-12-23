@@ -227,7 +227,14 @@ func TestAnalysisAdmissionReplaysTheKeyAndRefusesAnotherRequest(t *testing.T) {
 	stated.VersionSet, stated.PublishAsLatest = approvedVersionSet(t), &yes
 	omitted := first
 	omitted.AnalysisConfig = replaced(t, analysisConfigJSON, `"timezoneDatabaseVersion":"2025a",`, "")
-	for name, cmd := range map[string]analysis.Command{"same": first, "stated": stated, "tzdb omitted": omitted} {
+	// The same instants in another notation are the same request.
+	respelled := first
+	respelled.AnalysisConfig = replaced(t, string(replaced(t, analysisConfigJSON,
+		`"2025-01-01T00:00:00Z"`, `"2025-01-01T09:00:00+09:00"`)),
+		`"2025-02-01T00:00:00Z"`, `"2025-02-01T00:00:00.000Z"`)
+	for name, cmd := range map[string]analysis.Command{
+		"same": first, "stated": stated, "tzdb omitted": omitted, "respelled": respelled,
+	} {
 		if got := a.mustAdmit(t, cmd); !reflect.DeepEqual(got, run) {
 			t.Fatalf("%s replay changed the Run: %+v", name, got)
 		}

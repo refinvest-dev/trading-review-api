@@ -72,6 +72,18 @@ func TestApprovedSettingsAreCheckedOnce(t *testing.T) {
 	}
 }
 
+// configStartingAt is an otherwise valid requested config.
+func configStartingAt(start string) []byte {
+	return []byte(`{"schemaVersion":1,"analysisPeriod":{"startInclusive":"` + start +
+		`","endExclusive":"2025-02-01T00:00:00Z"},"reviewTimezone":"UTC","outcomeBasis":"NET_TRADING_PNL",` +
+		`"fundingTreatment":"EXCLUDED","eligibleReviewUnitPolicy":"COMPLETE_AND_RECONCILED_ONLY",` +
+		`"reversalTreatment":"SEPARATE","reentryWindow":"PT30M",` +
+		`"baselinePolicy":"PRIOR_PERIOD_SAME_INSTRUMENT_DIRECTION",` +
+		`"metricMinimums":{"reentryEligibleLosses":1,"exposurePairs":2,"priorBaselineEpisodes":3,` +
+		`"holdingWins":2,"holdingLosses":2},"findingMinimums":{"reentryEligibleLosses":5,"exposurePairs":5,` +
+		`"holdingWins":5,"holdingLosses":5}}`)
+}
+
 func TestMalformedRequestsStopBeforeTheTransaction(t *testing.T) {
 	service, err := New(dependencies(t),
 		Settings{VersionSet: approvedSet(t), TimezoneDatabaseVersion: "2025a", PreparationTimeout: time.Hour})
@@ -91,6 +103,11 @@ func TestMalformedRequestsStopBeforeTheTransaction(t *testing.T) {
 		"key":         {func(c *contract.Command) { c.Key = "a key" }, contract.ErrInvalidKey},
 		"version set": {func(c *contract.Command) { c.VersionSet = []byte(`{}`) }, contract.ErrInvalidArgument},
 		"config":      {func(*contract.Command) {}, contract.ErrInvalidConfig},
+		"period notation": {func(c *contract.Command) { c.AnalysisConfig = configStartingAt("2025-01-01T00:00:00") },
+			contract.ErrInvalidArgument},
+		"period precision": {func(c *contract.Command) {
+			c.AnalysisConfig = configStartingAt("2025-01-01T00:00:00.1234567Z")
+		}, contract.ErrInvalidConfig},
 	} {
 		t.Run(name, func(t *testing.T) {
 			command := valid

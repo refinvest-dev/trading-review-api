@@ -140,6 +140,10 @@ func (s *Service) parse(cmd contract.Command) (request, error) {
 	}
 
 	config, err := shared.ParseRequestedConfig(req.configJSON, s.timezoneDatabase)
+	// The public schema owns the notation of a period end, so its fault is a malformed request.
+	if errors.Is(err, shared.ErrRequestNotation) {
+		return request{}, contract.ErrInvalidArgument
+	}
 	if err != nil {
 		return request{}, contract.ErrInvalidConfig
 	}

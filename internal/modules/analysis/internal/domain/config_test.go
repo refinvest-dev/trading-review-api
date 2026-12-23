@@ -192,3 +192,67 @@ func TestParseRequestedConfigFillsOnlyTheTimezoneDatabaseVersion(t *testing.T) {
 		t.Error("an unknown property was accepted", err)
 	}
 }
+
+// requestedPeriod is the vector config with the given period ends.
+func requestedPeriod(t *testing.T, start, end any) []byte {
+	t.Helper()
+	document := vectorDocument(t, "analysisConfig")
+	document["analysisPeriod"] = map[string]any{"startInclusive": start, "endExclusive": end}
+	return encode(t, document)
+}
+
+// ADR-102 period notation: a request may use any offset, and the config holds the canonical UTC spelling.
+func TestParseRequestedConfigNormalizesThePeriod(t *testing.T) {
+	const end = "2025-02-01T00:00:00Z"
+	for stated, canonical := range map[string]string{
+		"2025-01-01T00:00:00Z":             "2025-01-01T00:00:00Z",
+		"2025-01-01T09:00:00+09:00":        "2025-01-01T00:00:00Z",
+		"2025-01-01T00:00:00.000Z":         "2025-01-01T00:00:00Z",
+		"2025-01-01T00:00:00+00:00":        "2025-01-01T00:00:00Z",
+		"2025-01-01T00:00:00.100000Z":      "2025-01-01T00:00:00.1Z",
+		"2025-01-01T00:59:59.5-01:00":      "2025-01-01T01:59:59.5Z",
+		"2024-12-31T23:30:00.123456-00:30": "2025-01-01T00:00:00.123456Z",
+	} {
+		got, err := ParseRequestedConfig(requestedPeriod(t, stated, "2025-02-01T09:00:00+09:00"), "")
+		want, wantErr := ParseConfig(requestedPeriod(t, canonical, end))
+		if err != nil || wantErr != nil || got.Hash() != want.Hash() ||
+			string(got.CanonicalJSON()) != string(want.CanonicalJSON()) {
+			t.Error(stated, "is not", canonical, err, wantErr)
+		}
+	}
+
+	for name, start := range map[string]any{
+		"no offset": "2025-01-01T00:00:00", "date only": "2025-01-01", "empty": "",
+		"lower t": "2025-01-01t00:00:00Z", "lower z": "2025-01-01T00:00:00z", "space": "2025-01-01 00:00:00Z",
+		"unknown offset": "2025-01-01T00:00:00-00:00", "offset without colon": "2025-01-01T00:00:00+0900",
+		"offset hour": "2025-01-01T00:00:00+24:00", "offset minute": "2025-01-01T00:00:00+09:60",
+		"hour": "2025-01-01T24:00:00Z", "second": "2025-01-01T00:00:61Z", "no such day": "2025-02-30T00:00:00Z",
+		"comma": "2025-01-01T00:00:00,5Z", "bare point": "2025-01-01T00:00:00.Z",
+		"number": 1735689600, "null": nil,
+	} {
+		if _, err := ParseRequestedConfig(requestedPeriod(t, start, end), ""); !errors.Is(err, ErrRequestNotation) {
+			t.Error(name, err)
+		}
+	}
+
+	for name, period := range map[string][2]string{
+		"seven digits":      {"2025-01-01T00:00:00.1234567Z", end},
+		"seven zeros":       {"2025-01-01T00:00:00.0000000Z", end},
+		"leap second":       {"2016-12-31T23:59:60Z", end},
+		"year zero":         {"0001-01-01T00:00:00+00:01", end},
+		"year ten thousand": {"2025-01-01T00:00:00Z", "9999-12-31T23:59:00-00:01"},
+		"empty":             {"2025-02-01T09:00:00+09:00", end},
+		"reversed":          {"2025-03-01T00:00:00Z", end},
+	} {
+		_, err := ParseRequestedConfig(requestedPeriod(t, period[0], period[1]), "")
+		if !errors.Is(err, ErrInvalidConfig) {
+			t.Error(name, err)
+		}
+	}
+
+	// A notation fault is reported before what the other end says.
+	mixed := requestedPeriod(t, "2025-01-01T00:00:00.1234567Z", "2025-02-01")
+	if _, err := ParseRequestedConfig(mixed, ""); !errors.Is(err, ErrRequestNotation) {
+		t.Error("mixed faults", err)
+	}
+}

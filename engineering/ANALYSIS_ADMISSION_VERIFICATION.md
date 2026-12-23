@@ -3,7 +3,9 @@
 Context [ADR-102 접수 정책](https://github.com/refinvest-dev/context/blob/c8d2f32/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md) 가운데
 접수(`runTradingAnalysis`)의 저장까지를 격리 구현했다(2026-12-23). **Main·HTTP·Worker에 연결하지 않았고 접수는 열려 있지
 않다.** 상태·목록 조회, owner HTTP, Worker, Compute 호출, 결과 발행은 없다. 어떤 환경에도 migration을 적용하지 않았고 V2
-선택과 배포 설정 값도 바꾸지 않았다.
+선택과 배포 설정 값도 바꾸지 않았다. 같은 날 [context#118](https://github.com/refinvest-dev/context/pull/118)이 채택한
+[분석 기간 표기와 정규화](https://github.com/refinvest-dev/context/blob/29f222f/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md#분석-기간-표기와-정규화)를
+반영했다.
 
 ## 설계
 
@@ -38,6 +40,22 @@ Run이 참조할 `UNIQUE (id, owner_member_id, trading_book_id)`만 더했다. �
 
 `analytics_version_set`과 config는 JCS 문서를 `text`로 저장한다. logical key는 `FAILED`가 아닌 행에만 유일하다.
 
+### 분석 기간 표기
+
+접수 요청의 `analysisPeriod` 두 값은 오프셋이 있는 RFC 3339를 받아 UTC canonical로 바꾼다. 저장·hash·logical key·같은 key의
+비교는 바꾼 값을 쓰므로 같은 순간의 다른 표기는 같은 요청이다. 반올림·절단은 하지 않는다.
+[`ParseRequestedConfig`](../internal/modules/analysis/internal/domain/config.go)만 정규화하며, 저장한 config와 분석 입력이 읽는
+`ParseConfig`는 canonical만 받는다.
+
+| 입력 | 결과 |
+|---|---|
+| 문자열이 아님, date-time이 아님(없는 날짜 포함), 오프셋 없음 | `ErrInvalidArgument`(정책의 `400`) |
+| 소문자 `t`·`z`, 공백 구분자, `-00:00` | `ErrInvalidArgument`. 정책 본문에는 없고 context#118 설명에 `400`으로 적혀 있다 |
+| 소수부 6자리 초과, 초 `60`, UTC 연도가 `0001`~`9999` 밖, start가 end보다 작지 않음 | `ErrInvalidConfig`(정책의 `422`) |
+
+두 값의 표기를 먼저 확인한 뒤 뜻을 확인한다. property가 빠지거나 더 있는 `analysisPeriod`는 다른 config 결함처럼
+`ErrInvalidConfig`로 남긴다. 그 가운데 어느 것을 `400`으로 낼지는 HTTP 단위에서 공개 schema와 함께 정한다.
+
 ### 오류
 
 `ErrInvalidArgument`, `ErrInvalidKey`, `ErrInvalidConfig`, `ErrVersionUnavailable`, `ErrInputUnavailable`, `ErrNotFound`,
@@ -71,6 +89,7 @@ Run이 참조할 `UNIQUE (id, owner_member_id, trading_book_id)`만 더했다. �
 | ANA-A07 | 같은 입력의 동시 접수(다른 key 3개, 같은 key 3개)는 Run 하나 | 통과 | 같은 파일. Account control 잠금 뒤에 모두 줄 세운 다음 풀었다 |
 | ANA-A08 | commit 미전송·응답 유실에서 `ErrOutcomeUnknown`, 같은 key 재호출로 Run 하나 | 통과 | 같은 파일, wire fault injection |
 | ANA-A09 | Book·Account·Session 삭제와의 두 commit 순서와 잠금 대기 | 통과 | [삭제 경합 test](../internal/modules/tradingrecord/tests/integration/importcreate/analysis_admission_deletion_test.go), production 삭제 접수 조립 |
+| ANA-A10 | 기간 표기를 UTC canonical로 정규화하고 `400`·`422` 대상을 나눠 거절하며, 다른 표기의 재호출은 원 Run | 통과 | [parser test](../internal/modules/analysis/internal/domain/config_test.go), [Use Case test](../internal/modules/analysis/admission/internal/application/admit_test.go), 통합 test의 `respelled` |
 
 ANA-A09의 삭제별 결과:
 
@@ -81,27 +100,24 @@ ANA-A09의 삭제별 결과:
 
 ### 검사
 
-Go 1.27.4 windows/amd64, main `c8ae185`(#293) 위에서 2026-12-23에 실행했다.
+Go 1.27.4 windows/amd64에서 2026-12-23에 실행했다.
 
 | 검사 | 결과 |
 |---|---|
 | `gofmt`(LF 정규화), `go build ./...`, `go vet ./...`, 문서 링크(`--changed`) | 통과 |
 | `go mod tidy -diff` | 줄끝(CRLF) 차이만 있음. `go.mod`·`go.sum`은 바꾸지 않음 |
-| `internal/architecture`, `internal/modules/analysis/...` | 통과 |
-| 이 단위의 통합 test(`-run Analysis`) | 3회 중 2회 전부 통과. 1회는 하위 test 하나가 DB 연결 확인에서 실패 |
-| `go test -p 1 -count=1 ./...`(격리 DB 필수, main `45f8b54` 기준) | **실패 있음.** 57개 package 통과, `bookdeletion`·`importcreate`·`httpserver`에서 일부 test 실패 |
-| `platform/...`, `bootstrap`, `analysis/...`, `importcreate`, `bookdeletion`, `bookcreate` 재실행(main `c8ae185`) | **실패 있음.** 실패한 test는 그것만 다시 실행하면 통과(`ImportArtifactUploadMainRejectsInvalidStartup`은 두 번째 시도) |
+| `go test -p 1 -count=1 ./...`(격리 DB 필수, main `c2a4ec8` #298 위) | **실패 있음.** `importcreate`·`bookdeletion`은 Go 기본 10분 제한에 걸렸고, 59개 package는 통과, `bootstrap`·`booklist`·`platform/database`·`platform/httpserver`에서 일부 test 실패 |
+| `importcreate`·`bookdeletion`(`-timeout 40m`) | **실패 있음.** 끝까지 실행해 8개 test 실패. 이 단위의 test는 모두 통과 |
+| 위 두 실행에서 실패한 test를 하나씩 재실행 | 모두 통과. 여러 번 시도한 것이 있음(최대 6회) |
+| 기간 표기 반영 뒤 `internal/architecture`, `analysis/...` | 통과(고정 vector 포함) |
+| 기간 표기 반영 뒤 통합 test(`-run Analysis`) | 3회 중 2회 전부 통과. 1회는 하위 test 하나가 발행 fixture에서 실패 |
 | `-race` | 미실행(로컬 Windows). Linux CI 몫 |
 | Core→Go→Compute 실제 경로, 실제 Auth 함수·권한, 운영 DB migration | 미실행 |
 
 실패는 실행마다 다른 test에서 났다. 확인한 메시지는 loopback `listen`·`connect`의 Windows `os_error 10014`, DB 연결 확인·fixture
-준비 실패, 발행 fixture의 `receive`/`poll`이 `false`인 경우다. 앞의 것은 socket 계층 오류지만 나머지의 원인은 확인하지
-못했다. 이 단위의 test도 fixture 준비 단계에서 같은 방식으로 간헐 실패했고 접수 동작의 단언이 실패한 적은 마지막 작성본
-기준으로 없다. 여러 package를 병렬로 돌리면 실패가 더 많았다.
-
-이후 main `28911c7`(#295) 위로 다시 옮겨 `go build`, `go vet`, `internal/architecture`, `analysis/...`, `platform/config`,
-이 단위의 통합 test(`-run Analysis`), `bookdeletion -run Inventory`를 확인했다. 통합 test는 위와 같은 fixture 준비 실패가
-섞였고 재실행에서 통과했다. 전체 suite는 이 기준에서 다시 실행하지 않았다.
+준비 실패, 발행 fixture의 `receive`·`tick`·`poll`이 `false`인 경우다. PostgreSQL 자체도 한 번 `could not listen ... Bad address`로
+시작하지 못해, socket 오류는 이 코드 밖 장비에서도 난다. 나머지 실패의 원인은 확인하지 못했다. 이 단위의 test도 fixture 준비
+단계에서 같은 방식으로 간헐 실패했고 접수 동작의 단언이 실패한 적은 마지막 작성본 기준으로 없다.
 
 ## 열기 전에 남은 것
 
@@ -119,6 +135,5 @@ Go 1.27.4 windows/amd64, main `c8ae185`(#293) 위에서 2026-12-23에 실행했�
 
 - `deletionGeneration`: 정책은 Run의 실행 차단 값이라고만 적는다. Session과 Book의 generation을 **둘 다** 저장했고 어느 값으로
   실행을 막을지는 정하지 않았다.
-- 기간 표기: `.000Z`나 `+00:00`은 ADR-069의 canonical 규칙에 따라 `ErrInvalidConfig`다. 접수가 표기를 정규화해야 하는지는
-  정하지 않았다.
+- 기간 표기: 소문자 `t`·`z`, 공백 구분자, `-00:00`의 거절은 context#118 설명에만 있고 정책 본문에는 없다.
 - 상위 정리(purge)가 끝나 Revision 행이 없으면 소유 근거가 없어 `410`이 아니라 `404`에 해당한다.
