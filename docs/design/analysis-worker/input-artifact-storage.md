@@ -15,6 +15,9 @@ C1~C6을 정했다(context#119·#120·#121·#122). 이 문서의 해당 부분�
 후속(2026-12-23): D8-1~4·6의 저장 부분(U1)은 [격리 구현](../../../engineering/ANALYSIS_INPUT_STORE_VERIFICATION.md)했다. 구현에서 정한 것은
 [U1에서 정한 것](#u1에서-정한-것)에 적는다. grant(D8-5)·삭제 연동(D8-7)·Worker 조립(D8-8)은 없다.
 
+후속(2026-12-24): grant(D8-5, U2)는 [격리 구현](../../../engineering/ANALYSIS_INPUT_GRANT_VERIFICATION.md)했다. 부모 잠금의 차이와 U3에
+남긴 발급·교환 조건은 그 기록에 있다. 삭제 연동(D8-7)·Worker 조립(D8-8)은 없다.
+
 ## 정리할 문제
 
 [F1](../../../engineering/ANALYSIS_INPUT_VERIFICATION.md)은 두 입력 파일(`ledgerRevisionContent`, `reconciliationManifest`)의 byte와
