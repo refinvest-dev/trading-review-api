@@ -717,12 +717,8 @@ func TestAnalysisPreparationSurvivesAStoppedProcess(t *testing.T) {
 				t.Fatalf("process: %v\n%s", err, output)
 			}
 
-			// The server rolls back the transaction of the stopped process on its own.
-			deadline := time.Now().Add(5 * time.Second)
-			for r.count(t, `SELECT count(*) FROM pg_stat_activity
-WHERE datname=current_database() AND state LIKE 'idle in transaction%'`) != 0 && time.Now().Before(deadline) {
-				time.Sleep(10 * time.Millisecond)
-			}
+			// The server rolls back an open transaction of the stopped process on its own; its rows were never
+			// visible, and the next call waits for its locks.
 			r.mustHaveRows(t, tc.rows, tc.bindings)
 			published, temporaries := r.kinds(t)
 			if published != tc.published || temporaries != tc.temporaries {

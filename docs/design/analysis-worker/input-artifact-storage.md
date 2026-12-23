@@ -12,6 +12,9 @@ Compute `676c608`. 서비스나 test를 실행하지 않고 source와 문서를 
 C1~C6을 정했다(context#119·#120·#121·#122). 이 문서의 해당 부분을 그 결정으로 고쳤다. 정해진 것은 정책과 wire이며 Go·Compute의
 구현과 실제 수용은 별개다.
 
+후속(2026-12-23): D8-1~4·6의 저장 부분(U1)은 [격리 구현](../../../engineering/ANALYSIS_INPUT_STORE_VERIFICATION.md)했다. 구현에서 정한 것은
+[U1에서 정한 것](#u1에서-정한-것)에 적는다. grant(D8-5)·삭제 연동(D8-7)·Worker 조립(D8-8)은 없다.
+
 ## 정리할 문제
 
 [F1](../../../engineering/ANALYSIS_INPUT_VERIFICATION.md)은 두 입력 파일(`ledgerRevisionContent`, `reconciliationManifest`)의 byte와
@@ -67,7 +70,7 @@ shared 파일의 reference count 읽기 0만으로 지우는 방식은 쓰지 �
 |---|---|---|
 | 디렉터리와 이름 | `{root}/{revisionId}/{role}-{sha256}.json`, 임시는 `.building-*.tmp`. role은 `ledgerRevisionContent`·`reconciliationManifest` | 기존 삭제 정리의 이름 규칙([`revision_files.go`](../../../internal/modules/tradingrecord/internal/adapter/outbound/storage/workspace/revision_files.go))과 같다. 경로에 owner·Symbol·filename을 넣지 않는다([Lifecycle](https://github.com/refinvest-dev/context/blob/29f222f/docs/TRADING_DATA_LIFECYCLE.md)의 opaque path 원칙) |
 | 암호화 | 파일마다 DEK, DEK를 KEK로 감싸 DB 행에 저장(raw 원본의 `wrap`/`unwrap`과 같은 방식). 암호문은 RIA 계열 header+AES-GCM, AAD에 `{revisionId}:{role}` | Core는 key 하나로 모두 암호화했다. 파일별 DEK는 raw 원본과 같아 key 접근 제거를 정리 단계로 둘 수 있다. 같은 format 이름을 쓸지는 구현 때 정한다 |
-| 쓰기 | F1 `Build`가 두 writer에 쓰는 동안 임시 파일에 암호화해 쓴다. fsync 뒤 최종 이름으로 `link`/rename한다 | 둘 다 끝나기 전에는 최종 이름이 생기지 않는다. 오류 때는 임시 파일을 지운다(F1의 "오류 뒤 byte는 버린다") |
+| 쓰기 | F1 `Build`의 두 출력을 한도가 있는 메모리에 받고 임시 파일에 암호화해 쓴다. fsync와 bind commit 뒤 최종 이름으로 rename한다([U1에서 정한 것](#u1에서-정한-것)) | commit 전에는 최종 이름이 생기지 않는다. 오류 때는 임시 파일을 지운다(F1의 "오류 뒤 byte는 버린다") |
 | 이미 같은 이름이 있을 때 | 새로 만든 byte의 size·SHA가 기존과 같으면 임시 파일을 지우고 기존 파일을 쓴다. role의 다른 hash 파일이 있으면 덮지 않고 identity 충돌로 처리한다 | F1은 결정적이므로 충돌은 F1 변경·변조·source 변동의 신호다. 실패 mapping은 [D9-5](preparation-deadline-and-leases.md#d9-5-실패-mapping) |
 | 크기 한도 | Go 설정 `max bytes`(권장 기본 100 MiB, Core의 기본과 같음). Compute의 한도(기본 512 MiB)보다 작거나 같아야 한다. 쓰는 중 한도를 넘으면 중단 | Compute는 한도 초과를 재시도 가능한 503으로 낸다. Go가 create 전에 막아야 한다 |
 | 읽기 | S1처럼 평문 전체를 메모리에서 복호화·size·SHA 검증한 뒤 내보낸다. 동시 본문 수를 `MaxConcurrent`로 제한하고 `Close` 때 buffer를 지운다 | 한도×동시 수가 메모리 상한이다. 큰 Revision의 측정 전이므로 streaming(frame별 인증)은 후속 최적화로 두고 지금은 정하지 않는다 |
@@ -76,6 +79,16 @@ shared 파일의 reference count 읽기 0만으로 지우는 방식은 쓰지 �
 한도 초과 Revision의 Run은 `FAILED`·`ANALYTICS_INPUT_TOO_LARGE`·`retryable=false`다([ADR-105 C3](#context에서-먼저-정할-것)). 한도는 두 입력 파일
 **각각의** 평문 byte 수다. 넘으면 잘라서 성공시키거나 한쪽만 보내지 않는다. 수치는 Go 설정이며 Context는 Compute의 한도 이하라는
 제약만 둔다.
+
+### U1에서 정한 것
+
+| 항목 | 정한 것 | 이유 |
+|---|---|---|
+| 쓰기 순서 | 생성 → 임시 파일 → 파일 행·binding commit → rename | DEK가 그 Tx의 행에만 있다. commit 전에 최종 이름을 주면 중단 뒤 열 수 없는 파일이 남는다 |
+| 암호화 시점 | F1 출력을 메모리에 모은 뒤 한 번에 암호화 | Go의 AES-GCM은 한 번에 봉인한다. 준비 하나가 두 평문과 암호문 사본을 메모리에 두며 동시 수로 제한한다 |
+| 형식 이름 | `RIA3`, 감싼 DEK의 AAD는 `analysis-input:{revisionId}:{role}` | 원본(`RIA1`)·Core 분석(`RIA2`)과 구분한다 |
+| identity 충돌 | role의 다른 hash 파일은 `INPUT_CONTENT_HASH_MISMATCH` | 덮지 않는다 |
+| 삭제 | bind가 Run `version`을 올려 U4 전까지 삭제가 보류한다 | 지울 수 없는 파일을 가진 Run을 삭제 완료로 만들지 않는다 |
 
 ## D8-3 Run과의 연결
 

@@ -213,6 +213,8 @@ D8의 [C1~C5](input-artifact-storage.md#context에서-먼저-정할-것)와 아�
 | **U4** 삭제 연동 | Removable 범위 확대, binding·grant 정리, Go root의 Revision 파일 정리, 경합 test | U1. U3와 병행 가능하나 phase 이름은 U3 뒤에 확정 |
 | **U5** Worker 모드·서비스 확인 | 명시 Worker 모드, drain, 실제 Compute 확인, 큰 Revision 측정 | U1~U4 |
 
+U1은 [격리 구현](../../../engineering/ANALYSIS_INPUT_STORE_VERIFICATION.md)했다(2026-12-23, 미연결). AIW-A01~A08의 결과는 그 기록에 있다.
+
 ### 수용 기준 초안
 
 번호는 이 초안의 식별자다(`AIW` = Analysis Input Worker). 구현 때 실행한 결과로 채우며 미실행은 미실행으로 쓴다.
