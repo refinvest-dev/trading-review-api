@@ -38,6 +38,8 @@ type ownerRuntime struct {
 	importSessionListBytes  int
 	artifactGrantsEnabled   bool
 	artifactGrants          artifactGrantRuntime
+	analysisGrantsEnabled   bool
+	analysisGrants          AnalysisInputGrantSettings
 	importCreate            importCreateRuntime
 	importValidate          importValidateRuntime
 	importUpload            importUploadRuntime
@@ -109,6 +111,7 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		"importSessionDeleteEnabled",
 		"importValidateEnabled", "importValidateSettings",
 		"normalizationArtifactGrantsEnabled", "normalizationArtifactGrantSettings",
+		"analysisInputGrantsEnabled", "analysisInputGrantSettings",
 	}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
 		"authorityEndpoint", "authorityRootCAs", "authorityCredential", "requestTimeout", "authorityTimeout",
 		"maxInFlight", "authorityConnections", "maxConnections")
@@ -132,6 +135,7 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		"importArtifactDeleteEnabled":        &result.artifactDeleteEnabled,
 		"importSessionDeleteEnabled":         &result.sessionDeleteEnabled,
 		"normalizationArtifactGrantsEnabled": &result.artifactGrantsEnabled,
+		"analysisInputGrantsEnabled":         &result.analysisGrantsEnabled,
 	} {
 		if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
 			return result, errOwnerRuntime
@@ -237,6 +241,16 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 	}
 	if hasGrantSettings {
 		result.artifactGrants, err = decodeArtifactGrantRuntime(grantSettings)
+		if err != nil {
+			return result, err
+		}
+	}
+	analysisSettings, hasAnalysisSettings := fields["analysisInputGrantSettings"]
+	if hasAnalysisSettings != result.analysisGrantsEnabled {
+		return result, errOwnerRuntime
+	}
+	if hasAnalysisSettings {
+		result.analysisGrants, err = decodeAnalysisInputGrantRuntime(analysisSettings)
 		if err != nil {
 			return result, err
 		}
