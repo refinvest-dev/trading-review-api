@@ -71,7 +71,8 @@ Analysis·Reprocessing 저장소와 Worker의 실제 정리는 별도 수용 범
 ## 모듈 저장소를 통한 Run inventory
 
 [통합 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/run_inventory_test.go)는
-격리 PostgreSQL에 두 모듈의 [SQL 후보](sql/book-deletion-inventory)를 설치하고 실제
+격리 PostgreSQL에 [Analysis identity migration](../migrations/analysis/0003_run_identities_book_deletion_inventory.sql)과
+[재처리 SQL 후보](sql/book-deletion-inventory/reprocessing.sql)를 설치하고 실제
 [`NewBookDeletionAdmission`](../internal/bootstrap/book_deletion.go)을 호출한다. 기존 Core 호환 Record
 스키마와 Member 권위 fixture를 사용한다. 두 Run 식별자 테이블에는 합성 입력을 넣고, count와 정리 작업 저장은
 각 모듈의 Adapter가 수행한다.
@@ -88,7 +89,7 @@ Analysis·Reprocessing 저장소와 Worker의 실제 정리는 별도 수용 범
 
 ## Run 식별자 등록과 삭제의 커밋 순서
 
-[Record 등록 SQL](sql/book-deletion-inventory/record-run-guard.sql)을 두 모듈의 식별자 테이블에 연결했다.
+[Record 등록 SQL](../migrations/tradingrecord/0011_run_identity_guard.sql)을 두 모듈의 식별자 테이블에 연결했다.
 [경합 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/run_membership_guard_test.go)는
 실제 PostgreSQL INSERT와 Go의 `NewBookDeletionAdmission`을 각자 다른 연결에서 실행한다.
 `pg_blocking_pids`로 같은 Account→Book 잠금에서 상대 Tx가 기다리는 것을 확인했다.

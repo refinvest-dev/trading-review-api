@@ -1,5 +1,5 @@
-// Package domain owns the ADR-069 identity of an analysis input: the AnalysisConfig, the target
-// VersionSet and the hash over them and the two input files. It has no SQL, HTTP or clock.
+// Package domain owns the values the Analysis features share: the AnalysisConfig and the target
+// VersionSet of ADR-069 and their hashes. It has no SQL, HTTP or clock.
 package domain
 
 import (
@@ -16,9 +16,11 @@ import (
 )
 
 var (
-	ErrInvalidConfig     = errors.New("invalid analysis config")
+	ErrInvalidConfig = errors.New("invalid analysis config")
+	// ErrRequestNotation is a period end of an admission request that is not written as the public schema
+	// requires.
+	ErrRequestNotation   = errors.New("invalid analysis period notation")
 	ErrInvalidVersionSet = errors.New("invalid analytics version set")
-	ErrInvalidIdentity   = errors.New("invalid analytics input identity")
 )
 
 // The values InternalAnalysisConfig fixes for schema version 1.
@@ -34,6 +36,13 @@ const (
 
 // instant is the only accepted spelling of a period end: UTC, at most microseconds, no trailing zero.
 var instant = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{0,5}[1-9])?Z$`)
+
+// requestedInstant is the RFC 3339 date-time an admission request may state: the offset is required, T and Z
+// are upper case and -00:00, the unknown offset, is not one. The groups are the date, the second and the
+// fraction.
+var requestedInstant = regexp.MustCompile(`^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:[01][0-9]|2[0-3]):[0-5][0-9]:` +
+	`([0-5][0-9]|60)(\.[0-9]+)?(?:Z|\+(?:[01][0-9]|2[0-3]):[0-5][0-9]|` +
+	`-(?:00:(?:0[1-9]|[1-5][0-9])|(?:0[1-9]|1[0-9]|2[0-3]):[0-5][0-9]))$`)
 
 // Period is half open: a start is included and an end is not.
 type Period struct{ StartInclusive, EndExclusive string }
@@ -64,8 +73,9 @@ type ConfigParams struct {
 
 // Config is a valid InternalAnalysisConfig in its canonical form.
 type Config struct {
-	canonical []byte
-	hash      string
+	canonical        []byte
+	hash             string
+	timezoneDatabase string
 }
 
 func NewConfig(p ConfigParams) (Config, error) {
@@ -79,16 +89,93 @@ func NewConfig(p ConfigParams) (Config, error) {
 	}
 	sum := sha256.Sum256(raw)
 
-	return Config{canonical: raw, hash: hex.EncodeToString(sum[:])}, nil
+	return Config{canonical: raw, hash: hex.EncodeToString(sum[:]), timezoneDatabase: p.TimezoneDatabaseVersion}, nil
 }
+
+// configNames are the properties of an InternalAnalysisConfig without timezoneDatabaseVersion.
+var configNames = []string{"schemaVersion", "analysisPeriod", "reviewTimezone", "outcomeBasis", "fundingTreatment",
+	"eligibleReviewUnitPolicy", "reversalTreatment", "reentryWindow", "baselinePolicy", "metricMinimums",
+	"findingMinimums"}
 
 // ParseConfig reads an InternalAnalysisConfig. A missing, unknown, repeated or null property is refused;
 // nothing is defaulted.
 func ParseConfig(raw []byte) (Config, error) {
 	d := &document{failure: ErrInvalidConfig}
-	root := d.object(raw, "schemaVersion", "analysisPeriod", "reviewTimezone", "timezoneDatabaseVersion",
-		"outcomeBasis", "fundingTreatment", "eligibleReviewUnitPolicy", "reversalTreatment", "reentryWindow",
-		"baselinePolicy", "metricMinimums", "findingMinimums")
+	root := d.object(raw, append([]string{"timezoneDatabaseVersion"}, configNames...)...)
+
+	return parseConfig(d, root, d.text(root["timezoneDatabaseVersion"]))
+}
+
+// ParseRequestedConfig reads the config of an admission request (ADR-102). Only timezoneDatabaseVersion
+// may be omitted; it then takes the given value. Null is not an omission. The period ends may be written
+// with any offset and are converted to the canonical UTC spelling.
+func ParseRequestedConfig(raw []byte, timezoneDatabaseVersion string) (Config, error) {
+	d := &document{failure: ErrInvalidConfig}
+	root := d.objectWithOptional(raw, "timezoneDatabaseVersion", configNames...)
+	if stated, ok := root["timezoneDatabaseVersion"]; ok {
+		timezoneDatabaseVersion = d.text(stated)
+	}
+
+	if d.err == nil {
+		period, err := normalizePeriod(root["analysisPeriod"])
+		if err != nil {
+			return Config{}, err
+		}
+		root["analysisPeriod"] = period
+	}
+
+	return parseConfig(d, root, timezoneDatabaseVersion)
+}
+
+// normalizePeriod rewrites the period of a request in the canonical spelling. The notation of both ends is
+// checked before what they say, and nothing is rounded or truncated.
+func normalizePeriod(raw json.RawMessage) (json.RawMessage, error) {
+	names := [2]string{"startInclusive", "endExclusive"}
+	d := &document{failure: ErrInvalidConfig}
+	period := d.object(raw, names[:]...)
+	if d.err != nil {
+		return nil, d.err
+	}
+
+	var stated [2][]string
+	for i, name := range names {
+		notation := &document{failure: ErrRequestNotation}
+		stated[i] = requestedInstant.FindStringSubmatch(notation.text(period[name]))
+		if notation.err != nil || stated[i] == nil {
+			return nil, ErrRequestNotation
+		}
+		if _, err := time.Parse(time.DateOnly, stated[i][1]); err != nil {
+			return nil, ErrRequestNotation
+		}
+	}
+
+	canonical := map[string]any{}
+	for i, name := range names {
+		text, second, fraction := stated[i][0], stated[i][2], stated[i][3]
+		if second == "60" || len(fraction) > len(".000000") {
+			return nil, ErrInvalidConfig
+		}
+
+		at, err := time.Parse(time.RFC3339Nano, text)
+		if err != nil {
+			return nil, ErrInvalidConfig
+		}
+		at = at.UTC()
+		if at.Year() < 1 || at.Year() > 9999 {
+			return nil, ErrInvalidConfig
+		}
+		canonical[name] = at.Format(time.RFC3339Nano)
+	}
+
+	out, err := canonicaljson.Marshal(canonical)
+	if err != nil {
+		return nil, ErrInvalidConfig
+	}
+
+	return out, nil
+}
+
+func parseConfig(d *document, root map[string]json.RawMessage, timezoneDatabaseVersion string) (Config, error) {
 
 	d.fixedNumber(root["schemaVersion"], configSchemaVersion)
 	d.fixed(root["outcomeBasis"], outcomeBasis)
@@ -110,7 +197,7 @@ func ParseConfig(raw []byte) (Config, error) {
 			EndExclusive:   d.text(period["endExclusive"]),
 		},
 		ReviewTimezone:          d.text(root["reviewTimezone"]),
-		TimezoneDatabaseVersion: d.text(root["timezoneDatabaseVersion"]),
+		TimezoneDatabaseVersion: timezoneDatabaseVersion,
 		MetricMinimums: MetricMinimums{
 			ReentryEligibleLosses: d.integer(metric["reentryEligibleLosses"]),
 			ExposurePairs:         d.integer(metric["exposurePairs"]),
@@ -137,6 +224,9 @@ func (c Config) CanonicalJSON() []byte { return append([]byte(nil), c.canonical.
 
 // Hash is analysisConfigHash.
 func (c Config) Hash() string { return c.hash }
+
+// TimezoneDatabaseVersion is the tzdb version the config is pinned to.
+func (c Config) TimezoneDatabaseVersion() string { return c.timezoneDatabase }
 
 func (p ConfigParams) validate() error {
 	start, startOK := parseInstant(p.Period.StartInclusive)
@@ -186,15 +276,16 @@ func (p ConfigParams) wire() map[string]any {
 		"reentryWindow":            reentryWindow,
 		"baselinePolicy":           baselinePolicy,
 		"metricMinimums": map[string]any{
-			"reentryEligibleLosses": number(m.ReentryEligibleLosses), "exposurePairs": number(m.ExposurePairs),
-			"priorBaselineEpisodes": number(m.PriorBaselineEpisodes), "holdingWins": number(m.HoldingWins),
-			"holdingLosses": number(m.HoldingLosses),
+			"reentryEligibleLosses": Number(m.ReentryEligibleLosses), "exposurePairs": Number(m.ExposurePairs),
+			"priorBaselineEpisodes": Number(m.PriorBaselineEpisodes), "holdingWins": Number(m.HoldingWins),
+			"holdingLosses": Number(m.HoldingLosses),
 		},
 		"findingMinimums": map[string]any{
-			"reentryEligibleLosses": number(f.ReentryEligibleLosses), "exposurePairs": number(f.ExposurePairs),
-			"holdingWins": number(f.HoldingWins), "holdingLosses": number(f.HoldingLosses),
+			"reentryEligibleLosses": Number(f.ReentryEligibleLosses), "exposurePairs": Number(f.ExposurePairs),
+			"holdingWins": Number(f.HoldingWins), "holdingLosses": Number(f.HoldingLosses),
 		},
 	}
 }
 
-func number(value int64) json.Number { return json.Number(strconv.FormatInt(value, 10)) }
+// Number is the canonical JSON form of an integer of an analysis document.
+func Number(value int64) json.Number { return json.Number(strconv.FormatInt(value, 10)) }

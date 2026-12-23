@@ -104,6 +104,9 @@ func ReadSettings(path string, lookup func(string) (string, bool)) (Settings, er
 		"TRADING_REVIEW_IMPORT_PIN_APPROVAL_FILE",
 		"TRADING_REVIEW_IMPORT_PIN_EXPECTED_RELEASE_SHA256",
 		"TRADING_REVIEW_IMPORT_PIN_PREPARE_TIMEOUT",
+		"TRADING_REVIEW_ANALYSIS_VERSION_SET_FILE",
+		"TRADING_REVIEW_ANALYSIS_TIMEZONE_DATABASE_VERSION",
+		"TRADING_REVIEW_ANALYSIS_PREPARATION_TIMEOUT",
 	} {
 		if value, present := lookup(key); present {
 			settings.values[key] = value
@@ -119,6 +122,10 @@ func (s Settings) Runtime(role string) (Config, error) {
 
 func (s Settings) ImportPins() (ImportPins, error) {
 	return LoadImportPins(s.lookup)
+}
+
+func (s Settings) AnalysisAdmission() (AnalysisAdmission, error) {
+	return LoadAnalysisAdmission(s.lookup)
 }
 
 func (s Settings) LogValue() slog.Value {

@@ -107,15 +107,17 @@ count는 Account·Book 0, Session 1이고 Artifact·Revision은 현재 행 수�
 
 ## 재처리·Analysis inventory
 
-지금의 [Run identity 후보](../../../engineering/sql/book-deletion-inventory/)는 Run이 속한 Book만 저장한다. 어느 Revision을 썼는지 몰라
-Session의 영향을 셀 수 없다. 다음 두 단계로 나눈다.
+지금의 Run identity([Analysis](../../../migrations/analysis/0003_run_identities_book_deletion_inventory.sql),
+[재처리 후보](../../../engineering/sql/book-deletion-inventory/reprocessing.sql))는 Run이 속한 Book만 저장한다. identity만으로는
+Session의 영향을 셀 수 없다. Analysis의 [Run 행](../../../migrations/analysis/0004_run_admission.sql)은 Revision ID를
+저장하지만 Session 삭제는 아직 읽지 않는다. 다음 두 단계로 나눈다.
 
 | 상태 | 접수 |
 |---|---|
 | 그 Book에 Run identity가 하나도 없음 | Book 잠금 아래에서 확인한 정확한 0이다. 각 모듈의 작업 집합에 0을 저장한다. |
 | 하나라도 있는데 Revision 연결이 없음 | 세지 못하므로 접수하지 않는다. rollback 후 `503 TRADING_REVIEW_UNAVAILABLE`이다. |
 
-Analysis·재처리의 영속 모델을 켜기 전에 identity에 Revision ID를 추가하고, `lock_trading_book_for_run_identity`가
+Analysis·재처리의 쓰기를 켜기 전에 Session이 Revision으로 종속 Run을 세게 하고, `lock_trading_book_for_run_identity`가
 삭제 중인 Session의 Revision을 거절하게 한다. 지금 함수는 Account·Book만 검사한다.
 테이블이 없거나 조회가 실패한 경우를 0으로 저장하지 않는다.
 
