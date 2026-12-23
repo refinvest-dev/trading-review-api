@@ -6,6 +6,10 @@
 아래 수치는 모두 **측정 전 기본값**이다. 근거가 되는 정본 숫자(`ANALYTICS_RETRY_V1`, 1시간, PT60S 등)와 Go가 고르는 값을 구분해 적었다.
 대조한 source는 D8과 같다(Go `f2d7a63`, Context `29f222f`, Core `a9a5ff4`, Compute `676c608`).
 
+후속(2026-12-23): Context [ADR-105](https://github.com/refinvest-dev/context/blob/83be1b1/docs/TRADING_REVIEW_ANALYSIS_PREPARATION_POLICY.md)가
+C1~C6을 정했다. C1(`deletionGeneration`)·C3(입력 한도)·C5(Revision 불일치)·C6(기한 뒤 확인)을 이 문서의 해당 행에 반영했다.
+정해진 것은 정책과 wire이며 구현과 실제 수용은 별개다.
+
 ## 정해진 것과 정할 것
 
 | 구분 | 내용 | 출처 |
@@ -41,14 +45,14 @@ Run의 공개 상태는 Worker가 첫 유효 Compute 접수를 확인할 때까�
 | 상황 | 기한 뒤의 동작 |
 |---|---|
 | send fence가 **없다**(파일 준비 중이거나 binding만 있음) | 다음 선점 때 parent-first Tx에서 `FAILED`·`TEMPORARY_DEPENDENCY_FAILURE`(`retryable: true`)로 닫는다. Worker가 내려가 있었거나 queue가 밀려 1시간이 지난 경우도 같다 |
-| send fence가 있고 결과를 **모른다** | 기한만으로 실패시키지 않는다. 같은 key로 [재전송](#d9-3-create-제출과-unknown)해 확인한다. 이 재전송이 `202`를 받으면 그 응답이 job 생성의 확인이다(기한 직후라도 그대로 받아들인다) |
+| send fence가 있고 결과를 **모른다** | 기한만으로 실패시키지 않는다. 같은 key로 [재전송](#d9-3-create-제출과-unknown)해 확인한다. 이 재전송이 `202`(새 job)나 `200`(기존 job)을 받으면 job 생성의 확인이다. 기한이 지났어도 Run은 `RUNNING`으로 진행하고 job을 취소하지 않는다. `200`이 terminal을 알리면 ADR-102 표대로 반영한다([ADR-105 C6](#context에서-먼저-정할-것)) |
 | send fence가 있고 확실한 **no-job** 응답을 받았고 이전 UNKNOWN이 없다 | send fence를 해제하고 기한 안이면 backoff 뒤 다시 보낸다. 기한을 넘었으면 위 첫 행처럼 닫는다 |
 | job 생성을 확인함 | 기한은 더 이상 쓰지 않는다. 24시간 cutoff는 Compute가 돌려준 `retryCutoffAt`을 따른다(생성+PT24H, Run 시각이나 접수 시각에서 다시 세지 않는다) |
 
 - 기한은 Worker 재기동·lease 교체·claim 횟수로 연장하거나 다시 시작하지 않는다. 저장한 UTC 시각과 DB 시각으로 판단하며 process timer를 쓰지 않는다([Worker 명세](README.md#identitycounter시계)).
 - 판단은 lock 뒤에 `clock_timestamp()`로 관측한 시각으로 한다([P11](../analysis-persistence/dispatch-and-recovery.md#apc-p11-상태counterclock)).
-- 늦은 `202`는 사용자가 1시간을 넘겨 `PENDING`으로 본 Run을 `RUNNING`으로 바꾼다. ADR-102는 "생성 여부가 확인되기 전에는 `FAILED`로 바꾸지 않는다"고 정했고
-  이 해석은 그 문장의 직접 결과다. 의미가 다르다고 판단하면 Context에서 정한다([질문 C6](#context에서-먼저-정할-것)).
+- 늦은 `202`·`200`은 사용자가 1시간을 넘겨 `PENDING`으로 본 Run을 `RUNNING`으로 바꾼다. ADR-105 C6이 이를 확정했다. job 생성을 확인한 순간부터 준비 기한은
+  쓰지 않는다. 24시간·최대 3회 규칙은 Compute가 돌려준 `retryCutoffAt`을 따른다. 기한으로 `FAILED`를 쓰는 경우는 보낸 적이 없거나 확실한 no-job 응답을 받은 Run뿐이다.
 
 ## D9-3 create 제출과 UNKNOWN
 
@@ -58,7 +62,7 @@ Run의 공개 상태는 Worker가 첫 유효 Compute 접수를 확인할 때까�
 2. **의도 commit**(parent-first Tx): Account·Book·Session 상태, Run `PENDING`, binding 완료, 기한, claim epoch·nonce를 확인하고 한 번에 저장한다.
    - Compute `Idempotency-Key`(`[A-Za-z0-9._~-]{1,128}`). Run ID에서 정해지는 값으로 Run마다 하나다. public key나 lease nonce를 대신 쓰지 않는다.
    - 첫 `attemptToken`(opaque, 한 번 정해 고정).
-   - `retryPolicyVersion=ANALYTICS_RETRY_V1`, `resultSchemaVersion`, `resultHashSpecificationVersion`, `resultDeliveryPolicy`(`maxPayloadBytes`는 Go 설정, [G2](#go-내부-질문)), `deletionGeneration`(Run에 고정한 값, [C1](input-artifact-storage.md#context에서-먼저-정할-것)).
+   - `retryPolicyVersion=ANALYTICS_RETRY_V1`, `resultSchemaVersion`, `resultHashSpecificationVersion`, `resultDeliveryPolicy`(`maxPayloadBytes`는 Go 설정, [G2](#go-내부-질문)), `deletionGeneration`(Run의 실행 fence. 접수한 Run은 `0`이며 Session·Book generation이 아니다. 재전송·grant 갱신에서 같은 값을 보낸다, [ADR-105 C1](input-artifact-storage.md#context에서-먼저-정할-것)).
    - **send fence**(`create_started_at`). 이 commit 뒤에는 "보냈을 수 있다"로 취급한다.
 3. **grant 발급**(D8-5): fence를 commit한 **뒤** 새 grant 두 개를 만든다. 요청 body는 고정한 stable 필드와 새 locator·expiry로 **매번 다시 만든다**. 정규화 S2와 같고
    [AW03](preparation-and-submission.md#aw03-create-intent와-실제-응답)이 후보로 둔 "grant를 담은 body를 보호 저장"은 하지 않는다. create의 fingerprint가 locator·expiry를 제외하고
@@ -74,11 +78,12 @@ Run의 공개 상태는 Worker가 첫 유효 Compute 접수를 확인할 때까�
 | 응답·장애 | 판정 | 저장 |
 |---|---|---|
 | `202` 정확히 일치(job·Run·logical·token·generation·input hash·attempt=1·grantRevision=0) | job 생성 확인 | job binding, Dispatch `SUBMITTED`, Run `RUNNING`, 다음 poll due |
-| `200` replay | 기존 job의 **현재** 상태. terminal일 수도 있다 | 검증해 binding. `PENDING`으로 되돌리지 않는다 |
+| `200` replay | 기존 job의 **현재** 상태. terminal일 수도 있다 | 검증해 binding. `PENDING`으로 되돌리지 않는다. 준비 기한이 지났어도 진행한다(C6) |
 | `503 TRADING_REVIEW_CAPACITY_EXCEEDED`(+`Retry-After`) | job·key 기록 없음이 확인됨([Job Protocol](https://github.com/refinvest-dev/context/blob/29f222f/docs/TRADING_ANALYTICS_JOB_PROTOCOL.md): capacity 거절은 job도 key도 만들지 않음) | 이전 UNKNOWN이 없으면 fence 해제, `SUBMIT_READY`로 backoff. 이전 UNKNOWN이 있으면 UNKNOWN 유지 |
 | `503 TEMPORARY_DEPENDENCY_FAILURE` | 정의가 겹친다(입력 한도 초과, Compute의 `implementationDigest` 미설정, 저장소 장애가 같은 응답) | 부재의 증거가 아니다. fence 유지, `CREATE_UNKNOWN`으로 재전송 |
 | `422` + 계약 code(`INPUT_HASH_MISMATCH`, `ANALYSIS_CONFIG_HASH_MISMATCH`, `VERSION_INCOMPATIBLE`, `INPUT_SCHEMA_UNSUPPORTED` 등) | 검증이 저장보다 앞서므로 job이 없다. 이전 UNKNOWN이 없을 때만 확정 | 이전 UNKNOWN이 없으면 [D9-5](#d9-5-실패-mapping)로 terminal. 있으면 UNKNOWN 유지 |
 | `409`(key·fingerprint 충돌, `ARTIFACT_IDENTITY_CONFLICT`) | 우리 key·stable body는 고정이므로 충돌은 Go 결함이나 변조의 신호 | terminal `INTERNAL_ERROR`, 운영 incident. 이전 UNKNOWN이 있으면 UNKNOWN 유지 |
+| `409 RUN_DELETED` | 삭제 PUT이 tombstone을 저장한 Run의 create·replay([Runtime 삭제](https://github.com/refinvest-dev/context/blob/83be1b1/docs/TRADING_RUNTIME_DELETION.md#analytics-runtime-deletion), ADR-105 C2. Compute 구현은 후속) | 삭제로 중단한 Run이다. `FAILED`로 쓰지 않고 `OBSOLETE` |
 | `400 IDEMPOTENCY_KEY_INVALID` | Go 결함 | terminal `INTERNAL_ERROR` |
 | `401`·`403`·route 부재 | credential·배포 구성 문제. 사용자 입력의 결함이 아니다 | 일시 장애로 backoff, 기한 안에서 계속. 운영 경보 |
 | timeout·연결 단절·해석할 수 없는 응답·그 밖의 5xx·429 | 결과를 모름 | `CREATE_UNKNOWN`, backoff 뒤 같은 key로 재전송 |
@@ -113,9 +118,10 @@ Run의 공개 상태는 Worker가 첫 유효 Compute 접수를 확인할 때까�
 |---|---|---|
 | 기한 초과, send fence 없음(일시 장애·밀린 queue 포함) | `FAILED` `TEMPORARY_DEPENDENCY_FAILURE`, `true` | ADR-102가 직접 정함 |
 | Revision이 V2 보충 입력을 갖지 않음(F1 `ErrUnsupported`) | `FAILED` `INPUT_SCHEMA_UNSUPPORTED`, `false` | Persistence 문서의 규정. 접수가 이미 거절하므로 저장 상태가 접수 뒤 나빠졌을 때만 닿는다 |
-| Revision이 자기 hash·count와 어긋남(F1 `ErrIntegrity`) | `FAILED` `INTERNAL_ERROR`, `false`(임시) + 운영 incident | ADR-102는 "해당 무결성 코드"라고만 하며 어느 값인지 없다. 가장 가까운 후보는 `INPUT_CONTENT_HASH_MISMATCH`이나 그 code의 정의는 "artifact SHA가 선언과 다름"이다. [질문 C5](input-artifact-storage.md#context에서-먼저-정할-것) |
+| Revision이 자기 hash·count와 어긋남(F1 `ErrIntegrity`) | `FAILED` `INTERNAL_ERROR`, `false` + 운영 incident | [ADR-105 C5](input-artifact-storage.md#context에서-먼저-정할-것). `INPUT_CONTENT_*`는 파일의 불일치에만 쓴다 |
+| manifest·evidence 참조가 유효하지 않음 | `FAILED` `EVIDENCE_REFERENCE_INVALID`, `false` | ADR-105 C5 |
 | 저장한 입력 파일이 binding의 size·SHA와 다르고 **다시 만든 byte도 다름**(D8 자기 치유 실패) | `FAILED` `INPUT_CONTENT_LENGTH_MISMATCH`/`INPUT_CONTENT_HASH_MISMATCH`, `false` | 다시 만든 byte가 같으면 실패가 아니라 복구 |
-| 입력이 한도 초과 | 미정 | [C3](input-artifact-storage.md#context에서-먼저-정할-것) |
+| 입력 파일 하나가 한도 초과 | `FAILED` `ANALYTICS_INPUT_TOO_LARGE`, `false` | [ADR-105 C3](input-artifact-storage.md#context에서-먼저-정할-것). 재시도하지 않는다. Compute의 `503`에 기대지 않고 create 전에 Go가 막는다 |
 | Compute `422` 계약 code가 공개 enum에 있음 | 같은 이름의 code, `false` | 이전 UNKNOWN이 없을 때만 |
 | Compute `422` 그 밖의 값, `409`, `400` | `INTERNAL_ERROR`, `false` + incident | |
 | 삭제·비활성으로 중단 | **`FAILED`로 쓰지 않는다.** Dispatch `OBSOLETE`, 조회는 `410` | [ADR-102 표](https://github.com/refinvest-dev/context/blob/29f222f/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md#실행-상태와-실패) |
@@ -131,7 +137,7 @@ Run의 공개 상태는 Worker가 첫 유효 Compute 접수를 확인할 때까�
 | 단계 | 예산 | backoff | 소진·종료 |
 |---|---|---|---|
 | 준비(export·암호화·쓰기·bind)의 일시 실패(DB, 파일 시스템, 취소, lease 90% 초과) | **기한까지**. 횟수 상한은 두지 않고 기록만 한다 | `min(5s·2^n, 5m)` + jitter | 기한 → `TEMPORARY_DEPENDENCY_FAILURE` |
-| 준비의 결정적 실패(`ErrUnsupported`, `ErrIntegrity`, 자기 치유 실패) | 0회(재시도 없음) | — | 즉시 terminal(D9-5) |
+| 준비의 결정적 실패(`ErrUnsupported`, `ErrIntegrity`, 한도 초과, 자기 치유 실패) | 0회(재시도 없음) | — | 즉시 terminal(D9-5) |
 | create 전 일시 실패(capacity `503`, `401`·`403`, 보내기 전 일시 실패) | **기한까지** | capacity는 `Retry-After`(상한 5분)를 하한으로, 그 밖은 위와 같음 | 기한 → `TEMPORARY_DEPENDENCY_FAILURE`. Compute attempt를 소모하지 않는다([Job Protocol](https://github.com/refinvest-dev/context/blob/29f222f/docs/TRADING_ANALYTICS_JOB_PROTOCOL.md): 503 admission retry는 attempt를 쓰지 않음) |
 | `CREATE_UNKNOWN` 재전송 | 8회 | `min(5s·2^n, 2m)` + jitter | `CREATE_HELD` |
 | 생성 뒤 | Compute가 강제하는 최대 3 attempt·생성+24시간·1s/2s/4s | [AW06](polling-grants-and-retries.md#aw06-retry-budget과-terminal) | 이 단위 밖 |
@@ -156,7 +162,7 @@ Worker는 사용자 JWT를 저장하지 않으므로 Member 권위를 다시 묻
 | 응답 저장 | parent-first Tx로 확인 | 부모가 닫혔어도 **job을 기록**한다(`OBSOLETE`, job ID 보존) |
 
 마지막 행이 정규화 S2와 다르다. S2는 닫힌 scope의 응답을 binding 없이 `OBSOLETE`로 두었고 "생긴 job의 삭제는 Run ID로 처리"했다.
-Analytics 취소는 job ID로만 보낼 수 있고 Run ID 기반 삭제 계약이 없으므로([C2](input-artifact-storage.md#context에서-먼저-정할-것)) job ID를 잃으면 안 된다.
+Analytics 취소는 job ID로만 보낼 수 있다. ADR-105 C2의 Run ID 기반 삭제 operation은 wire만 채택됐고 구현 전이므로([C2](input-artifact-storage.md#context에서-먼저-정할-것)) job ID를 잃으면 안 된다.
 
 ## D9-8 정규화 Worker와 달라지는 점
 
@@ -176,11 +182,11 @@ Analytics 취소는 job ID로만 보낼 수 있고 Run ID 기반 삭제 계약�
 
 ## Context에서 먼저 정할 것
 
-D8의 [C1~C5](input-artifact-storage.md#context에서-먼저-정할-것)에 더해:
+D8의 [C1~C5](input-artifact-storage.md#context에서-먼저-정할-것)와 아래 C6은 [ADR-105](https://github.com/refinvest-dev/context/blob/83be1b1/docs/TRADING_REVIEW_ANALYSIS_PREPARATION_POLICY.md)가 정했다.
 
-| ID | 질문 | 막는 것 | Go의 임시 규칙 |
+| ID | 질문 | 결정 | 남은 것 |
 |---|---|---|---|
-| C6 | 기한 뒤의 UNKNOWN 재전송이 `202`를 받으면 Run은 `RUNNING`으로 진행하는가, 아니면 그 job을 즉시 취소하고 실패시키는가. ADR-102 문장의 직접 해석은 전자다 | 기한 경계의 사용자 가시 동작 | 전자 |
+| C6 | 기한 뒤의 UNKNOWN 재전송이 `202`를 받으면 Run은 `RUNNING`으로 진행하는가, 아니면 그 job을 즉시 취소하고 실패시키는가 | `202`·`200` 모두 `RUNNING`으로 진행하고 취소하지 않는다. 24시간 규칙은 Compute의 `retryCutoffAt`을 따른다 | 재전송 예산을 다 쓴 `PENDING`이 얼마나 오래 보이는지와 운영 복구(G3) |
 
 ## Go 내부 질문
 
@@ -201,9 +207,9 @@ D8의 [C1~C5](input-artifact-storage.md#context에서-먼저-정할-것)에 더�
 
 | 단위 | 범위 | 선행 |
 |---|---|---|
-| **U1** 입력 준비·저장·binding | token 기법·저장소 이전, Go 소유 암호화 파일 저장소, Revision 파일 행과 Run binding(`analysis/0007`), 준비 Use Case(F1 호출→쓰기→bind), 자기 치유 | C3 없이 시작 가능(한도는 설정으로 거절) |
+| **U1** 입력 준비·저장·binding | token 기법·저장소 이전, Go 소유 암호화 파일 저장소, Revision 파일 행과 Run binding(`analysis/0007`), 준비 Use Case(F1 호출→쓰기→bind), 자기 치유 | 한도 초과 code는 ADR-105 C3 |
 | **U2** 입력 grant | grant table, 발급, redemption handler와 API 조립(분석 전용 flag) | U1 |
-| **U3** claim·lease·create 제출 | Dispatch phase·lease column(`analysis/0008`), 선점, Compute analytics client, create 의도·send fence, 응답 해석, UNKNOWN·보류, 기한, 실패 mapping | U1, U2. C1(`deletionGeneration`)을 값으로 받아야 한다 |
+| **U3** claim·lease·create 제출 | Dispatch phase·lease column(`analysis/0008`), 선점, Compute analytics client, create 의도·send fence, 응답 해석, UNKNOWN·보류, 기한, 실패 mapping | U1, U2. `deletionGeneration`은 ADR-105 C1의 Run 실행 fence |
 | **U4** 삭제 연동 | Removable 범위 확대, binding·grant 정리, Go root의 Revision 파일 정리, 경합 test | U1. U3와 병행 가능하나 phase 이름은 U3 뒤에 확정 |
 | **U5** Worker 모드·서비스 확인 | 명시 Worker 모드, drain, 실제 Compute 확인, 큰 Revision 측정 | U1~U4 |
 
