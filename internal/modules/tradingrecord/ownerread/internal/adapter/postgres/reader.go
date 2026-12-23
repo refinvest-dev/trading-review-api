@@ -11,9 +11,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -149,7 +149,7 @@ func (r *Reader) Book(ctx context.Context, owner ident.OwnerID, id ident.BookID)
 	}
 
 	result.Found = true
-	result.Scope = book.Scope{
+	result.Scope = domain.BookScope{
 		ID:              ident.BookID(row.ID),
 		AccountID:       ident.AccountID(row.AccountID),
 		Owner:           ident.OwnerID(row.Owner),

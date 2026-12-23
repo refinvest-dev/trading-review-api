@@ -3,9 +3,7 @@ package domain
 
 import (
 	"errors"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/ianazone"
 	"time"
@@ -75,21 +73,20 @@ type CreationSnapshot struct {
 
 // New inherits identity from a valid ACTIVE Book and uses explicit ID, pins and time.
 // The parent value does not prove current DB/Account guards or caller authority.
-func New(parent *book.Book, params NewParams, now time.Time) (*Session, error) {
-	parentState, err := parent.Snapshot()
-	if err != nil || parentState.Status != lifecycle.Active {
+func New(parent BookParent, params NewParams, now time.Time) (*Session, error) {
+	if !parent.acceptsSession() {
 		return nil, ErrInvalidParent
 	}
 
-	if params.DeclaredPositionMode != parentState.PositionMode {
+	if params.DeclaredPositionMode != parent.PositionMode {
 		return nil, ErrInvalidInput
 	}
 
 	at := now.UTC().Round(0)
 	s := &Session{
 		id:                   params.ID,
-		bookID:               parentState.ID,
-		owner:                parentState.Owner,
+		bookID:               parent.ID,
+		owner:                parent.Owner,
 		sourceTimezone:       params.SourceTimezone,
 		reviewTimezone:       params.ReviewTimezone,
 		declaredPositionMode: params.DeclaredPositionMode,

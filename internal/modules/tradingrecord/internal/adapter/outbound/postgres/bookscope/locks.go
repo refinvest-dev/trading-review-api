@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -105,14 +105,14 @@ WHERE id=$1 AND owner_member_id=$2 AND NOT EXISTS (
 	return pgx.ErrNoRows
 }
 
-func (l Locks) LockBook(ctx context.Context, owner ident.OwnerID, id ident.BookID) (book.Snapshot, error) {
+func (l Locks) LockBook(ctx context.Context, owner ident.OwnerID, id ident.BookID) (bookstate.Snapshot, error) {
 	row, rowErr := l.LockBookRow(ctx, owner, id)
 	if rowErr != nil && !errors.Is(rowErr, pgx.ErrNoRows) {
-		return book.Snapshot{}, rowErr
+		return bookstate.Snapshot{}, rowErr
 	}
 
 	if err := l.CheckBookTombstone(ctx, owner, id); err != nil {
-		return book.Snapshot{}, err
+		return bookstate.Snapshot{}, err
 	}
 
 	return row, rowErr
@@ -120,8 +120,8 @@ func (l Locks) LockBook(ctx context.Context, owner ident.OwnerID, id ident.BookI
 
 // LockBookRow permits deletion execution to lock an already tombstoned Book.
 // Its caller must verify the current tombstone belongs to the original request.
-func (l Locks) LockBookRow(ctx context.Context, owner ident.OwnerID, id ident.BookID) (book.Snapshot, error) {
-	var row book.Snapshot
+func (l Locks) LockBookRow(ctx context.Context, owner ident.OwnerID, id ident.BookID) (bookstate.Snapshot, error) {
+	var row bookstate.Snapshot
 	err := l.scope.Scan(ctx, l.pool, `SELECT `+Columns+` FROM trading_books
 WHERE id=$1 AND owner_member_id=$2 FOR UPDATE`, []any{int64(id), int64(owner)}, Destinations(&row)...)
 	return row, err

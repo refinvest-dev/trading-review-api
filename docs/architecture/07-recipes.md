@@ -36,7 +36,7 @@ Application/Adapter 단편은 실제 부품의 연결을 설명하는 pseudocode
 
 ## 현재 실제 코드
 
-- [domain access policy](../../internal/modules/tradingrecord/internal/domain/book/access.go): 현재 Book.Scope. 완전한 쓰기 Aggregate는 아니다.
+- [domain access policy](../../internal/modules/tradingrecord/ownerread/internal/domain/book_scope.go): 현재 BookScope. 완전한 쓰기 Aggregate는 아니다.
 - [module.New/Bind](../../internal/modules/tradingrecord/module.go): 공개 composition과 Tx별 조립.
 - [Account 단건](../../internal/modules/tradingrecord/ownerread/internal/application/account/get.go)·[Book 단건](../../internal/modules/tradingrecord/ownerread/internal/application/book/get.go): owner/parent/current Guard 검증.
 - [PostgreSQL reader](../../internal/modules/tradingrecord/ownerread/internal/adapter/postgres/reader.go): 단일 statement snapshot·typed bigint 보존.

@@ -1,12 +1,12 @@
+// Package book owns the Book Aggregate and its immutable link to the parent Account.
 package book
 
 import (
-	"encoding/hex"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
@@ -44,25 +44,6 @@ type NewParams struct {
 	ReviewTimezone  string
 }
 
-// Snapshot is a detached restoration/persistence boundary value; Book owns its own fields.
-type Snapshot struct {
-	ID                   ident.BookID
-	AccountID            ident.AccountID
-	Owner                ident.OwnerID
-	Venue                string
-	DisplayName          string
-	ProductFamily        string
-	PositionMode         string
-	SettlementAsset      string
-	ReviewTimezone       string
-	Status               lifecycle.Status
-	DeletionGeneration   int64
-	CreatedAt, UpdatedAt time.Time
-	Version              int64
-	// Opaque legacy UUID reference. nil means no published Revision; no new Revision IDs are issued here.
-	LatestLedgerRevisionID *string
-}
-
 func New(parent *account.Account, params NewParams, now time.Time) (*Book, error) {
 	scope, err := parent.Snapshot()
 	if err != nil || scope.Status != lifecycle.Active {
@@ -91,7 +72,7 @@ func New(parent *account.Account, params NewParams, now time.Time) (*Book, error
 	return b, nil
 }
 
-func Restore(saved Snapshot) (*Book, error) {
+func Restore(saved bookstate.Snapshot) (*Book, error) {
 	saved = copySnapshot(saved)
 	b := &Book{
 		id:                     saved.ID,
@@ -121,9 +102,9 @@ func (b *Book) ID() ident.BookID { return b.id }
 
 func (b *Book) Name() string { return b.displayName }
 
-func (b *Book) Snapshot() (Snapshot, error) {
+func (b *Book) Snapshot() (bookstate.Snapshot, error) {
 	if err := b.validate(); err != nil {
-		return Snapshot{}, err
+		return bookstate.Snapshot{}, err
 	}
 
 	return copySnapshot(b.snapshot()), nil
@@ -159,8 +140,8 @@ func (b *Book) Rename(name string, now time.Time) (bool, error) {
 	return true, nil
 }
 
-func (b *Book) snapshot() Snapshot {
-	return Snapshot{
+func (b *Book) snapshot() bookstate.Snapshot {
+	return bookstate.Snapshot{
 		ID:                     b.id,
 		AccountID:              b.accountID,
 		Owner:                  b.owner,
@@ -179,7 +160,7 @@ func (b *Book) snapshot() Snapshot {
 	}
 }
 
-func copySnapshot(saved Snapshot) Snapshot {
+func copySnapshot(saved bookstate.Snapshot) bookstate.Snapshot {
 	if saved.LatestLedgerRevisionID != nil {
 		value := *saved.LatestLedgerRevisionID
 		saved.LatestLedgerRevisionID = &value
@@ -188,51 +169,10 @@ func copySnapshot(saved Snapshot) Snapshot {
 	return saved
 }
 
-func validLegacyRevision(value string) bool {
-	if len(value) != 36 || value[8] != '-' || value[13] != '-' || value[18] != '-' || value[23] != '-' {
-		return false
-	}
-
-	_, err := hex.DecodeString(strings.ReplaceAll(value, "-", ""))
-	return err == nil
-}
-
 func (b *Book) validate() error {
 	if b == nil || !ValidReviewTimezone(b.reviewTimezone) {
 		return lifecycle.ErrInvalidState
 	}
 
 	return b.snapshot().ValidatePersistedMetadata()
-}
-
-// ValidatePersistedMetadata validates a locked replay record without restoring an Aggregate.
-// The caller must separately match the original request and verify access before returning it.
-func (s Snapshot) ValidatePersistedMetadata() error {
-	if s.ID <= 0 ||
-		s.AccountID <= 0 ||
-		s.Owner <= 0 ||
-		s.Venue != "BINANCE" ||
-		displayname.Validate(s.DisplayName) != nil ||
-		s.ProductFamily != "LINEAR_PERPETUAL" ||
-		s.PositionMode != "ONE_WAY" ||
-		s.SettlementAsset != "USDT" ||
-		!ValidReviewTimezoneText(s.ReviewTimezone) ||
-		s.Version < 0 ||
-		lifecycle.Validate(s.Status, s.DeletionGeneration) != nil {
-		return lifecycle.ErrInvalidState
-	}
-	if s.CreatedAt.IsZero() ||
-		s.UpdatedAt.IsZero() ||
-		s.CreatedAt.UTC().Year() < 1 ||
-		s.CreatedAt.UTC().Year() > 9999 ||
-		s.UpdatedAt.UTC().Year() < 1 ||
-		s.UpdatedAt.UTC().Year() > 9999 ||
-		s.UpdatedAt.Before(s.CreatedAt) {
-		return lifecycle.ErrInvalidState
-	}
-	if s.LatestLedgerRevisionID != nil && !validLegacyRevision(*s.LatestLedgerRevisionID) {
-		return lifecycle.ErrInvalidState
-	}
-
-	return nil
 }

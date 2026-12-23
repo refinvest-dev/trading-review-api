@@ -7,13 +7,13 @@
 ## 상태와 책임
 
 [Session](../../internal/modules/tradingrecord/importing/internal/domain/session.go)은 Aggregate struct를 먼저 두고 자체 private field를 소유한다.
-New는 명시 typed ID/now·두 timezone/mode·Policy/Versions와 유효 ACTIVE Book을 받는다. BookID/owner는 부모에서 계승하며 임의 입력으로 따로 받지 않는다.
+New는 명시 typed ID/now·두 timezone/mode·Policy/Versions와 ACTIVE Book의 [BookParent](../../internal/modules/tradingrecord/importing/internal/domain/parent.go) 값을 받는다. BookID/owner는 부모에서 계승하며 임의 입력으로 따로 받지 않는다.
 ID 생성·clock·DB/SDK·JSON decoder·등록 version 조회는 없다. 실제 Snowflake 발급은 Application의 allocator 주입 책임이며 실제 node registry/운영 연결은 별도다.
 
 | 경계 | 구현한 의미 |
 |---|---|
 | New | RECEIVED, version/generation 0·deletionPending false, 같은 created/updated instant |
-| parent | Book의 자체 Snapshot 검증·ACTIVE·MVP mode 일치. 현재 DB Account/Book Guard나 authority 증명은 아님 |
+| parent | BookParent의 양의 ID/owner·ACTIVE·MVP mode 일치. 저장된 Book 전체의 검증은 Import Store가 잠금 안에서 한다. 현재 DB Account/Book Guard나 authority 증명은 아님 |
 | 입력 | 명시 source/review IANA 이름. Book timezone 상속/동일 강제·trim/alias 교체 없음 |
 | 시각 | 명시 instant를 UTC/monotonic 없는 값으로 보존, nanosecond 임의 truncate 없음. zero/UTC 범위 초과 거절 |
 | private validate | nil/zero·identity·입력/pin·신규 상태/시각 조합 재검사 |

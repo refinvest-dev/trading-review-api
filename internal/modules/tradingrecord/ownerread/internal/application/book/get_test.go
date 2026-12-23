@@ -7,9 +7,9 @@ import (
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
@@ -32,7 +32,7 @@ func TestInconsistentSnapshotNeverReturnsPayload(t *testing.T) {
 	snapshot := port.BookSnapshot{
 		Found:       true,
 		ParentFound: true,
-		Scope: book.Scope{
+		Scope: domain.BookScope{
 			ID:              3,
 			AccountID:       1,
 			Owner:           2,

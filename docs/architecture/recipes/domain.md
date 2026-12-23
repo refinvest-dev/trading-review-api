@@ -3,7 +3,7 @@
 [작성 규칙](../21-coding-conventions.md)의 구체 예제다. 아래 Book은 이름/식별자/생성 시각/저장 version과
 메모리 이벤트만 다루는 **부분 모델**이다. 실제 Book의 product/mode/settlement/timezone·owner/Guard·
 삭제/lifecycle/latest pointers를 생략했다. 이 코드만으로 TradingBook Aggregate나 Rename API를 구현한
-것으로 보지 않는다. 실제 Scope 모델은 [현재 코드](../../../internal/modules/tradingrecord/internal/domain/book/access.go)를 따른다.
+것으로 보지 않는다. 실제 Scope 모델은 [현재 코드](../../../internal/modules/tradingrecord/ownerread/internal/domain/book_scope.go)를 따른다.
 
 displayName의 1..100 길이는 현재 Core OpenAPI 요청 schema와 맞춘 예이며, 이름을 trim/보정하지 않는다.
 아래 AccountID/Version은 설명용 타입/필드다. production은 ident.AccountID와 실제 persistence version

@@ -8,38 +8,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
 
-func fixture(t *testing.T) (*book.Book, NewParams, time.Time) {
+func fixture(t *testing.T) (BookParent, NewParams, time.Time) {
 	t.Helper()
 
 	now := time.Date(2026, 11, 18, 13, 10, 0, 123456789, time.FixedZone("caller", 9*3600))
-	owner := ident.OwnerID(9007199254740995)
-	parentAccount, err := account.New(account.NewParams{
-		ID:          9007199254740993,
-		Owner:       owner,
-		Venue:       "BINANCE",
-		DisplayName: "계정",
-	}, now.Add(-time.Hour))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	parent, err := book.New(parentAccount, book.NewParams{
+	parent := BookParent{
 		ID:              9007199254740994,
-		DisplayName:     "Book",
+		Owner:           9007199254740995,
+		Venue:           "BINANCE",
 		ProductFamily:   "LINEAR_PERPETUAL",
 		PositionMode:    "ONE_WAY",
 		SettlementAsset: "USDT",
-		ReviewTimezone:  "UTC",
-	}, now.Add(-time.Minute))
-	if err != nil {
-		t.Fatal(err)
+		Status:          lifecycle.Active,
 	}
 
 	params := NewParams{
@@ -98,7 +83,6 @@ func versionFixture() versionset.Versions {
 
 func TestNewSessionPreservesExplicitIdentityPinsAndOwnTime(t *testing.T) {
 	parent, params, now := fixture(t)
-	parentBefore, _ := parent.Snapshot()
 
 	session, err := New(parent, params, now)
 	if err != nil {
@@ -112,8 +96,8 @@ func TestNewSessionPreservesExplicitIdentityPinsAndOwnTime(t *testing.T) {
 
 	if session.ID() != params.ID ||
 		got.ID != params.ID ||
-		got.BookID != parentBefore.ID ||
-		got.Owner != parentBefore.Owner {
+		got.BookID != parent.ID ||
+		got.Owner != parent.Owner {
 		t.Fatal("explicit large identity or inherited owner/Book changed")
 	}
 	if got.Status != Received || got.Version != 0 || got.DeletionGeneration != 0 || got.DeletionPending {
@@ -134,10 +118,6 @@ func TestNewSessionPreservesExplicitIdentityPinsAndOwnTime(t *testing.T) {
 		t.Fatal("metadata instant/precision changed")
 	}
 
-	parentAfter, _ := parent.Snapshot()
-	if !reflect.DeepEqual(parentBefore, parentAfter) {
-		t.Fatal("creation mutated parent metadata or latest pointer")
-	}
 }
 
 func TestNewSessionRejectsInvalidInput(t *testing.T) {
@@ -170,9 +150,16 @@ func TestNewSessionRejectsInvalidInput(t *testing.T) {
 
 func TestNewSessionRejectsInvalidParent(t *testing.T) {
 	parent, params, now := fixture(t)
-	for name, value := range map[string]*book.Book{"nil": nil, "zero": {}} {
+	for name, change := range map[string]func(*BookParent){
+		"zero":           func(p *BookParent) { *p = BookParent{} },
+		"identity":       func(p *BookParent) { p.ID = 0 },
+		"owner":          func(p *BookParent) { p.Owner = 0 },
+		"unknown status": func(p *BookParent) { p.Status = "OTHER" },
+	} {
 		t.Run(name, func(t *testing.T) {
-			if got, err := New(value, params, now); got != nil || !errors.Is(err, ErrInvalidParent) {
+			invalid := parent
+			change(&invalid)
+			if got, err := New(invalid, params, now); got != nil || !errors.Is(err, ErrInvalidParent) {
 				t.Fatal("invalid parent accepted")
 			}
 		})
@@ -180,16 +167,8 @@ func TestNewSessionRejectsInvalidParent(t *testing.T) {
 
 	for _, status := range []lifecycle.Status{lifecycle.Archived, lifecycle.DeletionPending, lifecycle.DeletionFailed} {
 		t.Run(string(status), func(t *testing.T) {
-			stored, _ := parent.Snapshot()
-			stored.Status = status
-			if status != lifecycle.Archived {
-				stored.DeletionGeneration = 1
-			}
-
-			inactive, err := book.Restore(stored)
-			if err != nil {
-				t.Fatal(err)
-			}
+			inactive := parent
+			inactive.Status = status
 
 			if got, err := New(inactive, params, now); got != nil || !errors.Is(err, ErrInvalidParent) {
 				t.Fatal("inactive Book accepted for creation")

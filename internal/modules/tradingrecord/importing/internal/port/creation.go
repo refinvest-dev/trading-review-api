@@ -7,7 +7,6 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
@@ -38,7 +37,7 @@ type ImportCreationReceipt struct {
 type ImportCreationStore interface {
 	Lookup(context.Context, ident.OwnerID, string) (ImportCreationClaim, error)
 	AcquireFence(context.Context, ident.OwnerID, string) (ImportCreationClaim, error)
-	LoadParentByBookID(context.Context, ident.OwnerID, ident.BookID) (*book.Book, error)
+	LoadParentByBookID(context.Context, ident.OwnerID, ident.BookID) (domain.BookParent, error)
 	LoadCreationReceiptByID(context.Context, ident.OwnerID, ident.SessionID) (ImportCreationReceipt, error)
 	Insert(context.Context, *domain.Session, pinport.PreparedSelection) (ImportCreationReceipt, error)
 	Complete(context.Context, ident.OwnerID, string, ident.SessionID, string) error

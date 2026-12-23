@@ -1,4 +1,4 @@
-package book
+package domain
 
 import (
 	"errors"
@@ -15,7 +15,7 @@ func TestBookReadRequiresConsistentCurrentParent(t *testing.T) {
 		Venue:  "BINANCE",
 		Status: lifecycle.Active,
 	}
-	base := Scope{
+	base := BookScope{
 		ID:              3,
 		AccountID:       1,
 		Owner:           2,
@@ -28,66 +28,66 @@ func TestBookReadRequiresConsistentCurrentParent(t *testing.T) {
 
 	cases := []struct {
 		name   string
-		change func(*Scope, *account.Scope)
+		change func(*BookScope, *account.Scope)
 		want   error
 	}{
-		{name: "active", change: func(*Scope, *account.Scope) {}},
+		{name: "active", change: func(*BookScope, *account.Scope) {}},
 		{
 			name:   "cross parent",
-			change: func(b *Scope, a *account.Scope) { b.AccountID = 9 },
+			change: func(b *BookScope, a *account.Scope) { b.AccountID = 9 },
 			want:   lifecycle.ErrInvalidState,
 		},
 		{
 			name:   "cross owner",
-			change: func(b *Scope, a *account.Scope) { a.Owner = 9 },
+			change: func(b *BookScope, a *account.Scope) { a.Owner = 9 },
 			want:   lifecycle.ErrInvalidState,
 		},
 		{
 			name:   "wrong product",
-			change: func(b *Scope, a *account.Scope) { b.ProductFamily = "SPOT" },
+			change: func(b *BookScope, a *account.Scope) { b.ProductFamily = "SPOT" },
 			want:   lifecycle.ErrInvalidState,
 		},
 		{
 			name:   "wrong mode",
-			change: func(b *Scope, a *account.Scope) { b.PositionMode = "HEDGE" },
+			change: func(b *BookScope, a *account.Scope) { b.PositionMode = "HEDGE" },
 			want:   lifecycle.ErrInvalidState,
 		},
 		{
 			name:   "wrong settlement",
-			change: func(b *Scope, a *account.Scope) { b.SettlementAsset = "BTC" },
+			change: func(b *BookScope, a *account.Scope) { b.SettlementAsset = "BTC" },
 			want:   lifecycle.ErrInvalidState,
 		},
 		{
 			name: "parent blocked",
-			change: func(b *Scope, a *account.Scope) {
+			change: func(b *BookScope, a *account.Scope) {
 				a.Status, a.Generation = lifecycle.DeletionPending, 1
 			},
 			want: lifecycle.ErrDeleted,
 		},
 		{
 			name: "book blocked",
-			change: func(b *Scope, a *account.Scope) {
+			change: func(b *BookScope, a *account.Scope) {
 				b.Status, b.Generation = lifecycle.DeletionFailed, 1
 			},
 			want: lifecycle.ErrDeleted,
 		},
 		{
 			name:   "archived book metadata",
-			change: func(b *Scope, a *account.Scope) { b.Status = lifecycle.Archived },
+			change: func(b *BookScope, a *account.Scope) { b.Status = lifecycle.Archived },
 		},
 		{
 			name:   "archived parent metadata",
-			change: func(b *Scope, a *account.Scope) { a.Status = lifecycle.Archived },
+			change: func(b *BookScope, a *account.Scope) { a.Status = lifecycle.Archived },
 		},
 		{
 			name: "both archived metadata",
-			change: func(b *Scope, a *account.Scope) {
+			change: func(b *BookScope, a *account.Scope) {
 				b.Status, a.Status = lifecycle.Archived, lifecycle.Archived
 			},
 		},
 		{
 			name: "archived book under deleted parent",
-			change: func(b *Scope, a *account.Scope) {
+			change: func(b *BookScope, a *account.Scope) {
 				b.Status = lifecycle.Archived
 				a.Status, a.Generation = lifecycle.DeletionPending, 1
 			},
@@ -95,7 +95,7 @@ func TestBookReadRequiresConsistentCurrentParent(t *testing.T) {
 		},
 		{
 			name: "deleted book under archived parent",
-			change: func(b *Scope, a *account.Scope) {
+			change: func(b *BookScope, a *account.Scope) {
 				a.Status = lifecycle.Archived
 				b.Status, b.Generation = lifecycle.DeletionFailed, 1
 			},
@@ -103,7 +103,7 @@ func TestBookReadRequiresConsistentCurrentParent(t *testing.T) {
 		},
 		{
 			name: "invalid archived generation",
-			change: func(b *Scope, a *account.Scope) {
+			change: func(b *BookScope, a *account.Scope) {
 				b.Status, b.Generation = lifecycle.Archived, 1
 			},
 			want: lifecycle.ErrInvalidState,

@@ -9,7 +9,7 @@ import (
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 )
 
 type bookResponse struct {
@@ -34,7 +34,7 @@ type errorResponse struct {
 func writeResult(ctx context.Context, w http.ResponseWriter, r *http.Request, traceID, parent string, result command.Result) {
 	if !canonicalID(result.ID) || result.AccountID != parent || result.Venue != "BINANCE" ||
 		result.ProductFamily != "LINEAR_PERPETUAL" || result.PositionMode != "ONE_WAY" || result.SettlementAsset != "USDT" ||
-		result.Status != "ACTIVE" || !book.ValidReviewTimezoneText(result.ReviewTimezone) || result.CreatedAt.IsZero() {
+		result.Status != "ACTIVE" || !bookstate.ValidReviewTimezoneText(result.ReviewTimezone) || result.CreatedAt.IsZero() {
 		writeError(w, r, traceID, command.ErrIntegrity)
 		return
 	}

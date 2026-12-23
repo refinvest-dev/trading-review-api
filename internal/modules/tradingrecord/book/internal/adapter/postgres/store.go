@@ -12,6 +12,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -113,20 +114,20 @@ func (s *Store) LoadParentByID(ctx context.Context, owner ident.OwnerID, id iden
 	return parent, nil
 }
 
-func (s *Store) LoadReplayByID(ctx context.Context, owner ident.OwnerID, id ident.BookID) (book.Snapshot, error) {
+func (s *Store) LoadReplayByID(ctx context.Context, owner ident.OwnerID, id ident.BookID) (bookstate.Snapshot, error) {
 	if err := s.check(ctx); err != nil {
-		return book.Snapshot{}, err
+		return bookstate.Snapshot{}, err
 	}
 
 	locks := bookscope.New(s.pool, s.scope)
 	row, err := locks.LockBook(ctx, owner, id)
 	switch {
 	case errors.Is(err, bookscope.ErrTombstoned):
-		return book.Snapshot{}, command.ErrDeleted
+		return bookstate.Snapshot{}, command.ErrDeleted
 	case errors.Is(err, pgx.ErrNoRows):
-		return book.Snapshot{}, command.ErrIntegrity
+		return bookstate.Snapshot{}, command.ErrIntegrity
 	case err != nil:
-		return book.Snapshot{}, err
+		return bookstate.Snapshot{}, err
 	}
 
 	// This locked projection is only consumed by same-key replay.
@@ -161,7 +162,7 @@ func (s *Store) Insert(ctx context.Context, aggregate *book.Book) (*book.Book, e
 		return nil, command.ErrDeleted
 	}
 
-	var saved book.Snapshot
+	var saved bookstate.Snapshot
 	err = s.scope.Scan(
 		ctx,
 		s.pool,

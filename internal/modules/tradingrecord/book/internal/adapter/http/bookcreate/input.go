@@ -11,7 +11,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/idempotency"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/http/ownertransport"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 )
 
 const accountPrefix = "/internal/trading-review/v1/accounts/"
@@ -62,7 +62,7 @@ func readCommand(ctx context.Context, w http.ResponseWriter, r *http.Request, pa
 		json.Unmarshal(fields["productFamily"], &dto.ProductFamily) != nil || dto.ProductFamily != "LINEAR_PERPETUAL" ||
 		json.Unmarshal(fields["positionMode"], &dto.PositionMode) != nil || dto.PositionMode != "ONE_WAY" ||
 		json.Unmarshal(fields["settlementAsset"], &dto.SettlementAsset) != nil || dto.SettlementAsset != "USDT" ||
-		json.Unmarshal(fields["reviewTimezone"], &dto.ReviewTimezone) != nil || !book.ValidReviewTimezoneText(dto.ReviewTimezone) {
+		json.Unmarshal(fields["reviewTimezone"], &dto.ReviewTimezone) != nil || !bookstate.ValidReviewTimezoneText(dto.ReviewTimezone) {
 		return command.Command{}, command.ErrInvalidArgument
 	}
 

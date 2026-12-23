@@ -9,8 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
@@ -126,7 +126,7 @@ func (r *Reader) ListBooks(
 					return err
 				}
 
-				scope := book.Scope{
+				scope := domain.BookScope{
 					ID:              ident.BookID(row.ID),
 					AccountID:       ident.AccountID(row.AccountID),
 					Owner:           ident.OwnerID(row.Owner),

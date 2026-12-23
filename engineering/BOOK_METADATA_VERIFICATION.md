@@ -9,7 +9,7 @@ metadata 한정 범위를 구현했다. [착수 범위](../docs/design/book-list
 
 | 위치 | 실제 변경 |
 |---|---|
-| [Book read Guard](../internal/modules/tradingrecord/internal/domain/book/access.go) | ACTIVE/ARCHIVED metadata 허용. owner·parent 관계/venue·MVP·lifecycle/generation·삭제 검증 유지 |
+| [Book read Guard](../internal/modules/tradingrecord/ownerread/internal/domain/book_scope.go) | ACTIVE/ARCHIVED metadata 허용. owner·parent 관계/venue·MVP·lifecycle/generation·삭제 검증 유지 |
 | [Query/Result](../internal/modules/tradingrecord/contract/ownerquery/list_books.go) | 작은 ListBooksQuery/BookPage와 기존 Book value projection. HTTP DTO·새 public 필드 없음 |
 | [Application](../internal/modules/tradingrecord/ownerread/internal/application/book/list.go) | canonical owner/parent·pagination/overflow, Tx 밖 필수 authority, parent Guard 우선, item/total 무결성, commit 뒤 Result |
 | [목록 Port](../internal/modules/tradingrecord/ownerread/internal/port/book_list.go) | parent Found/Deleted/Scope + bounded item/total snapshot, 작은 BookListReader/Tx. 모듈 공개 계약에 Domain/pgx 노출 없음 |

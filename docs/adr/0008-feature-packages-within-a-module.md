@@ -97,7 +97,7 @@ Book 조회가 부모 Account를 같은 SQL에서 확인하고 행 타입을 함
   root의 `Module.Bind`는 `ownerread.Bind`가 대신한다. 호출하는 곳이 없던 `NewOwnerReadHTTP`는 제거했다.
 - 두 생성의 Application·Port·PostgreSQL adapter·HTTP handler와 조립을 `account`와 `book`으로 옮겼다. root의 `NewAccountCreator`·`NewBookCreator`는 각 package의 `NewCreator`가 대신한다.
   위임·권위 확인과 결합하는 `NewAccountCreateHTTP`·`NewBookCreateHTTP`는 root와 `internal/composition`에 남는다. 요청별 authority revision이 필요해 `internal/composition`이 `NewCreator`를 호출한다.
-- 남기는 것: `internal/domain/account`와 `internal/domain/book`은 삭제·Import도 쓴다. `ownertransport`와 위임 gate도 공유한다.
+- 남기는 것: 당시 삭제·Import도 쓰던 `internal/domain/account`와 `internal/domain/book`. 이후 처리는 [Domain 이전](#domain-이전)에 적는다. `ownertransport`와 위임 gate도 공유한다.
 - Account/Book의 공개 이름은 처음 16개에서 19개(`ownerread` 5, `account` 4, `book` 4, root 6)로 늘었다. 통합 테스트용 `testsupport`에는 각각 6개를 열었다.
   위 중단 신호에 해당하지만, 사용자가 증가를 미리 알고 root 정리를 택했다.
 
@@ -128,6 +128,7 @@ Aggregate를 소유한 기능의 `internal/domain`으로 옮긴다. 다른 기�
 |---|---|
 | `ident` | `OwnerID`, `AccountID`, `BookID`, `SessionID` |
 | `lifecycle` | Account/Book의 상태·삭제 세대 규칙과 공통 오류. ImportSession·Artifact 상태는 의미가 달라 쓰지 않는다 |
+| `bookstate` | 행 잠금으로 읽은 Book의 저장 상태와 무결성 검사. Book 생성·삭제·Import가 쓴다. 생성과 변경 규칙은 `Book`에 남는다 |
 | `versionset` | Import가 고정하고 정규화가 hash에 쓰는 버전 묶음 |
 | `rawartifact` | 원본 파일 역할·크기·hash·암호화 위치 값 |
 | `displayname` | 표시 이름 규칙(기존) |
@@ -138,12 +139,19 @@ Aggregate를 소유한 기능의 `internal/domain`으로 옮긴다. 다른 기�
 |---|---|---|---|
 | 1 | 공유 값 분리 | 없음 | 적용 |
 | 2 | `Session` → `importing/internal/domain` | 통합 테스트의 `Session` 생성 | 적용 |
-| 3 | `Book` → `book/internal/domain` | `Session` 생성과 Import Store의 부모 입력, `bookscope`의 `book.Snapshot`, 조회의 `book.Scope` | 예정 |
+| 3 | `Book` → `book/internal/domain` | `Session` 생성과 Import Store의 부모 입력, `bookscope`의 `book.Snapshot`, 조회의 `book.Scope` | 의존 분리 적용, 이동 예정 |
 | 4 | `Account` → `account/internal/domain` | `Book` 생성의 부모 입력, `bookscope`의 `account.Snapshot`, 삭제·Import의 `account.Restore` 검사, 조회의 `account.Scope` | 예정 |
 | 5 | 정규화 규칙 → `normalization/internal/domain` | Import Validate의 Run 생성 규칙, revision 조회의 `ResultPin` | 예정 |
 
 2단계에서 `Session`과 `Policy`를 옮겼다. `Session`을 직접 만들던 통합 테스트 2개는 이미 열린 Use Case와 Store를 감싸는 방식으로 바꿔
-`importing/testsupport`는 10개를 유지한다. `Session`은 아직 `internal/domain/book`의 `*Book`을 부모로 받는다.
+`importing/testsupport`는 10개를 유지한다.
+
+3단계는 의존 분리와 파일 이동으로 나눈다. 의존 분리에서 다음을 바꿔 `Book`을 쓰는 실행 코드는 `book` 기능만 남았다.
+
+- `bookscope`와 삭제·Import는 `Book` 대신 `bookstate.Snapshot`을 읽는다. 잠금 순서와 SQL은 그대로다.
+- `Session`은 부모로 `importing/internal/domain`의 `BookParent` 값을 받는다. 저장된 Book 전체의 검사는 Import Store가 잠금 안에서 한다.
+  `BookParent`는 ID·소유자·ACTIVE 상태만 다시 확인하므로, 값만으로 저장된 Book이 온전하다는 증거가 되지 않는다.
+- 조회 권한 규칙 `book.Scope`는 조회만 쓰므로 `ownerread/internal/domain`의 `BookScope`로 옮겼다.
 
 3·4단계는 잠금과 무결성 검사 코드의 입력·반환 타입을 바꾸므로 파일 이동과 나누고, 검사 조건과 오류가 같은지 PostgreSQL 테스트로 확인한다.
 공유 값이나 변환 코드가 줄어드는 결합보다 커지면 그 단계에서 멈추고 Aggregate를 `internal/domain`에 둔다.
