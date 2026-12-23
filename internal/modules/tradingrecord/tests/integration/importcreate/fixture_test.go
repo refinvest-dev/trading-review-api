@@ -188,14 +188,25 @@ func (h *harness) application(
 	t *testing.T, hook func() error, after func() error,
 ) func(context.Context, command.Command) (command.Result, error) {
 	t.Helper()
+	wrap := func(_ context.Context, _ *database.Scope, store testsupport.CreationStore) testsupport.CreationStore {
+		if hook == nil {
+			return store
+		}
+		return hookedStore{CreationStore: store, hook: hook}
+	}
+	return h.wrappedApplication(t, wrap, after)
+}
+
+// wrappedApplication runs the creation use case on a store that a test replaces inside each transaction.
+func (h *harness) wrappedApplication(
+	t *testing.T,
+	wrap func(context.Context, *database.Scope, testsupport.CreationStore) testsupport.CreationStore,
+	after func() error,
+) func(context.Context, command.Command) (command.Result, error) {
+	t.Helper()
 	run := func(ctx context.Context, fn func(context.Context, testsupport.CreationStore) error) error {
 		err := h.runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			var store testsupport.CreationStore = testsupport.NewStore(h.pool, scope)
-			if hook != nil {
-				store = hookedStore{CreationStore: store, hook: hook}
-			}
-
-			return fn(ctx, store)
+			return fn(ctx, wrap(ctx, scope, testsupport.NewStore(h.pool, scope)))
 		})
 		if err == nil && after != nil {
 			return after()

@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
@@ -31,7 +31,7 @@ type ValidationScope struct {
 	Owner               ident.OwnerID
 	ID                  ident.SessionID
 	BookID              ident.BookID
-	Status              importing.Status
+	Status              domain.Status
 	Generation, Version int64
 	UpdatedAt           time.Time
 	// ActiveRunID is empty when the Session has no active Run.
@@ -52,7 +52,7 @@ type ValidationClaim struct {
 // ValidationPins is the pin stored when the Session was created, re-read with its archive bytes verified.
 // It never comes from the current configuration.
 type ValidationPins struct {
-	Policy          importing.Policy
+	Policy          domain.Policy
 	Versions        versionset.Versions
 	VersionsJSON    string
 	Origin          pinport.NativeOrigin

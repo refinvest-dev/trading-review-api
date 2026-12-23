@@ -6,11 +6,11 @@ import (
 	"time"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
@@ -178,7 +178,7 @@ func createOrReplay(
 	}
 
 	pins := prepared.Pins()
-	session, err := importing.New(parent, importing.NewParams{
+	session, err := domain.New(parent, domain.NewParams{
 		ID:                   id,
 		SourceTimezone:       cmd.SourceTimezone,
 		ReviewTimezone:       cmd.ReviewTimezone,

@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"unicode/utf8"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 )
 
 // BindNative checks one selected profile's owned inputs and ADR-085 identity.
@@ -122,7 +122,7 @@ func selectedTermsBinding(pins pinport.PinnedValues, origin pinport.NativeOrigin
 	return nil
 }
 
-func policyFields(policy importing.Policy) map[string]string {
+func policyFields(policy domain.Policy) map[string]string {
 	return map[string]string{
 		"dataPolicyVersion":     policy.DataPolicyVersion,
 		"retentionPolicy":       policy.RetentionPolicy,
@@ -132,7 +132,7 @@ func policyFields(policy importing.Policy) map[string]string {
 	}
 }
 
-func storedPolicyFits(policy importing.Policy) bool {
+func storedPolicyFits(policy domain.Policy) bool {
 	for _, value := range policyFields(policy) {
 		if utf8.RuneCountInString(value) > 100 {
 			return false

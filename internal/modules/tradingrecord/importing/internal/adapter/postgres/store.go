@@ -12,10 +12,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -102,7 +102,7 @@ VALUES($1,$2,$3,$4) ON CONFLICT(owner_member_id,operation_id,request_key) DO NOT
 	return s.Lookup(ctx, owner, key)
 }
 
-func (s *Store) Insert(ctx context.Context, session *importing.Session, prepared pinport.PreparedSelection) (port.ImportCreationReceipt, error) {
+func (s *Store) Insert(ctx context.Context, session *domain.Session, prepared pinport.PreparedSelection) (port.ImportCreationReceipt, error) {
 	if err := s.check(ctx); err != nil {
 		return port.ImportCreationReceipt{}, err
 	}

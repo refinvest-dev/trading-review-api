@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 )
 
 type supplyLoader struct {
@@ -166,7 +166,7 @@ func (l *supplyLoader) bind(ctx context.Context, trust SupplyTrust) (*Provider, 
 			return nil, nil, err
 		}
 
-		policy := importing.Policy{
+		policy := domain.Policy{
 			DataPolicyVersion: profile.Policy["dataPolicyVersion"], RetentionPolicy: profile.Policy["retentionPolicy"],
 			MaskingPolicyVersion: profile.Policy["maskingPolicyVersion"], EvidenceRetention: profile.Policy["evidenceRetention"],
 			DeletionPolicyVersion: profile.Policy["deletionPolicyVersion"],

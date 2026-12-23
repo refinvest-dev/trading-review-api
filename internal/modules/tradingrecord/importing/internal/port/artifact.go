@@ -4,8 +4,8 @@ import (
 	"context"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 )
 
@@ -22,7 +22,7 @@ type ArtifactSession struct {
 	Owner               ident.OwnerID
 	ID                  ident.SessionID
 	BookID              ident.BookID
-	Status              importing.Status
+	Status              domain.Status
 	Generation, Version int64
 }
 

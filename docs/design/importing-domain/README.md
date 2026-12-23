@@ -64,7 +64,7 @@ Domain New와 Application Create를 구분한다. 새 Session Root는 Snowflake�
 dispatch/attempt token·Compute opaque ID는 자동 변환하지 않는다. SourceArtifact는 Root 정책만으로 새 ID 형식을
 선제 변경하지 않으며 기존 bigint 식별자 계약을 유지한다. ID 할당은 업무 Tx 밖이며 gap을 재사용하지 않는다.
 
-초기 구현은 `tradingrecord/internal/domain/importing` 한 package 안에서 session/artifact/run·pin/상태를 파일로
+현재 구현은 `tradingrecord/importing/internal/domain` 한 package 안에서 session/artifact/run·pin/상태를 파일로
 나누는 우선안이다. private 소속 전이를 같은 package에서 통제할 수 있다. Go internal/은 내부 사용을 제한하지만
 Root의 메서드 호출 순서를 자동 강제하지 않으므로 package 비공개와 Application capability를 함께 쓴다.
 독립 개념/실제 소비자가 생길 때만 비순환 leaf VO/ID package를 분리한다. 문서 폴더를 그대로 런타임 package로 생성하지 않는다.

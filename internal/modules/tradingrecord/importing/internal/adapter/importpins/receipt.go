@@ -7,14 +7,14 @@ import (
 	"fmt"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins/pinidentity"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 )
 
 // DecodeNativeReceipt reads the original pin/metadata without current approval,
 // actual terms bytes or an executable. An unknown rule is not guessed as legacy.
 func DecodeNativeReceipt(
-	policy importing.Policy,
+	policy domain.Policy,
 	raw string,
 	origin pinport.NativeOrigin,
 	manifestRaw, evidenceRaw string,
@@ -55,7 +55,7 @@ func DecodeNativeReceipt(
 	return pins, nil
 }
 
-func nativePinnedValues(policy importing.Policy, raw string) (pinport.PinnedValues, error) {
+func nativePinnedValues(policy domain.Policy, raw string) (pinport.PinnedValues, error) {
 	if _, err := pinidentity.Verify(raw); err != nil {
 		if errors.Is(err, pinidentity.ErrLimit) {
 			return pinport.PinnedValues{}, pinport.ErrBudget

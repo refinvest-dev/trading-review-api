@@ -75,7 +75,7 @@ tradingrecord/
     internal/{application,port,adapter}/
     testsupport/               # 테스트만 import
   importing/                   # Import 생성·검증·업로드·조회와 pin 공급 조립
-    internal/{application,port,adapter}/
+    internal/{domain,application,port,adapter}/
     testsupport/               # 테스트만 import
   ownerread/                   # Account·Book 단건과 목록 조회
     internal/{application,port,adapter}/
@@ -88,7 +88,7 @@ tradingrecord/
     testsupport/               # 테스트만 import
   internal/                    # 둘 이상의 기능이 쓰는 코드와 admission 조립
     domain/{ident,lifecycle,versionset,rawartifact,displayname}/  # 공유 값과 순수 규칙
-    domain/{account,book,importing,normalization}/                # 각 기능으로 옮길 예정
+    domain/{account,book,normalization}/                          # 각 기능으로 옮길 예정
 analysis/
   contract/
   deletion/                    # Account·Book·ImportSession 삭제의 Analysis 참여
@@ -111,7 +111,8 @@ analysis/
 | Book Store 계약 | tradingrecord/book/internal/port/book_creation.go |
 | Book DB 구현 | tradingrecord/book/internal/adapter/postgres/store.go |
 | Book HTTP DTO/handler | tradingrecord/book/internal/adapter/http/bookcreate/ |
-| NormalizationRun | tradingrecord/internal/domain/importing/normalization_run.go |
+| ImportSession 불변식 | tradingrecord/importing/internal/domain/session.go |
+| NormalizationRun | tradingrecord/normalization/internal/domain/. 정규화 규칙은 옮기기 전까지 internal/domain/normalization |
 | 정규화 결과 검증/발행 | tradingrecord/normalization/internal/application/ |
 | 분석 결과 저장 | analysis/internal/adapter/outbound/postgres/result/ |
 | 모듈별 ACK 저장 | 각 모듈 internal/adapter/outbound/postgres/ackoutbox/ |

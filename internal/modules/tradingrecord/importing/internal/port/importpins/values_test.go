@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pins "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
 
@@ -18,7 +18,7 @@ import (
 func structuralSelection() pins.Selection {
 	hash := strings.Repeat("a", 64)
 	return pins.Selection{
-		Policy: importing.Policy{
+		Policy: domain.Policy{
 			DataPolicyVersion: "POLICY", RetentionPolicy: "RETENTION", MaskingPolicyVersion: "MASK",
 			EvidenceRetention: "BOOK_LIFECYCLE", DeletionPolicyVersion: "DELETE",
 		},

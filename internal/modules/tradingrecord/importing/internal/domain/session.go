@@ -1,5 +1,5 @@
-// Package importing owns ImportSession creation state and its immutable input pins.
-package importing
+// Package domain owns ImportSession creation state and its immutable input pins.
+package domain
 
 import (
 	"errors"

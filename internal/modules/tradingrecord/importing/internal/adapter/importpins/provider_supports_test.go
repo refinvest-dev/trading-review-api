@@ -3,8 +3,8 @@ package importpins
 import (
 	"testing"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/importing"
 )
 
 func TestProviderSupportsOnlyTheExactStoredPin(t *testing.T) {
@@ -18,7 +18,7 @@ func TestProviderSupportsOnlyTheExactStoredPin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy := importing.Policy{
+	policy := domain.Policy{
 		DataPolicyVersion: selected.DataPolicyVersion, RetentionPolicy: selected.RetentionPolicy,
 		MaskingPolicyVersion: selected.MaskingPolicyVersion, EvidenceRetention: selected.EvidenceRetention,
 		DeletionPolicyVersion: selected.DeletionPolicyVersion,
@@ -32,13 +32,13 @@ func TestProviderSupportsOnlyTheExactStoredPin(t *testing.T) {
 		t.Fatal("the release does not support its own selection")
 	}
 
-	for name, change := range map[string]func(*pinport.NativeOrigin, *importing.Policy, *string){
-		"profile":  func(o *pinport.NativeOrigin, _ *importing.Policy, _ *string) { o.ProfileID = "other" },
-		"manifest": func(o *pinport.NativeOrigin, _ *importing.Policy, _ *string) { o.ManifestSHA256 = "0" },
-		"terms":    func(o *pinport.NativeOrigin, _ *importing.Policy, _ *string) { o.TermsSHA256 = "0" },
-		"policy":   func(_ *pinport.NativeOrigin, p *importing.Policy, _ *string) { p.RetentionPolicy += "x" },
-		"pin":      func(_ *pinport.NativeOrigin, _ *importing.Policy, v *string) { *v += " " },
-		"empty":    func(_ *pinport.NativeOrigin, _ *importing.Policy, v *string) { *v = "" },
+	for name, change := range map[string]func(*pinport.NativeOrigin, *domain.Policy, *string){
+		"profile":  func(o *pinport.NativeOrigin, _ *domain.Policy, _ *string) { o.ProfileID = "other" },
+		"manifest": func(o *pinport.NativeOrigin, _ *domain.Policy, _ *string) { o.ManifestSHA256 = "0" },
+		"terms":    func(o *pinport.NativeOrigin, _ *domain.Policy, _ *string) { o.TermsSHA256 = "0" },
+		"policy":   func(_ *pinport.NativeOrigin, p *domain.Policy, _ *string) { p.RetentionPolicy += "x" },
+		"pin":      func(_ *pinport.NativeOrigin, _ *domain.Policy, v *string) { *v += " " },
+		"empty":    func(_ *pinport.NativeOrigin, _ *domain.Policy, v *string) { *v = "" },
 	} {
 		o, pl, v := origin, policy, selected.VersionSetJSON
 		change(&o, &pl, &v)
