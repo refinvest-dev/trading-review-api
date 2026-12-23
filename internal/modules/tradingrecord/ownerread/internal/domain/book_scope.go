@@ -1,5 +1,5 @@
-// Package book owns the immutable Account/Book chain and the Book read policy.
-package book
+// Package domain owns the policy that decides which stored Books an owner may read.
+package domain
 
 import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
@@ -7,7 +7,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
-type Scope struct {
+// BookScope is a value snapshot of one read, not a reusable authorization token.
+type BookScope struct {
 	ID              ident.BookID
 	AccountID       ident.AccountID
 	Owner           ident.OwnerID
@@ -19,7 +20,7 @@ type Scope struct {
 	SettlementAsset string
 }
 
-func (s Scope) RequireRead(owner ident.OwnerID, parent account.Scope) error {
+func (s BookScope) RequireRead(owner ident.OwnerID, parent account.Scope) error {
 	if owner <= 0 || s.Owner != owner {
 		return lifecycle.ErrNotOwned
 	}

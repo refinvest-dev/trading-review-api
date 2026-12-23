@@ -32,13 +32,9 @@ func (s *Store) ValidationBook(ctx context.Context, owner ident.OwnerID, session
 // LockValidationScope locks Account control → Account → Book → Session in the order Create, Upload and
 // the deletion writers use, then rechecks tombstones and the pending-deletion mark.
 func (s *Store) LockValidationScope(ctx context.Context, owner ident.OwnerID, parent ident.BookID, id ident.SessionID) (port.ValidationScope, error) {
-	model, err := s.LoadParentByBookID(ctx, owner, parent)
+	facts, err := s.LoadParentByBookID(ctx, owner, parent)
 	if err != nil {
 		return port.ValidationScope{}, err
-	}
-	facts, err := model.Snapshot()
-	if err != nil {
-		return port.ValidationScope{}, importvalidate.ErrIntegrity
 	}
 
 	scope := port.ValidationScope{

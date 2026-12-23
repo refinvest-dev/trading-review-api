@@ -9,7 +9,6 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
@@ -222,12 +221,11 @@ func parentGuard(
 	return validParent(parent, owner, id)
 }
 
-func validParent(parent *book.Book, owner ident.OwnerID, id ident.BookID) error {
-	state, err := parent.Snapshot()
-	if err != nil || state.ID != id || state.Owner != owner {
+func validParent(parent domain.BookParent, owner ident.OwnerID, id ident.BookID) error {
+	if parent.ID != id || parent.Owner != owner {
 		return command.ErrIntegrity
 	}
-	if state.Status != lifecycle.Active {
+	if parent.Status != lifecycle.Active {
 		return command.ErrDeleted
 	}
 

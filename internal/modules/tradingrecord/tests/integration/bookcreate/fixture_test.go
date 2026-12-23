@@ -11,6 +11,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
@@ -92,9 +93,9 @@ func (s hookedStore) LockOwnerAuthority(ctx context.Context, owner ident.OwnerID
 	return s.CreationStore.LockOwnerAuthority(ctx, owner, revision)
 }
 
-func (s hookedStore) LoadReplayByID(ctx context.Context, owner ident.OwnerID, id ident.BookID) (book.Snapshot, error) {
+func (s hookedStore) LoadReplayByID(ctx context.Context, owner ident.OwnerID, id ident.BookID) (bookstate.Snapshot, error) {
 	if err := s.hook("before replay"); err != nil {
-		return book.Snapshot{}, err
+		return bookstate.Snapshot{}, err
 	}
 	return s.CreationStore.LoadReplayByID(ctx, owner, id)
 }

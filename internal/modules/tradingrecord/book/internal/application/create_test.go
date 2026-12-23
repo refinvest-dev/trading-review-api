@@ -11,6 +11,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
@@ -33,7 +34,7 @@ func input() command.Command {
 type fakeStore struct {
 	lookup, claim       port.BookCreationClaim
 	parent              *account.Account
-	existing            book.Snapshot
+	existing            bookstate.Snapshot
 	parentErr, writeErr error
 	authorityErr        error
 	calls               []string
@@ -62,7 +63,7 @@ func (f *fakeStore) LoadParentByID(context.Context, ident.OwnerID, ident.Account
 	return f.parent, f.parentErr
 }
 
-func (f *fakeStore) LoadReplayByID(context.Context, ident.OwnerID, ident.BookID) (book.Snapshot, error) {
+func (f *fakeStore) LoadReplayByID(context.Context, ident.OwnerID, ident.BookID) (bookstate.Snapshot, error) {
 	f.calls = append(f.calls, "book")
 	return f.existing, nil
 }

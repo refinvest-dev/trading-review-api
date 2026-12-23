@@ -78,7 +78,7 @@ tradingrecord/
     internal/{domain,application,port,adapter}/
     testsupport/               # 테스트만 import
   ownerread/                   # Account·Book 단건과 목록 조회
-    internal/{application,port,adapter}/
+    internal/{domain,application,port,adapter}/
     testsupport/               # 테스트만 import
   account/                     # Account 생성
     internal/{application,port,adapter}/
@@ -87,7 +87,7 @@ tradingrecord/
     internal/{application,port,adapter}/
     testsupport/               # 테스트만 import
   internal/                    # 둘 이상의 기능이 쓰는 코드와 admission 조립
-    domain/{ident,lifecycle,versionset,rawartifact,displayname}/  # 공유 값과 순수 규칙
+    domain/{ident,lifecycle,bookstate,versionset,rawartifact,displayname}/  # 공유 값과 순수 규칙
     domain/{account,book,normalization}/                          # 각 기능으로 옮길 예정
 analysis/
   contract/
@@ -105,7 +105,7 @@ analysis/
 
 | 변경 | 위치 예시 |
 |---|---|
-| Book 불변식 | tradingrecord/internal/domain/book/book.go. ID·상태는 internal/domain/ident·lifecycle |
+| Book 불변식 | tradingrecord/internal/domain/book/book.go. ID·상태는 internal/domain/ident·lifecycle, 저장 상태 검사는 internal/domain/bookstate |
 | Book 생성 Command/Result | tradingrecord/contract/bookcreate/create.go |
 | Book 생성 순서 | tradingrecord/book/internal/application/create.go |
 | Book Store 계약 | tradingrecord/book/internal/port/book_creation.go |

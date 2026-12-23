@@ -5,8 +5,8 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/domain"
 )
 
 type AccountSnapshot struct {
@@ -20,7 +20,7 @@ type BookSnapshot struct {
 	ParentFound   bool
 	Deleted       bool
 	ParentDeleted bool
-	Scope         book.Scope
+	Scope         domain.BookScope
 	Parent        account.Scope
 	View          ownerquery.Book
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
@@ -108,20 +109,20 @@ func TestBookRejectsInvalidStateParentAndZeroValues(t *testing.T) {
 	b, _ := New(parent, params, now)
 	base, _ := b.Snapshot()
 
-	for name, change := range map[string]func(*Snapshot){
-		"identity":   func(s *Snapshot) { s.ID = 0 },
-		"parent":     func(s *Snapshot) { s.AccountID = 0 },
-		"owner":      func(s *Snapshot) { s.Owner = 0 },
-		"venue":      func(s *Snapshot) { s.Venue = "OTHER" },
-		"family":     func(s *Snapshot) { s.ProductFamily = "INVERSE" },
-		"mode":       func(s *Snapshot) { s.PositionMode = "HEDGE" },
-		"asset":      func(s *Snapshot) { s.SettlementAsset = "OTHER" },
-		"timezone":   func(s *Snapshot) { s.ReviewTimezone = "Local" },
-		"name":       func(s *Snapshot) { s.DisplayName = "" },
-		"generation": func(s *Snapshot) { s.DeletionGeneration = 2 },
-		"version":    func(s *Snapshot) { s.Version = -1 },
-		"time":       func(s *Snapshot) { s.UpdatedAt = now.Add(-time.Second) },
-		"legacy reference": func(s *Snapshot) {
+	for name, change := range map[string]func(*bookstate.Snapshot){
+		"identity":   func(s *bookstate.Snapshot) { s.ID = 0 },
+		"parent":     func(s *bookstate.Snapshot) { s.AccountID = 0 },
+		"owner":      func(s *bookstate.Snapshot) { s.Owner = 0 },
+		"venue":      func(s *bookstate.Snapshot) { s.Venue = "OTHER" },
+		"family":     func(s *bookstate.Snapshot) { s.ProductFamily = "INVERSE" },
+		"mode":       func(s *bookstate.Snapshot) { s.PositionMode = "HEDGE" },
+		"asset":      func(s *bookstate.Snapshot) { s.SettlementAsset = "OTHER" },
+		"timezone":   func(s *bookstate.Snapshot) { s.ReviewTimezone = "Local" },
+		"name":       func(s *bookstate.Snapshot) { s.DisplayName = "" },
+		"generation": func(s *bookstate.Snapshot) { s.DeletionGeneration = 2 },
+		"version":    func(s *bookstate.Snapshot) { s.Version = -1 },
+		"time":       func(s *bookstate.Snapshot) { s.UpdatedAt = now.Add(-time.Second) },
+		"legacy reference": func(s *bookstate.Snapshot) {
 			id := "12345"
 			s.LatestLedgerRevisionID = &id
 		},

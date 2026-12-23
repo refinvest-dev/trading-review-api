@@ -33,7 +33,7 @@ bootstrap.NewOwnerQueries(pool, runner)
 `contract/ownerquery.Queries`는 Account/Book 두 단건 조회와 value projection만 제공한다. Application은
 module root·pgx·기술 Scope를 받지 않는다. 조립 코드가 트랜잭션에 묶인 Reader의 메서드를 각 Getter에 주입하고 두 Getter를 공개 `Queries`로 묶는다. bootstrap은 공개 contract를 사용한다.
 
-domain/account와 domain/book에는 현재 조회가 실제 소비하는 typed ID와 순수 access policy만 둔다.
+조회는 공유 typed ID와 순수 access policy만 소비한다. Book의 policy는 `ownerread/internal/domain`, Account의 policy는 `internal/domain/account`에 있다.
 조회용 projection을 완전한 쓰기 Aggregate라고 부르지 않는다. 생성/변경을 구현할 때 name/timezone,
 불변 속성·version·상태 전이와 복원 규칙을 가진 Aggregate를 해당 모듈에 추가한다. BaseAggregate나
 빈 application/port/adapter 계층을 미리 만들지 않는다.

@@ -10,6 +10,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
@@ -64,7 +65,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 		cmd.ProductFamily != "LINEAR_PERPETUAL" ||
 		cmd.PositionMode != "ONE_WAY" ||
 		cmd.SettlementAsset != "USDT" ||
-		!book.ValidReviewTimezoneText(cmd.ReviewTimezone) {
+		!bookstate.ValidReviewTimezoneText(cmd.ReviewTimezone) {
 		return command.Result{}, command.ErrInvalidArgument
 	}
 
@@ -209,7 +210,7 @@ func validateInserted(
 	parentID ident.AccountID,
 	owner ident.OwnerID,
 	cmd command.Command,
-) (book.Snapshot, error) {
+) (bookstate.Snapshot, error) {
 	snapshot, err := storedBook.Snapshot()
 	if err != nil ||
 		snapshot.ID != allocatedID ||
@@ -226,7 +227,7 @@ func validateInserted(
 		snapshot.DeletionGeneration != 0 ||
 		snapshot.LatestLedgerRevisionID != nil ||
 		!snapshot.CreatedAt.Equal(snapshot.UpdatedAt) {
-		return book.Snapshot{}, command.ErrIntegrity
+		return bookstate.Snapshot{}, command.ErrIntegrity
 	}
 
 	return snapshot, nil
@@ -289,7 +290,7 @@ func replay(
 	return view(snapshot), nil
 }
 
-func view(s book.Snapshot) command.Result {
+func view(s bookstate.Snapshot) command.Result {
 	return command.Result{
 		ID:              strconv.FormatInt(int64(s.ID), 10),
 		AccountID:       strconv.FormatInt(int64(s.AccountID), 10),

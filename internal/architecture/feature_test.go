@@ -16,6 +16,7 @@ var moduleFolders = map[string]bool{
 // sharedValues are the domain packages that several tradingrecord features use. They hold identifiers,
 // values and pure rules only, so an Aggregate can move into its feature without them following it.
 var sharedValues = map[string]bool{
+	"internal/modules/tradingrecord/internal/domain/bookstate":   true,
 	"internal/modules/tradingrecord/internal/domain/displayname": true,
 	"internal/modules/tradingrecord/internal/domain/ident":       true,
 	"internal/modules/tradingrecord/internal/domain/lifecycle":   true,
@@ -110,6 +111,7 @@ func TestFeatureImportsRejectReverseDependencies(t *testing.T) {
 		{"shared internal to feature", root + "internal/bookscope/locks.go", root + "deletion", "feature assembly imported outside composition"},
 		{"analysis to record feature", "internal/modules/analysis/deletion/internal/adapter/postgres/bookdeletion/store.go", root + "deletion", "feature assembly imported outside composition"},
 		{"analysis composition to record feature", "internal/modules/analysis/internal/composition/deletion.go", root + "deletion", "feature assembly imported outside composition"},
+		{"book state to aggregate", root + "internal/domain/bookstate/snapshot.go", root + "internal/domain/book", "shared value imports business or external code"},
 		{"shared value to aggregate", root + "internal/domain/ident/ident.go", root + "internal/domain/account", "shared value imports business or external code"},
 		{"shared value to platform", root + "internal/domain/versionset/versions.go", "internal/platform/canonicaljson", "shared value imports business or external code"},
 		{"analysis assembly to record feature", "internal/modules/analysis/deletion/deletion.go", root + "deletion", "feature assembly imported outside composition"},
@@ -173,7 +175,8 @@ func TestFeatureImportsAllowOwnedAssembly(t *testing.T) {
 		{"assembly to its adapter", feature + "book.go", private + "adapter/postgres/bookdeletion"},
 		{"assembly to shared adapter", feature + "storage.go", root + "internal/adapter/outbound/storage/rawlocal"},
 		{"assembly to shared value", feature + "storage.go", root + "internal/domain/ident"},
-		{"session domain to shared parent aggregate", root + "importing/internal/domain/session.go", root + "internal/domain/book"},
+		{"session domain to shared value", root + "importing/internal/domain/parent.go", root + "internal/domain/lifecycle"},
+		{"owner read policy to shared aggregate", root + "ownerread/internal/domain/book_scope.go", root + "internal/domain/account"},
 		{"shared value to shared value", root + "internal/domain/lifecycle/lifecycle.go", root + "internal/domain/ident"},
 		{"import adapter to its pin codec", root + "importing/internal/adapter/postgres/receipt.go", root + "importing/internal/adapter/importpins"},
 		{"module composition to account creation", root + "internal/composition/create_admission.go", root + "account"},
