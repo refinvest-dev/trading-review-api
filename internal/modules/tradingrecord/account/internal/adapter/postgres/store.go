@@ -11,6 +11,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -109,7 +110,7 @@ func (s *Store) LoadByID(ctx context.Context, owner ident.OwnerID, id ident.Acco
 		return nil, err
 	}
 
-	var row account.Snapshot
+	var row accountstate.Snapshot
 	err := s.scope.Scan(
 		ctx,
 		s.pool,
@@ -168,7 +169,7 @@ func (s *Store) Insert(ctx context.Context, aggregate *account.Account) (*accoun
 		return nil, command.ErrIntegrity
 	}
 
-	var saved account.Snapshot
+	var saved accountstate.Snapshot
 	err = s.scope.Scan(
 		ctx,
 		s.pool,

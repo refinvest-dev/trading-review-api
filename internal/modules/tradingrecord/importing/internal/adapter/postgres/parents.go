@@ -8,7 +8,6 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
@@ -52,7 +51,7 @@ func (s *Store) LoadParentByBookID(ctx context.Context, owner ident.OwnerID, id 
 		return domain.BookParent{}, command.ErrIntegrity
 	}
 
-	if _, err := account.Restore(parent); err != nil {
+	if parent.ValidatePersistedMetadata() != nil {
 		return domain.BookParent{}, command.ErrIntegrity
 	}
 

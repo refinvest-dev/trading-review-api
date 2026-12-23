@@ -9,7 +9,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -49,7 +48,7 @@ func (s Store) lockTarget(ctx context.Context, cmd accountdelete.Command) (accou
 		return accountdelete.Target{}, unavailable(err)
 	}
 
-	if _, err := account.Restore(row); err != nil {
+	if row.ValidatePersistedMetadata() != nil {
 		return accountdelete.Target{}, accountdelete.ErrIntegrity
 	}
 	if row.Status != lifecycle.Active && row.Status != lifecycle.Archived {

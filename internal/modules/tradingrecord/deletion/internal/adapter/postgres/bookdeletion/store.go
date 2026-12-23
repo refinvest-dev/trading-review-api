@@ -9,7 +9,6 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion/internal/port"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -95,7 +94,7 @@ WHERE id=$1 AND owner_member_id=$2`, []any{int64(id), int64(owner)}, &accountID)
 		row.AccountID != parent.ID || row.Owner != owner || row.Venue != parent.Venue {
 		return bookdelete.Target{}, bookdelete.ErrIntegrity
 	}
-	if _, err := account.Restore(parent); err != nil || row.ValidatePersistedMetadata() != nil {
+	if parent.ValidatePersistedMetadata() != nil || row.ValidatePersistedMetadata() != nil {
 		return bookdelete.Target{}, bookdelete.ErrIntegrity
 	}
 	if parent.Status == lifecycle.DeletionPending || parent.Status == lifecycle.DeletionFailed ||

@@ -10,7 +10,6 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
@@ -33,7 +32,7 @@ func input() command.Command {
 
 type fakeStore struct {
 	lookup, claim       port.BookCreationClaim
-	parent              *account.Account
+	parent              domain.AccountParent
 	existing            bookstate.Snapshot
 	parentErr, writeErr error
 	authorityErr        error
@@ -58,7 +57,7 @@ func (f *fakeStore) Claim(context.Context, ident.OwnerID, string, string) (port.
 	return f.claim, nil
 }
 
-func (f *fakeStore) LoadParentByID(context.Context, ident.OwnerID, ident.AccountID) (*account.Account, error) {
+func (f *fakeStore) LoadParentByID(context.Context, ident.OwnerID, ident.AccountID) (domain.AccountParent, error) {
 	f.calls = append(f.calls, "parent")
 	return f.parent, f.parentErr
 }
@@ -80,14 +79,11 @@ func (f *fakeStore) Complete(context.Context, ident.OwnerID, string, ident.BookI
 
 func fixture(t *testing.T) *fakeStore {
 	t.Helper()
-	parent, err := account.New(account.NewParams{
-		ID:          9007199254740993,
-		Owner:       11,
-		Venue:       "BINANCE",
-		DisplayName: "parent",
-	}, instant.Add(time.Hour))
-	if err != nil {
-		t.Fatal(err)
+	parent := domain.AccountParent{
+		ID:     9007199254740993,
+		Owner:  11,
+		Venue:  "BINANCE",
+		Status: lifecycle.Active,
 	}
 
 	existing, err := domain.New(
@@ -253,14 +249,11 @@ func TestBookReplayRevalidatesParentAndBook(t *testing.T) {
 
 			switch mode {
 			case "archived parent", "deleted parent", "parent before conflict":
-				state, _ := f.parent.Snapshot()
-				state.Status = lifecycle.Archived
+				f.parent.Status = lifecycle.Archived
 				if mode == "deleted parent" {
-					state.Status = lifecycle.DeletionPending
-					state.DeletionGeneration = 1
+					f.parent.Status = lifecycle.DeletionPending
 				}
 
-				f.parent, _ = account.Restore(state)
 				want = command.ErrDeleted
 				if mode == "parent before conflict" {
 					cmd.DisplayName = "different"

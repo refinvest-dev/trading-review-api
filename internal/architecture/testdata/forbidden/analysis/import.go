@@ -1,5 +1,5 @@
 package analysis
 
-import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 
-var forbidden account.Scope
+var forbidden accountstate.Scope

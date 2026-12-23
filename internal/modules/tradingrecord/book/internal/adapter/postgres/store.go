@@ -11,7 +11,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
@@ -90,28 +90,32 @@ VALUES($1,$2,$3,$4) ON CONFLICT(owner_member_id,operation_id,request_key) DO NOT
 	return claim, err
 }
 
-func (s *Store) LoadParentByID(ctx context.Context, owner ident.OwnerID, id ident.AccountID) (*account.Account, error) {
+func (s *Store) LoadParentByID(ctx context.Context, owner ident.OwnerID, id ident.AccountID) (domain.AccountParent, error) {
 	if err := s.check(ctx); err != nil {
-		return nil, err
+		return domain.AccountParent{}, err
 	}
 
 	locks := bookscope.New(s.pool, s.scope)
 	row, err := locks.LockAccount(ctx, owner, id)
 	switch {
 	case errors.Is(err, bookscope.ErrTombstoned):
-		return nil, command.ErrDeleted
+		return domain.AccountParent{}, command.ErrDeleted
 	case errors.Is(err, pgx.ErrNoRows):
-		return nil, command.ErrNotFound
+		return domain.AccountParent{}, command.ErrNotFound
 	case err != nil:
-		return nil, err
+		return domain.AccountParent{}, err
 	}
 
-	parent, err := account.Restore(row)
-	if err != nil {
-		return nil, errors.Join(command.ErrIntegrity, err)
+	return accountParent(row)
+}
+
+// accountParent keeps only what Book creation uses after checking the whole stored Account.
+func accountParent(row accountstate.Snapshot) (domain.AccountParent, error) {
+	if err := row.ValidatePersistedMetadata(); err != nil {
+		return domain.AccountParent{}, errors.Join(command.ErrIntegrity, err)
 	}
 
-	return parent, nil
+	return domain.AccountParent{ID: row.ID, Owner: row.Owner, Venue: row.Venue, Status: row.Status}, nil
 }
 
 func (s *Store) LoadReplayByID(ctx context.Context, owner ident.OwnerID, id ident.BookID) (bookstate.Snapshot, error) {
@@ -154,11 +158,10 @@ func (s *Store) Insert(ctx context.Context, aggregate *domain.Book) (*domain.Boo
 		return nil, err
 	}
 
-	parentState, err := parent.Snapshot()
-	if err != nil || parentState.Venue != row.Venue {
+	if parent.Venue != row.Venue {
 		return nil, command.ErrIntegrity
 	}
-	if parentState.Status != lifecycle.Active {
+	if parent.Status != lifecycle.Active {
 		return nil, command.ErrDeleted
 	}
 

@@ -9,7 +9,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/testsupport"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -112,9 +111,9 @@ func (s hookedStore) Claim(ctx context.Context, o ident.OwnerID, key, fp string)
 	return claim, err
 }
 
-func (s hookedStore) LoadParentByID(ctx context.Context, o ident.OwnerID, id ident.AccountID) (*account.Account, error) {
+func (s hookedStore) LoadParentByID(ctx context.Context, o ident.OwnerID, id ident.AccountID) (testsupport.AccountParent, error) {
 	if err := s.hook("before parent"); err != nil {
-		return nil, err
+		return testsupport.AccountParent{}, err
 	}
 
 	p, err := s.CreationStore.LoadParentByID(ctx, o, id)

@@ -9,6 +9,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
@@ -179,7 +180,7 @@ func validateInserted(
 	allocatedID ident.AccountID,
 	owner ident.OwnerID,
 	cmd command.Command,
-) (account.Snapshot, error) {
+) (accountstate.Snapshot, error) {
 	snapshot, err := storedAccount.Snapshot()
 	if err != nil ||
 		snapshot.ID != allocatedID ||
@@ -189,7 +190,7 @@ func validateInserted(
 		snapshot.Status != lifecycle.Active ||
 		snapshot.DeletionGeneration != 0 ||
 		snapshot.Version != 0 {
-		return account.Snapshot{}, command.ErrIntegrity
+		return accountstate.Snapshot{}, command.ErrIntegrity
 	}
 
 	return snapshot, nil
@@ -216,7 +217,7 @@ func replay(
 		return command.Result{}, command.ErrIntegrity
 	}
 
-	scope := account.Scope{
+	scope := accountstate.Scope{
 		ID:         snapshot.ID,
 		Owner:      snapshot.Owner,
 		Venue:      snapshot.Venue,
@@ -238,7 +239,7 @@ func replay(
 	return view(snapshot), nil
 }
 
-func view(s account.Snapshot) command.Result {
+func view(s accountstate.Snapshot) command.Result {
 	return command.Result{
 		ID:          strconv.FormatInt(int64(s.ID), 10),
 		Venue:       s.Venue,

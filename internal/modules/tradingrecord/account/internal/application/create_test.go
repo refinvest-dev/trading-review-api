@@ -10,6 +10,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
@@ -72,7 +73,7 @@ func (f *fakeStore) Complete(context.Context, ident.OwnerID, string, ident.Accou
 
 func restored(t *testing.T, status lifecycle.Status, generation int64) *account.Account {
 	t.Helper()
-	a, err := account.Restore(account.Snapshot{
+	a, err := account.Restore(accountstate.Snapshot{
 		ID:                 21,
 		Owner:              11,
 		Venue:              "BINANCE",

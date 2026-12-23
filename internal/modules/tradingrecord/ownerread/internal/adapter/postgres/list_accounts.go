@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
@@ -85,7 +85,7 @@ func (r *Reader) ListAccounts(ctx context.Context, owner ident.OwnerID, offset i
 						return query.ErrUnavailable
 					}
 
-					scope := account.Scope{
+					scope := accountstate.Scope{
 						ID:         ident.AccountID(id.Int64),
 						Owner:      ident.OwnerID(ownerID.Int64),
 						Venue:      venue.String,

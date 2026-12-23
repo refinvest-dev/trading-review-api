@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/domain"
@@ -36,8 +36,8 @@ type accountRow struct {
 	CreatedAt   time.Time        `json:"created_at"`
 }
 
-func (r accountRow) scope() account.Scope {
-	return account.Scope{
+func (r accountRow) scope() accountstate.Scope {
+	return accountstate.Scope{
 		ID:         ident.AccountID(r.ID),
 		Owner:      ident.OwnerID(r.Owner),
 		Venue:      r.Venue,

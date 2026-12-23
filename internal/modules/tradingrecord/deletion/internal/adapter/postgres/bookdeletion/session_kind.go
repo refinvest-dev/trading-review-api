@@ -9,7 +9,6 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion/internal/adapter/postgres/deletionworkset"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/bookscope"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -117,7 +116,7 @@ func lockSessionScope(ctx context.Context, s *Store, lease bookdelete.Lease) (id
 	if err != nil {
 		return 0, unavailable(err)
 	}
-	if _, err := account.Restore(parent); err != nil {
+	if parent.ValidatePersistedMetadata() != nil {
 		return 0, bookdelete.ErrIntegrity
 	}
 

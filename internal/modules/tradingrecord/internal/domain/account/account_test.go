@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 )
 
@@ -92,16 +93,16 @@ func TestAccountRejectsInvalidCreationAndRestore(t *testing.T) {
 	}, now)
 	base, _ := a.Snapshot()
 
-	for name, change := range map[string]func(*Snapshot){
-		"ID":         func(s *Snapshot) { s.ID = 0 },
-		"owner":      func(s *Snapshot) { s.Owner = -1 },
-		"venue":      func(s *Snapshot) { s.Venue = "OTHER" },
-		"name":       func(s *Snapshot) { s.DisplayName = "" },
-		"version":    func(s *Snapshot) { s.Version = -1 },
-		"generation": func(s *Snapshot) { s.DeletionGeneration = 1 },
-		"status":     func(s *Snapshot) { s.Status = "UNKNOWN" },
-		"created":    func(s *Snapshot) { s.CreatedAt = time.Time{} },
-		"order":      func(s *Snapshot) { s.UpdatedAt = s.CreatedAt.Add(-time.Nanosecond) },
+	for name, change := range map[string]func(*accountstate.Snapshot){
+		"ID":         func(s *accountstate.Snapshot) { s.ID = 0 },
+		"owner":      func(s *accountstate.Snapshot) { s.Owner = -1 },
+		"venue":      func(s *accountstate.Snapshot) { s.Venue = "OTHER" },
+		"name":       func(s *accountstate.Snapshot) { s.DisplayName = "" },
+		"version":    func(s *accountstate.Snapshot) { s.Version = -1 },
+		"generation": func(s *accountstate.Snapshot) { s.DeletionGeneration = 1 },
+		"status":     func(s *accountstate.Snapshot) { s.Status = "UNKNOWN" },
+		"created":    func(s *accountstate.Snapshot) { s.CreatedAt = time.Time{} },
+		"order":      func(s *accountstate.Snapshot) { s.UpdatedAt = s.CreatedAt.Add(-time.Nanosecond) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := base

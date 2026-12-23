@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/domain"
@@ -42,7 +42,7 @@ func TestInconsistentSnapshotNeverReturnsPayload(t *testing.T) {
 			PositionMode:    "ONE_WAY",
 			SettlementAsset: "USDT",
 		},
-		Parent: account.Scope{
+		Parent: accountstate.Scope{
 			ID:     9,
 			Owner:  2,
 			Venue:  "BINANCE",

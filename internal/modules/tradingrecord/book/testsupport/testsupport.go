@@ -10,6 +10,7 @@ import (
 )
 
 type (
+	AccountParent = domain.AccountParent
 	Book          = domain.Book
 	Service       = application.Service
 	Store         = postgres.Store

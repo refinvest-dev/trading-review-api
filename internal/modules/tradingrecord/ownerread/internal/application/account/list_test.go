@@ -10,7 +10,7 @@ import (
 	"time"
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	app "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/application/account"
@@ -27,7 +27,7 @@ func (r listReader) ListAccounts(ctx context.Context, o ident.OwnerID, offset in
 
 func listItem(id int64) port.AccountListItem {
 	return port.AccountListItem{
-		Scope: account.Scope{
+		Scope: accountstate.Scope{
 			ID:     ident.AccountID(id),
 			Owner:  7,
 			Venue:  "BINANCE",
