@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
 )
 
@@ -141,10 +141,10 @@ type pollRig struct {
 // newPollRig submits the admitted Run, so its job is ready to poll.
 func newPollRig(t *testing.T, prepare ...func(*testing.T, dispatchRig)) pollRig {
 	t.Helper()
-	return newPollRigAdmitting(t, domain.ResultPinV1, prepare...)
+	return newPollRigAdmitting(t, normalizationrun.ResultPinV1, prepare...)
 }
 
-func newPollRigAdmitting(t *testing.T, pin domain.ResultPin, prepare ...func(*testing.T, dispatchRig)) pollRig {
+func newPollRigAdmitting(t *testing.T, pin normalizationrun.ResultPin, prepare ...func(*testing.T, dispatchRig)) pollRig {
 	t.Helper()
 	r := pollRig{dispatchRig: newDispatchRigAdmitting(t, pin)}
 	for _, change := range prepare {

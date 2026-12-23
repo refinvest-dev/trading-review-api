@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
-const vectorV2Path = "../../../internal/domain/normalization/testdata/result-integrity-v2.json"
+const vectorV2Path = "../../../normalization/internal/domain/testdata/result-integrity-v2.json"
 
 // storeAsV2 rewrites the admitted Run, before anything is sent, into the V2 Run a V2 admission would write: the
 // pair, the keys that bind it, and the V2 oracle's instrument in the pinned terms and the input identity. Admission
@@ -23,12 +23,12 @@ func storeAsV2(t *testing.T, r dispatchRig) {
   instrument_terms_json=replace(instrument_terms_json::text,'instrument-example','instrument-synthetic-1')::jsonb,
   input_identity_json=replace(input_identity_json::text,'instrument-example','instrument-synthetic-1')::jsonb,
   target_version_set_json=replace(target_version_set_json::text,'instrument-example','instrument-synthetic-1')::jsonb`)
-	bindRunKeys(t, r, domain.ResultPinV2)
+	bindRunKeys(t, r, normalizationrun.ResultPinV2)
 }
 
 // bindRunKeys recomputes the keys of an admitted Run whose stored documents were rewritten, and stores the result
 // pair they bind.
-func bindRunKeys(t *testing.T, r dispatchRig, pin domain.ResultPin) {
+func bindRunKeys(t *testing.T, r dispatchRig, pin normalizationrun.ResultPin) {
 	t.Helper()
 	var run, token, identity, versions string
 	var owner, generation int64
@@ -45,11 +45,11 @@ func bindRunKeys(t *testing.T, r dispatchRig, pin domain.ResultPin) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	logical, err := domain.LogicalKey(owner, fingerprint, generation, pin)
+	logical, err := normalizationrun.LogicalKey(owner, fingerprint, generation, pin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	computeKey, err := domain.ComputeKey(run, logical, token, versions, generation)
+	computeKey, err := normalizationrun.ComputeKey(run, logical, token, versions, generation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestResultV2StageIsVerified(t *testing.T) {
 	var singletons, rows int
 	if err := r.pool.QueryRow(r.ctx, `
 SELECT count(*) FILTER (WHERE section_type=$1),count(*) FILTER (WHERE section_type=$2)
-FROM trading_normalization_staged_items`, domain.AnalyticsInputSupplement, sectionSupplementRows).
+FROM trading_normalization_staged_items`, normalizationrun.AnalyticsInputSupplement, sectionSupplementRows).
 		Scan(&singletons, &rows); err != nil || singletons != 1 || rows != 1 {
 		t.Fatal(singletons, rows, err)
 	}
@@ -258,7 +258,7 @@ func TestResultV2PnLFollowsThePinnedSettlementAsset(t *testing.T) {
 
 // A complete payload of the other pair is a mismatch in both directions, and V1 takes no supplement.
 func TestResultPayloadOfTheOtherPair(t *testing.T) {
-	pinned := func(pin domain.ResultPin) func(object) {
+	pinned := func(pin normalizationrun.ResultPin) func(object) {
 		return func(d object) {
 			d["resultSchemaVersion"], d["resultHashSpecificationVersion"] = pin.SchemaVersion, pin.HashSpecificationVersion
 		}
@@ -269,9 +269,9 @@ func TestResultPayloadOfTheOtherPair(t *testing.T) {
 		r.results.document = newResultV2Document(t, r)
 		r.results.payload = encode(t, r.results.document)
 		r.results.describe = func(d object) {
-			pinned(domain.ResultPinV1)(d)
+			pinned(normalizationrun.ResultPinV1)(d)
 			d["sectionDigests"] = slices.DeleteFunc(slices.Clone(d["sectionDigests"].([]any)), func(digest any) bool {
-				return digest.(object)["sectionType"] == domain.AnalyticsInputSupplement
+				return digest.(object)["sectionType"] == normalizationrun.AnalyticsInputSupplement
 			})
 		}
 		r.mustReceive(t, true)
@@ -279,7 +279,7 @@ func TestResultPayloadOfTheOtherPair(t *testing.T) {
 	})
 	t.Run("V1 payload on a V2 Run", func(t *testing.T) {
 		r := newResultRig(t, storeAsV2)
-		r.results.describe = pinned(domain.ResultPinV2)
+		r.results.describe = pinned(normalizationrun.ResultPinV2)
 		r.mustReceive(t, true)
 		r.mustFail(t, codePinMismatch)
 	})

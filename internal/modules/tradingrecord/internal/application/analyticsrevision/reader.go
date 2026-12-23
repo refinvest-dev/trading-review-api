@@ -8,7 +8,7 @@ import (
 
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analyticsrevision"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 )
 
@@ -39,11 +39,11 @@ func (r *Reader) Revision(ctx context.Context, request query.Request) (query.Rev
 		return query.Revision{}, err
 	}
 
-	pin := normalization.ResultPin{
+	pin := normalizationrun.ResultPin{
 		SchemaVersion:            header.ResultSchemaVersion,
 		HashSpecificationVersion: header.ResultHashSpecificationVersion,
 	}
-	if pin != normalization.ResultPinV2 {
+	if pin != normalizationrun.ResultPinV2 {
 		return query.Revision{}, query.ErrUnsupported
 	}
 

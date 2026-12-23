@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/port"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )

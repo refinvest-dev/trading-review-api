@@ -12,7 +12,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 )
 
@@ -31,16 +31,16 @@ type Validator struct {
 	run      RunImportValidation
 	supports SupportsPin
 	// result is the pair every new Run is admitted with. A stored Run keeps its own.
-	result   normalization.ResultPin
-	retry    normalization.RetryPolicy
-	delivery normalization.DeliveryPolicy
+	result   normalizationrun.ResultPin
+	retry    normalizationrun.RetryPolicy
+	delivery normalizationrun.DeliveryPolicy
 	now      func() time.Time
 	newIDs   func() (ValidationIDs, error)
 }
 
 func NewValidator(
-	run RunImportValidation, supports SupportsPin, result normalization.ResultPin, retry normalization.RetryPolicy,
-	delivery normalization.DeliveryPolicy, now func() time.Time, newIDs func() (ValidationIDs, error),
+	run RunImportValidation, supports SupportsPin, result normalizationrun.ResultPin, retry normalizationrun.RetryPolicy,
+	delivery normalizationrun.DeliveryPolicy, now func() time.Time, newIDs func() (ValidationIDs, error),
 ) (*Validator, error) {
 	if run == nil || supports == nil || !result.Supported() || now == nil || newIDs == nil || retry.Validate() != nil ||
 		delivery.Validate() != nil {
@@ -73,7 +73,7 @@ func (v *Validator) Execute(ctx context.Context, cmd importvalidate.Command) (im
 		return importsession.SessionView{}, importvalidate.ErrUnavailable
 	}
 	cmd.Target = target
-	fingerprint := normalization.ValidateFingerprint(cmd.SessionID, target)
+	fingerprint := normalizationrun.ValidateFingerprint(cmd.SessionID, target)
 
 	var view importsession.SessionView
 	err = v.run(ctx, ident.OwnerID(cmd.OwnerID), cmd.MemberRevision, func(ctx context.Context, store port.ImportValidationStore) error {
@@ -96,7 +96,7 @@ func canonicalTarget(raw string) (string, error) {
 	if raw[0] != '{' {
 		return "", importvalidate.ErrInvalidArgument
 	}
-	canonical, err := normalization.CanonicalText(raw)
+	canonical, err := normalizationrun.CanonicalText(raw)
 	if err != nil {
 		return "", importvalidate.ErrInvalidArgument
 	}
@@ -167,7 +167,7 @@ func (v *Validator) admit(
 		return importsession.SessionView{}, err
 	}
 
-	admission, err := normalization.NewAdmission(normalization.AdmissionInput{
+	admission, err := normalizationrun.NewAdmission(normalizationrun.AdmissionInput{
 		Owner: cmd.OwnerID, BookID: int64(scope.BookID), SessionID: int64(scope.ID),
 		Venue: scope.Venue, ProductFamily: scope.ProductFamily, SettlementAsset: scope.SettlementAsset, PositionMode: scope.BookMode,
 		SourceTimezone: scope.SourceTimezone, ReviewTimezone: scope.ReviewTimezone,
@@ -178,7 +178,7 @@ func (v *Validator) admit(
 		RunID: ids.RunID, DispatchID: ids.DispatchID, AttemptToken: ids.AttemptToken, Now: now,
 	})
 	switch {
-	case errors.Is(err, normalization.ErrUnsupported):
+	case errors.Is(err, normalizationrun.ErrUnsupported):
 		return importsession.SessionView{}, importvalidate.ErrVersionUnavailable
 	case err != nil:
 		return importsession.SessionView{}, importvalidate.ErrIntegrity
@@ -236,26 +236,26 @@ func checkTarget(target string, scope port.ValidationScope) error {
 	if scope.VersionSetJSON == "" {
 		return importvalidate.ErrVersionUnavailable
 	}
-	pinned, err := normalization.CanonicalText(scope.VersionSetJSON)
+	pinned, err := normalizationrun.CanonicalText(scope.VersionSetJSON)
 	if err != nil || pinned != target {
 		return importvalidate.ErrVersionUnavailable
 	}
 	return nil
 }
 
-func requiredArtifacts(rows []port.ValidationArtifact, now time.Time) (normalization.ArtifactInput, normalization.ArtifactInput, error) {
+func requiredArtifacts(rows []port.ValidationArtifact, now time.Time) (normalizationrun.ArtifactInput, normalizationrun.ArtifactInput, error) {
 	trade, err := requiredArtifact(rows, rawartifact.TradeHistoryRole, now)
 	if err != nil {
-		return normalization.ArtifactInput{}, normalization.ArtifactInput{}, err
+		return normalizationrun.ArtifactInput{}, normalizationrun.ArtifactInput{}, err
 	}
 	position, err := requiredArtifact(rows, rawartifact.PositionHistoryRole, now)
 	if err != nil {
-		return normalization.ArtifactInput{}, normalization.ArtifactInput{}, err
+		return normalizationrun.ArtifactInput{}, normalizationrun.ArtifactInput{}, err
 	}
 	return trade, position, nil
 }
 
-func requiredArtifact(rows []port.ValidationArtifact, role string, now time.Time) (normalization.ArtifactInput, error) {
+func requiredArtifact(rows []port.ValidationArtifact, role string, now time.Time) (normalizationrun.ArtifactInput, error) {
 	var matches []port.ValidationArtifact
 	for _, row := range rows {
 		if row.Role == role {
@@ -264,17 +264,17 @@ func requiredArtifact(rows []port.ValidationArtifact, role string, now time.Time
 	}
 	switch {
 	case len(matches) == 0:
-		return normalization.ArtifactInput{}, importvalidate.ErrMissingArtifact
+		return normalizationrun.ArtifactInput{}, importvalidate.ErrMissingArtifact
 	case len(matches) > 1:
-		return normalization.ArtifactInput{}, importvalidate.ErrRoleConflict
+		return normalizationrun.ArtifactInput{}, importvalidate.ErrRoleConflict
 	}
 
 	artifact := matches[0]
 	if artifact.Retention != "ACTIVE" {
-		return normalization.ArtifactInput{}, importvalidate.ErrArtifactDeleted
+		return normalizationrun.ArtifactInput{}, importvalidate.ErrArtifactDeleted
 	}
 	if !now.Before(artifact.RawExpiresAt) {
-		return normalization.ArtifactInput{}, importvalidate.ErrArtifactExpired
+		return normalizationrun.ArtifactInput{}, importvalidate.ErrArtifactExpired
 	}
 
 	content := rawartifact.Content{
@@ -282,13 +282,13 @@ func requiredArtifact(rows []port.ValidationArtifact, role string, now time.Time
 		SHA256: artifact.SHA256, DialectCandidate: artifact.DialectCandidate,
 	}
 	if artifact.DialectCandidate != "AUTO" && artifact.DialectCandidate != roleDialect(role) {
-		return normalization.ArtifactInput{}, importvalidate.ErrRequestInvalid
+		return normalizationrun.ArtifactInput{}, importvalidate.ErrRequestInvalid
 	}
 	// A stored size, hash or descriptor outside the upload contract is a restore fault, not an expired source.
 	if artifact.ID <= 0 || !content.Valid() {
-		return normalization.ArtifactInput{}, importvalidate.ErrIntegrity
+		return normalizationrun.ArtifactInput{}, importvalidate.ErrIntegrity
 	}
-	return normalization.ArtifactInput{
+	return normalizationrun.ArtifactInput{
 		ID: artifact.ID, Role: role, SHA256: artifact.SHA256, ContentLength: artifact.ByteSize,
 		MediaType: artifact.ContentType, Dialect: artifact.DialectCandidate,
 	}, nil

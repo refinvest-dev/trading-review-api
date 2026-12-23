@@ -1,4 +1,5 @@
-package normalization
+// Package domain verifies a normalization result and classifies how a Run ends. It has no SQL, HTTP or clock.
+package domain
 
 import (
 	"crypto/sha256"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
@@ -59,10 +61,10 @@ var sectionsV1 = []string{ArtifactCoverages, CanonicalRecords, Capabilities, Qua
 	ReconciliationManifest, ReconciliationMatches, ReviewUnits, SourceEvidenceSnapshots}
 
 // sectionsV2 keeps the UTF-16 order of the section names, which puts the supplement first.
-var sectionsV2 = append([]string{AnalyticsInputSupplement}, sectionsV1...)
+var sectionsV2 = append([]string{normalizationrun.AnalyticsInputSupplement}, sectionsV1...)
 
 // manifestHashSpecification is what the reconciliation manifest declares under both pairs.
-var manifestHashSpecification = ResultPinV1.HashSpecificationVersion
+var manifestHashSpecification = normalizationrun.ResultPinV1.HashSpecificationVersion
 
 var (
 	rootFields = []string{"jobId", "coreLogicalJobId", "coreNormalizationRunId", "coreImportSessionId",
@@ -88,8 +90,8 @@ var (
 )
 
 // rootFieldsFor lists the exact root properties of a document with a supported pair.
-func rootFieldsFor(pin ResultPin) []string {
-	if pin == ResultPinV2 {
+func rootFieldsFor(pin normalizationrun.ResultPin) []string {
+	if pin == normalizationrun.ResultPinV2 {
 		return append(slices.Clone(rootFields), SupplementRootField)
 	}
 	return rootFields
@@ -121,7 +123,7 @@ func ItemIdentity(section string, value any) (string, error) {
 	switch section {
 	case AnalyticsInputSupplementRows:
 		return supplementRowIdentity(value)
-	case QualityReport, ReconciliationManifest, AnalyticsInputSupplement:
+	case QualityReport, ReconciliationManifest, normalizationrun.AnalyticsInputSupplement:
 		identity = SingletonItemIdentity
 	case Capabilities:
 		identity, _ = value.(string)
@@ -280,9 +282,9 @@ type ResultExpectation struct {
 	RunID, JobID, LogicalJobID, SessionID, AttemptToken string
 	Generation                                          int64
 	InputFingerprint                                    string
-	Versions                                            VersionSet
-	Pin                                                 ResultPin
-	Artifacts                                           []ArtifactInput
+	Versions                                            normalizationrun.VersionSet
+	Pin                                                 normalizationrun.ResultPin
+	Artifacts                                           []normalizationrun.ArtifactInput
 }
 
 // VerifiedResult holds the bounded metadata of a fully verified stage.
@@ -356,7 +358,7 @@ func (v verification) run(base map[string]any, expected ResultExpectation) (Veri
 	}
 	// The supplement is checked before counts and digests: a changed value has to fail by the rule it breaks.
 	var supplement map[string]any
-	if pin == ResultPinV2 {
+	if pin == normalizationrun.ResultPinV2 {
 		if supplement, err = v.supplement(); err != nil {
 			return VerifiedResult{}, err
 		}
@@ -392,11 +394,11 @@ func (v verification) run(base map[string]any, expected ResultExpectation) (Veri
 	return v.digests(pin, root, manifest, quality, supplement, counts, staged, manifestHash)
 }
 
-func (v verification) digests(pin ResultPin, root, manifest, quality, supplement, counts map[string]any,
+func (v verification) digests(pin normalizationrun.ResultPin, root, manifest, quality, supplement, counts map[string]any,
 	staged map[string]int64, manifestHash string,
 ) (VerifiedResult, error) {
 	sections := sectionsV1
-	if pin == ResultPinV2 {
+	if pin == normalizationrun.ResultPinV2 {
 		sections = sectionsV2
 	}
 	digests := make([]any, 0, len(sections))
@@ -406,7 +408,7 @@ func (v verification) digests(pin ResultPin, root, manifest, quality, supplement
 		var err error
 		switch section {
 		case ReconciliationManifest:
-		case AnalyticsInputSupplement:
+		case normalizationrun.AnalyticsInputSupplement:
 			sum, err = v.objectHash(supplement, map[string]string{SupplementRowsField: AnalyticsInputSupplementRows})
 		case QualityReport:
 			sum, err = v.objectHash(quality, map[string]string{"validationIssues": ValidationIssues})
@@ -457,15 +459,15 @@ func (v verification) digests(pin ResultPin, root, manifest, quality, supplement
 }
 
 // CheckDocumentPin returns the pair a document declares, which has to be supported and the pinned one.
-func CheckDocumentPin(document map[string]any, pinned ResultPin) (ResultPin, error) {
+func CheckDocumentPin(document map[string]any, pinned normalizationrun.ResultPin) (normalizationrun.ResultPin, error) {
 	schema, _ := document["resultSchemaVersion"].(string)
 	specification, _ := document["resultHashSpecificationVersion"].(string)
-	pin := ResultPin{SchemaVersion: schema, HashSpecificationVersion: specification}
+	pin := normalizationrun.ResultPin{SchemaVersion: schema, HashSpecificationVersion: specification}
 	switch {
 	case !pin.Supported():
-		return ResultPin{}, resultError(SchemaUnsupported)
+		return normalizationrun.ResultPin{}, resultError(SchemaUnsupported)
 	case pin != pinned:
-		return ResultPin{}, resultError(PinMismatch)
+		return normalizationrun.ResultPin{}, resultError(PinMismatch)
 	}
 	return pin, nil
 }
@@ -664,7 +666,7 @@ func (v verification) objectHash(source map[string]any, arrays map[string]string
 	return hex.EncodeToString(digest.Sum(nil)), nil
 }
 
-func sourceHashesMatch(value any, artifacts []ArtifactInput) bool {
+func sourceHashesMatch(value any, artifacts []normalizationrun.ArtifactInput) bool {
 	hashes, ok := value.(map[string]any)
 	if !ok || len(hashes) != len(artifacts) {
 		return false

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 )
 
 // The verified rows go into the new Revision as they were staged (ADR-070). $1 is the Revision, $2 the Run.

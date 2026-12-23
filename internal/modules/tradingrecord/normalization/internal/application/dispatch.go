@@ -7,7 +7,8 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/port"
 )
 
@@ -64,7 +65,7 @@ type attempt struct {
 	claim port.ClaimedDispatch
 	// unresolved means an earlier create of this dispatch may already have reached Compute.
 	unresolved bool
-	artifacts  []domain.ArtifactInput
+	artifacts  []normalizationrun.ArtifactInput
 	result     port.Submission
 }
 
@@ -102,14 +103,14 @@ func (d *Dispatcher) claim(ctx context.Context) (attempt, bool, error) {
 }
 
 // submit builds the create from immutable Run values and fresh grants. No transaction is open.
-func (d *Dispatcher) submit(ctx context.Context, claim port.ClaimedDispatch) (port.Submission, []domain.ArtifactInput) {
+func (d *Dispatcher) submit(ctx context.Context, claim port.ClaimedDispatch) (port.Submission, []normalizationrun.ArtifactInput) {
 	if claim.DispatchPin != claim.RunPin {
 		return refused(domain.PinMismatch), nil
 	}
 	if !claim.RunPin.Supported() {
 		return refused(domain.SchemaUnsupported), nil
 	}
-	artifacts, err := domain.VerifySubmission(domain.StoredRun{
+	artifacts, err := normalizationrun.VerifySubmission(normalizationrun.StoredRun{
 		BookID: claim.BookID, SessionID: claim.SessionID, InputFingerprint: claim.InputFingerprint,
 		InputJSON: claim.InputJSON, IdentityJSON: claim.IdentityJSON, InstrumentTermsJSON: claim.InstrumentTermsJSON,
 	})
@@ -181,7 +182,7 @@ func (d *Dispatcher) record(ctx context.Context, store port.DispatchStore, a att
 }
 
 func (d *Dispatcher) nextAttempt(a attempt, retryAfter time.Duration, now time.Time) (time.Time, bool) {
-	policy, err := domain.ParseRetryPolicy(a.claim.RetryPolicyJSON)
+	policy, err := normalizationrun.ParseRetryPolicy(a.claim.RetryPolicyJSON)
 	if err != nil {
 		return time.Time{}, false
 	}
@@ -227,12 +228,12 @@ func (d *Dispatcher) fail(ctx context.Context, store port.DispatchStore, a attem
 
 // failureStore is what ending a Run as failed needs.
 type failureStore interface {
-	RawAvailable(context.Context, port.ClaimedDispatch, []domain.ArtifactInput, time.Time) (bool, error)
+	RawAvailable(context.Context, port.ClaimedDispatch, []normalizationrun.ArtifactInput, time.Time) (bool, error)
 	MarkFailed(context.Context, port.ClaimedDispatch, port.DispatchFailure, time.Time) (bool, error)
 }
 
 // failRun maps the code to the Session failure the same way Core does.
-func failRun(ctx context.Context, store failureStore, claim port.ClaimedDispatch, artifacts []domain.ArtifactInput,
+func failRun(ctx context.Context, store failureStore, claim port.ClaimedDispatch, artifacts []normalizationrun.ArtifactInput,
 	code string, now time.Time,
 ) error {
 	available := false
@@ -266,7 +267,7 @@ func safeCode(code string) string {
 	return domain.InternalError
 }
 
-func grantCommand(claim port.ClaimedDispatch, pinned domain.ArtifactInput) artifactgrant.IssueCommand {
+func grantCommand(claim port.ClaimedDispatch, pinned normalizationrun.ArtifactInput) artifactgrant.IssueCommand {
 	return artifactgrant.IssueCommand{
 		DispatchID: claim.DispatchID, SessionID: claim.SessionID, AttemptToken: claim.AttemptToken,
 		DeletionGeneration: claim.Generation,

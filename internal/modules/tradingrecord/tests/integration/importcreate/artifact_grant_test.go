@@ -23,7 +23,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/rawartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
@@ -83,10 +83,10 @@ func testWrapping(t *testing.T) (
 // newGrantRig admits a validation and replaces the trade artifact with real ciphertext from the upload store.
 func newGrantRig(t *testing.T) grantRig {
 	t.Helper()
-	return newGrantRigAdmitting(t, domain.ResultPinV1)
+	return newGrantRigAdmitting(t, normalizationrun.ResultPinV1)
 }
 
-func newGrantRigAdmitting(t *testing.T, pin domain.ResultPin) grantRig {
+func newGrantRigAdmitting(t *testing.T, pin normalizationrun.ResultPin) grantRig {
 	t.Helper()
 	r := grantRig{validateRig: newValidateRigAdmitting(t, pin, bothArtifacts...), root: t.TempDir(), payload: []byte("time,quantity\n2026-01-01,1\n")}
 	if _, err := r.pool.Exec(r.ctx, artifactGrantSchema); err != nil {

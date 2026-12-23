@@ -15,7 +15,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 )
@@ -57,12 +57,12 @@ func NewValidator(pool *pgxpool.Pool, runner *database.Runner, options ValidateO
 		})
 	}
 
-	retry := normalization.RetryPolicy{
+	retry := normalizationrun.RetryPolicy{
 		Version: options.RetryPolicyVersion, MaxAttempts: options.MaxAttempts, MaxElapsed: options.MaxElapsed,
 		InitialDelay: options.InitialDelay, MaxDelay: options.MaxDelay, Jitter: options.Jitter,
 	}
-	delivery := normalization.DeliveryPolicy{MaxAcceptedPayloadBytes: options.MaxAcceptedPayloadBytes}
-	result := normalization.ResultPin{
+	delivery := normalizationrun.DeliveryPolicy{MaxAcceptedPayloadBytes: options.MaxAcceptedPayloadBytes}
+	result := normalizationrun.ResultPin{
 		SchemaVersion: options.ResultSchemaVersion, HashSpecificationVersion: options.ResultHashSpecification,
 	}
 	validator, err := service.NewValidator(runValidation(pool, runner), supports, result, retry, delivery,

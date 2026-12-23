@@ -20,7 +20,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
@@ -91,8 +91,8 @@ func sizedPlanner() string {
 
 var sizedPins = []struct {
 	name string
-	pin  domain.ResultPin
-}{{"v1", domain.ResultPinV1}, {"v2", domain.ResultPinV2}}
+	pin  normalizationrun.ResultPin
+}{{"v1", normalizationrun.ResultPinV1}, {"v2", normalizationrun.ResultPinV2}}
 
 // generateSized runs the generator once and returns the directory that holds v1.json and v2.json.
 func generateSized(t *testing.T, shape sizedShape) string {
@@ -193,10 +193,10 @@ func TestNormalizationResultSizeParser(t *testing.T) {
 			started := time.Now()
 			_, err = testsupport.ReadResult(bytes.NewReader(payload), version.pin, func(string, any) error { return nil })
 			parse := time.Since(started)
-			code, _ := domain.ResultCode(err)
+			code, _ := testsupport.ResultCode(err)
 			started = time.Now()
 			_, _ = testsupport.ReadResult(bytes.NewReader(payload), version.pin, func(section string, value any) error {
-				_, err := domain.NewStagedItem(section, value)
+				_, err := testsupport.NewStagedItem(section, value)
 				return err
 			})
 			staged := time.Since(started)
@@ -209,7 +209,7 @@ func TestNormalizationResultSizeParser(t *testing.T) {
 }
 
 // storeSized rewrites the admitted Run, before anything is sent, into a Run of the generated instrument and pair.
-func storeSized(pin domain.ResultPin) func(*testing.T, dispatchRig) {
+func storeSized(pin normalizationrun.ResultPin) func(*testing.T, dispatchRig) {
 	return func(t *testing.T, r dispatchRig) {
 		t.Helper()
 		r.exec(t, `UPDATE trading_normalization_runs SET
@@ -232,11 +232,11 @@ func storeSized(pin domain.ResultPin) func(*testing.T, dispatchRig) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		logical, err := domain.LogicalKey(owner, fingerprint, generation, pin)
+		logical, err := normalizationrun.LogicalKey(owner, fingerprint, generation, pin)
 		if err != nil {
 			t.Fatal(err)
 		}
-		computeKey, err := domain.ComputeKey(run, logical, token, versions, generation)
+		computeKey, err := normalizationrun.ComputeKey(run, logical, token, versions, generation)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -296,7 +296,7 @@ type sizedRig struct {
 }
 
 // newSizedRig serves one generated payload, bound to the submitted job, to a receiver whose statements are traced.
-func newSizedRig(t *testing.T, pin domain.ResultPin, payload []byte, lease, requestTimeout time.Duration) sizedRig {
+func newSizedRig(t *testing.T, pin normalizationrun.ResultPin, payload []byte, lease, requestTimeout time.Duration) sizedRig {
 	t.Helper()
 	decoded, err := canonicaljson.Decode(string(payload))
 	if err != nil {
@@ -503,7 +503,7 @@ func TestNormalizationResultSizePublication(t *testing.T) {
 						return
 					}
 					supplement := 0
-					if version.pin == domain.ResultPinV2 {
+					if version.pin == normalizationrun.ResultPinV2 {
 						supplement = shape.units
 					}
 					if units, rows, allocations := r.count(t, `SELECT count(*) FROM trading_ledger_review_units`),
@@ -672,7 +672,7 @@ func TestNormalizationResultSizeStagedChecks(t *testing.T) {
 	var captured []tracedQuery
 	t.Run("statements", func(t *testing.T) {
 		dir := generateSized(t, sizedShape{1, 2})
-		r := newSizedRig(t, domain.ResultPinV2, readSized(t, dir, "v2"), sizedResultLease, sizedRequestTimeout)
+		r := newSizedRig(t, normalizationrun.ResultPinV2, readSized(t, dir, "v2"), sizedResultLease, sizedRequestTimeout)
 		r.pause(t, true)
 		if _, err := r.tick(t); err != nil {
 			t.Fatal(err)
@@ -682,7 +682,7 @@ func TestNormalizationResultSizeStagedChecks(t *testing.T) {
 	for _, shape := range shapes {
 		dir := generateSized(t, shape)
 		t.Run(shape.String(), func(t *testing.T) {
-			r := newSizedRig(t, domain.ResultPinV2, readSized(t, dir, "v2"), budget, budget/45)
+			r := newSizedRig(t, normalizationrun.ResultPinV2, readSized(t, dir, "v2"), budget, budget/45)
 			r.ddl(t, `ALTER TABLE trading_normalization_staged_items SET (autovacuum_enabled=false)`)
 			r.pause(t, true)
 			// The claim is canceled at the budget when the checks do not finish.
@@ -710,7 +710,7 @@ WHERE base_json IS NOT NULL`).Scan(&run); err != nil {
 			stage := testsupport.NewResults(r.pool).Stage(r.ctx, run)
 			for _, section := range []string{sectionCanonicalRecords, sectionSourceEvidenceSnapshots, sectionReviewUnits} {
 				rows, started := 0, time.Now()
-				if err := stage.Visit(section, func(domain.StagedItem) error { rows++; return nil }); err != nil {
+				if err := stage.Visit(section, func(testsupport.StagedItem) error { rows++; return nil }); err != nil {
 					t.Fatal(err)
 				}
 				t.Logf("PAGES shape=%v section=%s rows=%d ms=%d", shape, section, rows, time.Since(started).Milliseconds())

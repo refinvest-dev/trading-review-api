@@ -1,8 +1,9 @@
-package normalization
+package domain
 
 import (
 	"encoding/json"
 	"errors"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"os"
 	"slices"
 	"strings"
@@ -134,14 +135,14 @@ func stageDocument(t *testing.T, document map[string]any) (map[string]any, rowSt
 	document["qualityReport"] = map[string]any{}
 	if supplement, ok := document[SupplementRootField].(map[string]any); ok {
 		move(supplement, SupplementRowsField, AnalyticsInputSupplementRows)
-		add(AnalyticsInputSupplement, supplement)
+		add(normalizationrun.AnalyticsInputSupplement, supplement)
 		document[SupplementRootField] = map[string]any{}
 	}
 	document[StageFormatField] = StageFormat
 	return document, stage, failure
 }
 
-func expectationOf(t *testing.T, document map[string]any, pin ResultPin) ResultExpectation {
+func expectationOf(t *testing.T, document map[string]any, pin normalizationrun.ResultPin) ResultExpectation {
 	t.Helper()
 	text := func(name string) string { value, _ := document[name].(string); return value }
 	identity, err := json.Marshal(map[string]any{"hashSpecificationVersion": document["hashSpecificationVersion"],
@@ -149,7 +150,7 @@ func expectationOf(t *testing.T, document map[string]any, pin ResultPin) ResultE
 	if err != nil {
 		t.Fatal(err)
 	}
-	versions, err := ReadVersionSet(string(identity))
+	versions, err := normalizationrun.ReadVersionSet(string(identity))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,13 +164,13 @@ func expectationOf(t *testing.T, document map[string]any, pin ResultPin) ResultE
 		Versions: versions, Pin: pin}
 	manifest := document["reconciliationManifest"].(map[string]any)
 	for role, sha := range manifest["sourceArtifactHashesByRole"].(map[string]any) {
-		expected.Artifacts = append(expected.Artifacts, ArtifactInput{Role: role, SHA256: sha.(string)})
+		expected.Artifacts = append(expected.Artifacts, normalizationrun.ArtifactInput{Role: role, SHA256: sha.(string)})
 	}
 	return expected
 }
 
 // verifyDocument stages a document and verifies it against a Run pinned to pin.
-func verifyDocument(t *testing.T, document map[string]any, pin ResultPin) (rowStage, VerifiedResult, error) {
+func verifyDocument(t *testing.T, document map[string]any, pin normalizationrun.ResultPin) (rowStage, VerifiedResult, error) {
 	t.Helper()
 	expected := expectationOf(t, document, pin)
 	base, stage, err := stageDocument(t, document)
@@ -193,7 +194,7 @@ func wantCode(t *testing.T, name string, err error, want string) {
 
 func TestTheContextV2OracleVerifiesFromStagedRows(t *testing.T) {
 	v := loadOracleV2(t)
-	stage, result, err := verifyDocument(t, v.document(t), ResultPinV2)
+	stage, result, err := verifyDocument(t, v.document(t), normalizationrun.ResultPinV2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +209,7 @@ func TestTheContextV2OracleVerifiesFromStagedRows(t *testing.T) {
 		item := digest.(map[string]any)
 		section := item["sectionType"].(string)
 		if item["sectionHash"] != v.Sections[section].SHA256 ||
-			item["hashSpecificationVersion"] != ResultPinV2.HashSpecificationVersion {
+			item["hashSpecificationVersion"] != normalizationrun.ResultPinV2.HashSpecificationVersion {
 			t.Error("section digest differs", section)
 		}
 	}
@@ -226,7 +227,7 @@ func TestTheContextInvalidCases(t *testing.T) {
 		document := v.document(t)
 		path := strings.Split(strings.TrimPrefix(invalid.Mutation.Path, "/terminalPayload/"), "/")
 		mutate(t, document, path, invalid.Mutation.Value, invalid.Mutation.RemoveIndex)
-		stage, _, err := verifyDocument(t, document, ResultPinV2)
+		stage, _, err := verifyDocument(t, document, normalizationrun.ResultPinV2)
 		if rowLocal[invalid.ID] {
 			wantCode(t, invalid.ID, err, invalid.Code)
 		} else if *stage.references != 1 {
@@ -277,28 +278,28 @@ func index(t *testing.T, step string) int {
 // The pair is judged before the fields, so a complete document of the other pair is a mismatch.
 func TestTheResultPairIsComparedBeforeTheFields(t *testing.T) {
 	v := loadOracleV2(t)
-	withPin := func(pin ResultPin) map[string]any {
+	withPin := func(pin normalizationrun.ResultPin) map[string]any {
 		document := v.document(t)
 		document["resultSchemaVersion"], document["resultHashSpecificationVersion"] = pin.SchemaVersion,
 			pin.HashSpecificationVersion
 		return document
 	}
-	crossed := ResultPin{SchemaVersion: ResultPinV2.SchemaVersion,
-		HashSpecificationVersion: ResultPinV1.HashSpecificationVersion}
+	crossed := normalizationrun.ResultPin{SchemaVersion: normalizationrun.ResultPinV2.SchemaVersion,
+		HashSpecificationVersion: normalizationrun.ResultPinV1.HashSpecificationVersion}
 	without := v.document(t)
 	delete(without, SupplementRootField)
 
 	cases := map[string]struct {
 		document map[string]any
-		pinned   ResultPin
+		pinned   normalizationrun.ResultPin
 		want     string
 	}{
-		"complete V2 on a V1 Run":     {v.document(t), ResultPinV1, PinMismatch},
-		"only the pair says V1":       {withPin(ResultPinV1), ResultPinV2, PinMismatch},
-		"V1 pair with the supplement": {withPin(ResultPinV1), ResultPinV1, SchemaUnsupported},
-		"V2 without the supplement":   {without, ResultPinV2, SchemaUnsupported},
-		"crossed pair":                {withPin(crossed), ResultPinV2, SchemaUnsupported},
-		"unknown pair":                {withPin(ResultPin{SchemaVersion: "V3"}), ResultPinV2, SchemaUnsupported},
+		"complete V2 on a V1 Run":     {v.document(t), normalizationrun.ResultPinV1, PinMismatch},
+		"only the pair says V1":       {withPin(normalizationrun.ResultPinV1), normalizationrun.ResultPinV2, PinMismatch},
+		"V1 pair with the supplement": {withPin(normalizationrun.ResultPinV1), normalizationrun.ResultPinV1, SchemaUnsupported},
+		"V2 without the supplement":   {without, normalizationrun.ResultPinV2, SchemaUnsupported},
+		"crossed pair":                {withPin(crossed), normalizationrun.ResultPinV2, SchemaUnsupported},
+		"unknown pair":                {withPin(normalizationrun.ResultPin{SchemaVersion: "V3"}), normalizationrun.ResultPinV2, SchemaUnsupported},
 	}
 	for name, test := range cases {
 		_, _, err := verifyDocument(t, test.document, test.pinned)
@@ -389,7 +390,7 @@ func TestAnEmptySupplementHashesItsEmptyArray(t *testing.T) {
 func TestAStageWithoutReferenceChecksRefusesV2(t *testing.T) {
 	v := loadOracleV2(t)
 	document := v.document(t)
-	expected := expectationOf(t, document, ResultPinV2)
+	expected := expectationOf(t, document, normalizationrun.ResultPinV2)
 	base, stage, err := stageDocument(t, document)
 	if err != nil {
 		t.Fatal(err)

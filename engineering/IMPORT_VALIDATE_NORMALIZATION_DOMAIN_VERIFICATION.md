@@ -5,7 +5,7 @@ Use Case·Store·SQL·route·Main 선택은 없으며 Run을 저장하거나 접
 
 ## 구현한 것
 
-`internal/modules/tradingrecord/internal/domain/normalization`은 I/O 없이 다음을 계산한다.
+`internal/modules/tradingrecord/internal/domain/normalizationrun`(검증 당시 이름은 `normalization`)은 I/O 없이 다음을 계산한다.
 
 | 구성 | 내용 |
 |---|---|
@@ -20,7 +20,7 @@ Use Case·Store·SQL·route·Main 선택은 없으며 Run을 저장하거나 접
 
 기대값은 Go에서 다시 계산한 값이 아니라 **Core의 컴파일된 `NormalizationInputCanonicalizer`와
 `NormalizationInputFingerprint`를 직접 실행한 출력**이다(core-api의 로컬 빌드, 소스 수정 없음).
-[vectors_test.go](../internal/modules/tradingrecord/internal/domain/normalization/vectors_test.go)가 일치를 확인한다.
+[vectors_test.go](../internal/modules/tradingrecord/internal/domain/normalizationrun/vectors_test.go)가 일치를 확인한다.
 
 | 확인 | 근거 |
 |---|---|

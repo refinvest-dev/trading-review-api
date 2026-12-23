@@ -9,7 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/port"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -256,7 +257,7 @@ func (s storedStage) CheckSupplementReferences() error {
 	return nil
 }
 
-func (r *Results) InvalidEvidence(ctx context.Context, runID string, artifacts []domain.ArtifactInput) (bool, error) {
+func (r *Results) InvalidEvidence(ctx context.Context, runID string, artifacts []normalizationrun.ArtifactInput) (bool, error) {
 	ids := map[string]string{}
 	for _, artifact := range artifacts {
 		ids[artifact.Role] = strconv.FormatInt(artifact.ID, 10)

@@ -5,7 +5,8 @@ import (
 	"errors"
 	"time"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/port"
 )
 
@@ -95,7 +96,7 @@ func (a *Acknowledger) settle(ctx context.Context, ack port.Acknowledgement, out
 
 // nextDelivery stays within the policy pinned on the Run and before the payload expires.
 func (a *Acknowledger) nextDelivery(ack port.Acknowledgement, now time.Time) (time.Time, bool) {
-	policy, err := domain.ParseRetryPolicy(ack.RetryPolicyJSON)
+	policy, err := normalizationrun.ParseRetryPolicy(ack.RetryPolicyJSON)
 	if err != nil {
 		return time.Time{}, false
 	}

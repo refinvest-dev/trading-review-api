@@ -8,7 +8,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
 
@@ -21,7 +21,7 @@ type ImportValidationStore interface {
 	ActiveRunIsCurrent(context.Context, ValidationScope) (bool, error)
 	LoadValidationPins(context.Context, ValidationScope) (ValidationPins, error)
 	LockValidationArtifacts(context.Context, ValidationScope) ([]ValidationArtifact, error)
-	InsertAdmission(context.Context, ValidationScope, normalization.Admission) error
+	InsertAdmission(context.Context, ValidationScope, normalizationrun.Admission) error
 	CompleteValidationKey(context.Context, ident.OwnerID, string, ident.SessionID) error
 	ValidationView(context.Context, ValidationScope, time.Time) (importsession.SessionView, error)
 }

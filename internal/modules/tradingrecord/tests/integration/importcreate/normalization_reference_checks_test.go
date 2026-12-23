@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/testsupport"
 )
 
@@ -134,7 +134,7 @@ WHERE section_type=$1 LIMIT 1`, sectionSourceEvidenceSnapshots).Scan(&artifact);
 	if err != nil {
 		t.Fatal(err)
 	}
-	artifacts := []domain.ArtifactInput{{Role: "TRADE_HISTORY", ID: artifactID}}
+	artifacts := []normalizationrun.ArtifactInput{{Role: "TRADE_HISTORY", ID: artifactID}}
 	// A record that the unit names and no allocation does, so that only the unit's evidence reads it.
 	r.exec(t, addRecord("record-extra", "record-synthetic-1", `{"sourceExecutionKey":"execution-extra"}`))
 	r.exec(t, listInUnitEvidence("record-extra"))
@@ -337,7 +337,7 @@ WHERE section_type=$1 LIMIT 1`, sectionSourceEvidenceSnapshots).Scan(&artifact);
 
 			results := testsupport.NewResults(r.pool)
 			err := results.Stage(r.ctx, run).(interface{ CheckSupplementReferences() error }).CheckSupplementReferences()
-			code, known := domain.ResultCode(err)
+			code, known := testsupport.ResultCode(err)
 			if (err != nil && !known) || code != tc.supplement {
 				t.Errorf("supplement = %v; want %q", err, tc.supplement)
 			}

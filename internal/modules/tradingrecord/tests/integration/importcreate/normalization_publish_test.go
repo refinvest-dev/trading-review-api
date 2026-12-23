@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
@@ -187,7 +187,7 @@ FROM trading_ledger_revisions`).Scan(&stored, &announced); err != nil {
 		t.Fatal(err)
 	}
 	delete(decoded.(object), "manifestHash")
-	normalized, err := domain.Normalize(decoded)
+	normalized, err := testsupport.Normalize(decoded)
 	if err != nil {
 		t.Fatal(err)
 	}

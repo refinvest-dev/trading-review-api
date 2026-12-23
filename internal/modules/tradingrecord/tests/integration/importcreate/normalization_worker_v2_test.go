@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 )
 
 // mustSendV2 checks that every create sent so far asked for the V2 pair.
@@ -14,8 +14,8 @@ func mustSendV2(t *testing.T, sent []sentCreate, want int) {
 		t.Fatal("creates", len(sent), want)
 	}
 	for _, create := range sent {
-		if create.body["resultSchemaVersion"] != domain.ResultPinV2.SchemaVersion ||
-			create.body["resultHashSpecificationVersion"] != domain.ResultPinV2.HashSpecificationVersion {
+		if create.body["resultSchemaVersion"] != normalizationrun.ResultPinV2.SchemaVersion ||
+			create.body["resultHashSpecificationVersion"] != normalizationrun.ResultPinV2.HashSpecificationVersion {
 			t.Fatal("pair", create.body["resultSchemaVersion"], create.body["resultHashSpecificationVersion"])
 		}
 	}

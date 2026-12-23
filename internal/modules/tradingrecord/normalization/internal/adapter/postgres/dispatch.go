@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/port"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -100,7 +100,7 @@ func (d *Dispatches) ClaimUnresolved(ctx context.Context, owner string, now, unt
 
 // supportedPins are the result pairs this Worker takes from submission to publication. A dispatch or a result of
 // another pair is left for a Worker that supports it.
-var supportedPins = []domain.ResultPin{domain.ResultPinV1, domain.ResultPinV2}
+var supportedPins = []normalizationrun.ResultPin{normalizationrun.ResultPinV1, normalizationrun.ResultPinV2}
 
 // supportedPinColumns are the supported pairs as the two parallel arrays a claim matches against.
 func supportedPinColumns() (schemas, hashSpecifications []string) {
@@ -223,7 +223,7 @@ FROM trading_normalization_runs WHERE id=$1::uuid`,
 }
 
 func (s *DispatchStore) RawAvailable(ctx context.Context, c port.ClaimedDispatch,
-	artifacts []domain.ArtifactInput, now time.Time,
+	artifacts []normalizationrun.ArtifactInput, now time.Time,
 ) (bool, error) {
 	for _, a := range artifacts {
 		var available bool

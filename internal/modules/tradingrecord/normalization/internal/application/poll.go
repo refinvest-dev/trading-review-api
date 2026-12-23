@@ -6,7 +6,8 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/port"
 )
 
@@ -58,8 +59,8 @@ func (p *Poller) Execute(ctx context.Context) (bool, error) {
 // polled is one claim with the verified input of its Run.
 type polled struct {
 	claim     port.ClaimedPoll
-	artifacts []domain.ArtifactInput
-	versions  domain.VersionSet
+	artifacts []normalizationrun.ArtifactInput
+	versions  normalizationrun.VersionSet
 }
 
 // apply stores one decision. It runs after the scope check, under the parent locks.
@@ -93,7 +94,7 @@ func (p *Poller) pollOne(ctx context.Context) (bool, error) {
 
 func verify(claim port.ClaimedPoll) (polled, bool) {
 	run := polled{claim: claim}
-	artifacts, err := domain.VerifySubmission(domain.StoredRun{
+	artifacts, err := normalizationrun.VerifySubmission(normalizationrun.StoredRun{
 		BookID: claim.BookID, SessionID: claim.SessionID, InputFingerprint: claim.InputFingerprint,
 		InputJSON: claim.InputJSON, IdentityJSON: claim.IdentityJSON, InstrumentTermsJSON: claim.InstrumentTermsJSON,
 	})
@@ -101,7 +102,7 @@ func verify(claim port.ClaimedPoll) (polled, bool) {
 		return run, false
 	}
 	run.artifacts = artifacts
-	run.versions, err = domain.ReadVersionSet(claim.IdentityJSON)
+	run.versions, err = normalizationrun.ReadVersionSet(claim.IdentityJSON)
 	return run, err == nil
 }
 
@@ -211,7 +212,7 @@ func (p *Poller) prepareAttempt(ctx context.Context, run *polled, job port.Job) 
 			return p.keepPolling(*run)(ctx, store, now)
 		}
 		// The Run's time budget fixes how long its grants may be renewed.
-		policy, err := domain.ParseRetryPolicy(run.claim.RetryPolicyJSON)
+		policy, err := normalizationrun.ParseRetryPolicy(run.claim.RetryPolicyJSON)
 		if err != nil || now.Sub(run.claim.RunCreatedAt) >= policy.MaxElapsed {
 			return p.fail(*run, domain.TemporaryFailure)(ctx, store, now)
 		}
@@ -262,7 +263,7 @@ func (p *Poller) keepPolling(run polled) apply {
 // awaitCurrentAttempt ignores a result of another attempt until the Run's time budget is spent.
 func (p *Poller) awaitCurrentAttempt(run polled) apply {
 	return func(ctx context.Context, store port.PollStore, now time.Time) error {
-		policy, err := domain.ParseRetryPolicy(run.claim.RetryPolicyJSON)
+		policy, err := normalizationrun.ParseRetryPolicy(run.claim.RetryPolicyJSON)
 		if err != nil || now.Sub(run.claim.RunCreatedAt) >= policy.MaxElapsed {
 			return p.fail(run, domain.TemporaryFailure)(ctx, store, now)
 		}
@@ -282,7 +283,7 @@ func (p *Poller) countFailure(run polled) apply {
 }
 
 func (p *Poller) nextAttempt(claim port.ClaimedPoll, count int, now time.Time) (time.Time, bool) {
-	policy, err := domain.ParseRetryPolicy(claim.RetryPolicyJSON)
+	policy, err := normalizationrun.ParseRetryPolicy(claim.RetryPolicyJSON)
 	if err != nil {
 		return time.Time{}, false
 	}
@@ -319,7 +320,7 @@ func (p *Poller) retryJob(ctx context.Context, store port.PollStore, run polled,
 	if err != nil {
 		return err
 	}
-	key, err := domain.ComputeKey(run.claim.RunID, run.claim.LogicalKey, token, run.versions.Hash, run.claim.Generation)
+	key, err := normalizationrun.ComputeKey(run.claim.RunID, run.claim.LogicalKey, token, run.versions.Hash, run.claim.Generation)
 	if err != nil {
 		return p.fail(run, domain.InternalError)(ctx, store, now)
 	}

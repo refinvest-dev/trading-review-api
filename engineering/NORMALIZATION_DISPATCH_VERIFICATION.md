@@ -11,7 +11,7 @@
 | 위치 | 내용 |
 |---|---|
 | [`normalization/internal/application`](../internal/modules/tradingrecord/normalization/internal/application/dispatch.go) | 선점 → Tx 밖 입력 검증·grant 발급·제출 → 결과 기록 Tx |
-| [`domain/normalization`](../internal/modules/tradingrecord/internal/domain/normalization/submission.go) | 저장된 입력의 `inputSetHash`·artifact·instrument terms 검증과 [재시도 계산](../internal/modules/tradingrecord/internal/domain/normalization/retry.go) |
+| [`domain/normalizationrun`](../internal/modules/tradingrecord/internal/domain/normalizationrun/submission.go) | 저장된 입력의 `inputSetHash`·artifact·instrument terms 검증과 [재시도 계산](../internal/modules/tradingrecord/internal/domain/normalizationrun/retry.go) |
 | [`adapter/postgres`](../internal/modules/tradingrecord/normalization/internal/adapter/postgres/dispatch.go) | 전환 잠금, `FOR UPDATE SKIP LOCKED` 선점, lease 조건부 결과 저장 |
 | [`adapter/compute`](../internal/modules/tradingrecord/normalization/internal/adapter/compute/client.go) | `POST /trading-review/normalization-jobs`와 응답 분류 |
 | [`normalization.NewDispatcher`](../internal/modules/tradingrecord/normalization/dispatch.go) | tick 하나를 조립하는 공개 API. grant 발급은 [S1](NORMALIZATION_READ_GRANT_VERIFICATION.md) 능력을 받는다 |
@@ -53,7 +53,7 @@
 ## 증적
 
 단위 test:
-[재시도 계산](../internal/modules/tradingrecord/internal/domain/normalization/retry_test.go),
+[재시도 계산](../internal/modules/tradingrecord/internal/domain/normalizationrun/retry_test.go),
 [Compute client](../internal/modules/tradingrecord/normalization/internal/adapter/compute/client_test.go),
 [결과별 저장 규칙](../internal/modules/tradingrecord/normalization/internal/application/dispatch_test.go).
 
