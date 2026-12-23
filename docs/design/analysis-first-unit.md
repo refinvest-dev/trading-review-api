@@ -22,7 +22,7 @@ F1-A04는 Compute `a1c3e52`에서 실패하고, 수정이 merge된 main `4da0c9a
 
 | 저장소 | 있음 | 없음 |
 |---|---|---|
-| Go | [V2 결과 수신·보충 입력 발행](normalization-worker/result-v2-supplement.md)(배포 값 V1), [삭제용 분석 code](../../internal/modules/analysis/deletion/deletion.go) | 분석 Domain·접수·Worker·조회. Run 식별자 table은 [설계 후보 SQL](../../engineering/sql/book-deletion-inventory/analysis.sql)뿐 |
+| Go | [V2 결과 수신·보충 입력 발행](normalization-worker/result-v2-supplement.md)(배포 값 V1), [삭제용 분석 code](../../internal/modules/analysis/deletion/deletion.go) | 분석 Domain·접수·Worker·조회. Run 식별자 table은 [설계 후보 SQL](../../migrations/analysis/0003_run_identities_book_deletion_inventory.sql)뿐 |
 | Core | [입력 조립](https://github.com/refinvest-dev/core-api/blob/5e1fa9c/tradingreview/application/src/main/kotlin/com/refinvest/core/tradingreview/application/TradingAnalyticsInputBuilder.kt), [Revision reader](https://github.com/refinvest-dev/core-api/blob/5e1fa9c/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence/JdbcTradingAnalyticsRevisionReader.kt), artifact 저장, 삭제의 `analysisRunCount` | 분석 route·중계·Run 저장. 입력 조립을 부르는 production code |
 | Compute | [분석 job API](https://github.com/refinvest-dev/compute-api/blob/a1c3e52/src/refinvest/api/routes/trading_analytics_jobs.py)·[Worker](https://github.com/refinvest-dev/compute-api/blob/a1c3e52/docs/ANALYTICS_WORKER_APPLICATION.md) | — |
 

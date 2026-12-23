@@ -22,7 +22,7 @@ Compute·Storage 호출은 기존대로 DB 트랜잭션 밖에서 수행한다.
 
 1. 기존 Trading Review writer와 삭제 Worker를 중지하고 Core 스키마 위에 Go `0002`와 `0003`을 순서대로 적용한다.
    이미 적용된 migration은 건너뛴다. `0003`은 실제 Account 행에서 owner와 ID를 가져와 초기 제어 행을 채운다.
-2. Analysis·재처리 식별자 등록 트리거가 설치된 환경은 [Record 등록 함수](sql/book-deletion-inventory/record-run-guard.sql)를
+2. Analysis·재처리 식별자 등록 트리거가 설치된 환경은 [Record 등록 함수](../migrations/tradingrecord/0011_run_identity_guard.sql)를
    다시 적용한다. 함수 정의를 바꾸면 기존 두 트리거도 새 잠금 순서를 사용한다.
 3. 현재 Account와 진행 중인 Book 요청의 원 parent를 제어 행에 owner까지 대조한다. 과거 Account 행이 이미 사라져
    제어 행을 만들 수 없는 요청은 인계에서 별도 확인하고 근거가 확정될 때까지 보류한다.

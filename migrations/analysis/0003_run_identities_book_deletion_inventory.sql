@@ -1,4 +1,5 @@
--- Design candidate. Install in a disposable schema with the Core-compatible baseline.
+-- One row per Analysis Run, locked and checked by the Record guard of
+-- migrations/tradingrecord/0011, and the Run identities a Book deletion captured.
 CREATE TABLE trading_analysis_run_identities (
     id bigint PRIMARY KEY CHECK (id > 0),
     owner_member_id bigint NOT NULL,

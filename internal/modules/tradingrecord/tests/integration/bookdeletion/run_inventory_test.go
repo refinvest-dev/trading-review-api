@@ -23,8 +23,15 @@ func setupRunInventory(t *testing.T) fixture {
 func (f fixture) installRunInventory(t *testing.T, filename string) {
 	t.Helper()
 
-	path := filepath.Join("..", "..", "..", "..", "..", "..", "engineering", "sql", "book-deletion-inventory", filename)
-	ddl, err := os.ReadFile(path)
+	// The Record guard and the Analysis catalog are migrations; the others are still candidates.
+	path, ok := map[string]string{
+		"record-run-guard.sql": "migrations/tradingrecord/0011_run_identity_guard.sql",
+		"analysis.sql":         "migrations/analysis/0003_run_identities_book_deletion_inventory.sql",
+	}[filename]
+	if !ok {
+		path = "engineering/sql/book-deletion-inventory/" + filename
+	}
+	ddl, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "..", filepath.FromSlash(path)))
 	if err != nil {
 		t.Fatal(err)
 	}

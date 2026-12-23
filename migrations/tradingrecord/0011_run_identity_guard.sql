@@ -1,5 +1,6 @@
--- Record-owned storage guard shared by the two Run identity catalogs.
--- Install after 0003_account_controls.sql and before the catalogs.
+-- Record-owned storage guard shared by the two Run identity catalogs: Analysis
+-- (migrations/analysis/0003) and the Reprocessing candidate. Install after
+-- 0003_account_controls.sql and before the catalogs.
 CREATE OR REPLACE FUNCTION lock_trading_book_for_run_identity() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path TO pg_catalog, pg_temp

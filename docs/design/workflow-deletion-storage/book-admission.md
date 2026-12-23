@@ -117,7 +117,7 @@ Record의 Reprocessing inventory, Analysis inventory를 연결한다. Workflow�
 
 | 저장 자료 | 소유권과 제약 |
 |---|---|
-| [Analysis Run 식별자와 workset](../../../engineering/sql/book-deletion-inventory/analysis.sql) | Analysis가 소유한다. Run ID는 양수 int64이며 owner와 Book 관계는 Record Book의 복합 FK로 확인한다. |
+| [Analysis Run 식별자와 workset](../../../migrations/analysis/0003_run_identities_book_deletion_inventory.sql) | Analysis가 소유한다. Run ID는 양수 int64이며 owner와 Book 관계는 Record Book의 복합 FK로 확인한다. |
 | [Reprocessing Run 식별자와 workset](../../../engineering/sql/book-deletion-inventory/reprocessing.sql) | TradingRecord가 소유한다. 한 논리 Run ID가 요청 시점 count에 한 번만 포함된다. |
 | 각 모듈의 정리 작업 | 새 요청 ID, owner, Book, 삭제 세대, count를 workset에 저장한다. 각 Run ID를 요청에 연결하고 원 Run row가 지워진 뒤에도 작업 대상 ID를 보존한다. |
 
@@ -131,7 +131,7 @@ attempt/result의 정리 근거, 전체 writer·중첩 control fence, 운영 mig
 
 ## Run 식별자의 등록과 삭제 경합
 
-두 식별자 테이블은 [Record가 소유한 PostgreSQL 등록 Guard](../../../engineering/sql/book-deletion-inventory/record-run-guard.sql)를
+두 식별자 테이블은 [Record가 소유한 PostgreSQL 등록 Guard](../../../migrations/tradingrecord/0011_run_identity_guard.sql)를
 공유한다. 함수는 같은 스키마의 Core 호환 baseline에 먼저 설치한다. 신규 식별자의 INSERT는 READ COMMITTED Tx에서
 owner로 제한한 Account → Book 순서로 잠근다. 대기 중 삭제가 커밋될 수 있으므로 잠금 뒤 두 상태와 tombstone을 확인한다.
 기존 identity의 ID·owner·Book 변경은 거절한다.
