@@ -5,6 +5,7 @@ package analyticsinput
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 )
 
@@ -16,7 +17,10 @@ var (
 	// ErrUnsupported is a Revision without the engine inputs of the V2 result pair.
 	ErrUnsupported = errors.New("analytics input is unavailable for this revision")
 	ErrIntegrity   = errors.New("published revision does not match its hashes and counts")
-	ErrUnavailable = errors.New("analytics input unavailable")
+	// ErrEvidenceReference is an ErrIntegrity in which the manifest, an evidence reference or an instrument
+	// term does not resolve, as opposed to a hash or count that differs (ADR-105 C5).
+	ErrEvidenceReference = fmt.Errorf("%w: invalid manifest or evidence reference", ErrIntegrity)
+	ErrUnavailable       = errors.New("analytics input unavailable")
 )
 
 // Command carries verified values. OwnerID is not authentication.

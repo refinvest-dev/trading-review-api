@@ -7,8 +7,10 @@ import (
 	"testing"
 )
 
+const testPath = "/internal/trading-review/artifact-grants/"
+
 func TestTokensIssueVerifiableSingleSegmentURIs(t *testing.T) {
-	tokens, err := New(bytes.Repeat([]byte{7}, 32), "https://trading.internal:8443")
+	tokens, err := New(bytes.Repeat([]byte{7}, 32), "https://trading.internal:8443", testPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +31,7 @@ func TestTokensIssueVerifiableSingleSegmentURIs(t *testing.T) {
 		t.Fatal("tokens repeat")
 	}
 
-	other, _ := New(bytes.Repeat([]byte{8}, 32), "https://trading.internal:8443")
+	other, _ := New(bytes.Repeat([]byte{8}, 32), "https://trading.internal:8443", testPath)
 	last := "A"
 	if strings.HasSuffix(token, last) {
 		last = "E"
@@ -55,13 +57,18 @@ func TestTokensIssueVerifiableSingleSegmentURIs(t *testing.T) {
 
 func TestNewRefusesWeakSecretsAndUnsafeBaseURLs(t *testing.T) {
 	secret := bytes.Repeat([]byte{7}, 32)
-	if _, err := New(secret[:31], "https://trading.internal"); !errors.Is(err, ErrConfig) {
+	if _, err := New(secret[:31], "https://trading.internal", testPath); !errors.Is(err, ErrConfig) {
 		t.Error("short secret accepted")
 	}
 	for _, base := range []string{"", "http://trading.internal", "https://", "https://user@trading.internal",
 		"https://trading.internal/prefix", "https://trading.internal?a=1", "https://trading.internal#x", "trading.internal"} {
-		if _, err := New(secret, base); !errors.Is(err, ErrConfig) {
+		if _, err := New(secret, base, testPath); !errors.Is(err, ErrConfig) {
 			t.Errorf("base URL %q accepted", base)
+		}
+	}
+	for _, path := range []string{"", "grants/", "/grants"} {
+		if _, err := New(secret, "https://trading.internal", path); !errors.Is(err, ErrConfig) {
+			t.Errorf("path %q accepted", path)
 		}
 	}
 }
