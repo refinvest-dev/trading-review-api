@@ -190,7 +190,7 @@ field를 Go에서 만들지 않는다.
 | 위치(`internal/modules/tradingrecord` 기준) | 책임 |
 |---|---|
 | `contract/importvalidate` | Command·Result·오류 |
-| `internal/domain/normalization` | identity·canonical hash·key·Run 초기 상태. SQL·HTTP 없음 |
+| `internal/domain/normalizationrun` | identity·canonical hash·key·Run 초기 상태. SQL·HTTP 없음 |
 | `importing/internal/application` | 처리 순서. `withTx` 경계, replay·상태·Artifact 판정 |
 | `importing/internal/port` | 접수용 Store |
 | `importing/internal/adapter/postgres` | 잠금·claim·Insert·조건부 Update, Member 잠금 |

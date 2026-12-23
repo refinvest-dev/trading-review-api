@@ -75,7 +75,7 @@ SQL·잠금 순서·Tx 경계·오류·HTTP 동작·`contract`·Workflow는 바�
 변경이 기능 안에서 끝나는지는 아직 확인하지 못했다. 이 상태를 알고 확대한 것이며 기준을 충족했다는 기록이 아니다.
 
 - 옮긴 것: dispatch·poll·수신/발행·ACK·cleanup·읽기 grant의 Application·Port·PostgreSQL/Compute adapter·grant HTTP handler와 조립.
-- 남긴 것: `internal/domain/normalization`은 Import 검증과 분석 revision 조회도 쓴다. 파일 저장소 adapter와 그 Port는 Import·삭제와 공유한다.
+- 남긴 것: 당시 `internal/domain/normalization`은 Import 검증과 분석 revision 조회도 썼다. 이후 처리는 [Domain 이전](#domain-이전)에 적었다. 파일 저장소 adapter와 그 Port는 Import·삭제와 공유한다.
 - 공개 함수·타입은 root의 17개에서 12개로 줄었다. 통합 테스트용 `testsupport` 함수 2개는 따로 센다.
 
 ### Import 확대
@@ -142,7 +142,7 @@ Aggregate를 소유한 기능의 `internal/domain`으로 옮긴다. 다른 기�
 | 2 | `Session` → `importing/internal/domain` | 통합 테스트의 `Session` 생성 | 적용 |
 | 3 | `Book` → `book/internal/domain` | `Session` 생성과 Import Store의 부모 입력, `bookscope`의 `book.Snapshot`, 조회의 `book.Scope` | 적용 |
 | 4 | `Account` → `account/internal/domain` | `Book` 생성의 부모 입력, `bookscope`의 `account.Snapshot`, 삭제·Import의 `account.Restore` 검사, 조회의 `account.Scope` | 적용 |
-| 5 | 정규화의 결과 검증 규칙 → `normalization/internal/domain` | 저장된 Run을 읽는 `VersionSet`, revision 조회가 쓰는 구역 이름, 통합 테스트의 결과 규칙 사용 | 의존 분리 적용, 이동 예정 |
+| 5 | 정규화의 결과 검증 규칙 → `normalization/internal/domain` | 저장된 Run을 읽는 `VersionSet`, revision 조회가 쓰는 구역 이름, 통합 테스트의 결과 규칙 사용 | 적용 |
 
 2단계에서 `Session`과 `Policy`를 옮겼다. `Session`을 직접 만들던 통합 테스트 2개는 이미 열린 Use Case와 Store를 감싸는 방식으로 바꿔
 `importing/testsupport`는 10개를 유지한다.
@@ -162,15 +162,16 @@ Aggregate를 소유한 기능의 `internal/domain`으로 옮긴다. 다른 기�
 - `account.Scope`는 `Book`과 달리 공유 값에 둔다. Account 생성의 재요청 응답과 조회가 같은 허용 규칙을 쓴다.
 - 통합 테스트가 Store를 감싸려면 `AccountParent` 이름이 필요해 `book/testsupport`는 8개가 됐다. 같은 이유로 `Account` 이름을 연 `account/testsupport`는 7개다.
 
-5단계는 정규화 규칙의 일부만 옮긴다. `internal/domain/normalization`에는 두 가지가 섞여 있다.
+5단계는 정규화 규칙의 일부만 옮겼다. `internal/domain/normalization`에는 두 가지가 섞여 있었다.
 
-- 결과 검증(`result`, `result_canonical`, `supplement`, `outcome`)은 `normalization`만 쓰므로 옮긴다.
+- 결과 검증(`result`, `result_canonical`, `supplement`, `outcome`)은 `normalization`만 쓰므로 옮겼다.
 - Run 생성과 저장 형식(`admission`, `identity`, `keys`, `policy`, `retry`, `submission`, `version_set`, `text`, `canonical`)은
   Import가 쓰고 정규화가 읽는 같은 형식이라 `internal/domain`에 둔다. 이것까지 숨기면 Import가 입력·결과 타입을 복제하고 변환해야 한다.
-  결과 검증을 옮긴 뒤 package 이름을 `normalizationrun`으로 바꾼다.
+  역할이 드러나도록 package 이름을 `normalizationrun`으로 바꿨다. 기술 package를 쓰므로 위의 공유 값에는 넣지 않는다.
 
 의존은 결과 검증에서 Run 형식으로만 향한다. 의존 분리에서 `VersionSet`과 구역 이름 `AnalyticsInputSupplement`를 Run 형식의 파일로 옮겼다.
 통합 테스트는 저장되는 구역 이름과 오류 코드를 문자열로 직접 확인하고, JSON 처리는 `platform/canonicaljson`을 쓴다.
+결과 값 규칙을 쓰는 통합 테스트를 위해 `normalization/testsupport`는 2개에서 8개가 됐다.
 
 3·4단계는 잠금과 무결성 검사 코드의 입력·반환 타입을 바꾸므로 파일 이동과 나누고, 검사 조건과 오류가 같은지 PostgreSQL 테스트로 확인한다.
 공유 값이나 변환 코드가 줄어드는 결합보다 커지면 그 단계에서 멈추고 Aggregate를 `internal/domain`에 둔다.

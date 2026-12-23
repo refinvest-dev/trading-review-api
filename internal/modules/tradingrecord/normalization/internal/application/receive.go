@@ -11,8 +11,9 @@ import (
 	"strconv"
 	"time"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/port"
 )
 
@@ -83,8 +84,8 @@ type receipt struct {
 	// header is the descriptor this receipt is bound to, once one is known.
 	header    *port.StageHeader
 	claim     port.ClaimedResult
-	artifacts []domain.ArtifactInput
-	versions  domain.VersionSet
+	artifacts []normalizationrun.ArtifactInput
+	versions  normalizationrun.VersionSet
 	// mismatch is the transfer fault this payload already had; it allows no further re-read.
 	mismatch string
 }
@@ -458,7 +459,7 @@ func declaredLimits(header port.StageHeader) (map[string]int64, error) {
 		limits[digest.Section] = digest.Count
 	}
 	limits[domain.ValidationIssues] = counts["validationIssueCount"]
-	if header.ResultSchemaVersion == domain.ResultPinV2.SchemaVersion {
+	if header.ResultSchemaVersion == normalizationrun.ResultPinV2.SchemaVersion {
 		// The rows are nested inside one section digest, so their cap is the declared review units.
 		limits[domain.AnalyticsInputSupplementRows] = counts["reviewUnitCount"]
 	}
@@ -550,7 +551,7 @@ func failReceipt(ctx context.Context, store port.ResultStore, claim port.Claimed
 
 // nextAttempt applies the policy pinned on the Run; an unreadable policy has no budget.
 func (r *Receiver) nextAttempt(run receipt, now time.Time) (time.Time, bool) {
-	policy, err := domain.ParseRetryPolicy(run.claim.RetryPolicyJSON)
+	policy, err := normalizationrun.ParseRetryPolicy(run.claim.RetryPolicyJSON)
 	if err != nil {
 		return time.Time{}, false
 	}

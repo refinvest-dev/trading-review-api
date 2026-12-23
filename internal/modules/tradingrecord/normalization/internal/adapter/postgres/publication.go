@@ -7,7 +7,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/port"
 )
 
@@ -29,7 +30,7 @@ func (s *DispatchStore) LockPublicationScope(ctx context.Context, c port.Claimed
 }
 
 func (s *DispatchStore) LockRaw(ctx context.Context, c port.ClaimedDispatch,
-	artifacts []domain.ArtifactInput, now time.Time,
+	artifacts []normalizationrun.ArtifactInput, now time.Time,
 ) (bool, error) {
 	for _, a := range artifacts {
 		var available bool
@@ -187,7 +188,7 @@ FROM trading_normalization_runs WHERE id=$1::uuid`, []any{c.RunID}, &revision, &
 			return err
 		}
 	}
-	if c.RunPin == domain.ResultPinV2 {
+	if c.RunPin == normalizationrun.ResultPinV2 {
 		if err := s.publishSupplement(ctx, revision, c.RunID); err != nil {
 			return err
 		}

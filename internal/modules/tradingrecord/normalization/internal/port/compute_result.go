@@ -6,7 +6,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 )
 
 type ResultOutcome int
@@ -60,5 +60,5 @@ type NormalizationResults interface {
 	Download(ctx context.Context, download ResultDownload, sink io.Writer) Downloaded
 	// Read parses an authenticated payload, passing collection members to accept one at a time, and returns the
 	// remaining document with those collections emptied. The pinned pair decides whether the supplement is staged.
-	Read(payload io.Reader, pin normalization.ResultPin, accept func(section string, value any) error) (map[string]any, error)
+	Read(payload io.Reader, pin normalizationrun.ResultPin, accept func(section string, value any) error) (map[string]any, error)
 }

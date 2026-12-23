@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analyticsrevision"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/persistence"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -59,7 +59,7 @@ func (r *Reader) Revision(ctx context.Context, owner ident.OwnerID, revisionID s
 	var manifest, capabilities, terms string
 	out := &header.Revision
 	err := r.scope.Scan(ctx, r.pool, headerSQL,
-		[]any{revisionID, int64(owner), normalization.AnalyticsInputSupplement},
+		[]any{revisionID, int64(owner), normalizationrun.AnalyticsInputSupplement},
 		&header.ResultSchemaVersion, &header.ResultHashSpecificationVersion, &canonical, &reviewUnit,
 		&out.LedgerContentHash, &out.ManifestHash, &supplement, &manifest, &capabilities, &terms,
 		&out.CanonicalRecordCount, &out.ReviewUnitCount)

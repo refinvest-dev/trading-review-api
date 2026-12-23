@@ -11,7 +11,7 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 )
 
 // Disposable admission-only tables. Column names and constraints mirror Core's Flyway tables the Go side
@@ -101,11 +101,11 @@ type validateRig struct {
 
 func newValidateRig(t *testing.T, artifacts ...string) validateRig {
 	t.Helper()
-	return newValidateRigAdmitting(t, domain.ResultPinV1, artifacts...)
+	return newValidateRigAdmitting(t, normalizationrun.ResultPinV1, artifacts...)
 }
 
 // newValidateRigAdmitting is the rig of a process configured to admit that result pair.
-func newValidateRigAdmitting(t *testing.T, pin domain.ResultPin, artifacts ...string) validateRig {
+func newValidateRigAdmitting(t *testing.T, pin normalizationrun.ResultPin, artifacts ...string) validateRig {
 	t.Helper()
 	h := admissionSetup(t)
 	if _, err := h.pool.Exec(h.ctx, validateSchema); err != nil {
@@ -145,7 +145,7 @@ VALUES($1,$2,$3,NULL,'text/csv',$4,$5,$6,'ACTIVE',$7,$8,$9,'\x010203','k1')`,
 }
 
 // validator assembles the admission a process configured with that result pair would run.
-func (h *harness) validator(t *testing.T, pin domain.ResultPin) importvalidate.Execute {
+func (h *harness) validator(t *testing.T, pin normalizationrun.ResultPin) importvalidate.Execute {
 	t.Helper()
 	validate, err := h.newValidator(pin.SchemaVersion, pin.HashSpecificationVersion)
 	if err != nil {
@@ -450,9 +450,9 @@ SELECT array_agg(result_schema_version||'/'||result_hash_specification_version) 
 }
 
 func TestImportValidateAdmitsTheConfiguredPairAndKeepsItOnReplay(t *testing.T) {
-	for name, tc := range map[string]struct{ first, later domain.ResultPin }{
-		"V2 then a rollback to V1": {domain.ResultPinV2, domain.ResultPinV1},
-		"V1 then a switch to V2":   {domain.ResultPinV1, domain.ResultPinV2},
+	for name, tc := range map[string]struct{ first, later normalizationrun.ResultPin }{
+		"V2 then a rollback to V1": {normalizationrun.ResultPinV2, normalizationrun.ResultPinV1},
+		"V1 then a switch to V2":   {normalizationrun.ResultPinV1, normalizationrun.ResultPinV2},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newValidateRig(t, bothArtifacts...)
@@ -465,7 +465,7 @@ func TestImportValidateAdmitsTheConfiguredPairAndKeepsItOnReplay(t *testing.T) {
 				Scan(&logical, &inputSet); err != nil {
 				t.Fatal(err)
 			}
-			want, err := domain.LogicalKey(owner, inputSet, 0, tc.first)
+			want, err := normalizationrun.LogicalKey(owner, inputSet, 0, tc.first)
 			if err != nil || want != logical {
 				t.Fatal("logical key of another pair", logical, want, err)
 			}
@@ -485,7 +485,7 @@ func TestImportValidateAdmitsTheConfiguredPairAndKeepsItOnReplay(t *testing.T) {
 
 func TestImportValidatorRefusesAnUnsupportedResultPair(t *testing.T) {
 	h := admissionSetup(t)
-	v1, v2 := domain.ResultPinV1, domain.ResultPinV2
+	v1, v2 := normalizationrun.ResultPinV1, normalizationrun.ResultPinV2
 	for name, pin := range map[string][2]string{
 		"missing":   {"", ""},
 		"half":      {v1.SchemaVersion, ""},

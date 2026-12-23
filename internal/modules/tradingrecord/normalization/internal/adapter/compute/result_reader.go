@@ -7,7 +7,8 @@ import (
 	"io"
 	"strings"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 )
 
 // Local parser capacity, the same values Core configures by default.
@@ -48,13 +49,13 @@ var (
 
 // Read implements the strict streaming read of a payload. Duplicate names and invalid UTF-8 are refused, and
 // no collection is held in memory.
-func (c *Client) Read(payload io.Reader, pin domain.ResultPin, accept func(section string, value any) error) (
+func (c *Client) Read(payload io.Reader, pin normalizationrun.ResultPin, accept func(section string, value any) error) (
 	map[string]any, error,
 ) {
 	return ReadResult(payload, pin, accept)
 }
 
-func ReadResult(payload io.Reader, pin domain.ResultPin, accept func(section string, value any) error) (
+func ReadResult(payload io.Reader, pin normalizationrun.ResultPin, accept func(section string, value any) error) (
 	map[string]any, error,
 ) {
 	r := resultReader{decoder: jsontext.NewDecoder(payload), pin: pin, accept: accept}
@@ -79,7 +80,7 @@ func ReadResult(payload io.Reader, pin domain.ResultPin, accept func(section str
 
 type resultReader struct {
 	decoder *jsontext.Decoder
-	pin     domain.ResultPin
+	pin     normalizationrun.ResultPin
 	accept  func(string, any) error
 	// rejected keeps the failure of accept, which is returned as it is.
 	rejected      error
@@ -300,7 +301,7 @@ func (r *resultReader) manifest() (any, error) {
 // supplement stages the V2 supplement and leaves an empty object in the base document. Under another pair it is
 // read past and only its presence is kept: refusing it here would hide that the payload declares the other pair.
 func (r *resultReader) supplement() (any, error) {
-	if r.pin != domain.ResultPinV2 {
+	if r.pin != normalizationrun.ResultPinV2 {
 		return map[string]any{}, r.discard()
 	}
 	if err := r.require('{'); err != nil {
@@ -322,7 +323,7 @@ func (r *resultReader) supplement() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{}, r.emit(domain.AnalyticsInputSupplement, singleton)
+	return map[string]any{}, r.emit(normalizationrun.AnalyticsInputSupplement, singleton)
 }
 
 // supplementRows stages one row per review unit and judges their order, which storage does not keep.

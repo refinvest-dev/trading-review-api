@@ -10,7 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 )
 
 // testdata/result-integrity-v1.json is Compute's synthetic ADR-066 oracle, copied unchanged.
@@ -100,17 +101,17 @@ func expectation(t *testing.T, payload []byte) domain.ResultExpectation {
 	if err != nil {
 		t.Fatal(err)
 	}
-	versions, err := domain.ReadVersionSet(string(identity))
+	versions, err := normalizationrun.ReadVersionSet(string(identity))
 	if err != nil {
 		t.Fatal(err)
 	}
 	expected := domain.ResultExpectation{
 		RunID: document.Run, JobID: document.Job, LogicalJobID: document.Logical, SessionID: document.Session,
 		AttemptToken: document.Token, Generation: document.Generation, InputFingerprint: document.Input,
-		Versions: versions, Pin: domain.ResultPinV1,
+		Versions: versions, Pin: normalizationrun.ResultPinV1,
 	}
 	for role, sha := range document.Manifest.Hashes {
-		expected.Artifacts = append(expected.Artifacts, domain.ArtifactInput{Role: role, SHA256: sha})
+		expected.Artifacts = append(expected.Artifacts, normalizationrun.ArtifactInput{Role: role, SHA256: sha})
 	}
 	return expected
 }
@@ -119,7 +120,7 @@ func expectation(t *testing.T, payload []byte) domain.ResultExpectation {
 func verify(t *testing.T, payload []byte, pinned []byte) (memoryStage, domain.VerifiedResult, error) {
 	t.Helper()
 	stage := memoryStage{}
-	base, err := ReadResult(bytes.NewReader(payload), domain.ResultPinV1, func(section string, value any) error {
+	base, err := ReadResult(bytes.NewReader(payload), normalizationrun.ResultPinV1, func(section string, value any) error {
 		item, err := domain.NewStagedItem(section, value)
 		if err != nil {
 			return err
@@ -239,14 +240,14 @@ func TestReadResultBoundsDepthAndItemSize(t *testing.T) {
 		"long": `{"createdAt":"` + strings.Repeat("a", maxString+1) + `"}`,
 		"wide": `{"createdAt":[` + strings.Repeat(`"`+strings.Repeat("a", 1000)+`",`, maxItemBytes/1000+1) + `0]}`,
 	} {
-		_, err := ReadResult(strings.NewReader(payload), domain.ResultPinV1, func(string, any) error { return nil })
+		_, err := ReadResult(strings.NewReader(payload), normalizationrun.ResultPinV1, func(string, any) error { return nil })
 		if code, _ := domain.ResultCode(err); code != domain.TemporaryFailure {
 			t.Error(name, code, err)
 		}
 	}
 
 	failure := strconv.ErrRange
-	_, err := ReadResult(strings.NewReader(`{"capability":["A"]}`), domain.ResultPinV1, func(string, any) error { return failure })
+	_, err := ReadResult(strings.NewReader(`{"capability":["A"]}`), normalizationrun.ResultPinV1, func(string, any) error { return failure })
 	if err != failure {
 		t.Fatal("a staging failure was relabelled", err)
 	}
@@ -277,7 +278,7 @@ func TestReadResultBoundsASupplementRowApartFromOtherItems(t *testing.T) {
 	} {
 		for size, want := range map[int]string{tc.limit: "", tc.limit + 1: domain.TemporaryFailure} {
 			payload := fmt.Sprintf(tc.payload, item(size))
-			_, err := ReadResult(strings.NewReader(payload), domain.ResultPinV2, func(string, any) error { return nil })
+			_, err := ReadResult(strings.NewReader(payload), normalizationrun.ResultPinV2, func(string, any) error { return nil })
 			if code, _ := domain.ResultCode(err); code != want || want == "" && err != nil {
 				t.Errorf("%s of %d: %v; want %q", name, size, err, want)
 			}
@@ -289,10 +290,10 @@ func TestReadResultBoundsASupplementRowApartFromOtherItems(t *testing.T) {
 func TestReadResultStagesTheSupplementOfAV2RunOnly(t *testing.T) {
 	const payload = `{"analyticsInputSupplement":{"schemaVersion":"S","reviewUnitEngineInputs":[{"reviewUnitId":"a"},` +
 		`{"reviewUnitId":"b"}]},"terminalAt":"x"}`
-	for pin, want := range map[domain.ResultPin][]string{
-		domain.ResultPinV1: nil,
-		domain.ResultPinV2: {domain.AnalyticsInputSupplementRows, domain.AnalyticsInputSupplementRows,
-			domain.AnalyticsInputSupplement},
+	for pin, want := range map[normalizationrun.ResultPin][]string{
+		normalizationrun.ResultPinV1: nil,
+		normalizationrun.ResultPinV2: {domain.AnalyticsInputSupplementRows, domain.AnalyticsInputSupplementRows,
+			normalizationrun.AnalyticsInputSupplement},
 	} {
 		var staged []string
 		base, err := ReadResult(strings.NewReader(payload), pin, func(section string, _ any) error {
@@ -321,7 +322,7 @@ func TestReadResultJudgesTheSupplementRowsAsReceived(t *testing.T) {
 		rows(`[{"reviewUnitId":"a"`):                                        domain.PayloadParseFailed,
 		`{"analyticsInputSupplement":`:                                      domain.PayloadParseFailed,
 	} {
-		_, err := ReadResult(strings.NewReader(payload), domain.ResultPinV2, func(string, any) error { return nil })
+		_, err := ReadResult(strings.NewReader(payload), normalizationrun.ResultPinV2, func(string, any) error { return nil })
 		if code, safe := domain.ResultCode(err); !safe || code != want {
 			t.Errorf("%s: %v; want %s", payload, err, want)
 		}

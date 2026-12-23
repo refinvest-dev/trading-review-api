@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/port"
 )
 

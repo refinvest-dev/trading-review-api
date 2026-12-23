@@ -4,7 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
@@ -30,7 +31,7 @@ func withoutReviewUnits(t *testing.T) func(object) {
 			switch digest["sectionType"] {
 			case sectionReviewUnits:
 				digest["itemCount"], digest["sectionHash"] = json.Number("0"), empty
-			case domain.AnalyticsInputSupplement:
+			case normalizationrun.AnalyticsInputSupplement:
 				digest["sectionHash"] = emptySupplementHash
 			}
 		}
@@ -50,7 +51,7 @@ SELECT (SELECT count(*) FROM trading_ledger_analytics_supplement s WHERE s.revis
   (SELECT d->>'sectionHash' FROM jsonb_array_elements(v.section_digests_json) d
     WHERE d->>'sectionType'=$1)
 FROM trading_ledger_revisions v WHERE v.result_schema_version=$2 AND v.result_hash_specification_version=$3`,
-		domain.AnalyticsInputSupplement, domain.ResultPinV2.SchemaVersion, domain.ResultPinV2.HashSpecificationVersion).
+		normalizationrun.AnalyticsInputSupplement, normalizationrun.ResultPinV2.SchemaVersion, normalizationrun.ResultPinV2.HashSpecificationVersion).
 		Scan(&rows, &stored, &kept); err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +59,7 @@ FROM trading_ledger_revisions v WHERE v.result_schema_version=$2 AND v.result_ha
 	if err != nil {
 		t.Fatal(err)
 	}
-	normalized, err := domain.Normalize(decoded)
+	normalized, err := testsupport.Normalize(decoded)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package normalization
+package domain
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
@@ -39,7 +40,7 @@ type SupplementStage interface {
 }
 
 func supplementSection(section string) bool {
-	return section == AnalyticsInputSupplement || section == AnalyticsInputSupplementRows
+	return section == normalizationrun.AnalyticsInputSupplement || section == AnalyticsInputSupplementRows
 }
 
 func supplementRowIdentity(value any) (string, error) {
@@ -68,7 +69,7 @@ func (v verification) supplement() (map[string]any, error) {
 		// Not a judgment about the data, so it carries no result code.
 		return nil, errors.New("normalization result: stage cannot check the supplement")
 	}
-	singleton, err := v.singleton(AnalyticsInputSupplement)
+	singleton, err := v.singleton(normalizationrun.AnalyticsInputSupplement)
 	if err != nil {
 		return nil, err
 	}

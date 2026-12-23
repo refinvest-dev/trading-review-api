@@ -15,7 +15,7 @@
 | 위치 | 내용 |
 |---|---|
 | [`normalization/internal/application`](../internal/modules/tradingrecord/normalization/internal/application/receive.go) | 선점 → scope 확인 Tx → Tx 밖 descriptor 조회·download·parse → lease를 잠근 batch 저장 Tx → 재검증 → 상태 기록 Tx |
-| [`domain/normalization`](../internal/modules/tradingrecord/internal/domain/normalization/result.go) | 결과 정본 형식(ADR-066)과 저장 행의 재검증. V1만 |
+| [`normalization/internal/domain`](../internal/modules/tradingrecord/normalization/internal/domain/result.go) | 결과 정본 형식(ADR-066)과 저장 행의 재검증. V1만 |
 | [`adapter/postgres`](../internal/modules/tradingrecord/normalization/internal/adapter/postgres/result.go) | `RESULT_READY` 선점, stage 저장·keyset 조회, 참조 무결성 확인 |
 | [`adapter/compute`](../internal/modules/tradingrecord/normalization/internal/adapter/compute/result_reader.go) | descriptor·payload 요청과 strict streaming parser |
 | [Run workspace spool](../internal/modules/tradingrecord/internal/adapter/outbound/storage/workspace/result_spool.go) | 암호문 임시 파일. 삭제가 쓰는 Run lock을 공유 mode로 잡는다 |
@@ -56,7 +56,7 @@ Core V5~V7의 staging table과 `result_attempt_count`를 쓴다.
 ## 증적
 
 단위 test:
-[정본 형식](../internal/modules/tradingrecord/internal/domain/normalization/result_canonical_test.go),
+[정본 형식](../internal/modules/tradingrecord/normalization/internal/domain/result_canonical_test.go),
 [Compute oracle vector의 parse·재검증과 변조 거절](../internal/modules/tradingrecord/normalization/internal/adapter/compute/result_reader_test.go),
 [spool의 암호문 저장과 삭제 lock](../internal/modules/tradingrecord/internal/adapter/outbound/storage/workspace/result_spool_test.go).
 
@@ -97,7 +97,7 @@ vector는 Compute의 synthetic `result-integrity-v1.json`을 그대로 복사한
 - 행끼리 대조하는 검사는 `SupplementStage`가 맡는다. PostgreSQL stage는 아직 구현하지 않아 V2 검증은 결과 code 없는 오류로
   거절된다. V2 결과는 선점하지 않으므로 지금 도달하는 경로는 없다.
 
-[보충 입력 단위 test](../internal/modules/tradingrecord/internal/domain/normalization/supplement_test.go)는 Context의 `result-integrity-v2.json`(변경 없이 복사)에서 section·manifest·result
+[보충 입력 단위 test](../internal/modules/tradingrecord/normalization/internal/domain/supplement_test.go)는 Context의 `result-integrity-v2.json`(변경 없이 복사)에서 section·manifest·result
 hash가 같음을 확인한다. 정본 `invalidCases` 5개 중 행 안의 규칙 2개는 정해진 code로 거절한다. 나머지 3개는 참조 검사까지
 도달하는 것만 확인했고 code는 3단계에서 확인한다. V1은 기존 Compute vector와 key test가 그대로 통과한다.
 

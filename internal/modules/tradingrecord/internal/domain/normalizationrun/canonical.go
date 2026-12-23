@@ -1,6 +1,7 @@
-// Package normalization owns the pure identity, hash and key rules of a NormalizationRun admission.
+// Package normalizationrun owns the pure identity, hash and key rules of a NormalizationRun admission and reads
+// back what an admission stored. Import creates a Run with it and Normalization executes that Run (ADR-0008).
 // It has no SQL, HTTP or clock; Core's V1 contract is reproduced byte for byte.
-package normalization
+package normalizationrun
 
 import (
 	"errors"

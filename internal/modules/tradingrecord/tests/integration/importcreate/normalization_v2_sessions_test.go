@@ -3,7 +3,8 @@ package importcreate_test
 import (
 	"testing"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
@@ -13,7 +14,7 @@ const overlapV2Path = "testdata/overlapping-import-v2.json"
 // publishTwoSessionsV2 publishes two admitted V2 Sessions of one Book that hold the same first trades.
 func publishTwoSessionsV2(t *testing.T) (resultRig, int64) {
 	t.Helper()
-	r := newResultRigAdmitting(t, domain.ResultPinV2)
+	r := newResultRigAdmitting(t, normalizationrun.ResultPinV2)
 	r.serve(t, documentOf(t, overlapV2Path, "first"), r.compute.requests()[0], r.current(t).job)
 	r.mustReceive(t, true)
 	second := r.addSession(t, r.book, 2, documentOf(t, overlapV2Path, "overlapping"))
@@ -129,7 +130,7 @@ SELECT (SELECT count(*) FROM trading_ledger_analytics_supplement s WHERE s.revis
     COALESCE((SELECT jsonb_agg(s.engine_input_json ORDER BY s.review_unit_id COLLATE "C")
       FROM trading_ledger_analytics_supplement s WHERE s.revision_id=v.id),'[]'::jsonb))::text,
   (SELECT d->>'sectionHash' FROM jsonb_array_elements(v.section_digests_json) d WHERE d->>'sectionType'=$2)
-FROM trading_ledger_revisions v WHERE v.import_session_id=$1`, session, domain.AnalyticsInputSupplement).
+FROM trading_ledger_revisions v WHERE v.import_session_id=$1`, session, normalizationrun.AnalyticsInputSupplement).
 		Scan(&rows, &units, &stored, &kept); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +138,7 @@ FROM trading_ledger_revisions v WHERE v.import_session_id=$1`, session, domain.A
 	if err != nil {
 		t.Fatal(err)
 	}
-	normalized, err := domain.Normalize(decoded)
+	normalized, err := testsupport.Normalize(decoded)
 	if err != nil {
 		t.Fatal(err)
 	}

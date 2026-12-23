@@ -12,7 +12,7 @@
 | 위치 | 내용 |
 |---|---|
 | [`normalization/internal/application`](../internal/modules/tradingrecord/normalization/internal/application/poll.go) | 선점 → Tx 밖 status 조회 → 결과 기록 Tx. grant 갱신은 token 저장 Tx → Tx 밖 발급·갱신 → 기록 Tx |
-| [`domain/normalization`](../internal/modules/tradingrecord/internal/domain/normalization/outcome.go) | 종료 code 분류와 version set 일치 확인 |
+| [`normalization/internal/domain`](../internal/modules/tradingrecord/normalization/internal/domain/outcome.go) | 종료 code 분류. version set 일치 확인은 [`domain/normalizationrun`](../internal/modules/tradingrecord/internal/domain/normalizationrun/version_set.go) |
 | [`adapter/postgres`](../internal/modules/tradingrecord/normalization/internal/adapter/postgres/poll.go) | `SUBMITTED` 선점, attempt 전진, job 재시도 lineage, 거절 저장 |
 | [`adapter/compute`](../internal/modules/tradingrecord/normalization/internal/adapter/compute/status.go) | job 조회와 `grant-updates` 응답 분류 |
 | [`normalization.NewPoller`](../internal/modules/tradingrecord/normalization/poll.go) | tick 하나를 조립하는 공개 API. grant 발급은 [S1](NORMALIZATION_READ_GRANT_VERIFICATION.md) 능력을 받는다 |
@@ -53,7 +53,8 @@ PAUSE는 새 생성만 막는다. poll과 grant 갱신은 전환 잠금을 확�
 ## 증적
 
 단위 test:
-[종료 분류·version set](../internal/modules/tradingrecord/internal/domain/normalization/outcome_test.go),
+[종료 분류](../internal/modules/tradingrecord/normalization/internal/domain/outcome_test.go),
+[version set](../internal/modules/tradingrecord/internal/domain/normalizationrun/version_set_test.go),
 [status·갱신 응답](../internal/modules/tradingrecord/normalization/internal/adapter/compute/status_test.go).
 
 [PostgreSQL 통합 test](../internal/modules/tradingrecord/tests/integration/importcreate/normalization_poll_test.go)
@@ -80,6 +81,6 @@ PAUSE는 새 생성만 막는다. poll과 grant 갱신은 전환 잠금을 확�
 - Core scheduler와 같은 DB에서의 동작. Core 정규화 scheduler를 끄기 전에는 켜지 않는다(S6 조건).
 - Book·Account 삭제 접수와의 실제 교차. scope 상실은 column 직접 변경으로만 확인했다.
 - NWR-A12의 사용자 명시 Retry 경쟁, A13의 큰 retry count·overflow·파손 policy를 poll 경로에서 확인하지 않았다.
-  계산 자체는 [재시도 계산 test](../internal/modules/tradingrecord/internal/domain/normalization/retry_test.go)가 다룬다.
+  계산 자체는 [재시도 계산 test](../internal/modules/tradingrecord/internal/domain/normalizationrun/retry_test.go)가 다룬다.
 - A14의 Session 전이 실패 rollback을 주입해 확인하지 않았다.
 - 결과 수신(S4), 발행·ACK(S5), Main 모드·drain(S6).

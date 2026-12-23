@@ -13,7 +13,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/versionset"
 )
 
@@ -50,7 +50,7 @@ type fakeValidationStore struct {
 	pins     port.ValidationPins
 	rows     []port.ValidationArtifact
 	current  bool
-	admitted *normalization.Admission
+	admitted *normalizationrun.Admission
 	view     importsession.SessionView
 	fail     map[string]error
 }
@@ -105,7 +105,7 @@ func (f *fakeValidationStore) LockValidationArtifacts(context.Context, port.Vali
 	return f.rows, f.step("artifacts")
 }
 
-func (f *fakeValidationStore) InsertAdmission(_ context.Context, _ port.ValidationScope, a normalization.Admission) error {
+func (f *fakeValidationStore) InsertAdmission(_ context.Context, _ port.ValidationScope, a normalizationrun.Admission) error {
 	if err := f.step("insert"); err != nil {
 		return err
 	}
@@ -135,9 +135,9 @@ func newRig(t *testing.T, store *fakeValidationStore, supported bool) validatorR
 	}
 	validator, err := NewValidator(run,
 		func(pinport.NativeOrigin, domain.Policy, string) bool { asked++; return supported },
-		normalization.ResultPinV1,
-		normalization.RetryPolicy{Version: "RETRY_V1", MaxAttempts: 5, MaxElapsed: 30 * time.Minute, InitialDelay: 2 * time.Second, MaxDelay: time.Minute, Jitter: "FULL_JITTER"},
-		normalization.DeliveryPolicy{MaxAcceptedPayloadBytes: 52428800},
+		normalizationrun.ResultPinV1,
+		normalizationrun.RetryPolicy{Version: "RETRY_V1", MaxAttempts: 5, MaxElapsed: 30 * time.Minute, InitialDelay: 2 * time.Second, MaxDelay: time.Minute, Jitter: "FULL_JITTER"},
+		normalizationrun.DeliveryPolicy{MaxAcceptedPayloadBytes: 52428800},
 		func() time.Time { return vNow },
 		func() (ValidationIDs, error) {
 			return ValidationIDs{
@@ -194,7 +194,7 @@ func TestNewAdmissionStoresRunThenCompletesKeyThenReads(t *testing.T) {
 
 func TestReplayNeverReachesPinsCatalogOrExpiry(t *testing.T) {
 	store := newFakeStore()
-	fingerprint := normalization.ValidateFingerprint(vSession, "")
+	fingerprint := normalizationrun.ValidateFingerprint(vSession, "")
 	store.claim = port.ValidationClaim{SessionID: vSession, Fingerprint: fingerprint}
 	store.scope.Status = domain.Accepted
 	store.rows = nil
@@ -215,7 +215,7 @@ func TestReplayNeverReachesPinsCatalogOrExpiry(t *testing.T) {
 }
 
 func TestReplayConflictsAndIntegrity(t *testing.T) {
-	fingerprint := normalization.ValidateFingerprint(vSession, "")
+	fingerprint := normalizationrun.ValidateFingerprint(vSession, "")
 	for name, tc := range map[string]struct {
 		claim port.ValidationClaim
 		want  error
@@ -283,8 +283,8 @@ func TestExplicitTargetMustEqualTheStoredPin(t *testing.T) {
 }
 
 func TestOmittedAndExplicitTargetsUseDifferentFingerprints(t *testing.T) {
-	omitted := normalization.ValidateFingerprint(vSession, "")
-	explicit := normalization.ValidateFingerprint(vSession, `{"v":"1"}`)
+	omitted := normalizationrun.ValidateFingerprint(vSession, "")
+	explicit := normalizationrun.ValidateFingerprint(vSession, `{"v":"1"}`)
 	store := newFakeStore()
 	store.claim = port.ValidationClaim{SessionID: vSession, Fingerprint: omitted}
 	cmd := validateCommand()
@@ -474,16 +474,16 @@ func TestInvalidCommandIsRejectedBeforeAnyTransaction(t *testing.T) {
 }
 
 func TestValidatorRequiresItsDependencies(t *testing.T) {
-	retry := normalization.RetryPolicy{Version: "R", MaxAttempts: 1, MaxElapsed: time.Minute, InitialDelay: time.Second, MaxDelay: time.Second, Jitter: "NONE"}
-	delivery := normalization.DeliveryPolicy{MaxAcceptedPayloadBytes: 1}
+	retry := normalizationrun.RetryPolicy{Version: "R", MaxAttempts: 1, MaxElapsed: time.Minute, InitialDelay: time.Second, MaxDelay: time.Second, Jitter: "NONE"}
+	delivery := normalizationrun.DeliveryPolicy{MaxAcceptedPayloadBytes: 1}
 	run := func(context.Context, ident.OwnerID, int64, func(context.Context, port.ImportValidationStore) error) error {
 		return nil
 	}
 	supports := func(pinport.NativeOrigin, domain.Policy, string) bool { return true }
 	now := func() time.Time { return vNow }
 	ids := func() (ValidationIDs, error) { return ValidationIDs{}, nil }
-	pin := normalization.ResultPinV1
-	withPin := func(result normalization.ResultPin) func() (*Validator, error) {
+	pin := normalizationrun.ResultPinV1
+	withPin := func(result normalizationrun.ResultPin) func() (*Validator, error) {
 		return func() (*Validator, error) { return NewValidator(run, supports, result, retry, delivery, now, ids) }
 	}
 	for name, build := range map[string]func() (*Validator, error){
@@ -492,15 +492,15 @@ func TestValidatorRequiresItsDependencies(t *testing.T) {
 		"clock":    func() (*Validator, error) { return NewValidator(run, supports, pin, retry, delivery, nil, ids) },
 		"ids":      func() (*Validator, error) { return NewValidator(run, supports, pin, retry, delivery, now, nil) },
 		"retry": func() (*Validator, error) {
-			return NewValidator(run, supports, pin, normalization.RetryPolicy{}, delivery, now, ids)
+			return NewValidator(run, supports, pin, normalizationrun.RetryPolicy{}, delivery, now, ids)
 		},
 		"delivery": func() (*Validator, error) {
-			return NewValidator(run, supports, pin, retry, normalization.DeliveryPolicy{}, now, ids)
+			return NewValidator(run, supports, pin, retry, normalizationrun.DeliveryPolicy{}, now, ids)
 		},
-		"no result pair": withPin(normalization.ResultPin{}),
-		"crossed result pair": withPin(normalization.ResultPin{SchemaVersion: normalization.ResultPinV2.SchemaVersion,
-			HashSpecificationVersion: normalization.ResultPinV1.HashSpecificationVersion}),
-		"unknown result pair": withPin(normalization.ResultPin{SchemaVersion: "TRADING_NORMALIZATION_RESULT_V3",
+		"no result pair": withPin(normalizationrun.ResultPin{}),
+		"crossed result pair": withPin(normalizationrun.ResultPin{SchemaVersion: normalizationrun.ResultPinV2.SchemaVersion,
+			HashSpecificationVersion: normalizationrun.ResultPinV1.HashSpecificationVersion}),
+		"unknown result pair": withPin(normalizationrun.ResultPin{SchemaVersion: "TRADING_NORMALIZATION_RESULT_V3",
 			HashSpecificationVersion: "TRADING_NORMALIZATION_RESULT_HASH_V3"}),
 	} {
 		if _, err := build(); !errors.Is(err, importvalidate.ErrUnavailable) {

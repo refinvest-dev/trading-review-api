@@ -1,4 +1,4 @@
-package normalization
+package normalizationrun
 
 import (
 	"strconv"

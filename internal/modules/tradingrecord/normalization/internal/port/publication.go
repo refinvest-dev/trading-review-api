@@ -4,15 +4,16 @@ import (
 	"context"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 )
 
 // Publication is a verified stage of the claimed dispatch.
 type Publication struct {
 	Claim     ClaimedResult
 	Header    StageHeader
-	Verified  normalization.VerifiedResult
-	Artifacts []normalization.ArtifactInput
+	Verified  domain.VerifiedResult
+	Artifacts []normalizationrun.ArtifactInput
 }
 
 // PublicationStore publishes a verified stage inside one transaction. PublicationOpen is its first statement,
@@ -23,7 +24,7 @@ type PublicationStore interface {
 	// LockPublicationScope locks the Book for change, so revision numbers of one Book are assigned one at a time.
 	LockPublicationScope(context.Context, ClaimedDispatch) (bool, error)
 	// LockRaw locks the pinned raw files and reports whether every one can still be re-read.
-	LockRaw(context.Context, ClaimedDispatch, []normalization.ArtifactInput, time.Time) (bool, error)
+	LockRaw(context.Context, ClaimedDispatch, []normalizationrun.ArtifactInput, time.Time) (bool, error)
 	// HoldPublication keeps the verified stage and releases the claim until next.
 	HoldPublication(ctx context.Context, claim ClaimedDispatch, code string, next, now time.Time) (bool, error)
 	// Publish writes the Revision, its members, the accepted Session, the Book pointer and the acknowledgement.

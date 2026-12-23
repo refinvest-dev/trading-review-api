@@ -34,7 +34,7 @@ F1-A04는 Compute `a1c3e52`에서 실패하고, 수정이 merge된 main `4da0c9a
 |---|---|---|---|---|---|
 | D1 | 접수·상태·목록(AP01·05·06 중 해당 범위) | 미채택. ADR-102 작업본만 있음 | 접수 Tx·Run 저장·상태/목록·최신 포인터·Worker 실패 mapping | 사용자(Context) | D2·D3를 더해 PR로 병합 |
 | D2 | 분석 `versionSetHash` 계산 규칙 | 정의·vector 없음. ADR-085는 analytics를 제외 | 접수의 logical key | Context | ADR-085 component처럼 자기 필드를 뺀 JCS SHA-256으로 정하고 vector 추가 |
-| D3 | `analysisLogicalKey`의 `ownerScope` 표현 | 작업본에도 표현·vector 없음 | 접수 유일성 | Context | Member ID 10진 문자열([Go 정규화 key](../../internal/modules/tradingrecord/internal/domain/normalization/keys.go)와 같음) |
+| D3 | `analysisLogicalKey`의 `ownerScope` 표현 | 작업본에도 표현·vector 없음 | 접수 유일성 | Context | Member ID 10진 문자열([Go 정규화 key](../../internal/modules/tradingrecord/internal/domain/normalizationrun/keys.go)와 같음) |
 | D4 | 현재 VersionSet·tzdb version의 공급 | 없음 | 접수 | Go·운영 | 필수 시작 설정. `implementationDigest`는 Compute 배포 값과 같아야 함 |
 | D5 | 정규화 결과 V2 선택 | 비활성(V1/V1) | 접수 활성화. F1은 막지 않음 | 사용자·Context·운영 | [선행 작업](#선행-작업) 참고 |
 | D6 | 기존 V1 Revision의 분석 | 재처리 정책만 채택(ADR-080), 구현 없음 | V1 자료의 분석 | 사용자·Context | 자동 변환 없이 원본을 다시 올리게 안내 |
@@ -85,7 +85,7 @@ Core의 입력 조립과 byte를 비교하는 것은 선택이다. Core에서 �
 
 F1(1·2는 F1 구현에서 처리했다):
 
-1. canonical JSON 함수는 [tradingrecord의 internal](../../internal/modules/tradingrecord/internal/domain/normalization/result_canonical.go)에
+1. canonical JSON 함수는 [tradingrecord의 internal](../../internal/modules/tradingrecord/normalization/internal/domain/result_canonical.go)에
    있어 analysis가 쓸 수 없다. 동작을 바꾸지 않고 기술 package로 옮긴다. IANA 이름 검증
    ([timezone](../../internal/platform/ianazone/ianazone.go))도 같은 처리가 필요하다.
 2. Record의 Revision 조회 공개 contract를 새로 만든다.

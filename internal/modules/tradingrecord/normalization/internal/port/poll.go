@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 )
 
 // ClaimedPoll is one claimed SUBMITTED dispatch together with the current Run values.
@@ -31,7 +31,7 @@ type JobRetry struct {
 // false when another claim owns the dispatch.
 type PollStore interface {
 	LockDispatchScope(context.Context, ClaimedDispatch) (bool, error)
-	RawAvailable(context.Context, ClaimedDispatch, []normalization.ArtifactInput, time.Time) (bool, error)
+	RawAvailable(context.Context, ClaimedDispatch, []normalizationrun.ArtifactInput, time.Time) (bool, error)
 	// KeepPolling releases the claim after a successful poll and clears the failure count.
 	KeepPolling(ctx context.Context, claim ClaimedPoll, next, now time.Time) (bool, error)
 	RecordPollFailure(ctx context.Context, claim ClaimedPoll, code string, next, now time.Time) (bool, error)

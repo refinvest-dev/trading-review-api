@@ -1,4 +1,4 @@
-package normalization
+package domain
 
 import (
 	"encoding/hex"

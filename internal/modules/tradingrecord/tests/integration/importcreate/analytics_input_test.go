@@ -16,7 +16,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/input"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analyticsrevision"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
@@ -49,13 +49,13 @@ func storeProducerNames(t *testing.T, r dispatchRig) {
   input_identity_json=`+fmt.Sprintf(rename, "input_identity_json")+`,
   target_version_set_json=`+fmt.Sprintf(rename, "target_version_set_json"),
 		producerCanonicalSchema, producerReviewUnitSchema)
-	bindRunKeys(t, r, domain.ResultPinV2)
+	bindRunKeys(t, r, normalizationrun.ResultPinV2)
 }
 
 // publishedForAnalysis publishes a payload the Compute serializer wrote, under the producer's schema names.
 func publishedForAnalysis(t *testing.T) (resultRig, string) {
 	t.Helper()
-	r := newResultRigAdmitting(t, domain.ResultPinV2, storeProducerNames)
+	r := newResultRigAdmitting(t, normalizationrun.ResultPinV2, storeProducerNames)
 	r.serve(t, documentOf(t, overlapV2Path, "first"), r.compute.requests()[0], r.current(t).job)
 	r.mustReceive(t, true)
 	r.mustBeAccepted(t, r.session)

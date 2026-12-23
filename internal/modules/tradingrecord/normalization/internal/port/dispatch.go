@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 )
 
 // A held dispatch is excluded from automatic claims until an operator resolves it.
@@ -19,7 +19,7 @@ const (
 type ClaimedDispatch struct {
 	DispatchID, LeaseOwner, ComputeKey        string
 	AttemptCount                              int
-	DispatchPin, RunPin                       normalization.ResultPin
+	DispatchPin, RunPin                       normalizationrun.ResultPin
 	RunID, AttemptToken                       string
 	OwnerID, BookID, SessionID, Generation    int64
 	InputFingerprint, InputJSON, IdentityJSON string
@@ -49,7 +49,7 @@ type DispatchStore interface {
 	// still the Session's validation.
 	LockDispatchScope(context.Context, ClaimedDispatch) (bool, error)
 	// RawAvailable reports whether every pinned artifact can still be read.
-	RawAvailable(context.Context, ClaimedDispatch, []normalization.ArtifactInput, time.Time) (bool, error)
+	RawAvailable(context.Context, ClaimedDispatch, []normalizationrun.ArtifactInput, time.Time) (bool, error)
 	MarkSubmitted(ctx context.Context, claim ClaimedDispatch, jobID string, now time.Time) (bool, error)
 	// ScheduleRetry is only for a create that certainly did not reach Compute.
 	ScheduleRetry(ctx context.Context, claim ClaimedDispatch, code string, next, now time.Time) (bool, error)

@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 )
 
 // DecodeStoredTerms verifies the terms snapshot a Session was created under against its origin digest and
@@ -31,7 +31,7 @@ func DecodeStoredTerms(pins pinport.PinnedValues, origin pinport.NativeOrigin, t
 		return "", err
 	}
 
-	instruments, err := normalization.CanonicalField(termsRaw, "instruments")
+	instruments, err := normalizationrun.CanonicalField(termsRaw, "instruments")
 	if err != nil {
 		return "", pinport.ErrBinding
 	}

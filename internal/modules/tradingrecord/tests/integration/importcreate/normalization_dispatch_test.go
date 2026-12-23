@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
 )
 
@@ -94,10 +94,10 @@ type dispatchRig struct {
 
 func newDispatchRig(t *testing.T) dispatchRig {
 	t.Helper()
-	return newDispatchRigAdmitting(t, domain.ResultPinV1)
+	return newDispatchRigAdmitting(t, normalizationrun.ResultPinV1)
 }
 
-func newDispatchRigAdmitting(t *testing.T, pin domain.ResultPin) dispatchRig {
+func newDispatchRigAdmitting(t *testing.T, pin normalizationrun.ResultPin) dispatchRig {
 	t.Helper()
 	r := dispatchRig{grantRig: newGrantRigAdmitting(t, pin), compute: &fakeCompute{}}
 	if _, err := r.pool.Exec(r.ctx, dispatchOutcomeSchema); err != nil {

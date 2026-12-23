@@ -14,7 +14,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 )
 
 var _ port.ImportValidationStore = (*Store)(nil)
@@ -254,7 +254,7 @@ FROM trading_source_artifacts WHERE import_session_id=$1 ORDER BY id LIMIT $2 FO
 
 // InsertAdmission stores the Run, its first attempt, its Dispatch, the VALIDATING transition and the audit
 // event. Any failure rolls the transaction back, including the key claim taken earlier.
-func (s *Store) InsertAdmission(ctx context.Context, scope port.ValidationScope, a normalization.Admission) error {
+func (s *Store) InsertAdmission(ctx context.Context, scope port.ValidationScope, a normalizationrun.Admission) error {
 	var active bool
 	if err := s.scope.Scan(ctx, s.pool, `
 SELECT EXISTS (SELECT 1 FROM trading_normalization_runs WHERE import_session_id=$1 AND status IN (`+activeRunStates+`))`,

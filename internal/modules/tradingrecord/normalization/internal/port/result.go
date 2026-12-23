@@ -5,7 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 )
 
 // ClaimedResult is one claimed RESULT_READY dispatch. AttemptCount counts result claims.
@@ -40,8 +41,8 @@ type Stored struct {
 // StageReader reads the stage of one Run outside any transaction.
 type StageReader interface {
 	Load(ctx context.Context, runID string) (Stored, bool, error)
-	Stage(ctx context.Context, runID string) normalization.Stage
-	InvalidEvidence(ctx context.Context, runID string, artifacts []normalization.ArtifactInput) (bool, error)
+	Stage(ctx context.Context, runID string) domain.Stage
+	InvalidEvidence(ctx context.Context, runID string, artifacts []normalizationrun.ArtifactInput) (bool, error)
 }
 
 // ResultStore stores a receipt step inside one transaction. Writes to the stage require HoldLease first.
@@ -52,7 +53,7 @@ type ResultStore interface {
 	HoldLease(ctx context.Context, claim ClaimedDispatch, now time.Time) (bool, error)
 	// BeginStage creates the stage or confirms it is bound to the same descriptor.
 	BeginStage(ctx context.Context, runID string, header StageHeader, now time.Time) error
-	StageItems(ctx context.Context, runID string, items []normalization.StagedItem) error
+	StageItems(ctx context.Context, runID string, items []domain.StagedItem) error
 	SaveStageBase(ctx context.Context, runID, base string) error
 	DiscardStage(ctx context.Context, runID string) error
 	RetryResult(ctx context.Context, claim ClaimedDispatch, code string, next, now time.Time) (bool, error)

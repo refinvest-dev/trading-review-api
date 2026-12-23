@@ -7,7 +7,8 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/internal/port"
 )
 
@@ -21,7 +22,7 @@ type fakeStore struct {
 func (f *fakeStore) LockDispatchScope(context.Context, port.ClaimedDispatch) (bool, error) {
 	return f.current, nil
 }
-func (f *fakeStore) RawAvailable(context.Context, port.ClaimedDispatch, []domain.ArtifactInput, time.Time) (bool, error) {
+func (f *fakeStore) RawAvailable(context.Context, port.ClaimedDispatch, []normalizationrun.ArtifactInput, time.Time) (bool, error) {
 	return f.available, nil
 }
 func (f *fakeStore) note(call, code string) (bool, error) {
@@ -74,7 +75,7 @@ func (s submitter) Submit(context.Context, port.NormalizationCreate) port.Submis
 // claimWithoutInput fails verification before any grant, which is enough to drive the outcome rules.
 func claimWithoutInput(attempts int) port.ClaimedDispatch {
 	return port.ClaimedDispatch{
-		AttemptCount: attempts, DispatchPin: domain.ResultPinV1, RunPin: domain.ResultPinV1, RunCreatedAt: now,
+		AttemptCount: attempts, DispatchPin: normalizationrun.ResultPinV1, RunPin: normalizationrun.ResultPinV1, RunCreatedAt: now,
 		RetryPolicyJSON: `{"policyVersion":"V1","maxAttempts":3,"maxElapsedTime":"PT1M","initialDelay":"PT1S","maxDelay":"PT2S","jitter":"NONE"}`,
 	}
 }
@@ -109,7 +110,7 @@ func dependencies(queue fakeDispatch, store *fakeStore) DispatcherDependencies {
 }
 
 func TestDispatchRecordsEachOutcome(t *testing.T) {
-	artifacts := []domain.ArtifactInput{{ID: 1}}
+	artifacts := []normalizationrun.ArtifactInput{{ID: 1}}
 	result := func(outcome port.SubmitOutcome, code string) port.Submission {
 		return port.Submission{Outcome: outcome, Code: code, JobID: "job"}
 	}

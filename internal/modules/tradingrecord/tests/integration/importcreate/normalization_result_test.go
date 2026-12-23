@@ -16,8 +16,9 @@ import (
 	"testing"
 	"time"
 
-	domain "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/normalizationrun"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/normalization/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
@@ -59,7 +60,7 @@ func sectionHash(t *testing.T, section, identity, omit string, members []object)
 	slices.SortFunc(sorted, func(a, b object) int { return strings.Compare(a[identity].(string), b[identity].(string)) })
 	values := []any{}
 	for _, member := range sorted {
-		value, err := domain.StageValue(section, member)
+		value, err := testsupport.StageValue(section, member)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -133,7 +134,7 @@ func rebind(t *testing.T, document object, create sentCreate, jobID, token strin
 		slices.SortFunc(members, func(a, b object) int { return strings.Compare(a[section[1]].(string), b[section[1]].(string)) })
 		values := []any{}
 		for _, member := range members {
-			value, err := domain.StageValue(section[0], member)
+			value, err := testsupport.StageValue(section[0], member)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -141,11 +142,11 @@ func rebind(t *testing.T, document object, create sentCreate, jobID, token strin
 		}
 		ordered[name] = values
 	}
-	stagedManifest, err := domain.StageManifest(ordered)
+	stagedManifest, err := testsupport.StageManifest(ordered)
 	if err != nil {
 		t.Fatal(err)
 	}
-	normalized, err := domain.Normalize(stagedManifest)
+	normalized, err := testsupport.Normalize(stagedManifest)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,10 +276,10 @@ type resultRig struct {
 // newResultRig drives the submitted job to RESULT_READY and prepares its terminal payload.
 func newResultRig(t *testing.T, prepare ...func(*testing.T, dispatchRig)) resultRig {
 	t.Helper()
-	return newResultRigAdmitting(t, domain.ResultPinV1, prepare...)
+	return newResultRigAdmitting(t, normalizationrun.ResultPinV1, prepare...)
 }
 
-func newResultRigAdmitting(t *testing.T, pin domain.ResultPin, prepare ...func(*testing.T, dispatchRig)) resultRig {
+func newResultRigAdmitting(t *testing.T, pin normalizationrun.ResultPin, prepare ...func(*testing.T, dispatchRig)) resultRig {
 	t.Helper()
 	r := resultRig{pollRig: newPollRigAdmitting(t, pin, prepare...), workspace: t.TempDir()}
 	if _, err := r.pool.Exec(r.ctx, resultSchema+publicationSchema); err != nil {
