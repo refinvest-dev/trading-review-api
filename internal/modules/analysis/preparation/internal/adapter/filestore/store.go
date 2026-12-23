@@ -63,7 +63,15 @@ type Store struct {
 
 // Open uses an existing directory. A missing root is an error, not an empty store.
 func Open(rootPath string, keys Keys) (*Store, error) {
-	if !filepath.IsAbs(rootPath) || keys.Wrap == nil || keys.Unwrap == nil {
+	if keys.Wrap == nil {
+		return nil, ErrStorage
+	}
+
+	return open(rootPath, keys)
+}
+
+func open(rootPath string, keys Keys) (*Store, error) {
+	if !filepath.IsAbs(rootPath) || keys.Unwrap == nil {
 		return nil, ErrStorage
 	}
 	root, err := os.OpenRoot(rootPath)
@@ -106,43 +114,62 @@ func (s *Store) NewKey(ctx context.Context, revisionID, role string) (string, []
 }
 
 func (s *Store) Intact(ctx context.Context, file port.File) (bool, error) {
+	plaintext, intact, err := s.decrypt(ctx, file)
+	clear(plaintext)
+
+	return intact, err
+}
+
+// present returns the name of the file when it exists under its final name with the size of the record.
+func (s *Store) present(ctx context.Context, file port.File) (string, bool, error) {
 	if err := ctx.Err(); err != nil {
-		return false, err
+		return "", false, err
 	}
 	name, err := s.name(file)
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
 
 	info, err := s.root.Lstat(name)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return false, nil
+		return name, false, nil
 	case err != nil || !info.Mode().IsRegular():
-		return false, ErrStorage
-	case info.Size() != file.ByteSize+int64(overhead):
-		return false, nil
+		return "", false, ErrStorage
+	}
+
+	return name, info.Size() == file.ByteSize+int64(overhead), nil
+}
+
+// decrypt returns the plaintext of an intact file. A missing or damaged one is not an error.
+func (s *Store) decrypt(ctx context.Context, file port.File) ([]byte, bool, error) {
+	name, present, err := s.present(ctx, file)
+	if err != nil || !present {
+		return nil, false, err
 	}
 
 	// A key that cannot be unwrapped is a configuration fault, not a damaged file.
 	aead, err := s.aead(ctx, file)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
-	stored, err := s.read(name, info.Size())
+	stored, err := s.read(name, file.ByteSize+int64(overhead))
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	if string(stored[:len(magic)]) != magic {
-		return false, nil
+		return nil, false, nil
 	}
 	plaintext, err := aead.Open(nil, nil, stored[len(magic):], []byte(fileContext(file.RevisionID, file.Role)))
 	if err != nil {
-		return false, nil
+		return nil, false, nil
 	}
-	defer clear(plaintext)
+	if digest(plaintext) != file.SHA256 {
+		clear(plaintext)
+		return nil, false, nil
+	}
 
-	return digest(plaintext) == file.SHA256, nil
+	return plaintext, true, nil
 }
 
 func (s *Store) read(name string, size int64) ([]byte, error) {
