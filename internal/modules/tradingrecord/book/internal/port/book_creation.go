@@ -3,8 +3,8 @@ package port
 import (
 	"context"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
@@ -23,7 +23,7 @@ type BookCreationStore interface {
 	Claim(context.Context, ident.OwnerID, string, string) (BookCreationClaim, error)
 	LoadParentByID(context.Context, ident.OwnerID, ident.AccountID) (*account.Account, error)
 	LoadReplayByID(context.Context, ident.OwnerID, ident.BookID) (bookstate.Snapshot, error)
-	Insert(context.Context, *book.Book) (*book.Book, error)
+	Insert(context.Context, *domain.Book) (*domain.Book, error)
 	Complete(context.Context, ident.OwnerID, string, ident.BookID) error
 }
 

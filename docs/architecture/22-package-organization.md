@@ -122,7 +122,7 @@ leaf package는 실제 cycle 원인을 검토한 뒤 도입한다. common/util/s
 - [ADR-0008](../adr/0008-feature-packages-within-a-module.md)의 기능 package는 root와 composition을 거치지 않고 자기 공개 package에서 조립한다. `module.go`는 업무 모듈 root에만 둔다.
 - composition 파일은 응집된 책임별로 묶고 대상과 동작의 조합마다 나누지 않는다. 별도 책임이 커질 때 import_admission.go·import_execution.go로 분리한다.
 - root 공개 표면이 커지면 account.go·book.go로 나눌 수 있지만 상세 wiring은 내부에 둔다. 단일 거대 module.go·operation별 root wiring은 강제하지 않는다.
-- package는 짧은 소문자 단어를 쓴다. domain/book에서 book.Book과 book.New를 사용한다.
+- package는 짧은 소문자 단어를 쓴다. 모듈 공용 domain은 domain/account의 account.Account처럼, 기능 안의 domain은 book/internal/domain의 domain.Book처럼 읽는다.
 - 다른 계층의 book package를 같이 import하면 domainbook/bookapp/bookhttp 등 필요한 alias로 구분한다.
 - port/outbound/persistence/book_store.go가 커지면 소비 capability에 따라 persistence/book 같은
   package를 검토한다. role 폴더 안의 수십 개 무관한 Store를 그대로 유지하는 것도 피한다.

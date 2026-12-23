@@ -1,6 +1,6 @@
 // Package book assembles Book creation. It borrows the pool and Runner of its
-// caller. The Book Aggregate is still in the module's internal/domain/book and
-// moves into this feature next (ADR-0008).
+// caller. Other features read a stored Book as bookstate, not as the Aggregate
+// that this feature owns (ADR-0008).
 package book
 
 import (

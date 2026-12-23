@@ -1,5 +1,5 @@
-// Package book owns the Book Aggregate and its immutable link to the parent Account.
-package book
+// Package domain owns the Book Aggregate and its immutable link to the parent Account.
+package domain
 
 import (
 	"errors"

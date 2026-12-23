@@ -12,7 +12,7 @@ func TestCompositionImportsRejectReverseDependencies(t *testing.T) {
 	}{
 		{"root to application", root + "analytics_revision.go", root + "internal/application/analyticsrevision"},
 		{"root to adapter", root + "module.go", root + "internal/adapter/outbound/postgres/analyticsrevision"},
-		{"root to domain", root + "analytics_revision.go", root + "internal/domain/book"},
+		{"root to domain", root + "analytics_revision.go", root + "internal/domain/account"},
 		{"composition to root", root + "internal/composition/analytics_revision.go", "internal/modules/tradingrecord"},
 		{"composition to bootstrap", root + "internal/composition/analytics_revision.go", "internal/bootstrap"},
 		{"composition to foreign root", root + "internal/composition/analytics_revision.go", "internal/modules/other"},

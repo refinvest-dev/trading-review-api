@@ -10,7 +10,6 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/book/testsupport"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/book"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/bookstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
@@ -126,7 +125,7 @@ func (s hookedStore) LoadParentByID(ctx context.Context, o ident.OwnerID, id ide
 	return p, err
 }
 
-func (s hookedStore) Insert(ctx context.Context, b *book.Book) (*book.Book, error) {
+func (s hookedStore) Insert(ctx context.Context, b *testsupport.Book) (*testsupport.Book, error) {
 	saved, err := s.CreationStore.Insert(ctx, b)
 	if err == nil {
 		err = s.hook("insert")
