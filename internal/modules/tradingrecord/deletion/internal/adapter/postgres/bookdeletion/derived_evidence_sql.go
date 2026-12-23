@@ -3,8 +3,9 @@ package bookdeletion
 import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion/internal/adapter/postgres/deletionworkset"
 
 // Revision files and local staged output need retained per-item evidence.
-// Record owns these worksets. Analysis and reprocessing are admitted here only
-// with zero affected Runs from the original, coordinated count snapshot.
+// Record owns these worksets. Analysis proves its own Runs absent beside this
+// query. Reprocessing is admitted here only with zero affected Runs from the
+// original, coordinated count snapshot.
 var retainedDerivedEvidence = derivedEvidenceQuery(unresolvedBookChildren,
 	`JOIN trading_book_deletion_parents p ON `+bookParentIdentity,
 	`s.book_id<>r.target_id OR s.account_id<>p.account_id`)
@@ -22,7 +23,7 @@ WITH expected_copies(request_id, scope_type, scope_id, artifact_role) AS (
     UNION ALL SELECT verified_at FROM trading_deletion_revision_tasks WHERE request_id=$1
     UNION ALL SELECT legacy_copies_verified_at FROM trading_deletion_worksets WHERE request_id=$1
 ), ` + unresolvedChildren + `
-SELECT r.analysis_run_count=0 AND r.reprocessing_run_count=0
+SELECT r.reprocessing_run_count=0
        AND isfinite(w.captured_at) AND w.captured_at=r.requested_at
        AND r.import_session_count=(SELECT count(*) FROM trading_deletion_session_tasks WHERE request_id=$1)
            +` + deletionworkset.DelegatedSessions + `

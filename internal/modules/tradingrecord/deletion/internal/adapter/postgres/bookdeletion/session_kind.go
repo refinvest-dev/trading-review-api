@@ -16,8 +16,8 @@ import (
 // NewSession runs the execution steps of an ImportSession deletion. The lease's
 // BookID is the Session's Book and the request target is the Session. Only the
 // execution methods apply; ImportSession admission has its own store.
-func NewSession(pool *pgxpool.Pool, scope *database.Scope) *Store {
-	return &Store{pool: pool, scope: scope, kind: &sessionKind}
+func NewSession(pool *pgxpool.Pool, scope *database.Scope, runs bookdelete.AnalysisRuns) *Store {
+	return &Store{pool: pool, scope: scope, kind: &sessionKind, runs: runs}
 }
 
 var sessionKind = kind{

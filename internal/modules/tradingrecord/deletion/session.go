@@ -30,6 +30,6 @@ func BindReprocessingSessionInventory(pool *pgxpool.Pool, scope *database.Scope)
 // BindSessionExecution supplies the Record steps of an admitted ImportSession
 // deletion. A Session runs the Book deletion steps over its own one-Session
 // workset, so the lease and item types are the Book ones.
-func BindSessionExecution(pool *pgxpool.Pool, scope *database.Scope) bookdelete.Execution {
-	return bookExecution(execution.NewSession(pool, scope))
+func BindSessionExecution(pool *pgxpool.Pool, scope *database.Scope, runs bookdelete.AnalysisRuns) bookdelete.Execution {
+	return bookExecution(execution.NewSession(pool, scope, runs))
 }

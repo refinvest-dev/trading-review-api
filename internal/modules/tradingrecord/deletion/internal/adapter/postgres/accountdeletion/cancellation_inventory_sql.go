@@ -94,7 +94,7 @@ const originalAccountBooksMatch = `
 `
 
 const accountCancellationDependenciesClear = `
-    AND r.analysis_run_count=0 AND r.reprocessing_run_count=0
+    AND r.reprocessing_run_count=0
     AND NOT EXISTS (SELECT 1 FROM trading_account_deletion_unresolved_books WHERE request_id=$1)
     AND NOT EXISTS (SELECT 1 FROM trading_account_deletion_books b WHERE b.request_id=$1
         AND b.book_id NOT IN (SELECT id FROM internal_books UNION ALL SELECT book_id FROM verified_independent))

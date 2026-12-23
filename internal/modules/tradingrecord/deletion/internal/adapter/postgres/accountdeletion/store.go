@@ -17,6 +17,8 @@ import (
 type Store struct {
 	pool  *pgxpool.Pool
 	scope *database.Scope
+	// runs is set for the execution steps only.
+	runs accountdelete.AnalysisRuns
 }
 
 func Bind(pool *pgxpool.Pool, scope *database.Scope) accountdelete.Admission {

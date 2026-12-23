@@ -44,6 +44,8 @@ func (r resultRig) installDeletion(t *testing.T) {
 		migrations + "tradingrecord/0006_account_internal_book_primary.sql",
 		migrations + "tradingrecord/0007_account_deletion_retained_book_scope.sql",
 		migrations + "analysis/0001_account_deletion_inventory.sql",
+		migrations + "analysis/0004_run_admission.sql",
+		migrations + "analysis/0005_run_deletion.sql",
 	} {
 		ddl, err := os.ReadFile(path)
 		if err != nil {

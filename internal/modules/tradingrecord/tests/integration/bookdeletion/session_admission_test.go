@@ -3,7 +3,6 @@ package bookdeletion_test
 import (
 	"context"
 	"errors"
-	"os"
 	"reflect"
 	"testing"
 
@@ -21,11 +20,6 @@ func setupSessionAdmission(t *testing.T) fixture {
 
 	f := setupRawUnderBook(t)
 	f.withBookPrimaryData(t)
-	ddl, err := os.ReadFile("../../../../../../migrations/analysis/0002_session_deletion_inventory.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.exec(t, string(ddl))
 
 	return f
 }

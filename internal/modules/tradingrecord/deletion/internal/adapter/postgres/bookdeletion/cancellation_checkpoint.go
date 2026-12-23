@@ -59,6 +59,16 @@ func (s *Store) loadCancellationEvidence(ctx context.Context, lease bookdelete.L
 	return evidence, nil
 }
 
+// analysisRemovable holds a checkpoint back while Analysis cannot prove that a
+// captured Run left nothing outside the database.
+func (s *Store) analysisRemovable(ctx context.Context, lease bookdelete.Lease) (bool, error) {
+	if s.runs.Removable == nil {
+		return false, bookdelete.ErrIntegrity
+	}
+
+	return s.runs.Removable(ctx, lease)
+}
+
 // Keep the checkpoint and lease release in the caller's cancellation transaction.
 func (s *Store) recordCancellationCheckpoint(ctx context.Context, lease bookdelete.Lease, component string, lastProof time.Time) error {
 	if lease.Version == math.MaxInt64 {

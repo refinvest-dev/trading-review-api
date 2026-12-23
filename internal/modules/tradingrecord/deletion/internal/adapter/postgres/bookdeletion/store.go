@@ -21,12 +21,19 @@ type Store struct {
 	pool  *pgxpool.Pool
 	scope *database.Scope
 	kind  *kind
+	// runs is set for the execution steps only.
+	runs bookdelete.AnalysisRuns
 }
 
 var _ port.BookDeletionStore = (*Store)(nil)
 
 func New(pool *pgxpool.Pool, scope *database.Scope) *Store {
 	return &Store{pool: pool, scope: scope, kind: &bookKind}
+}
+
+// NewExecution runs the execution steps of a Book deletion.
+func NewExecution(pool *pgxpool.Pool, scope *database.Scope, runs bookdelete.AnalysisRuns) *Store {
+	return &Store{pool: pool, scope: scope, kind: &bookKind, runs: runs}
 }
 
 func (s *Store) LockExistingKey(ctx context.Context, owner ident.OwnerID, key string) (*port.BookDeletionMapping, error) {

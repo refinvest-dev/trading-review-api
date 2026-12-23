@@ -9,5 +9,6 @@ CREATE TABLE trading_source_artifacts (
 );
 CREATE TABLE trading_ledger_revisions (
     id uuid PRIMARY KEY, trading_book_id bigint NOT NULL REFERENCES trading_books(id),
-    import_session_id bigint NOT NULL REFERENCES trading_import_sessions(id)
+    import_session_id bigint NOT NULL REFERENCES trading_import_sessions(id),
+    UNIQUE (id, trading_book_id)
 );

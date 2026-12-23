@@ -19,8 +19,14 @@ func BindBookInventory(pool *pgxpool.Pool, scope *database.Scope) bookdelete.Cap
 	return bookdeletion.New(pool, scope).Capture
 }
 
-func BindEmptyBook(pool *pgxpool.Pool, scope *database.Scope) func(context.Context, bookdelete.Lease) error {
-	return bookdeletion.New(pool, scope).VerifyEmptyBookDeletion
+// BindBookRuns supplies what the Book deletion steps ask of Analysis.
+func BindBookRuns(pool *pgxpool.Pool, scope *database.Scope) bookdelete.AnalysisRuns {
+	return bookdeletion.New(pool, scope).Runs()
+}
+
+// BindBookAbsence confirms at completion that the Book has no Run left.
+func BindBookAbsence(pool *pgxpool.Pool, scope *database.Scope) func(context.Context, bookdelete.Lease) error {
+	return bookdeletion.New(pool, scope).VerifyAbsent
 }
 
 func BindCompletedBookVerification(pool *pgxpool.Pool, scope *database.Scope) bookdelete.VerifyCompletedBook {
@@ -35,10 +41,21 @@ func BindEmptyAccount(pool *pgxpool.Pool, scope *database.Scope) accountdelete.V
 	return accountdeletion.BindEmpty(pool, scope)
 }
 
+// BindAccountRuns supplies what the Account deletion steps ask of Analysis.
+func BindAccountRuns(pool *pgxpool.Pool, scope *database.Scope) accountdelete.AnalysisRuns {
+	return accountdeletion.BindRuns(pool, scope)
+}
+
 func BindSessionInventory(pool *pgxpool.Pool, scope *database.Scope) sessiondelete.CaptureInventory {
 	return sessiondeletion.Bind(pool, scope)
 }
 
-func BindEmptySession(pool *pgxpool.Pool, scope *database.Scope) func(context.Context, bookdelete.Lease) error {
-	return sessiondeletion.VerifyEmpty(pool, scope)
+// BindSessionRuns supplies what the Session deletion steps ask of Analysis.
+func BindSessionRuns(pool *pgxpool.Pool, scope *database.Scope) bookdelete.AnalysisRuns {
+	return sessiondeletion.Runs(pool, scope)
+}
+
+// BindSessionAbsence confirms at completion that the Session has no Run left.
+func BindSessionAbsence(pool *pgxpool.Pool, scope *database.Scope) func(context.Context, bookdelete.Lease) error {
+	return sessiondeletion.Runs(pool, scope).VerifyAbsent
 }

@@ -18,6 +18,10 @@ func (s Store) verifyComputeRuntime(ctx context.Context, lease accountdelete.Lea
 	if !evidence.ready {
 		return bookdelete.ComputeRuntimePending, nil
 	}
+	removable, err := s.analysisRemovable(ctx, lease)
+	if err != nil || !removable {
+		return bookdelete.ComputeRuntimePending, err
+	}
 	if err := s.recordCancellationCheckpoint(ctx, lease, computeRuntimeComponent); err != nil {
 		return bookdelete.ComputeRuntimePending, err
 	}

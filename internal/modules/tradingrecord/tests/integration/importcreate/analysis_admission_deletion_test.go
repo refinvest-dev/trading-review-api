@@ -22,8 +22,6 @@ type scopeDeletion struct {
 	pauseOn string
 	// admit returns the Analysis Runs the deletion counted.
 	admit func(t *testing.T, a analysisRig) func() (int64, error)
-	// refusal is the answer to a deletion that finds a Run it cannot take along.
-	refusal error
 }
 
 func scopeDeletions() map[string]scopeDeletion {
@@ -67,8 +65,6 @@ func scopeDeletions() map[string]scopeDeletion {
 		},
 		"Session": {
 			pauseOn: "trading_analysis_session_deletion_worksets",
-			// Session deletion cannot yet tell which Runs use its Revisions, so any Run of the Book stops it.
-			refusal: sessiondelete.ErrUnavailable,
 			admit: func(t *testing.T, a analysisRig) func() (int64, error) {
 				admit, err := bootstrap.NewSessionDeletionAdmission(a.pool, a.runner, lockFixtureMember(a.resultRig),
 					func(context.Context) (int64, error) { return deleteRequestID - 2, nil })
@@ -77,8 +73,8 @@ func scopeDeletions() map[string]scopeDeletion {
 				}
 				command := sessiondelete.Command{OwnerID: owner, SessionID: a.session, Key: "analysis-session"}
 				return func() (int64, error) {
-					_, err := admit(a.ctx, command, 1)
-					return 0, err
+					receipt, err := admit(a.ctx, command, 1)
+					return receipt.Affected.AnalysisRuns, err
 				}
 			},
 		},
@@ -89,19 +85,25 @@ func newAnalysisDeletionRig(t *testing.T) analysisRig {
 	t.Helper()
 	r, revision := publishedForAnalysis(t)
 	r.installDeletion(t)
-	r.installMigrations(t, "analysis/0004_run_admission.sql")
 	return openAnalysis(t, r, revision)
 }
 
 // pauseAfterInsert makes the next insert into the table wait until the returned function is called.
 func (a analysisRig) pauseAfterInsert(t *testing.T, table string) (int32, func()) {
 	t.Helper()
+
+	return a.pauseAfter(t, "INSERT", table)
+}
+
+// pauseAfter does the same for the named statement kind.
+func (a analysisRig) pauseAfter(t *testing.T, event, table string) (int32, func()) {
+	t.Helper()
 	a.ddl(t, `CREATE FUNCTION hold_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     PERFORM pg_advisory_xact_lock(TG_RELID::bigint);
     RETURN NEW;
 END $$;
-CREATE TRIGGER hold_insert AFTER INSERT ON `+table+` FOR EACH ROW EXECUTE FUNCTION hold_insert();`)
+CREATE TRIGGER hold_insert AFTER `+event+` ON `+table+` FOR EACH ROW EXECUTE FUNCTION hold_insert();`)
 	barrier, holder := a.heldBy(t, `SELECT pg_advisory_xact_lock($1::regclass::oid::bigint)`, table)
 
 	return holder, func() {
@@ -125,15 +127,8 @@ func start(erase func() (int64, error)) <-chan erased {
 	return done
 }
 
-func (a analysisRig) mustHaveCounted(t *testing.T, scope scopeDeletion, got erased) {
+func (a analysisRig) mustHaveCounted(t *testing.T, got erased) {
 	t.Helper()
-	if scope.refusal != nil {
-		if !errors.Is(got.err, scope.refusal) ||
-			a.count(t, `SELECT count(*) FROM trading_deletion_requests`) != 0 {
-			t.Fatalf("deletion with a Run: %+v", got)
-		}
-		return
-	}
 	if got.err != nil || got.runs != 1 {
 		t.Fatalf("deletion did not count the committed Run: %+v", got)
 	}
@@ -144,15 +139,11 @@ func TestAnalysisAdmissionAndDeletionSerialize(t *testing.T) {
 		t.Run(name+"/admission commits first", func(t *testing.T) {
 			a := newAnalysisDeletionRig(t)
 			erase := scope.admit(t, a)
-			run := a.mustAdmit(t, a.command("key"))
+			a.mustAdmit(t, a.command("key"))
 
-			a.mustHaveCounted(t, scope, <-start(erase))
-			if scope.refusal == nil {
-				a.mustRefuse(t, a.command("key"), analysis.ErrDeleted)
-				a.mustRefuse(t, a.command("late"), analysis.ErrDeleted)
-			} else if got := a.mustAdmit(t, a.command("key")); got.ID != run.ID {
-				t.Fatalf("%+v", got)
-			}
+			a.mustHaveCounted(t, <-start(erase))
+			a.mustRefuse(t, a.command("key"), analysis.ErrDeleted)
+			a.mustRefuse(t, a.command("late"), analysis.ErrDeleted)
 			a.mustStore(t, 1, 1)
 		})
 
@@ -179,7 +170,7 @@ func TestAnalysisAdmissionAndDeletionSerialize(t *testing.T) {
 			if got := <-admission; got.err != nil {
 				t.Fatal("admission holding the locks:", got.err)
 			}
-			a.mustHaveCounted(t, scope, <-deletion)
+			a.mustHaveCounted(t, <-deletion)
 			a.mustStore(t, 1, 1)
 		})
 
