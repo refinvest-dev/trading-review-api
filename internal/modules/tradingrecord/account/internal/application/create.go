@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/displayname"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
@@ -110,7 +110,7 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 		return command.Result{}, command.ErrIntegrity
 	}
 
-	newAccount, err := account.New(account.NewParams{
+	newAccount, err := domain.New(domain.NewParams{
 		ID:          allocatedID,
 		Owner:       owner,
 		Venue:       cmd.Venue,
@@ -145,7 +145,7 @@ func createOrReplay(
 	store port.AccountCreationStore,
 	owner ident.OwnerID,
 	cmd command.Command,
-	newAccount *account.Account,
+	newAccount *domain.Account,
 	allocatedID ident.AccountID,
 	requestFingerprint string,
 ) (command.Result, error) {
@@ -176,7 +176,7 @@ func createOrReplay(
 }
 
 func validateInserted(
-	storedAccount *account.Account,
+	storedAccount *domain.Account,
 	allocatedID ident.AccountID,
 	owner ident.OwnerID,
 	cmd command.Command,

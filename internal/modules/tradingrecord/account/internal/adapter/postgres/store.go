@@ -8,9 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
@@ -105,7 +105,7 @@ VALUES($1,$2,$3,$4) ON CONFLICT(owner_member_id,operation_id,request_key) DO NOT
 	return claim, err
 }
 
-func (s *Store) LoadByID(ctx context.Context, owner ident.OwnerID, id ident.AccountID) (*account.Account, error) {
+func (s *Store) LoadByID(ctx context.Context, owner ident.OwnerID, id ident.AccountID) (*domain.Account, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
@@ -147,7 +147,7 @@ WHERE owner_member_id=$1 AND target_type='TRADING_ACCOUNT' AND target_id=$2)`, [
 		return nil, command.ErrIntegrity
 	}
 
-	restored, err := account.Restore(row)
+	restored, err := domain.Restore(row)
 	if err != nil {
 		return nil, errors.Join(command.ErrIntegrity, err)
 	}
@@ -155,7 +155,7 @@ WHERE owner_member_id=$1 AND target_type='TRADING_ACCOUNT' AND target_id=$2)`, [
 	return restored, nil
 }
 
-func (s *Store) Insert(ctx context.Context, aggregate *account.Account) (*account.Account, error) {
+func (s *Store) Insert(ctx context.Context, aggregate *domain.Account) (*domain.Account, error) {
 	if err := s.check(ctx); err != nil {
 		return nil, err
 	}
@@ -208,7 +208,7 @@ VALUES ($1,$2)`, int64(saved.ID), int64(saved.Owner))
 		return nil, err
 	}
 
-	restored, err := account.Restore(saved)
+	restored, err := domain.Restore(saved)
 	if err != nil {
 		return nil, errors.Join(command.ErrIntegrity, err)
 	}

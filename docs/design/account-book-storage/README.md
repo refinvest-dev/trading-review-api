@@ -132,7 +132,7 @@ node/authority table·legacy high-water·다른 local generator·backup/restore�
 ## 현재 source와 후속
 
 - [Core Store/mapper/precision](https://github.com/refinvest-dev/core-api/tree/38a804392af4f83f748da204f0265c4f8fc60215/tradingreview/adapter/persistence/src/main/kotlin/com/refinvest/core/tradingreview/adapter/persistence)
-- [현재 Go Account](../../../internal/modules/tradingrecord/internal/domain/account/account.go),
+- [현재 Go Account](../../../internal/modules/tradingrecord/account/internal/domain/account.go),
   [Book](../../../internal/modules/tradingrecord/book/internal/domain/book.go),
   [ownerquery](../../../internal/modules/tradingrecord/ownerread/internal/adapter/postgres/reader.go)
 - [Snowflake ADR](../../adr/0002-durable-snowflake-allocation.md), [기존 DB 인계](../../../engineering/DATABASE_HANDOVER.md)

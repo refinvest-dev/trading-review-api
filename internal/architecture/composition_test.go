@@ -12,12 +12,12 @@ func TestCompositionImportsRejectReverseDependencies(t *testing.T) {
 	}{
 		{"root to application", root + "analytics_revision.go", root + "internal/application/analyticsrevision"},
 		{"root to adapter", root + "module.go", root + "internal/adapter/outbound/postgres/analyticsrevision"},
-		{"root to domain", root + "analytics_revision.go", root + "internal/domain/account"},
+		{"root to domain", root + "analytics_revision.go", root + "internal/domain/accountstate"},
 		{"composition to root", root + "internal/composition/analytics_revision.go", "internal/modules/tradingrecord"},
 		{"composition to bootstrap", root + "internal/composition/analytics_revision.go", "internal/bootstrap"},
 		{"composition to foreign root", root + "internal/composition/analytics_revision.go", "internal/modules/other"},
 		{"composition to foreign adapter", root + "internal/composition/analytics_revision.go", "internal/modules/other/internal/adapter/store"},
-		{"domain to composition", root + "internal/domain/account/account.go", root + "internal/composition"},
+		{"domain to composition", root + "internal/domain/accountstate/snapshot.go", root + "internal/composition"},
 		{"application to composition", root + "internal/application/analyticsrevision/reader.go", root + "internal/composition"},
 		{"port to composition", root + "internal/port/outbound/persistence/account.go", root + "internal/composition"},
 		{"contract to composition", root + "contract/accountcreate/create.go", root + "internal/composition"},
@@ -47,11 +47,11 @@ func TestCompositionImportsAllowOwnedAssembly(t *testing.T) {
 		{"composition to application", root + "internal/composition/analytics_revision.go", root + "internal/application/analyticsrevision"},
 		{"composition to adapter", root + "internal/composition/analytics_revision.go", root + "internal/adapter/outbound/postgres/analyticsrevision"},
 		{"composition to port", root + "internal/composition/analytics_revision.go", root + "internal/port/outbound/persistence"},
-		{"composition to domain", root + "internal/composition/analytics_revision.go", root + "internal/domain/account"},
+		{"composition to domain", root + "internal/composition/analytics_revision.go", root + "internal/domain/accountstate"},
 		{"composition to public contract", root + "internal/composition/import_admission.go", root + "contract/importcreate"},
 		{"composition to runner", root + "internal/composition/analytics_revision.go", "internal/platform/database"},
 		{"application to port", root + "internal/application/analyticsrevision/reader.go", root + "internal/port/outbound/persistence"},
-		{"adapter to domain", root + "internal/adapter/outbound/postgres/analyticsrevision/reader.go", root + "internal/domain/account"},
+		{"adapter to domain", root + "internal/adapter/outbound/postgres/analyticsrevision/reader.go", root + "internal/domain/accountstate"},
 		{"analysis to record contract", "internal/modules/analysis/internal/composition/admission.go", root + "contract/revision"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

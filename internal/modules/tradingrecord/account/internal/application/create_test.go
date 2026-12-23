@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/account/internal/port"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/account"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
@@ -28,8 +28,8 @@ func input() command.Command {
 
 type fakeStore struct {
 	lookup, claim port.AccountCreationClaim
-	loaded        *account.Account
-	insert        func(*account.Account) (*account.Account, error)
+	loaded        *domain.Account
+	insert        func(*domain.Account) (*domain.Account, error)
 	completeErr   error
 	calls         []string
 }
@@ -52,12 +52,12 @@ func (f *fakeStore) Claim(context.Context, ident.OwnerID, string, string) (port.
 	return f.claim, nil
 }
 
-func (f *fakeStore) LoadByID(context.Context, ident.OwnerID, ident.AccountID) (*account.Account, error) {
+func (f *fakeStore) LoadByID(context.Context, ident.OwnerID, ident.AccountID) (*domain.Account, error) {
 	f.calls = append(f.calls, "load")
 	return f.loaded, nil
 }
 
-func (f *fakeStore) Insert(_ context.Context, a *account.Account) (*account.Account, error) {
+func (f *fakeStore) Insert(_ context.Context, a *domain.Account) (*domain.Account, error) {
 	f.calls = append(f.calls, "insert")
 	if f.insert != nil {
 		return f.insert(a)
@@ -71,9 +71,9 @@ func (f *fakeStore) Complete(context.Context, ident.OwnerID, string, ident.Accou
 	return f.completeErr
 }
 
-func restored(t *testing.T, status lifecycle.Status, generation int64) *account.Account {
+func restored(t *testing.T, status lifecycle.Status, generation int64) *domain.Account {
 	t.Helper()
-	a, err := account.Restore(accountstate.Snapshot{
+	a, err := domain.Restore(accountstate.Snapshot{
 		ID:                 21,
 		Owner:              11,
 		Venue:              "BINANCE",
@@ -141,7 +141,7 @@ func TestExecuteCreationAndCommitBoundary(t *testing.T) {
 				return nil
 			}
 			if phase == "insert" {
-				f.insert = func(*account.Account) (*account.Account, error) { return nil, cause }
+				f.insert = func(*domain.Account) (*domain.Account, error) { return nil, cause }
 			}
 			if phase == "complete" {
 				f.completeErr = cause

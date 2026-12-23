@@ -1,5 +1,5 @@
-// Package account owns the Account Aggregate.
-package account
+// Package domain owns the Account Aggregate.
+package domain
 
 import (
 	"errors"
