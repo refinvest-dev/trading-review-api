@@ -1,5 +1,3 @@
-// Package domain owns the admitted AnalysisRun and its identity (ADR-102). It has no SQL, HTTP or
-// clock.
 package domain
 
 import (
@@ -10,7 +8,6 @@ import (
 	"strconv"
 	"time"
 
-	shared "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
@@ -77,7 +74,7 @@ type Failure struct {
 
 // LogicalKey is analysisLogicalKey. ownerScope is the decimal Member ID as a string.
 func LogicalKey(ownerID int64, revisionID, versionSetHash, configHash string) (string, error) {
-	if ownerID <= 0 || revisionID == "" || !shared.IsSHA256(versionSetHash) || !shared.IsSHA256(configHash) {
+	if ownerID <= 0 || revisionID == "" || !IsSHA256(versionSetHash) || !IsSHA256(configHash) {
 		return "", ErrInvalidRun
 	}
 
@@ -95,8 +92,8 @@ func LogicalKey(ownerID int64, revisionID, versionSetHash, configHash string) (s
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// NewParams are the facts an admission pins.
-type NewParams struct {
+// RunParams are the facts an admission pins.
+type RunParams struct {
 	ID                        int64
 	OwnerID                   int64
 	BookID                    int64
@@ -105,8 +102,8 @@ type NewParams struct {
 	LedgerContentHash         string
 	ManifestHash              string
 	QualityStatus             string
-	VersionSet                shared.VersionSet
-	Config                    shared.Config
+	VersionSet                VersionSet
+	Config                    Config
 	PublishAsLatest           bool
 	SessionDeletionGeneration int64
 	BookDeletionGeneration    int64
@@ -114,8 +111,8 @@ type NewParams struct {
 	PreparationTimeout        time.Duration
 }
 
-// New is a PENDING Run waiting in the queue.
-func New(p NewParams, now time.Time) (Run, error) {
+// NewRun is a PENDING Run waiting in the queue.
+func NewRun(p RunParams, now time.Time) (Run, error) {
 	versionSet, err := p.VersionSet.CanonicalJSON()
 	if err != nil {
 		return Run{}, ErrInvalidRun
@@ -163,21 +160,21 @@ func New(p NewParams, now time.Time) (Run, error) {
 // a Run can be in.
 func (r Run) Validate() error {
 	if r.ID <= 0 || r.OwnerID <= 0 || r.BookID <= 0 || r.SessionID <= 0 || r.RevisionID == "" ||
-		!shared.IsSHA256(r.LedgerContentHash) || !shared.IsSHA256(r.ManifestHash) ||
+		!IsSHA256(r.LedgerContentHash) || !IsSHA256(r.ManifestHash) ||
 		!slices.Contains(qualityStatuses, r.QualityStatus) ||
 		r.SessionDeletionGeneration < 0 || r.BookDeletionGeneration < 0 || r.RetryOfRunID < 0 || r.Version < 0 ||
 		r.CreatedAt.IsZero() || r.UpdatedAt.Before(r.CreatedAt) || !r.PreparationDeadline.After(r.CreatedAt) {
 		return ErrInvalidRun
 	}
 
-	versionSet, err := shared.ParseVersionSet(r.VersionSet)
+	versionSet, err := ParseVersionSet(r.VersionSet)
 	if err != nil || versionSet.DeclaredHash() != r.VersionSetHash {
 		return ErrInvalidRun
 	}
 	if computed, err := versionSet.ComputedHash(); err != nil || computed != r.VersionSetHash {
 		return ErrInvalidRun
 	}
-	config, err := shared.ParseConfig(r.Config)
+	config, err := ParseConfig(r.Config)
 	if err != nil || config.Hash() != r.ConfigHash {
 		return ErrInvalidRun
 	}
