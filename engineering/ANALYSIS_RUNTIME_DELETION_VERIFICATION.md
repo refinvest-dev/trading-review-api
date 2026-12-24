@@ -7,6 +7,9 @@ U1~U3이 만든 입력 파일·binding·grant를 지우고, **Compute에 create�
 **분석 접수와 grant route는 켜지 않았다.** 분석 Worker·Main 연결(U5)은 없고 어떤 환경에도 migration을 적용하지 않았다.
 다만 **삭제 Worker는 이미 Main에서 고를 수 있는 모드라 이 변경이 그 기동 조건을 바꾼다**([설정과 적용 순서](#설정과-적용-순서)).
 
+후속(2026-12-25): [U8](ANALYSIS_RESULT_STORAGE_VERIFICATION.md)이 보낸 `COMPLETED` Run의 보류를 풀고 결과·ACK·최신 포인터 정리를 더했다.
+아래 `COMPLETED` 보류와 필요한 migration은 2026-12-24 시점의 기록이다.
+
 대조한 source: Context `83be1b1`의 [Analytics runtime 삭제](https://github.com/refinvest-dev/context/blob/83be1b1/docs/TRADING_RUNTIME_DELETION.md#analytics-runtime-deletion)와
 [ADR-105](https://github.com/refinvest-dev/context/blob/83be1b1/docs/TRADING_REVIEW_ANALYSIS_PREPARATION_POLICY.md) C1·C2·C4, Compute `f7f6332`
 (compute-api#139·#141의 `deleteTradingAnalyticsRuntime`).

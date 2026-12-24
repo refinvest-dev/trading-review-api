@@ -179,7 +179,7 @@ Analytics 취소는 job ID로만 보낼 수 있으므로 job ID를 잃으면 안
 | 보낸 Run(UNKNOWN·`CREATE_HELD`·`SUBMITTED`·job이 남은 `OBSOLETE`·보낸 뒤 `FAILED`) | DB Tx 밖에서 `deleteTradingAnalyticsRuntime`을 부르고 `ABSENT`를 확인한 뒤에만 지운다. `PENDING`은 다시 묻는다 |
 | `409 DELETION_IDENTITY_CONFLICT` | 완료·실패로 표시하지 않는 보류. 운영 처리는 정하지 않았다 |
 | timeout·응답 유실·그 밖의 응답 | 부재가 아니다. 기존 삭제의 재시도 규칙을 따른다 |
-| `COMPLETED` Run, Run 없는 identity | 계속 보류한다 |
+| `COMPLETED` Run, Run 없는 identity | 계속 보류한다. 후속: 보낸 `COMPLETED` Run은 [U8](../../../engineering/ANALYSIS_RESULT_STORAGE_VERIFICATION.md)이 풀었다 |
 | Raw-only 삭제 | 분석 입력 파일·행·grant를 지우지 않는다(ADR-105 C4) |
 
 늦게 도착하는 create는 Compute의 tombstone이 `409 RUN_DELETED`로 막고, 지워진 Run의 늦은 응답은 버린다.
