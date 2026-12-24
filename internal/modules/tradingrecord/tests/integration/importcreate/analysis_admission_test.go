@@ -65,6 +65,13 @@ const firstAnalysisRunID int64 = 9007199254750001
 func newAnalysisRig(t *testing.T) analysisRig {
 	t.Helper()
 	r, revision := publishedForAnalysis(t)
+
+	return analysisOver(t, r, revision)
+}
+
+// analysisOver adds what admission needs to a published Revision.
+func analysisOver(t *testing.T, r resultRig, revision string) analysisRig {
+	t.Helper()
 	bookdeletion.InstallRequests(t, r.ctx, r.pool)
 	r.installMigrations(t, "tradingrecord/0011_run_identity_guard.sql",
 		"analysis/0003_run_identities_book_deletion_inventory.sql", "analysis/0002_session_deletion_inventory.sql",
