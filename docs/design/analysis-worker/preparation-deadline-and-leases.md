@@ -116,7 +116,7 @@ Run의 공개 상태는 Worker가 첫 유효 Compute 접수를 확인할 때까�
 
 ## D9-5 실패 mapping
 
-공개 `failure.code`는 [ADR-102 범위](https://github.com/refinvest-dev/context/blob/29f222f/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md#실행-상태와-실패)와 [공개 enum](../../../internal/modules/analysis/ownerhttp/internal/adapter/http/analysisrun/failure_codes.go)
+공개 `failure.code`는 [ADR-102 범위](https://github.com/refinvest-dev/context/blob/29f222f/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md#실행-상태와-실패)와 [공개 enum](../../../internal/modules/analysis/internal/domain/failure_codes.go)
 안의 값만 쓴다. 새 code·새 상태를 만들지 않는다. `retryable`은 Job Protocol의 자동 재시도 가능 여부이며 사용자가 새 key로 다시 요청하는 것과 별개다.
 
 | 조건 | 결과 | 비고 |

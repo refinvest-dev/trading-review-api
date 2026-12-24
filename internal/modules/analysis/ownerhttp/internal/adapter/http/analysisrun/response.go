@@ -9,6 +9,7 @@ import (
 
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/admission"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/runquery"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/tracecontext"
 )
 
@@ -73,7 +74,7 @@ func toResponse(run contract.Run) (runResponse, error) {
 			return runResponse{}, contract.ErrIntegrity
 		}
 	case "FAILED":
-		if run.CompletedAt == nil || run.Failure == nil || !failureCodes[run.Failure.Code] {
+		if run.CompletedAt == nil || run.Failure == nil || !domain.IsPublicFailureCode(run.Failure.Code) {
 			return runResponse{}, contract.ErrIntegrity
 		}
 		completed := run.CompletedAt.UTC()
