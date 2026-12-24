@@ -18,6 +18,8 @@ import (
 // deletion admissions production composes.
 
 type scopeDeletion struct {
+	// request is the deletion request the admission creates.
+	request int64
 	// pauseOn is a table the deletion transaction inserts into after it took its parent locks.
 	pauseOn string
 	// admit returns the Analysis Runs the deletion counted.
@@ -27,6 +29,7 @@ type scopeDeletion struct {
 func scopeDeletions() map[string]scopeDeletion {
 	return map[string]scopeDeletion{
 		"Book": {
+			request: deleteRequestID,
 			pauseOn: "trading_analysis_book_deletion_worksets",
 			admit: func(t *testing.T, a analysisRig) func() (int64, error) {
 				bookdeletion.InstallAuthority(t, a.ctx, a.pool)
@@ -45,6 +48,7 @@ func scopeDeletions() map[string]scopeDeletion {
 			},
 		},
 		"Account": {
+			request: deleteRequestID - 1,
 			pauseOn: "trading_analysis_account_deletion_worksets",
 			admit: func(t *testing.T, a analysisRig) func() (int64, error) {
 				var account int64
@@ -64,6 +68,7 @@ func scopeDeletions() map[string]scopeDeletion {
 			},
 		},
 		"Session": {
+			request: deleteRequestID - 2,
 			pauseOn: "trading_analysis_session_deletion_worksets",
 			admit: func(t *testing.T, a analysisRig) func() (int64, error) {
 				admit, err := bootstrap.NewSessionDeletionAdmission(a.pool, a.runner, lockFixtureMember(a.resultRig),

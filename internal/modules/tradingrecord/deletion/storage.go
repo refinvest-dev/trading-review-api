@@ -166,12 +166,15 @@ func PrepareRawObjectPurge(coreRoot, goRoot, storageID string) (bookdelete.Purge
 
 type LegacyCopyOptions struct {
 	RevisionArtifactRoot string
-	CoreWorkspaceRoot    string
-	CoreResultTempRoots  []string
+	// AnalysisInputRoot holds the input files Go builds from a Revision for Compute.
+	AnalysisInputRoot   string
+	CoreWorkspaceRoot   string
+	CoreResultTempRoots []string
 }
 
 func PrepareLegacyCopyPurge(options LegacyCopyOptions) (bookdelete.PurgeLegacyCopy, func(), error) {
-	revisions, err := workspace.OpenRevisionFiles(options.RevisionArtifactRoot, options.CoreWorkspaceRoot)
+	revisions, err := workspace.OpenRevisionFiles(
+		options.RevisionArtifactRoot, options.AnalysisInputRoot, options.CoreWorkspaceRoot)
 	if err != nil {
 		return nil, nil, err
 	}

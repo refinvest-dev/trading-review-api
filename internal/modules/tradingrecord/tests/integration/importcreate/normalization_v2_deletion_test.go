@@ -46,6 +46,10 @@ func (r resultRig) installDeletion(t *testing.T) {
 		migrations + "analysis/0001_account_deletion_inventory.sql",
 		migrations + "analysis/0004_run_admission.sql",
 		migrations + "analysis/0005_run_deletion.sql",
+		migrations + "analysis/0007_input_artifacts.sql",
+		migrations + "analysis/0008_input_grants.sql",
+		migrations + "analysis/0009_dispatch_submission.sql",
+		migrations + "analysis/0010_run_runtime_deletion.sql",
 	} {
 		ddl, err := os.ReadFile(path)
 		if err != nil {
@@ -88,6 +92,9 @@ func everythingAbsent() deletion.CleanupEffects {
 	return deletion.CleanupEffects{
 		Normalization: func(context.Context, bookdelete.NormalizationDeletion) (bookdelete.NormalizationResult, error) {
 			return bookdelete.NormalizationResult{VerifiedAbsentAt: time.Now()}, nil
+		},
+		AnalysisRuntime: func(context.Context, bookdelete.AnalysisRuntimeDeletion) (bookdelete.AnalysisRuntimeResult, error) {
+			return bookdelete.AnalysisRuntimeResult{VerifiedAbsentAt: time.Now()}, nil
 		},
 		RunCopy:     func(context.Context, string) (bookdelete.CopyResult, error) { return bookdelete.CopyAbsent, nil },
 		SessionCopy: func(context.Context, int64) (bookdelete.CopyResult, error) { return bookdelete.CopyAbsent, nil },

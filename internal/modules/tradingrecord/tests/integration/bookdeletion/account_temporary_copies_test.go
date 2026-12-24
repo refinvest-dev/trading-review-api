@@ -275,7 +275,8 @@ func accountCopyFiles(t *testing.T, original string) (deletion.AccountBookCopyEf
 	}
 	t.Cleanup(closeArtifact)
 	legacy, closeLegacy, err := recorddeletion.PrepareLegacyCopyPurge(recorddeletion.LegacyCopyOptions{
-		RevisionArtifactRoot: revisions, CoreWorkspaceRoot: runs, CoreResultTempRoots: []string{temp},
+		RevisionArtifactRoot: revisions, AnalysisInputRoot: t.TempDir(), CoreWorkspaceRoot: runs,
+		CoreResultTempRoots: []string{temp},
 	})
 	if err != nil {
 		t.Fatal(err)

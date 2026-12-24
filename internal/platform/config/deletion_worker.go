@@ -17,6 +17,7 @@ const (
 type DeletionWorker struct {
 	CoreRawRoot, GoRawRoot, StorageID string
 	CoreWorkspaceRoot, RevisionRoot   string
+	AnalysisInputRoot                 string
 	CoreResultTempRoots               []string
 	ComputeOrigin, ComputeCAFile      string
 	ComputeKey                        string
@@ -46,6 +47,7 @@ func readDeletionWorker(get func(key, fallback string) string, prefix string, ra
 	}
 	if !rawOnly {
 		c.RevisionRoot = get(prefix+"REVISION_ROOT", "")
+		c.AnalysisInputRoot = get(prefix+"ANALYSIS_INPUT_ROOT", "")
 		for _, path := range strings.Split(get(prefix+"CORE_TEMP_ROOTS", ""), ",") {
 			c.CoreResultTempRoots = append(c.CoreResultTempRoots, strings.TrimSpace(path))
 		}
@@ -74,7 +76,7 @@ func readDeletionWorker(get func(key, fallback string) string, prefix string, ra
 }
 
 func (c DeletionWorker) validate() error {
-	if len(c.CoreResultTempRoots) == 0 || !filepath.IsAbs(c.RevisionRoot) {
+	if len(c.CoreResultTempRoots) == 0 || !filepath.IsAbs(c.RevisionRoot) || !filepath.IsAbs(c.AnalysisInputRoot) {
 		return fmt.Errorf("deletion worker requires existing storage roots and identity")
 	}
 	for _, root := range c.CoreResultTempRoots {
@@ -89,7 +91,7 @@ func (c DeletionWorker) validate() error {
 // validateRawArtifact checks the roots and Compute client that a Raw-only
 // request needs. The legacy Revision and temp roots belong to Book deletion.
 func (c DeletionWorker) validateRawArtifact() error {
-	if c.RevisionRoot != "" || len(c.CoreResultTempRoots) != 0 {
+	if c.RevisionRoot != "" || c.AnalysisInputRoot != "" || len(c.CoreResultTempRoots) != 0 {
 		return fmt.Errorf("raw artifact deletion worker does not use legacy storage roots")
 	}
 

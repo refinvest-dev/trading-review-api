@@ -31,8 +31,13 @@ type Lease struct {
 // admitted deletion captured. Each call joins the caller's transaction after
 // Record locked its own scope.
 type AnalysisRuns struct {
-	// Removable reports false while a captured Run may still have a Compute job,
-	// input files or a result.
+	// NextRuntime names a captured Run that Compute may hold and that this request
+	// has not confirmed absent, or nil.
+	NextRuntime func(context.Context, Lease) (*AnalysisRuntimeTarget, error)
+	// RecordRuntime stores that the Run was confirmed absent at the given time.
+	RecordRuntime func(context.Context, Lease, AnalysisRuntimeTarget, time.Time) error
+	// Removable reports false while a captured Run may still have a Compute job
+	// or a result.
 	Removable func(context.Context, Lease) (bool, error)
 	// Purge removes the captured Runs before Record removes their Revisions.
 	Purge        func(context.Context, Lease) error
@@ -46,6 +51,8 @@ type Execution struct {
 	BeginCancellation     func(context.Context, Lease) (Lease, error)
 	PlanNormalization     func(context.Context, Lease, int) (NormalizationPlan, error)
 	FinishNormalization   func(context.Context, Lease, NormalizationTarget, NormalizationResult) error
+	PlanAnalysisRuntime   func(context.Context, Lease) (AnalysisRuntimePlan, error)
+	FinishAnalysisRuntime func(context.Context, Lease, AnalysisRuntimeTarget, AnalysisRuntimeResult) error
 	PlanRunCopy           func(context.Context, Lease) (RunCopyPlan, error)
 	FinishRunCopy         func(context.Context, Lease, string, CopyResult) error
 	PlanSessionCopy       func(context.Context, Lease) (SessionCopyPlan, error)

@@ -26,6 +26,7 @@ func TestBookLegacyCopyRecordsRevisionAndAllPreparedSpools(t *testing.T) {
 	worker, lease := claimRuntimePlan(t, f)
 	options := recorddeletion.LegacyCopyOptions{
 		RevisionArtifactRoot: t.TempDir(),
+		AnalysisInputRoot:    t.TempDir(),
 		CoreWorkspaceRoot:    t.TempDir(),
 		CoreResultTempRoots:  []string{t.TempDir(), t.TempDir()},
 	}

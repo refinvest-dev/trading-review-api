@@ -20,7 +20,7 @@ func (c *AccountCycle) cancelAndVerify(ctx context.Context, lease accountdelete.
 		return nil, err
 	}
 	if runtime == bookdelete.ComputeRuntimePending {
-		return nil, c.cancelInternalNormalization(ctx, lease, proof)
+		return nil, c.cancelRuntimes(ctx, lease, proof)
 	}
 
 	copies, err := c.worker.VerifyTemporaryCopies(ctx, lease)
@@ -53,7 +53,8 @@ func (c *AccountCycle) verifyNextIndependentBook(ctx context.Context, lease acco
 	return err == nil, err
 }
 
-func (c *AccountCycle) cancelInternalNormalization(ctx context.Context, lease accountdelete.Lease, proofRecorded bool) error {
+// cancelRuntimes asks Compute about one Run, Normalization first.
+func (c *AccountCycle) cancelRuntimes(ctx context.Context, lease accountdelete.Lease, proofRecorded bool) error {
 	next, err := c.worker.nextCancellationBook(ctx, lease, accountdelete.CancelInternalNormalization)
 	if err != nil {
 		return err
@@ -63,6 +64,10 @@ func (c *AccountCycle) cancelInternalNormalization(ctx context.Context, lease ac
 		if err != nil || result.Valid() {
 			return err
 		}
+	}
+	analytics, err := c.worker.ProcessAnalysisRuntime(ctx, lease, c.effects.AnalysisRuntime)
+	if err != nil || analytics.Valid() {
+		return err
 	}
 	if proofRecorded {
 		return c.deferAccount(ctx, lease, time.Millisecond)

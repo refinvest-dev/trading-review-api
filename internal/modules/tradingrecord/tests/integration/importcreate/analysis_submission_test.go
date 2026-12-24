@@ -52,9 +52,17 @@ type fakeAnalytics struct {
 	jobs  map[string]map[string]any
 	// reply may answer instead of the default by returning true.
 	reply func(http.ResponseWriter, analyticsCall) bool
+	// The deletion operation: its calls, the Runs it tombstoned and a replacement of its default reply.
+	deletions  []computeDeletion
+	tombstones map[string]bool
+	erase      func(http.ResponseWriter, computeDeletion) bool
 }
 
 func (f *fakeAnalytics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPut {
+		f.serveDeletion(w, r)
+		return
+	}
 	raw, _ := io.ReadAll(r.Body)
 	call := analyticsCall{
 		key: r.Header.Get("Idempotency-Key"), credential: r.Header.Get("X-Internal-Api-Key"), raw: raw,
@@ -72,6 +80,10 @@ func (f *fakeAnalytics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if f.tombstoned(call.body["coreAnalysisRunId"]) {
+		refuse(http.StatusConflict, "RUN_DELETED")(w, call)
+		return
+	}
 	if job, stored := f.job(call.key); stored {
 		answer(w, http.StatusOK, statusOf(job, "PENDING"))
 		return
@@ -186,7 +198,6 @@ func newSubmissionRig(t *testing.T) submissionRig {
 // submissionOn composes the three capabilities the way bootstrap does, over a test TLS Compute.
 func submissionOn(t *testing.T, r preparationRig) submissionRig {
 	t.Helper()
-	r.installMigrations(t, "analysis/0008_input_grants.sql")
 	s := submissionRig{
 		preparationRig: r, preparation: r.composed(t, 0),
 		compute: &fakeAnalytics{jobs: map[string]map[string]any{}},

@@ -6,6 +6,7 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/deletion/internal/adapter/compute"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/deletion/internal/adapter/postgres/accountdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/deletion/internal/adapter/postgres/bookdeletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/deletion/internal/adapter/postgres/sessiondeletion"
@@ -58,4 +59,16 @@ func BindSessionRuns(pool *pgxpool.Pool, scope *database.Scope) bookdelete.Analy
 // BindSessionAbsence confirms at completion that the Session has no Run left.
 func BindSessionAbsence(pool *pgxpool.Pool, scope *database.Scope) func(context.Context, bookdelete.Lease) error {
 	return sessiondeletion.Runs(pool, scope).VerifyAbsent
+}
+
+type RuntimeOptions = compute.Options
+
+// PrepareRuntimePurge builds the client that removes a sent Run from Compute. The caller closes it.
+func PrepareRuntimePurge(options RuntimeOptions) (bookdelete.PurgeAnalysisRuntime, func(), error) {
+	client, err := compute.New(options)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return client.Purge, client.Close, nil
 }

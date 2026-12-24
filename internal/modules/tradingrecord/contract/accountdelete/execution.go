@@ -86,6 +86,8 @@ type Execution struct {
 
 	PlanInternalNormalization   func(context.Context, Lease, InternalBook) (InternalNormalizationPlan, error)
 	FinishInternalNormalization func(context.Context, Lease, InternalBook, bookdelete.NormalizationTarget, bookdelete.NormalizationResult) error
+	PlanAnalysisRuntime         func(context.Context, Lease) (bookdelete.AnalysisRuntimePlan, error)
+	FinishAnalysisRuntime       func(context.Context, Lease, bookdelete.AnalysisRuntimeTarget, bookdelete.AnalysisRuntimeResult) error
 	PlanTemporaryCopy           func(context.Context, Lease, InternalBook) (TemporaryCopyPlan, error)
 	FinishTemporaryCopy         func(context.Context, Lease, InternalBook, TemporaryCopyTarget, bookdelete.CopyResult) error
 	VerifyTemporaryCopies       func(context.Context, Lease) (bookdelete.TemporaryCopiesResult, error)
@@ -119,8 +121,13 @@ const (
 // AnalysisRuns is what the Account steps ask of Analysis while the captured Runs
 // are still stored. Each call joins the caller's transaction.
 type AnalysisRuns struct {
-	// Removable reports false while a captured Run may still have a Compute job,
-	// input files or a result.
+	// NextRuntime names a captured Run that Compute may hold and that this request
+	// has not confirmed absent, or nil.
+	NextRuntime func(context.Context, Lease) (*bookdelete.AnalysisRuntimeTarget, error)
+	// RecordRuntime stores that the Run was confirmed absent at the given time.
+	RecordRuntime func(context.Context, Lease, bookdelete.AnalysisRuntimeTarget, time.Time) error
+	// Removable reports false while a captured Run may still have a Compute job
+	// or a result.
 	Removable func(context.Context, Lease) (bool, error)
 	// Purge removes the captured Runs before Record removes their Revisions.
 	Purge func(context.Context, Lease) error

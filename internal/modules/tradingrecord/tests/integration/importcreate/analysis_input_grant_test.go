@@ -27,7 +27,6 @@ import (
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/preparation"
 	analysisprep "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/preparation"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactgrant"
-	recorddeletion "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/granttoken"
@@ -53,7 +52,6 @@ type inputGrantRig struct {
 // grantsOn binds the Run and composes the grants the way bootstrap does.
 func grantsOn(t *testing.T, r preparationRig, runID int64) inputGrantRig {
 	t.Helper()
-	r.installMigrations(t, "analysis/0008_input_grants.sql")
 
 	g := inputGrantRig{preparationRig: r, preparation: r.composed(t, 0)}
 	g.bound = g.mustBind(t, g.preparation, runID)
@@ -487,10 +485,6 @@ func TestAnalysisInputGrantOutlivesARawOnlyDeletion(t *testing.T) {
 	g := grantsOn(t, r, r.admitted(t, "key", "2025-02-01").ID)
 	grants := g.issueInputs(t)
 
-	admit, err := recorddeletion.NewRawArtifact(g.pool, g.runner, lockFixtureMember(g.resultRig))
-	if err != nil {
-		t.Fatal(err)
-	}
 	generation := func() (value int64, pending bool) {
 		if err := g.pool.QueryRow(g.ctx, `SELECT deletion_generation,deletion_pending FROM trading_import_sessions
 WHERE id=$1`, g.session).Scan(&value, &pending); err != nil {
@@ -499,9 +493,8 @@ WHERE id=$1`, g.session).Scan(&value, &pending); err != nil {
 		return value, pending
 	}
 	before, _ := generation()
-	if _, err := admit(g.ctx, rawDeleteCommand(), 1, rawDeleteRequestID); err != nil {
-		t.Fatal("admit Raw-only deletion:", err)
-	}
+	// The Worker runs the Raw-only deletion to its end. The analysis input files are not its targets.
+	g.deleteOriginal(t, g.session)
 	if after, pending := generation(); after == before || pending {
 		t.Fatal("not a raw-only deletion", before, after, pending)
 	}
@@ -509,6 +502,7 @@ WHERE id=$1`, g.session).Scan(&value, &pending); err != nil {
 	g.mustDeliver(t, grants.LedgerRevisionContent, ledgerFile)
 	g.mustDeliver(t, grants.ReconciliationManifest, manifestFile)
 	g.mustDeliver(t, g.issueInputs(t).LedgerRevisionContent, ledgerFile)
+	g.mustHoldPair(t, g.bound)
 }
 
 // AIW-A11: once the admission of a Session, Book or Account deletion committed, nothing is redeemed or issued,

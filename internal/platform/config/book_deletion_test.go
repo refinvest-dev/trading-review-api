@@ -15,6 +15,7 @@ func TestBookDeletionWorkerRequiresExplicitModeAndPreparedSettings(t *testing.T)
 		"TRADING_REVIEW_BOOK_DELETE_STORAGE_ID":          "00000000-0000-4000-8000-000000000010",
 		"TRADING_REVIEW_BOOK_DELETE_CORE_WORKSPACE_ROOT": root,
 		"TRADING_REVIEW_BOOK_DELETE_REVISION_ROOT":       root,
+		"TRADING_REVIEW_BOOK_DELETE_ANALYSIS_INPUT_ROOT": root,
 		"TRADING_REVIEW_BOOK_DELETE_CORE_TEMP_ROOTS":     root,
 		"TRADING_REVIEW_BOOK_DELETE_COMPUTE_ORIGIN":      "https://example.test",
 		"REFINVEST_INTERNAL_API_KEY":                     "fixture-key",
@@ -59,7 +60,7 @@ func TestAccountDeletionWorkerLoadsOnlyItsSettings(t *testing.T) {
 		"TRADING_REVIEW_WORKER_MODE":  "account-deletion",
 		"REFINVEST_INTERNAL_API_KEY":  "fixture-key",
 	}
-	for _, key := range []string{"CORE_RAW_ROOT", "GO_RAW_ROOT", "CORE_WORKSPACE_ROOT", "REVISION_ROOT", "CORE_TEMP_ROOTS"} {
+	for _, key := range []string{"CORE_RAW_ROOT", "GO_RAW_ROOT", "CORE_WORKSPACE_ROOT", "REVISION_ROOT", "ANALYSIS_INPUT_ROOT", "CORE_TEMP_ROOTS"} {
 		values[accountDeletePrefix+key] = root
 	}
 	values[accountDeletePrefix+"STORAGE_ID"] = "00000000-0000-4000-8000-000000000010"
@@ -104,6 +105,7 @@ func TestRawArtifactDeletionWorkerNeedsOnlyItsOwnRootsAndCompute(t *testing.T) {
 	// Another mode's invalid settings and the legacy roots stay unused.
 	values[bookDeletePrefix+"TICK_TIMEOUT"] = "invalid"
 	values[rawArtifactPrefix+"REVISION_ROOT"] = "relative"
+	values[rawArtifactPrefix+"ANALYSIS_INPUT_ROOT"] = "relative"
 	values[rawArtifactPrefix+"CORE_TEMP_ROOTS"] = "relative"
 	lookup := func(key string) (string, bool) {
 		value, present := values[key]
@@ -116,7 +118,8 @@ func TestRawArtifactDeletionWorkerNeedsOnlyItsOwnRootsAndCompute(t *testing.T) {
 	cfg, err := settings.Runtime(Worker)
 	if err != nil || cfg.RawArtifactDelete == nil || cfg.BookDeletion != nil || cfg.AccountDeletion != nil ||
 		cfg.RawRecovery != nil || cfg.RawArtifactDelete.PollInterval != 250*time.Millisecond ||
-		cfg.RawArtifactDelete.RevisionRoot != "" || len(cfg.RawArtifactDelete.CoreResultTempRoots) != 0 ||
+		cfg.RawArtifactDelete.RevisionRoot != "" || cfg.RawArtifactDelete.AnalysisInputRoot != "" ||
+		len(cfg.RawArtifactDelete.CoreResultTempRoots) != 0 ||
 		cfg.RawArtifactDelete.TickTimeout != 20*time.Second || cfg.RawArtifactDelete.Lease != time.Minute {
 		t.Fatalf("invalid Raw-only deletion settings: %v", err)
 	}
@@ -134,6 +137,12 @@ func TestRawArtifactDeletionWorkerNeedsOnlyItsOwnRootsAndCompute(t *testing.T) {
 	cfg.RawArtifactDelete = &legacy
 	if err := cfg.Validate(); err == nil {
 		t.Fatal("legacy roots were accepted for the Raw-only mode")
+	}
+	analysis := *mixed.BookDeletion
+	analysis.AnalysisInputRoot = root
+	cfg.RawArtifactDelete = &analysis
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("the analysis input root was accepted for the Raw-only mode")
 	}
 
 	values[rawArtifactPrefix+"COMPUTE_ORIGIN"] = ""
@@ -154,7 +163,7 @@ func TestImportSessionDeletionWorkerLoadsOnlyItsSettings(t *testing.T) {
 		"TRADING_REVIEW_WORKER_MODE":  "import-session-deletion",
 		"REFINVEST_INTERNAL_API_KEY":  "fixture-key",
 	}
-	for _, key := range []string{"CORE_RAW_ROOT", "GO_RAW_ROOT", "CORE_WORKSPACE_ROOT", "REVISION_ROOT", "CORE_TEMP_ROOTS"} {
+	for _, key := range []string{"CORE_RAW_ROOT", "GO_RAW_ROOT", "CORE_WORKSPACE_ROOT", "REVISION_ROOT", "ANALYSIS_INPUT_ROOT", "CORE_TEMP_ROOTS"} {
 		values[sessionDeletePrefix+key] = root
 	}
 	values[sessionDeletePrefix+"STORAGE_ID"] = "00000000-0000-4000-8000-000000000010"
@@ -186,5 +195,10 @@ func TestImportSessionDeletionWorkerLoadsOnlyItsSettings(t *testing.T) {
 	values[sessionDeletePrefix+"REVISION_ROOT"] = ""
 	if _, err := Load(Worker, lookup); err == nil {
 		t.Fatal("missing Revision root was allowed")
+	}
+	values[sessionDeletePrefix+"REVISION_ROOT"] = root
+	values[sessionDeletePrefix+"ANALYSIS_INPUT_ROOT"] = ""
+	if _, err := Load(Worker, lookup); err == nil {
+		t.Fatal("missing analysis input root was allowed")
 	}
 }

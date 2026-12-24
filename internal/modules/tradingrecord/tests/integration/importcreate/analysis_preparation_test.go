@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -61,7 +60,7 @@ func newPreparationRig(t *testing.T) preparationRig {
 
 func preparationOn(t *testing.T, a analysisRig) preparationRig {
 	t.Helper()
-	a.installMigrations(t, "analysis/0007_input_artifacts.sql", "analysis/0009_dispatch_submission.sql")
+	a.installInputStorage(t)
 
 	r := preparationRig{analysisRig: a, root: t.TempDir(), workspace: t.TempDir(), kek: make([]byte, 32)}
 	for _, directory := range []string{"control", "data"} {
@@ -78,6 +77,21 @@ func preparationOn(t *testing.T, a analysisRig) preparationRig {
 	}
 
 	return r
+}
+
+// installInputStorage adds what preparation, grants and submission store. A rig that can run a deletion has it
+// already.
+func (a analysisRig) installInputStorage(t *testing.T) {
+	t.Helper()
+	var present bool
+	err := a.pool.QueryRow(a.ctx, `SELECT to_regclass('trading_analysis_input_files') IS NOT NULL`).Scan(&present)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !present {
+		a.installMigrations(t, "analysis/0007_input_artifacts.sql", "analysis/0008_input_grants.sql",
+			"analysis/0009_dispatch_submission.sql")
+	}
 }
 
 // composed is the capability as bootstrap composes it.
@@ -980,8 +994,7 @@ func TestAnalysisPreparationAfterADeletionAdmission(t *testing.T) {
 			}
 		})
 
-		// Until deletion removes bindings and files (unit U4), a binding committed first stays and the deletion
-		// keeps waiting.
+		// A binding committed first goes with its files when the Worker removes the Run.
 		t.Run(name+"/deletion waits for the bind", func(t *testing.T) {
 			r := newPreparationDeletionRig(t)
 			erase := scope.admit(t, r.analysisRig)
@@ -999,39 +1012,12 @@ func TestAnalysisPreparationAfterADeletionAdmission(t *testing.T) {
 			// The deletion may or may not have marked anything yet, so the bound result is the only outcome.
 			mustBeBound(t, got)
 			r.mustEnd(t, r.composed(t, 0), run.ID, obsoleteResult)
-		})
-	}
-}
 
-// Until unit U4 a deletion cannot prove the files of a bound Run gone, so it holds instead of completing.
-func TestAnalysisDeletionHoldsABoundRun(t *testing.T) {
-	for name, scope := range runScopes() {
-		t.Run(name, func(t *testing.T) {
-			runs := newRunRig(t, scope.otherAccount)
-			r := preparationOn(t, runs.analysisRig)
-			capability := r.composed(t, 0)
-			bound := r.mustBind(t, capability, runs.runs["second"].ID)
-			scope.admit(t, runs)
-			before := runs.analysisRows(t)
-			step := scope.tick(runs, t)
-			for range 6 {
-				if err := step(r.ctx, time.Second); err != nil {
-					t.Fatal("tick:", err)
-				}
-			}
-
-			var state string
-			if err := r.pool.QueryRow(r.ctx, `SELECT state FROM trading_deletion_requests WHERE id=$1`, scope.request).
-				Scan(&state); err != nil || state != "CANCELLING_JOBS" {
-				t.Fatal("state", state, err)
-			}
-			if after := runs.analysisRows(t); after != before {
-				t.Fatalf("Analysis rows changed:\n%s\n%s", before, after)
-			}
-			r.mustHaveRows(t, 2, 1)
-			r.mustHoldPair(t, bound)
-			if !slices.Contains(scope.removed, "second") {
-				t.Fatal("fixture no longer deletes the bound Run")
+			effects := r.fileEffects(t)
+			r.finishDeletion(t, scope.request, func() tick { return deletionTick(t, r.analysisRig, name, effects) }, nil)
+			r.mustHaveRows(t, 0, 0)
+			if disk := r.onDisk(t); len(disk) != 0 {
+				t.Fatal("files", len(disk))
 			}
 		})
 	}

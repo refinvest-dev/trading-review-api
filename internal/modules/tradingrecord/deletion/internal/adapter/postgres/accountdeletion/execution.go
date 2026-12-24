@@ -21,6 +21,7 @@ func BindExecution(pool *pgxpool.Pool, scope *database.Scope, runs accountdelete
 		Claim: s.claim, Plan: s.plan, Defer: s.deferExecution,
 		NextCancellationBook:      s.nextCancellationBook,
 		PlanInternalNormalization: s.planInternalNormalization, FinishInternalNormalization: s.finishInternalNormalization,
+		PlanAnalysisRuntime: s.planAnalysisRuntime, FinishAnalysisRuntime: s.finishAnalysisRuntime,
 		PlanTemporaryCopy: s.planTemporaryCopy, FinishTemporaryCopy: s.finishTemporaryCopy,
 		VerifyTemporaryCopies: s.verifyTemporaryCopies, VerifyComputeRuntime: s.verifyComputeRuntime,
 		BeginPrimaryPurge: s.beginPrimaryPurge, PurgePrimary: s.purgePrimary,
