@@ -8,6 +8,7 @@
 **Main·HTTP·Worker·환경 설정에 연결하지 않았다.** grant, claim·lease, Compute 호출, Run 실패 저장, 삭제 연동은 없다.
 `migrations/analysis/0007`은 테스트 schema에만 적용했고 기존 DB에는 적용·baseline·repair하지 않았다.
 **U4(삭제 연동) 전에는 활성화하지 않는다.** 삭제가 아직 이 파일과 binding을 지우지 못한다.
+(2026-12-24: [U4](ANALYSIS_RUNTIME_DELETION_VERIFICATION.md)가 삭제 연동을 격리 구현했다. 아래 AIW-A05의 남은 순서도 그 기록에서 확인했다.)
 
 ## 구현
 

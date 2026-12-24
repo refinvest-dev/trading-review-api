@@ -10,6 +10,9 @@
 C1~C6을 정했다. C1(`deletionGeneration`)·C3(입력 한도)·C5(Revision 불일치)·C6(기한 뒤 확인)을 이 문서의 해당 행에 반영했다.
 정해진 것은 정책과 wire이며 구현과 실제 수용은 별개다.
 
+후속(2026-12-24): Compute가 ADR-105 C2의 삭제 operation을 구현했고(compute-api#139·#141) U4를 **보낸 Run의 삭제까지** 넓혀
+[격리 구현](../../../engineering/ANALYSIS_RUNTIME_DELETION_VERIFICATION.md)했다. 규칙은 [삭제 연동](#삭제-연동u4)에 있다. 이 문서의 이전 "보낸 Run은 계속 보류"는 그 범위로 바뀌었다.
+
 ## 정해진 것과 정할 것
 
 | 구분 | 내용 | 출처 |
@@ -83,7 +86,7 @@ Run의 공개 상태는 Worker가 첫 유효 Compute 접수를 확인할 때까�
 | `503 TEMPORARY_DEPENDENCY_FAILURE` | 정의가 겹친다(입력 한도 초과, Compute의 `implementationDigest` 미설정, 저장소 장애가 같은 응답) | 부재의 증거가 아니다. fence 유지, `CREATE_UNKNOWN`으로 재전송 |
 | `422` + 계약 code(`INPUT_HASH_MISMATCH`, `ANALYSIS_CONFIG_HASH_MISMATCH`, `VERSION_INCOMPATIBLE`, `INPUT_SCHEMA_UNSUPPORTED` 등) | 검증이 저장보다 앞서므로 job이 없다. 이전 UNKNOWN이 없을 때만 확정 | 이전 UNKNOWN이 없으면 [D9-5](#d9-5-실패-mapping)로 terminal. 있으면 UNKNOWN 유지 |
 | `409`(key·fingerprint 충돌, `ARTIFACT_IDENTITY_CONFLICT`) | 우리 key·stable body는 고정이므로 충돌은 Go 결함이나 변조의 신호 | terminal `INTERNAL_ERROR`, 운영 incident. 이전 UNKNOWN이 있으면 UNKNOWN 유지 |
-| `409 RUN_DELETED` | 삭제 PUT이 tombstone을 저장한 Run의 create·replay([Runtime 삭제](https://github.com/refinvest-dev/context/blob/83be1b1/docs/TRADING_RUNTIME_DELETION.md#analytics-runtime-deletion), ADR-105 C2. Compute 구현은 후속) | 삭제로 중단한 Run이다. `FAILED`로 쓰지 않고 `OBSOLETE` |
+| `409 RUN_DELETED` | 삭제 PUT이 tombstone을 저장한 Run의 create·replay([Runtime 삭제](https://github.com/refinvest-dev/context/blob/83be1b1/docs/TRADING_RUNTIME_DELETION.md#analytics-runtime-deletion), ADR-105 C2, compute-api#139·#141) | 삭제로 중단한 Run이다. `FAILED`로 쓰지 않고 `OBSOLETE` |
 | `400 IDEMPOTENCY_KEY_INVALID` | Go 결함 | terminal `INTERNAL_ERROR` |
 | `401`·`403`·route 부재 | credential·배포 구성 문제. 사용자 입력의 결함이 아니다 | 일시 장애로 backoff, 기한 안에서 계속. 운영 경보 |
 | timeout·연결 단절·해석할 수 없는 응답·그 밖의 5xx·429 | 결과를 모름 | `CREATE_UNKNOWN`, backoff 뒤 같은 key로 재전송 |
@@ -162,7 +165,23 @@ Worker는 사용자 JWT를 저장하지 않으므로 Member 권위를 다시 묻
 | 응답 저장 | parent-first Tx로 확인 | 부모가 닫혔어도 **job을 기록**한다(`OBSOLETE`, job ID 보존) |
 
 마지막 행이 정규화 S2와 다르다. S2는 닫힌 scope의 응답을 binding 없이 `OBSOLETE`로 두었고 "생긴 job의 삭제는 Run ID로 처리"했다.
-Analytics 취소는 job ID로만 보낼 수 있다. ADR-105 C2의 Run ID 기반 삭제 operation은 wire만 채택됐고 구현 전이므로([C2](input-artifact-storage.md#context에서-먼저-정할-것)) job ID를 잃으면 안 된다.
+Analytics 취소는 job ID로만 보낼 수 있으므로 job ID를 잃으면 안 된다. 삭제는 job ID 없이 Run ID로 한다.
+
+### 삭제 연동(U4)
+
+"보냈다"는 send fence(`create_started_at`)나 job ID가 있다는 뜻이다. 구현과 결과는 [U4 기록](../../../engineering/ANALYSIS_RUNTIME_DELETION_VERIFICATION.md)에 있다.
+
+| 대상 | Session·Book·Account 삭제 |
+|---|---|
+| 보낸 적 없는 Run(준비 중·binding만·보내기 전 실패) | Compute를 부르지 않고 binding·grant·Run 행과 Revision 파일을 지운다 |
+| 보낸 Run(UNKNOWN·`CREATE_HELD`·`SUBMITTED`·job이 남은 `OBSOLETE`·보낸 뒤 `FAILED`) | DB Tx 밖에서 `deleteTradingAnalyticsRuntime`을 부르고 `ABSENT`를 확인한 뒤에만 지운다. `PENDING`은 다시 묻는다 |
+| `409 DELETION_IDENTITY_CONFLICT` | 완료·실패로 표시하지 않는 보류. 운영 처리는 정하지 않았다 |
+| timeout·응답 유실·그 밖의 응답 | 부재가 아니다. 기존 삭제의 재시도 규칙을 따른다 |
+| `COMPLETED` Run, Run 없는 identity | 계속 보류한다 |
+| Raw-only 삭제 | 분석 입력 파일·행·grant를 지우지 않는다(ADR-105 C4) |
+
+늦게 도착하는 create는 Compute의 tombstone이 `409 RUN_DELETED`로 막고, 지워진 Run의 늦은 응답은 버린다.
+**결과 발행 단위는 결과 객체·결과 행·최신 분석 pointer의 삭제를 이 표에 먼저 더해야 한다.** 그 전에는 `COMPLETED` Run이 있는 삭제가 끝나지 않는다.
 
 ## D9-8 정규화 Worker와 달라지는 점
 
@@ -210,7 +229,7 @@ D8의 [C1~C5](input-artifact-storage.md#context에서-먼저-정할-것)와 아�
 | **U1** 입력 준비·저장·binding | token 기법·저장소 이전, Go 소유 암호화 파일 저장소, Revision 파일 행과 Run binding(`analysis/0007`), 준비 Use Case(F1 호출→쓰기→bind), 자기 치유 | 한도 초과 code는 ADR-105 C3 |
 | **U2** 입력 grant | grant table, 발급, redemption handler와 API 조립(분석 전용 flag) | U1 |
 | **U3** claim·lease·create 제출 | Dispatch phase·lease column(`analysis/0009`), 선점, Compute analytics client, create 의도·send fence, 응답 해석, UNKNOWN·보류, 기한, 실패 mapping | U1, U2. `deletionGeneration`은 ADR-105 C1의 Run 실행 fence |
-| **U4** 삭제 연동 | Removable 범위 확대, binding·grant 정리, Go root의 Revision 파일 정리, 경합 test | U1. U3와 병행 가능하나 phase 이름은 U3 뒤에 확정 |
+| **U4** 삭제 연동 | Removable 범위 확대, binding·grant 정리, Go root의 Revision 파일 정리, 보낸 Run의 Compute 삭제 호출·`ABSENT` 확인, 경합 test | U1, U3 |
 | **U5** Worker 모드·서비스 확인 | 명시 Worker 모드, drain, 실제 Compute 확인, 큰 Revision 측정 | U1~U4 |
 
 U1은 [격리 구현](../../../engineering/ANALYSIS_INPUT_STORE_VERIFICATION.md)했다(2026-12-23, 미연결). AIW-A01~A08의 결과는 그 기록에 있다.
@@ -219,6 +238,9 @@ U3에 남긴 attempt token·send fence 조건은 그 기록에 있다. U2가 gra
 U3는 [격리 구현](../../../engineering/ANALYSIS_SUBMISSION_VERIFICATION.md)했다(2026-12-24, Worker 없음, `analysis/0009`). 위 두 조건을 더했고,
 응답 표에 없는 `409 INPUT_REFERENCE_EXPIRED` 등 [설계와 다르게 한 것](../../../engineering/ANALYSIS_SUBMISSION_VERIFICATION.md#설계에-없거나-다르게-한-것)과
 poll 단위로 넘긴 파일 유실 질문은 그 기록에 있다.
+
+U4는 [격리 구현](../../../engineering/ANALYSIS_RUNTIME_DELETION_VERIFICATION.md)했다(2026-12-24, `analysis/0010`). AIW-A23·A24·A30~A33과 U1이 남긴 A05의 결과는 그 기록에 있다.
+실제 Compute와의 확인은 U5에 남는다.
 
 ### 수용 기준 초안
 
@@ -248,15 +270,19 @@ poll 단위로 넘긴 파일 유실 질문은 그 기록에 있다.
 | AIW-A20 | U3 | 재기동·재선점이 기한·카운터를 초기화하지 않는다. 시계 비교는 lock 뒤 DB 시각이다 |
 | AIW-A21 | U3 | 전송 중 scope가 닫히면 Run은 `RUNNING`이 되지 않고 job ID가 보존된 `OBSOLETE`가 된다 |
 | AIW-A22 | U3 | 결정적 실패(`ErrUnsupported`, 자기 치유 실패, `422`)는 재시도 없이 D9-5의 code로 한 Tx에 `FAILED`가 된다 |
-| AIW-A23 | U4 | send fence가 없는 Run(준비 중·binding만 있음)이 Session·Book·Account 삭제를 `COMPLETED`까지 막지 않고 binding·grant 행과 Revision 파일을 지운다. fence가 있는 Run은 계속 `CANCELLING_JOBS`에서 보류한다 |
+| AIW-A23 | U4 | send fence가 없는 Run(준비 중·binding만 있음)이 Session·Book·Account 삭제를 `COMPLETED`까지 막지 않고 Compute 호출 없이 binding·grant 행과 Revision 파일을 지운다. fence가 있는 Run은 `ABSENT`를 확인하기 전에는 지우지 않는다(AIW-A30) |
 | AIW-A24 | U4 | 삭제와 준비·발급의 경합이 두 commit 순서 모두 일관한다. 같은 Revision을 쓰는 형제 Run·Session·Book 삭제가 파일을 한 번만 지우고 부재를 확인한다 |
 | AIW-A25 | U5 | 명시 Worker 모드의 시작·ready·drain·종료 순서(새 claim 중단→진행 중 단계 drain→join→pool Close)가 정규화 Worker와 같고 미join이면 pool을 닫지 않는다 |
 | AIW-A26 | U5 | 실제 Compute(fixture CA의 TLS)에서 접수→파일 준비→create→두 입력 한 번씩 fetch→`PENDING`/`RUNNING`까지 간다. 서비스 E2E는 integration에 둔다 |
 | AIW-A27 | U5 | Compute worker가 소비 뒤 crash할 때 소모되는 attempt를 측정해 기록한다(D8-5의 알려진 비용) |
 | AIW-A28 | U5 | 준비 시간·메모리·디스크를 큰 Revision(V2 크기 측정의 최대 Revision)으로 측정해 `PREPARE_LEASE`·`MaxConcurrent`·한도 기본값을 확정한다. 측정 전 기본값을 확정 값으로 쓰지 않는다 |
 | AIW-A29 | 전체 | `go vet`, `internal/architecture`, 단위·PostgreSQL 통합 test, 문서 링크 검사. 로컬 Windows의 socket 제약과 Linux CI(`-race` 포함)를 구분해 기록한다 |
+| AIW-A30 | U4 | 보낸 Run(UNKNOWN·`CREATE_HELD` 포함)은 Session·Book·Account 삭제가 DB Tx 밖에서 Compute 삭제를 부르고, `PENDING`·재시작 동안 행·파일·`COMPUTE_RUNTIME` checkpoint를 남기며 `ABSENT` 뒤에만 지운다. 요청 identity와 `deletionGeneration`(1 이상)이 계약과 같다 |
+| AIW-A31 | U4 | `409`·timeout·응답 유실·`503`·다른 요청의 영수증은 완료가 아니다. `409`는 재시도 예산을 쓰지 않는 보류이고, 나머지는 기존 삭제의 재시도 규칙을 따른다. 행·파일은 남는다 |
+| AIW-A32 | U4 | 삭제와 create 전송의 두 순서가 모두 일관한다. 늦게 도착하거나 늦게 응답한 create가 job·행·파일을 되살리지 않는다 |
+| AIW-A33 | U4 | `ABSENT` 기록의 commit 결과를 잃어도 다음 tick이 수렴하고 삭제가 끝난다 |
 
 ### 이 문서 밖에 남는 것
 
-poll·grant 갱신·재시도(S3 상당), 결과 수신·검증·발행·ACK, Core 중계·실제 Member 권위, Main 선택, 결과 조회 채택(D10), V2 선택 활성화, 보낸 Run의 삭제 완료(C2),
+poll·grant 갱신·재시도(S3 상당), 결과 수신·검증·발행·ACK, Core 중계·실제 Member 권위, Main 선택, 결과 조회 채택(D10), V2 선택 활성화, 결과 발행 뒤의 결과 삭제,
 `CREATE_HELD` 운영 절차(G3)는 각각 별도 결정과 단위다. 이 문서의 어떤 부분도 접수를 열거나 Worker 활성화의 근거가 되지 않는다.
