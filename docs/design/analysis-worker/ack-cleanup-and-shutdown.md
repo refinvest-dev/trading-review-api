@@ -3,6 +3,8 @@
 상태: [Worker 명세](README.md)의 후보. 정상 실행 권위와 lifecycle/control 권한은 다르며 Root ACTIVE를 모든 후속 단계에 요구하지 않는다.
 삭제 scope 권위는 Record, 전체 조율은 Workflow, Analysis는 자기 실행/결과/ACK/cleanup checkpoint를 소유한다.
 
+후속(2026-12-25): 분석의 ACK와 발행 결과 삭제는 [D14](result-publication-and-ack.md#d14-6-ack)가 정리했다.
+
 ## AW09 commit 이후 ACK
 
 1. 일반/최종 Workflow publication 또는 승인된 stale 폐기 결정과 같은 Tx에 고정 ACK Outbox를 저장한다.

@@ -3,6 +3,8 @@
 상태: [Worker 명세](README.md)의 후보. 상세 저장 원자성은 [stage/발행](../analysis-storage/publication-and-lifecycle.md)을 따른다.
 현재 V1 SINGLE_RESOURCE·원 계산/hash·ACK 시점을 유지하며 새 chunk/range API를 만들지 않는다.
 
+후속(2026-12-25): 일반 분석의 수신·보존·발행은 [D14](result-publication-and-ack.md)가 정리했다. 재처리의 복합 공개는 여기 후보로 남는다.
+
 ## AW07 descriptor부터 검증한다
 
 claim/commit→새 parent-first Tx의 current Run/job/claim·source/input/version/config/attempt 확인 후 외부 descriptor를 요청한다.
