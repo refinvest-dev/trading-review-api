@@ -128,6 +128,8 @@ Book 조회가 부모 Account를 같은 SQL에서 확인하고 행 타입을 함
 - 후속(2026-12-24): 선점·lease와 Compute create 제출은 `analysis/submission`에 두었다. 파일 준비·복구와 grant 발급은
   `contract/preparation`·`contract/inputgrant`의 함수로 받고 `analysis/preparation`을 import하지 않는다. 단계 진입점과 오류는
   `contract/submission`이 공개한다.
+- 후속(2026-12-25): 확인한 job의 status 조회와 terminal 반영은 `analysis/tracking`에 두었다. 제출과는 선점 phase와 Run 상태의
+  조건이 달라 claim 흐름을 함께 쓰지 않는다. tick과 오류는 `contract/tracking`이 공개한다.
 
 ### Domain 이전
 
