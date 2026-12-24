@@ -84,6 +84,13 @@ func configStartingAt(start string) []byte {
 		`"holdingWins":5,"holdingLosses":5}}`)
 }
 
+// reconfigured states a config that differs from a valid one in one place.
+func reconfigured(old, new string) func(*contract.Command) {
+	return func(c *contract.Command) {
+		c.AnalysisConfig = bytes.Replace(configStartingAt("2025-01-01T00:00:00Z"), []byte(old), []byte(new), 1)
+	}
+}
+
 func TestMalformedRequestsStopBeforeTheTransaction(t *testing.T) {
 	service, err := New(dependencies(t),
 		Settings{VersionSet: approvedSet(t), TimezoneDatabaseVersion: "2025a", PreparationTimeout: time.Hour})
@@ -97,12 +104,18 @@ func TestMalformedRequestsStopBeforeTheTransaction(t *testing.T) {
 		change func(*contract.Command)
 		want   error
 	}{
-		"owner":       {func(c *contract.Command) { c.OwnerID = 0 }, contract.ErrInvalidArgument},
-		"revision":    {func(c *contract.Command) { c.RevisionID = "" }, contract.ErrInvalidArgument},
-		"authority":   {func(c *contract.Command) { c.MemberRevision = 0 }, contract.ErrAuthorityUnavailable},
-		"key":         {func(c *contract.Command) { c.Key = "a key" }, contract.ErrInvalidKey},
-		"version set": {func(c *contract.Command) { c.VersionSet = []byte(`{}`) }, contract.ErrInvalidArgument},
-		"config":      {func(*contract.Command) {}, contract.ErrInvalidConfig},
+		"owner":                   {func(c *contract.Command) { c.OwnerID = 0 }, contract.ErrInvalidArgument},
+		"revision":                {func(c *contract.Command) { c.RevisionID = "" }, contract.ErrInvalidArgument},
+		"authority":               {func(c *contract.Command) { c.MemberRevision = 0 }, contract.ErrAuthorityUnavailable},
+		"key":                     {func(c *contract.Command) { c.Key = "a key" }, contract.ErrInvalidKey},
+		"version set":             {func(c *contract.Command) { c.VersionSet = []byte(`{}`) }, contract.ErrInvalidArgument},
+		"config missing property": {reconfigured(`"reviewTimezone":"UTC",`, ``), contract.ErrInvalidArgument},
+		"config extra property":   {reconfigured(`{"schemaVersion"`, `{"extra":1,"schemaVersion"`), contract.ErrInvalidArgument},
+		"config other type":       {reconfigured(`"holdingWins":2`, `"holdingWins":"2"`), contract.ErrInvalidArgument},
+		"config fraction":         {reconfigured(`"holdingWins":2`, `"holdingWins":2.5`), contract.ErrInvalidArgument},
+		"config null":             {reconfigured(`"reviewTimezone":"UTC"`, `"reviewTimezone":null`), contract.ErrInvalidArgument},
+		"config omitted":          {func(c *contract.Command) { c.AnalysisConfig = nil }, contract.ErrInvalidArgument},
+		"config value":            {reconfigured(`"holdingWins":2`, `"holdingWins":0`), contract.ErrInvalidConfig},
 		"period notation": {func(c *contract.Command) { c.AnalysisConfig = configStartingAt("2025-01-01T00:00:00") },
 			contract.ErrInvalidArgument},
 		"period precision": {func(c *contract.Command) {

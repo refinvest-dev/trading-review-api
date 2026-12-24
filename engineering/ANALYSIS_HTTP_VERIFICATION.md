@@ -42,7 +42,8 @@ caller는 `core-api`뿐이다.
 
 - 순서는 route → trace·요청 크기·TLS·credential → 위임 profile → 현재 권위 → 입력 해석 → Use Case다.
 - 접수 body는 16 KiB 이하의 JSON object이고 `analysisConfig`(object), `analyticsVersionSet`(object 또는 null),
-  `publishAsLatest`(bool)만 받는다. config 내용의 판정은 Use Case가 한다.
+  `publishAsLatest`(bool)만 받는다. config 내용의 판정은 Use Case가 하며
+  [모양 오류는 `400`, 값의 뜻 오류는 `422`](ANALYSIS_ADMISSION_VERIFICATION.md#요청-모양과-값의-뜻)다.
 - Run ID는 opaque다. 다른 표기의 ID는 `404`, percent encoding·query·body는 `400`이다. 목록의 Book ID가 canonical 숫자가 아니면
   `400`이다. 제공하지 않는 method·path는 body 없는 `404`다.
 - 모든 응답에 `Cache-Control: no-store`를 둔다.
@@ -101,7 +102,5 @@ Go 1.27.4 windows/amd64에서 2026-12-23에 실행했다. 기준은 접수 branc
 
 ## 정책에 확인할 것
 
-- `analysisConfig` 안의 property가 빠지거나 더 있을 때 `400`과 `422` 가운데 무엇인지. 지금은 기간 표기만 `400`이고 나머지는
-  `422 INVALID_ANALYSIS_CONFIG`다.
 - canonical UUID가 아닌 Revision ID의 접수는 `404`다(Use Case의 기존 판정).
 - 삭제 Worker가 Run 행을 지운 뒤의 단건 조회는 `410`이 아니라 `404`다. 이 조합은 test하지 않았다(삭제 접수 직후의 `410`만 확인).

@@ -54,8 +54,22 @@ Run이 참조할 `UNIQUE (id, owner_member_id, trading_book_id)`만 더했다. �
 | 소문자 `t`·`z`, 공백 구분자, `-00:00` | `ErrInvalidArgument`. 정책 본문에는 없고 context#118 설명에 `400`으로 적혀 있다 |
 | 소수부 6자리 초과, 초 `60`, UTC 연도가 `0001`~`9999` 밖, start가 end보다 작지 않음 | `ErrInvalidConfig`(정책의 `422`) |
 
-두 값의 표기를 먼저 확인한 뒤 뜻을 확인한다. property가 빠지거나 더 있는 `analysisPeriod`는 다른 config 결함처럼
-`ErrInvalidConfig`로 남긴다. HTTP 단위도 이를 `422`로 두었고 [정책에 확인할 것](ANALYSIS_HTTP_VERIFICATION.md#정책에-확인할-것)으로 남겼다.
+두 값의 표기를 먼저 확인한 뒤 뜻을 확인한다.
+
+### 요청 모양과 값의 뜻
+
+2026-12-25에 Context의 2026-12-24 보충([요청 값의 고정](https://github.com/refinvest-dev/context/blob/5bfd9f8/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md#요청-값의-고정))을
+반영했다. `ParseRequestedConfig`는 config 전체의 모양을 먼저 확인한 뒤 값의 뜻을 확인한다. 한 요청에 둘 다 있으면 모양 오류다.
+
+| `analysisConfig`와 `analysisPeriod`·`metricMinimums`·`findingMinimums` | 결과 |
+|---|---|
+| 필수 property 누락, schema에 없는 property, `null`(`timezoneDatabaseVersion`의 `null` 포함) | `ErrInvalidArgument`(정책의 `400`) |
+| schema와 다른 JSON 타입. 정수 자리의 소수·지수 표기(`1.5`, `1.0`, `1e0`) 포함 | `ErrInvalidArgument` |
+| 같은 property의 반복 | `ErrInvalidArgument`. 정책에 없는 항목이며 본문 최상위의 반복 field처럼 다룬다 |
+| 다른 enum 값, 최솟값 미달, 안전 정수 범위 밖, 알 수 없는 timezone, 빈 `timezoneDatabaseVersion`, 빈·뒤집힌 기간 | `ErrInvalidConfig`(정책의 `422`) |
+
+생략할 수 있는 `timezoneDatabaseVersion`은 누락이 아니다. 저장한 config와 분석 입력이 읽는 `ParseConfig`는 바꾸지 않았다.
+HTTP 오류 표도 바꾸지 않았다. 위 `ErrInvalidArgument`는 기존대로 `400 REQUEST_INVALID`다.
 
 ### 오류
 
@@ -91,6 +105,7 @@ Run이 참조할 `UNIQUE (id, owner_member_id, trading_book_id)`만 더했다. �
 | ANA-A08 | commit 미전송·응답 유실에서 `ErrOutcomeUnknown`, 같은 key 재호출로 Run 하나 | 통과 | 같은 파일, wire fault injection |
 | ANA-A09 | Book·Account·Session 삭제와의 두 commit 순서와 잠금 대기 | 통과 | [삭제 경합 test](../internal/modules/tradingrecord/tests/integration/importcreate/analysis_admission_deletion_test.go), production 삭제 접수 조립 |
 | ANA-A10 | 기간 표기를 UTC canonical로 정규화하고 `400`·`422` 대상을 나눠 거절하며, 다른 표기의 재호출은 원 Run | 통과 | [parser test](../internal/modules/analysis/internal/domain/config_test.go), [Use Case test](../internal/modules/analysis/admission/internal/application/admit_test.go), 통합 test의 `respelled` |
+| ANA-A11 | `analysisConfig`의 모양 오류는 `400`, 값의 뜻 오류는 `422` | 통과(2026-12-25) | [parser test](../internal/modules/analysis/internal/domain/config_test.go)의 모든 property·깊이, [Use Case test](../internal/modules/analysis/admission/internal/application/admit_test.go), [HTTP 통합 test](../internal/modules/tradingrecord/tests/integration/importcreate/analysis_http_test.go) |
 
 ANA-A09의 삭제별 결과(삭제 정리 후속 반영):
 
@@ -120,6 +135,23 @@ Go 1.27.4 windows/amd64에서 2026-12-23에 실행했다.
 준비 실패, 발행 fixture의 `receive`·`tick`·`poll`이 `false`인 경우다. PostgreSQL 자체도 한 번 `could not listen ... Bad address`로
 시작하지 못해, socket 오류는 이 코드 밖 장비에서도 난다. 나머지 실패의 원인은 확인하지 못했다. 이 단위의 test도 fixture 준비
 단계에서 같은 방식으로 간헐 실패했고 접수 동작의 단언이 실패한 적은 마지막 작성본 기준으로 없다.
+
+[요청 모양과 값의 뜻](#요청-모양과-값의-뜻)은 같은 장비에서 2026-12-25에 작업 전용 PostgreSQL 17 cluster로 확인했다.
+`main` `e467cf0` 위의 작업본이다.
+
+| 검사 | 결과 |
+|---|---|
+| `gofmt`(LF 정규화), `go build ./...`, `go vet ./...`, `internal/architecture`, 문서 링크(`--changed`) | 통과 |
+| `go test -count=1 ./internal/modules/analysis/...` | 통과 |
+| 통합 test(`importcreate`, `-run 'Analysis(Admission\|HTTP)'`) | 통과. 전체 suite 전에 1회 |
+| `go test -p 1 -count=1 -timeout 40m ./...`(격리 DB 필수) | **실패. 전체 통과를 확인하지 못했다.** 60개 package 통과, 7개 실패(최상위 test 190개) |
+| 실패 test의 재실행 | 미실행. 장비의 메모리가 부족한 상태가 계속됨 |
+| `-race`, Core→Go 실제 경로 | 미실행 |
+
+전체 suite 실패의 대부분(268건)은 `integration DB identity verification failed`다. 실행 뒤 장비의 가용 가상 메모리는
+76~153 MB였고, 남아 있던 `docker`·`com.docker.cli` process가 약 1,850개였다(이 작업이 시작하지 않음). 전용 cluster의 log에는
+Windows error `1455`, `out of memory`, `0xC000009A`와 재시작이 남았다. `bookdeletion`(11개)의 실패는 원인을 확인하지
+못했으며 그 test는 이번에 바꾼 code를 부르지 않는다. 재실행 전까지 이 범위의 회귀 여부는 CI에 남는다.
 
 ## 열기 전에 남은 것
 

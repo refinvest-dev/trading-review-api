@@ -1,8 +1,10 @@
 package domain
 
 import (
+	"bytes"
 	"encoding/json"
 	"strconv"
+	"strings"
 
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/strictjson"
@@ -58,6 +60,13 @@ func (d *document) integer(raw json.RawMessage) int64 {
 		d.fail()
 	}
 	return value
+}
+
+// integerType accepts a JSON number written without a fraction or an exponent, whatever its value.
+func (d *document) integerType(raw json.RawMessage) {
+	if len(raw) == 0 || !strings.ContainsRune("-0123456789", rune(raw[0])) || bytes.ContainsAny(raw, ".eE") {
+		d.fail()
+	}
 }
 
 func (d *document) fixed(raw json.RawMessage, want string) {
