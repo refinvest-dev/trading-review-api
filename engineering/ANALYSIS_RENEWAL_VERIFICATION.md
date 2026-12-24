@@ -100,6 +100,10 @@ PostgreSQL을 쓰는 실행은 저장소 밖의 `go build -overlay`로 Go 표준
 | `bookdeletion` | Worker Main test가 listen 오류(10014)로 실패, 나머지 통과. 그 test들(`-run WorkerMain`의 실패한 5개)을 하나씩 다시 실행해 통과 |
 | `python -B scripts/check-doc-links.py --changed` | `broken=0` |
 
+위 표는 U8이 main에 들어오기 전 `4f823f1` 기준이다. U8 뒤로 rebase한 다음 `go build ./cmd/...`, `go vet ./...`, `internal/architecture`와
+`importcreate`의 `-run 'Analysis(Tracking|Submission|Preparation|InputGrant)'`를 같은 overlay로 다시 실행해 통과했다. 그 밖의 package는
+rebase 뒤에 다시 실행하지 않았다.
+
 설계가 요구한 갱신 body는 `TRADING_REVIEW_TEST_COMPUTE_SRC`를 주면 로컬 Compute의 `UpdateAnalyticsGrantsTransport`로도 검사한다.
 두 mode의 body가 통과했다. HTTP 호출이나 Compute의 job 상태 처리를 실행한 것은 아니다.
 
