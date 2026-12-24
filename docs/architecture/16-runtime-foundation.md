@@ -192,7 +192,8 @@ scheduler가 같은 DB에서 돌고 있으면 켜지 않는다. Core는 `REFINVE
 `TRADING_REVIEW_WORKER_MODE=analysis`는 접수한 분석 Run의 입력 파일 준비와 Compute job create를 각각의 loop로 실행하고,
 crash가 남긴 임시 입력 파일을 주기적으로 지운다. job loop와 종료 순서는 Normalization Worker와 같은 code다. 사람이 확인해야
 하는 상태는 `analysis_operator_required` Error log로 남긴다. 이 mode는 결과 poll·수신·발행을 하지 않아 Run은 `RUNNING`에서
-멈춘다. poll의 [U6 격리 구현](../../engineering/ANALYSIS_POLL_VERIFICATION.md)은 연결하지 않았지만, 제출이 쓰는 column 때문에
+멈춘다. poll의 [U6 격리 구현](../../engineering/ANALYSIS_POLL_VERIFICATION.md)과 grant 갱신·취소의
+[U7 격리 구현](../../engineering/ANALYSIS_RENEWAL_VERIFICATION.md)은 연결하지 않았지만, 제출이 쓰는 column 때문에
 `migrations/analysis/0011`이 필요하다.
 설정, API의 입력 grant 경로, 켜기 전 조건은 [U5 검증 기록](../../engineering/ANALYSIS_WORKER_VERIFICATION.md)에 있다.
 

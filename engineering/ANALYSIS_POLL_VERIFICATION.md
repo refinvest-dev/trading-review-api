@@ -54,6 +54,9 @@
 
 ## U7 전의 한계
 
+후속(2026-12-25): 아래 앞의 두 항목과 `grant_expires_at` 대체값은 [U7](ANALYSIS_RENEWAL_VERIFICATION.md)이 구현했다. 그 기록은 실제 Compute가 없는
+route에도 `JOB_NOT_FOUND`를 준다는 것도 남겼다.
+
 - 마지막 grant가 만료한 `PENDING` job과 `retryAvailable=true`인 job은 **기다리기만 한다.** Compute의 24시간 cutoff가
   `RETRY_EXHAUSTED`로 끝낸 뒤에야 Run이 `FAILED`가 된다.
 - 예약한 취소는 보내지 않는다.
