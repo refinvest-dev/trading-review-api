@@ -178,9 +178,12 @@ WHERE run_id=$1`, held)
 	}
 
 	written := log.String()
+	// Every temporary path of this test starts with this folder. The name of one folder under it, such as
+	// 005, is also found in a log time or a port.
+	temporary := filepath.Base(filepath.Dir(r.root))
 	for _, secret := range []string{
 		computeCredential, "internal/analysis-input-grants", "password", "postgres://",
-		filepath.Base(r.root), filepath.Base(r.workspace), "input.secret", "input.key", "BEGIN CERTIFICATE",
+		temporary, "input.secret", "input.key", "BEGIN CERTIFICATE",
 	} {
 		if strings.Contains(written, secret) {
 			t.Error("logged", secret)
