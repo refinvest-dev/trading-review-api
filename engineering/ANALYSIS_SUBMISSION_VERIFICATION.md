@@ -103,6 +103,18 @@ fence 없음, `OBSOLETE` Dispatch가 404이고 되돌리면 같은 grant가 성�
   **로컬 opt-in이며 CI에서는 실행하지 않는다.** Compute의 route·저장·capacity는 실행하지 않았다.
 - 잘못된 조립 설정(짧은 lease, HTTPS가 아닌 origin, 빠진 부품)은 거절한다.
 
+## 저장소 검사
+
+| 검사 | 결과 |
+|---|---|
+| `gofmt`(변경 파일, LF 기준), `go build ./...`, `go vet ./...`, 문서 링크 | 통과 |
+| `internal/architecture` | 통과. 새 기능 package의 금지·허용 사례를 더했다 |
+| CI(Linux, `go test -race -count=1 -timeout=5m ./...`, PostgreSQL 필수) | `2465f50`에서 통과. 가장 느린 `importcreate`는 175.6초다 |
+| 로컬 `go test -p 1 ./...`(PostgreSQL 필수) | 한 번에 전부 통과하지 않았다. `bootstrap`·`httpserver`·`accountlist`·`importcreate`·`bookdeletion`에서 19개가 실패했고 새 제출 test는 그 목록에 없다. 실패한 것만 다시 실행해 4회 안에 모두 통과했다 |
+
+로컬 실패는 [U1 기록](ANALYSIS_INPUT_STORE_VERIFICATION.md#저장소-검사)의 간헐적 Windows socket 오류(WSAEFAULT 10014)와 그 파생
+형태였다.
+
 ## 재현
 
 ```powershell
