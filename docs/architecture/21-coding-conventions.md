@@ -346,6 +346,77 @@ SQL row/Domain/Command/HTTP DTO를 같은 공통 Model에 합치지 않는다. s
 생성자의 필수 dependency는 typed nil이 섞이지 않게 composition이 구체 생성 결과를 확인한다. interface==nil
 검사만으로 typed nil을 검출했다고 하지 않는다. nil 함수는 생성 시 거절하고 reflection DI는 만들지 않는다.
 
+## 리팩토링 기준
+
+**확정된 프로젝트 작성/리뷰 기준**이다. 기존 코드의 구조를 고칠 때와 새 코드를 작성할 때 함께 적용한다.
+이 문서 반영만으로 기존 코드가 이 기준을 충족하거나 리팩토링이 완료됐다는 뜻은 아니다.
+다음 세 가지를 우선한다.
+
+1. Execute는 목차처럼 읽혀야 한다.
+2. 로직을 다른 함수로 통째로 옮기는 것은 분리가 아니다.
+3. 구조 개선과 동작 변경을 섞지 않는다.
+
+### 진행 원칙
+
+- 동작을 바꾸지 않는다. 검증 순서·오류 우선순위·Tx 개수·잠금 순서·Tx 밖 호출 위치를 보존한다.
+- 구조 개선과 동작 변경은 PR을 나눈다. 예를 들어 Execute 분리와 상태 전이 검사 추가는 별도 PR이다.
+- 기존 테스트는 사례와 기대값을 바꾸지 않고 통과해야 한다. 내부 이름 변경을 따라가는 식별자 수정만 허용한다.
+  바꿀 동작을 보호하는 테스트가 없으면 먼저 추가한다.
+- 기능 하나씩 진행한다. 여러 기능을 한 번에 일괄 변경하지 않는다.
+
+### Application: Execute와 단계 함수
+
+- Execute에서 입력 해석 → 권한 확인 → 조회/replay 판단 → 변경 → 결과의 순서가 호출 이름으로 보이게 한다.
+  해당하지 않는 단계를 형식만 맞추려고 만들지 않는다.
+- Execute에는 단계 호출·오류 반환·단계 사이의 분기만 둔다. 필드 비교와 조건 조합은 하위 함수로 내린다.
+- private 함수는 업무 단계 하나를 맡고 그 단계를 이름으로 드러낸다. Execute의 본문을 함수 하나로 옮겨
+  긴 함수의 위치만 바꾸지 않는다.
+- Compute·Storage·ID 발급 같은 외부 호출은 Execute나 바로 아래 단계 함수에서 보이게 한다. 더 깊은 helper에 숨기지 않는다.
+- Tx 이름과 시작/참여 역할은 [Tx 읽기 단위](#application의-tx-이름과-읽기-단위)를 따른다.
+  단계 함수가 Tx 경계를 소유하면 Execute가 그 함수를 직접 호출한다.
+
+다음은 배치 설명용 발췌이며 오류 처리와 타입을 생략했다. 이름과 단계 수를 모든 Use Case에 강제하지 않는다.
+
+```go
+req, err := parse(cmd)
+// ...
+revision, err := s.authorizeOwner(ctx, req.owner)
+// ...
+result, replayed, err := s.findReplay(ctx, req, revision)
+if err != nil || replayed {
+	return result, err
+}
+
+allocatedID, err := s.allocateID(ctx)
+// ...
+return s.create(ctx, req, revision, allocatedID)
+```
+
+### Domain·Port·Adapter
+
+- Domain: Aggregate 필드는 비공개로 두고, 상태 전이는 현재 상태를 검사해 error를 반환한다.
+  자세한 기준은 [불변식과 수정 경계](#domain-불변식과-수정-경계)를 따른다.
+- Domain: 긴 검증은 identity·artifact·약관 버전처럼 검증 목적별로 나눈다. 평가 순서와 오류 우선순위는 유지한다.
+- Port: 소비자별로 작게 유지한다. 같은 타입의 인자가 이어지면 `key, fingerprint string`처럼 이름을 적는다.
+- Postgres adapter: SQL 실행·행 해석·Domain 변환을 구분한다.
+- HTTP adapter: handler에는 요청 해석 → Use Case 호출 → 응답 작성을 남기고, 반복되는 기술 검사는 공용 함수로 둔다.
+- 기능별 권한처럼 항목마다 같은 모양의 if/switch가 늘어나는 곳은 표로 표현한다.
+
+### 공통화와 크기
+
+의미까지 같을 때만 공통화한다. 같은 순수 검증 함수와 같은 절차의 삭제 단계는 합칠 수 있다.
+Account·Book·Import 생성처럼 Guard와 오류 우선순위가 다른 흐름은 모양이 비슷해도 합치지 않는다.
+합치기 전에 각 구현의 작은 차이가 의도된 것인지 확인하고 보존한다.
+
+아래 수치는 **검토 신호**다. 상한이나 CI 검사가 아니며, 수치를 맞추려고 의미 없는 helper를 만들지 않는다.
+
+| 항목 | 검토 신호 | 판단할 때 볼 것 |
+|---|---|---|
+| Execute 길이 | 40줄 초과 | 단계 이름만으로 흐름이 읽히는가 |
+| 일반 함수 길이 | 60줄 초과 | 여러 책임이 섞였는가. SQL 상수와 단순 필드 나열은 제외한다 |
+| 중첩 | 3단계 초과 | early return이나 단계 함수로 풀 수 있는가 |
+| 인자 수 | 6개 이상 | 함께 다니는 값을 요청 struct로 묶을 수 있는가 |
+
 ## 테스트·검사 기준
 
 Domain은 잘못된 New/Restore·zero value·실패한 전이의 상태/이벤트 불변·copy ownership·복원 event 미발생을
