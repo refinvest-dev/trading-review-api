@@ -33,6 +33,9 @@ job은 준비 loop, 제출 loop, upkeep 하나다. 정규화 Worker의 job loop�
 있으며 그 뒤 취소한다. 취소된 단계는 아무것도 기록하지 않고 lease 만료 뒤 다시 처리한다. 모든 loop가 끝난 뒤에 pool을 닫고,
 끝나지 않으면 `analysis_not_joined`를 남기고 pool을 닫지 않는다.
 
+`PREPARE_CONCURRENCY`는 memory에 올리는 준비 수의 상한이기도 하다. 제출 중 입력 파일이 없어 다시 만드는 작업도 같은
+자리를 기다리므로, 긴 준비와 겹치면 제출 기한 안에 만들지 못하고 보내지 않은 채 나중에 다시 한다.
+
 ready는 모든 job의 마지막 tick이 성공해야 `200`이다. 재기동 직후 큰 Revision의 준비가 첫 tick이면 그 tick이 끝날 때까지
 `503`이다.
 
