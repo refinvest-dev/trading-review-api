@@ -274,6 +274,22 @@ func TestResponsesOutsideThePublicSchemaAreNotSent(t *testing.T) {
 	}
 }
 
+// A Run the Worker closed because an input file is over the limit is served with its code (ADR-105 C3).
+func TestAnOversizedInputFailureIsServed(t *testing.T) {
+	stored := run()
+	completed := stored.CreatedAt
+	stored.Status, stored.ProgressStage, stored.CompletedAt = "FAILED", "TERMINAL", &completed
+	stored.Failure = &contract.Failure{Code: "ANALYTICS_INPUT_TOO_LARGE"}
+	o := options()
+	o.Get = func(context.Context, query.GetQuery) (contract.Run, error) { return stored, nil }
+
+	status, body := serve(t, o, request(http.MethodGet, getPath))
+	failure, _ := body["failure"].(map[string]any)
+	if status != http.StatusOK || failure["code"] != "ANALYTICS_INPUT_TOO_LARGE" || failure["retryable"] != false {
+		t.Fatalf("get = %d %v", status, body)
+	}
+}
+
 func TestEachOperationNeedsItsAdmission(t *testing.T) {
 	for name, change := range map[string]func(*ownerhttp.Options){
 		"timeout":      func(o *ownerhttp.Options) { o.Timeout = 0 },
