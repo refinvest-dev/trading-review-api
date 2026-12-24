@@ -24,6 +24,7 @@ type Config struct {
 	RawArtifactDelete *DeletionWorker
 	SessionDeletion   *DeletionWorker
 	Normalization     *NormalizationWorker
+	Analysis          *AnalysisWorker
 	Address           string
 	DatabaseURL       string
 	LogLevel          slog.Level
@@ -100,6 +101,8 @@ func Load(role string, lookup func(string) (string, bool)) (Config, error) {
 			c.RawArtifactDelete, err = loadRawArtifactDeletionWorker(get)
 		case "normalization":
 			c.Normalization, err = loadNormalizationWorker(get)
+		case "analysis":
+			c.Analysis, err = loadAnalysisWorker(get)
 		default:
 			return c, fmt.Errorf("invalid TRADING_REVIEW_WORKER_MODE")
 		}
@@ -203,6 +206,18 @@ func (c Config) Validate() error {
 		}
 		if err := c.Normalization.validate(); err != nil {
 			return err
+		}
+	}
+	if c.Analysis != nil {
+		if c.Role != Worker || c.RawRecovery != nil || c.BookDeletion != nil || c.AccountDeletion != nil ||
+			c.RawArtifactDelete != nil || c.SessionDeletion != nil || c.Normalization != nil {
+			return fmt.Errorf("analysis requires a dedicated Worker mode")
+		}
+		if err := c.Analysis.validate(); err != nil {
+			return err
+		}
+		if c.MaxConns < c.Analysis.minConns() {
+			return fmt.Errorf("analysis requires at least %d database connections", c.Analysis.minConns())
 		}
 	}
 	if c.DatabaseURL == "" {

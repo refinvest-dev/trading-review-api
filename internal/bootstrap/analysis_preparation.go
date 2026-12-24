@@ -13,8 +13,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-// AnalysisPreparationSettings are explicit values. No environment variable or runtime file supplies them
-// until a Worker mode exists.
+// AnalysisPreparationSettings are explicit values. The analysis Worker mode takes them from its settings.
 type AnalysisPreparationSettings struct {
 	// Root is the Go-owned directory of analysis input files.
 	Root string
@@ -28,8 +27,8 @@ type AnalysisPreparationSettings struct {
 	MaxConcurrent int
 }
 
-// NewAnalysisPreparation composes the in-process capability. Main does not call it: deletion does not yet
-// remove the files and bindings it creates.
+// NewAnalysisPreparation composes the in-process capability. Main reaches it only through the analysis Worker
+// mode.
 func NewAnalysisPreparation(
 	pool *pgxpool.Pool,
 	runner *database.Runner,
