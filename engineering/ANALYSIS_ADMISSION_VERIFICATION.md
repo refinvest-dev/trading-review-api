@@ -144,14 +144,15 @@ Go 1.27.4 windows/amd64에서 2026-12-23에 실행했다.
 | `gofmt`(LF 정규화), `go build ./...`, `go vet ./...`, `internal/architecture`, 문서 링크(`--changed`) | 통과 |
 | `go test -count=1 ./internal/modules/analysis/...` | 통과 |
 | 통합 test(`importcreate`, `-run 'Analysis(Admission\|HTTP)'`) | 통과. 전체 suite 전에 1회 |
-| `go test -p 1 -count=1 -timeout 40m ./...`(격리 DB 필수) | **실패. 전체 통과를 확인하지 못했다.** 60개 package 통과, 7개 실패(최상위 test 190개) |
-| 실패 test의 재실행 | 미실행. 장비의 메모리가 부족한 상태가 계속됨 |
+| `go test -p 1 -count=1 -timeout 40m ./...`(격리 DB 필수) 2회 | **2회 모두 실패. 전체 통과를 확인하지 못했다.** 1차 60개 package 통과·7개 실패(최상위 test 190개), 2차 52개 통과·15개 실패(588개) |
+| 실패 뒤 재실행 | 2차 전에 빠른 package 5개를 최대 3회 재실행해 `platform/database`·`platform/identity`·`owneradmission`은 통과, `receiptstorage`·`bootstrap`은 실패. 2차 뒤 위 통합 test를 5회 재실행해 **모두 실패** |
 | `-race`, Core→Go 실제 경로 | 미실행 |
 
-전체 suite 실패의 대부분(268건)은 `integration DB identity verification failed`다. 실행 뒤 장비의 가용 가상 메모리는
-76~153 MB였고, 남아 있던 `docker`·`com.docker.cli` process가 약 1,850개였다(이 작업이 시작하지 않음). 전용 cluster의 log에는
-Windows error `1455`, `out of memory`, `0xC000009A`와 재시작이 남았다. `bookdeletion`(11개)의 실패는 원인을 확인하지
-못했으며 그 test는 이번에 바꾼 code를 부르지 않는다. 재실행 전까지 이 범위의 회귀 여부는 CI에 남는다.
+실패 message의 대부분은 DB 연결 실패(`integration DB identity verification failed`)와 loopback `bind`·`listen`의 Windows
+`os_error 10014`다. 1차 뒤에는 이 작업이 시작하지 않은 `docker stats` process 약 1,900개가 남아 장비의 메모리가 부족했다.
+이를 정리하고 가용 가상 메모리를 약 18 GB로 만든 2차에서도 연결은 실패했다. loopback `bind` 100회의 성공 수는 1~100으로
+흔들렸고 원인은 확인하지 못했다. 바꾼 code를 부르는 test는 `analysis/...`와 `importcreate`의 접수 계열이며, 통합 test의 통과는
+1차 전의 1회가 전부다. 전체 suite의 회귀 여부는 CI에 남는다.
 
 ## 열기 전에 남은 것
 
