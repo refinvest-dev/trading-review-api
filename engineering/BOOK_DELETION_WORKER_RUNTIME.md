@@ -3,6 +3,8 @@
 `TRADING_REVIEW_WORKER_MODE=book-deletion`을 설정한 Worker는 PostgreSQL의 기존 Go Book 삭제 요청을
 선점해 [완료 판정](BOOK_DELETION_COMPLETION.md)까지 진행한다. 정상 기동의 기본값은 standby다.
 현재 지원 범위는 Analysis·재처리 Run이 없는 Book과 인계받은 Core·Go 로컬 저장소다.
+후속(2026-12-24): Analysis Run은 결과가 없는 상태까지 지원한다. `TRADING_REVIEW_BOOK_DELETE_ANALYSIS_INPUT_ROOT`와 분석 migration이 필수이며
+[U4 기록](ANALYSIS_RUNTIME_DELETION_VERIFICATION.md)을 따른다(Account·ImportSession 삭제 Worker도 같다).
 
 Go API Main은 `owner-query` TLS 설정에서 `bookDeleteEnabled`를 명시한 경우 내부 Book DELETE를 제공한다.
 `core-api` caller에 `deleteBookAllowed`, 새 삭제 요청을 위해 기존 Snowflake node와 timeout 설정이 필요하다.

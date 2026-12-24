@@ -140,10 +140,12 @@ func bookWorkerStorage(t *testing.T, locator string) (map[string]string, []strin
 
 	core, native := prepareRawDeleteRoots(t, false)
 	workspaces, revisions, temp := filepath.Join(core, "workspaces"), t.TempDir(), t.TempDir()
+	inputs := t.TempDir()
 	original := []string{
 		filepath.Join(core, locator),
 		filepath.Join(workspaces, "data", artifactCopyHash("RUN:"+firstRunID), "copy-result.tmp"),
 		filepath.Join(revisions, firstRevision, "ledgerRevisionContent-"+strings.Repeat("a", 64)+".json"),
+		filepath.Join(inputs, firstRevision, "reconciliationManifest-"+strings.Repeat("b", 64)+".json"),
 	}
 	for _, path := range original {
 		writeSessionCopyFile(t, path, "target-fixture")
@@ -157,6 +159,7 @@ func bookWorkerStorage(t *testing.T, locator string) (map[string]string, []strin
 		"TRADING_REVIEW_BOOK_DELETE_STORAGE_ID":          sessionCopyStorageID,
 		"TRADING_REVIEW_BOOK_DELETE_CORE_WORKSPACE_ROOT": workspaces,
 		"TRADING_REVIEW_BOOK_DELETE_REVISION_ROOT":       revisions,
+		"TRADING_REVIEW_BOOK_DELETE_ANALYSIS_INPUT_ROOT": inputs,
 		"TRADING_REVIEW_BOOK_DELETE_CORE_TEMP_ROOTS":     temp,
 	}, original, other
 }

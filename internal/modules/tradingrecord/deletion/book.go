@@ -38,6 +38,8 @@ func bookExecution(execution *store.Store) bookdelete.Execution {
 		BeginCancellation:     execution.BeginCancellation,
 		PlanNormalization:     execution.PlanNormalization,
 		FinishNormalization:   execution.FinishNormalization,
+		PlanAnalysisRuntime:   execution.PlanAnalysisRuntime,
+		FinishAnalysisRuntime: execution.FinishAnalysisRuntime,
 		PlanRunCopy:           execution.PlanRunCopy,
 		FinishRunCopy:         execution.FinishRunCopy,
 		PlanSessionCopy:       execution.PlanSessionCopy,

@@ -19,6 +19,9 @@ C1~C6을 정했다(context#119·#120·#121·#122). 이 문서의 해당 부분�
 남긴 발급·교환 조건은 그 기록에 있다. 그 조건(현재 attempt token·send fence)은
 [U3](../../../engineering/ANALYSIS_SUBMISSION_VERIFICATION.md)가 더했다. 삭제 연동(D8-7)·Worker 조립(D8-8)은 없다.
 
+후속(2026-12-24): 삭제 연동(D8-7, U4)은 [격리 구현](../../../engineering/ANALYSIS_RUNTIME_DELETION_VERIFICATION.md)했다. Compute의 삭제 operation이 생겨 **보낸 Run도** `ABSENT`를 확인한 뒤
+지우는 것으로 D8-7을 고쳤다. Worker 조립(D8-8)은 없다.
+
 ## 정리할 문제
 
 [F1](../../../engineering/ANALYSIS_INPUT_VERIFICATION.md)은 두 입력 파일(`ledgerRevisionContent`, `reconciliationManifest`)의 byte와
@@ -33,7 +36,7 @@ C1~C6을 정했다(context#119·#120·#121·#122). 이 문서의 해당 부분�
 | D8-4 | `coreReferenceId` 규칙 | `{revisionId}:{role}:v1`(바이트가 같아야만 같은 ID) | Go |
 | D8-5 | grant 발급·교환·갱신 | S1과 같은 단일 사용 token, 분석 전용 table·route·secret | Go |
 | D8-6 | 성공·실패·삭제·만료 때의 정리 | 파일은 Revision 삭제 때까지 보존, 미완성 임시 파일은 잠금 기준 sweep | Go |
-| D8-7 | 삭제(Run·Session·Book·Account)와의 정합 | 보낸 적 없는 Run의 범위를 Worker 단계까지 넓힘, 보낸 Run은 계속 보류 | Go, 일부 Context |
+| D8-7 | 삭제(Run·Session·Book·Account)와의 정합 | 보낸 적 없는 Run의 범위를 Worker 단계까지 넓힘, 보낸 Run은 Compute `ABSENT` 확인 뒤 삭제 | Go, 일부 Context |
 | D8-8 | 조립·설정 경계 | 발급은 Worker, 교환은 API process. 분석 전용 flag | Go |
 
 ## 확인한 사실
@@ -170,7 +173,7 @@ Compute worker가 파일을 소비한 뒤 crash하면 같은 attempt를 같은 g
 | Run binding 행 | Run 보존 중 남긴다 | 같음 | Run과 함께 지운다 | |
 | grant 행 | Run과 함께(S1처럼 소비·만료 행도 둔다) | 같음 | Run과 함께 | 4분 30초 뒤 사용할 수 없다 |
 | 임시 `.building-*.tmp` | 정상이면 없다 | 같음 | 삭제 표식이 쓰기를 막고 잔여는 정리 | 잠금을 얻을 수 있는 임시 파일만 지운다(파일 나이를 보지 않음, 수신 spool sweep과 같은 규칙) |
-| Compute의 입력 사본·job | Compute가 attempt 종료·terminal+PT24H에 지운다 | 같음 | **Go가 부재를 증명할 수 없다**([D8-7](#d8-7-삭제와의-정합)) | |
+| Compute의 입력 사본·job | Compute가 attempt 종료·terminal+PT24H에 지운다 | 같음 | Go의 삭제는 Compute의 `ABSENT`로 확인한다([D8-7](#d8-7-삭제와의-정합)) | |
 
 파일을 Run 종료 때 지우는 안(재사용 포기, 보존 최소화)도 가능하다. 지우려면 "새 Run이 같은 파일을 채택하는 중" 판단을 resource guard로 직렬화해야 한다
 ([AT-T08](../analysis-decisions.md#at-t08--삭제실제-부재공유-자원)). 이를 후속 최적화로 두고 첫 구현은 Revision 수명으로 한다. 이유는 첫 구현에 새 경합을 더하지 않기 위함이고,
@@ -196,17 +199,17 @@ Dispatch `PENDING`)까지만 닫았다. Worker가 만드는 자원별로 부재�
 | Run binding·grant 행 | DB | 행 부재 | Run 행보다 먼저 같은 Tx에서 지운다([`runcleanup`](../../../internal/modules/analysis/deletion/internal/adapter/postgres/runcleanup/runcleanup.go) 확장) |
 | 새 접수·새 발급·redemption | 부모 상태 | 삭제 접수 commit 뒤에는 발급과 redemption이 조건을 잃어 404 | 부모 잠금과 redemption의 현재 조건 재확인(S1 검증과 같은 시험) |
 | Revision 파일·파일 행·DEK | Go root | 파일과 행 부재 | `TEMPORARY_COPIES`의 Revision 파일 정리를 Go 소유 root까지 넓힌다. 이름 규칙이 같아야 한다. writer는 기존 workspace 잠금·삭제 표식 규약을 따른다(삭제 표식 뒤 쓰기는 실패하고 자기 사본을 지운다, [runtime 삭제 계약](https://github.com/refinvest-dev/context/blob/29f222f/docs/TRADING_RUNTIME_DELETION.md#core-component-execution)) |
-| Compute job·입력 사본 | Compute | **지금은 증명 수단이 없다.** ADR-105 C2가 wire를 정했고 구현은 후속이다 | 아래 |
+| Compute job·입력 사본 | Compute | `deleteTradingAnalyticsRuntime`의 `ABSENT`(ADR-105 C2, compute-api#139·#141) | 아래 |
 
 **삭제가 끝날 수 있는 Run의 범위를 넓힌다.** 지금의 "보낸 적 없는 Run"을 "Compute로 create를 보낼 의도를 commit한 적 없는 Run"으로 바꾼다.
 D9의 send fence(`create_started_at`)가 비어 있으면 grant도 발급되지 않았고 Compute에는 아무것도 없다. 준비 중이거나 binding까지만 끝난 Run은 이 범위에 든다.
 
-**send fence가 있는 Run은 계속 보류한다.** job ID를 모르는 create UNKNOWN 중의 삭제와 늦게 도착하는 create의 재생성 차단, Analytics 실행 자원의 실제 부재 증거는
-지금 구현된 계약으로 증명할 수 없다([AW10](ack-cleanup-and-shutdown.md#aw10-취소실제-부재cleanup)). Normalization의
-[runtime 삭제 계약](https://github.com/refinvest-dev/context/blob/29f222f/docs/TRADING_RUNTIME_DELETION.md)을 Analytics 증거로 재사용하지 않는다.
-[ADR-105 C2](#context에서-먼저-정할-것)가 Run ID 기반 [`deleteTradingAnalyticsRuntime`](https://github.com/refinvest-dev/context/blob/83be1b1/docs/TRADING_RUNTIME_DELETION.md#analytics-runtime-deletion)을
-wire로 채택했다. Compute 구현과 Go 삭제 Worker의 호출·`ABSENT` 확인은 후속이며, 그때까지 보낸 Run이 있는 Book·Account·Session의 삭제는 `CANCELLING_JOBS`에 머문다.
-send fence가 없는 Run의 부재 증거(보낸 적이 없다는 Go의 기록)는 C2와 무관하게 인정된다. 의도는 첫 요청 전에 commit해야 한다.
+**send fence가 있는 Run은 Compute의 부재를 확인한 뒤 지운다.** 삭제 Worker가 Run ID 기반
+[`deleteTradingAnalyticsRuntime`](https://github.com/refinvest-dev/context/blob/83be1b1/docs/TRADING_RUNTIME_DELETION.md#analytics-runtime-deletion)을 DB Tx 밖에서
+부른다. job ID를 모르는 create UNKNOWN도 같은 Run ID로 처리하고, 늦게 도착하는 create는 Compute의 tombstone이 막는다. `ABSENT` 전에는 Run·Dispatch·binding·grant·파일을
+지우지 않는다. Normalization의 runtime 삭제 결과를 Analytics 증거로 재사용하지 않는다. send fence가 없는 Run은 보낸 적이 없다는 Go의 기록이 부재 증거이므로
+Compute를 부르지 않는다. 의도는 첫 요청 전에 commit해야 한다. 상태별 규칙은 [D9의 삭제 연동](preparation-deadline-and-leases.md#삭제-연동u4)과
+[U4 기록](../../../engineering/ANALYSIS_RUNTIME_DELETION_VERIFICATION.md)에 있다.
 
 **Session 삭제의 Run 집계.** [접수](../../../engineering/ANALYSIS_ADMISSION_VERIFICATION.md)가 저장한 `import_session_id`로 센다. 이 단위는 그 규칙을 바꾸지 않는다. 파일은 Revision ID로 잡으므로
 Session 삭제가 지우는 Revision에 대응해 파일을 지운다. Run 행 없는 identity가 남은 Book의 Session 삭제 거절([ARD-A05](../../../engineering/ANALYSIS_RUN_DELETION_VERIFICATION.md#수용-조건과-결과))도 그대로다.
@@ -219,6 +222,7 @@ Session 삭제가 지우는 Revision에 대응해 파일을 지운다. Run 행 �
   Revision을 읽는 것은 tradingrecord의 공개 contract(`analyticsrevision`)만 쓰고 tradingrecord가 analysis를 import하지 않는 규칙을 유지한다.
 - grant redemption은 API process에 덧붙이는 경로다. owner runtime 파일에 분석 전용 flag와 설정(root, key file, secret file, base URL, `maxConcurrent`, `downloadTimeout`)을 둔다. 기본은 꺼짐이며 그것만으로 API가 시작하지 않는다. Worker와 root·key·secret이 같아야 한다.
 - token 기법(난수+HMAC+hash 저장)은 현재 `tradingrecord/normalization/internal`에 있다. 분석이 쓰려면 platform의 기술 package로 옮기거나 복사해야 하며 둘 다 업무 정책은 포함하지 않는다. 동작을 바꾸지 않는 이전을 구현 단위의 첫 변경으로 권장한다([F1의 canonical JSON 이전](../../../engineering/ANALYSIS_INPUT_VERIFICATION.md#구현)과 같은 방식).
+- Book·Account·ImportSession 삭제 Worker도 같은 Go 입력 root를 설정해야 한다(`{prefix}ANALYSIS_INPUT_ROOT`).
 - Compute 쪽 선행: Go API host를 `REFINVEST_TRADING_REVIEW_ARTIFACT_HOSTS`에 추가하고 TLS 신뢰를 맞춘다. 분석 Worker가 같은 목록을 쓴다.
 - token·URL·object path·DEK는 log·trace·metric label에 넣지 않는다. 오류는 값을 숨긴 stage 이름만 남긴다.
 
@@ -229,7 +233,7 @@ Session 삭제가 지우는 Revision에 대응해 파일을 지운다. Run 행 �
 | ID | 질문 | 결정 | 남은 것 |
 |---|---|---|---|
 | C1 | create body의 `deletionGeneration`은 Session과 Book의 generation 중 무엇인가([접수 기록](../../../engineering/ANALYSIS_ADMISSION_VERIFICATION.md#정책에-확인할-것)) | 둘 다 아니다. **Run의 실행 fence**다. 접수한 Run은 `0`, Run을 막는 삭제(Session·Book·Account·Member)가 접수되면 `1`. Raw-only 삭제는 올리지 않는다. 값을 접수 때 고정해 UNKNOWN 재전송·grant 갱신에 같은 값을 보낸다. `analysisInputHash`·logical key에는 넣지 않고 create fingerprint에는 들어간다 | 새 저장 counter는 필요 없다(차단 여부에서 파생). 접수가 저장한 Session·Book generation 두 값은 이 결정에 필요하지 않다 |
-| C2 | Analytics 실행 자원의 실제 부재와 create fence를 제공하는 계약이 있는가 | 없었다. Run ID 기반 `deleteTradingAnalyticsRuntime`을 추가한다(wire만 채택) | Compute 구현, Go 삭제 Worker의 호출, 실제 수용 |
+| C2 | Analytics 실행 자원의 실제 부재와 create fence를 제공하는 계약이 있는가 | 없었다. Run ID 기반 `deleteTradingAnalyticsRuntime`을 추가한다(wire만 채택) | 실제 Compute와의 수용(Compute 구현과 Go 삭제 Worker의 호출은 격리 확인) |
 | C3 | 입력이 한도를 넘는 Revision의 공개 실패 code | 새 code `ANALYTICS_INPUT_TOO_LARGE`, Run `FAILED`, `retryable=false`. 접수 거절(`422`)로 쓰지 않는다 | Go의 공개 실패 code 목록에 반영은 실패를 저장하는 단위에서. code 이름은 Context가 검토를 요청해 둔 상태 |
 | C4 | 분석 입력 파일의 보존 등급과 기간 | `PSEUDONYMIZED_FINANCIAL`, 보관 상한은 Revision 수명([D8-6](#d8-6-성공실패삭제만료-정리)) | backup 제외는 자기 치유 검증 뒤 |
 | C5 | Revision 원본 hash 재계산이 틀린 경우(F1 `ErrIntegrity`)의 공개 code | hash·count 불일치는 `INTERNAL_ERROR`, manifest·evidence 참조 오류는 `EVIDENCE_REFERENCE_INVALID`. 둘 다 `retryable=false`([D9-5](preparation-deadline-and-leases.md#d9-5-실패-mapping)) | 운영 구분은 로그·metric의 stage 이름 |

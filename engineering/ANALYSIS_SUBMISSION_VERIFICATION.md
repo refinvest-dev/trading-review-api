@@ -7,6 +7,7 @@
 **tick을 돌리는 Worker는 없다.** Worker 모드·Main·설정 연결은 U5이고 `bootstrap.NewAnalysisSubmission`의 호출자는 test뿐이다.
 `migrations/analysis/0009`는 테스트 schema에만 적용했고 기존 DB에는 적용·baseline·repair하지 않았다.
 **U4(삭제 연동), `CREATE_HELD` 운영 절차, poll·결과 단위 전에는 활성화하지 않는다.**
+(2026-12-24: U4는 [격리 구현](ANALYSIS_RUNTIME_DELETION_VERIFICATION.md)했다. 나머지 조건은 그대로다.)
 
 ## 구현
 

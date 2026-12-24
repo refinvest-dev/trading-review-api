@@ -63,6 +63,9 @@ func absentEffects() deletion.CleanupEffects {
 		Normalization: func(context.Context, bookdelete.NormalizationDeletion) (bookdelete.NormalizationResult, error) {
 			return bookdelete.NormalizationResult{VerifiedAbsentAt: time.Now()}, nil
 		},
+		AnalysisRuntime: func(context.Context, bookdelete.AnalysisRuntimeDeletion) (bookdelete.AnalysisRuntimeResult, error) {
+			return bookdelete.AnalysisRuntimeResult{VerifiedAbsentAt: time.Now()}, nil
+		},
 		RunCopy:     func(context.Context, string) (bookdelete.CopyResult, error) { return bookdelete.CopyAbsent, nil },
 		SessionCopy: func(context.Context, int64) (bookdelete.CopyResult, error) { return bookdelete.CopyAbsent, nil },
 		ArtifactCopy: func(context.Context, bookdelete.ArtifactCopyTarget) (bookdelete.CopyResult, error) {

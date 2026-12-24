@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	analysisdeletion "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/deletion"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
@@ -107,6 +108,14 @@ func prepareDeletionEffects(ctx context.Context, settings config.DeletionWorker)
 		return effects, nil, err
 	}
 	closes = append(closes, closeEffect)
+	analytics, closeEffect, err := analysisdeletion.PrepareRuntimePurge(analysisdeletion.RuntimeOptions{
+		Origin: settings.ComputeOrigin, RootCAs: roots, Timeout: settings.ComputeTimeout,
+		Credential: func(context.Context) (string, error) { return settings.ComputeKey, nil },
+	})
+	if err != nil {
+		return effects, nil, err
+	}
+	closes = append(closes, closeEffect)
 	run, closeEffect, err := recorddeletion.PrepareRunCopyPurge(settings.CoreWorkspaceRoot)
 	if err != nil {
 		return effects, nil, err
@@ -123,8 +132,8 @@ func prepareDeletionEffects(ctx context.Context, settings config.DeletionWorker)
 	}
 	closes = append(closes, closeEffect)
 	legacy, closeEffect, err := recorddeletion.PrepareLegacyCopyPurge(recorddeletion.LegacyCopyOptions{
-		RevisionArtifactRoot: settings.RevisionRoot, CoreWorkspaceRoot: settings.CoreWorkspaceRoot,
-		CoreResultTempRoots: settings.CoreResultTempRoots,
+		RevisionArtifactRoot: settings.RevisionRoot, AnalysisInputRoot: settings.AnalysisInputRoot,
+		CoreWorkspaceRoot: settings.CoreWorkspaceRoot, CoreResultTempRoots: settings.CoreResultTempRoots,
 	})
 	if err != nil {
 		return effects, nil, err
@@ -140,7 +149,7 @@ func prepareDeletionEffects(ctx context.Context, settings config.DeletionWorker)
 	}
 
 	effects = deletion.CleanupEffects{
-		Normalization: normalization, RunCopy: run, SessionCopy: session,
+		Normalization: normalization, AnalysisRuntime: analytics, RunCopy: run, SessionCopy: session,
 		ArtifactCopy: artifact, LegacyCopy: legacy, RawObject: object,
 	}
 	prepared = true
@@ -220,6 +229,10 @@ func (w *deletionLoop) observe(logger *slog.Logger, err error) {
 	case errors.As(err, &rawFailure):
 		w.ready.Store(true)
 		logger.Warn(event, "code", "execution_failure_recorded", "terminal", rawFailure.Terminal)
+	case errors.Is(err, bookdelete.ErrAnalysisRuntimeConflict):
+		// The request is stored as held. The Worker goes on with the others and an operator has to look at it.
+		w.ready.Store(true)
+		logger.Warn(event, "code", "analysis_runtime_conflict")
 	default:
 		w.ready.Store(false)
 		code := "tick_failed"

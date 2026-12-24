@@ -8,6 +8,7 @@ API process에는 분석 전용 설정 `analysisInputGrantsEnabled`를 켤 때�
 API가 시작되지 않는다. **grant를 발급하는 소비자는 없다**(create 제출은 U3, Worker 조립은 U5).
 `migrations/analysis/0008`은 테스트 schema에만 적용했고 기존 DB에는 적용·baseline·repair하지 않았다.
 **U3의 발급 조건과 U4(삭제 연동) 전에는 활성화하지 않는다.**
+(2026-12-24: 두 가지 모두 격리 구현했다. 삭제 연동은 [U4 기록](ANALYSIS_RUNTIME_DELETION_VERIFICATION.md)에 있다.)
 
 ## 구현
 

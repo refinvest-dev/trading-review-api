@@ -5,6 +5,9 @@ ImportSession·Book·Account 삭제가 [접수한 Analysis Run](ANALYSIS_ADMISSI
 [ADR-100 Session 삭제 정책](https://github.com/refinvest-dev/context/blob/29f222f/docs/TRADING_REVIEW_DELETE_IMPORT_SESSION_POLICY.md)이다.
 **접수는 여전히 열려 있지 않다.** Main·HTTP에 새로 연결한 것은 없고 어떤 환경에도 migration을 적용하지 않았다.
 
+후속(2026-12-24): [U4](ANALYSIS_RUNTIME_DELETION_VERIFICATION.md)가 아래 범위를 넓혔다. 준비·binding까지의 Run은 입력 파일과 함께 지우고, Compute에 보낸 Run은
+`ABSENT`를 확인한 뒤 지운다. 아래 "닫은 범위"·"적용 순서"·"하지 않은 것"은 2026-12-23 시점의 기록이며 현재 규칙과 필요한 migration은 U4 기록을 본다.
+
 ## 닫은 범위
 
 지금 Go에는 분석 Worker가 없다. 그래서 **발송한 적 없는 Run**(Run `PENDING`·`QUEUED`·`version=0`, Dispatch `PENDING`)은

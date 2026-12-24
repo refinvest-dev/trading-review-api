@@ -2,10 +2,12 @@ package accountdeletion
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/deletion/internal/adapter/postgres/runcleanup"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -18,7 +20,38 @@ func BindEmpty(pool *pgxpool.Pool, scope *database.Scope) accountdelete.VerifyEm
 // BindRuns is what the Account deletion steps ask of Analysis before the Runs are absent.
 func BindRuns(pool *pgxpool.Pool, scope *database.Scope) accountdelete.AnalysisRuns {
 	s := Store{pool: pool, scope: scope}
-	return accountdelete.AnalysisRuns{Removable: s.removable, Purge: s.purge}
+	return accountdelete.AnalysisRuns{
+		NextRuntime: s.nextRuntime, RecordRuntime: s.recordRuntime, Removable: s.removable, Purge: s.purge,
+	}
+}
+
+func (s Store) nextRuntime(ctx context.Context, lease accountdelete.Lease) (*bookdelete.AnalysisRuntimeTarget, error) {
+	if err := s.require(ctx, capturedAccountMatches, lease); err != nil {
+		return nil, err
+	}
+	target, err := runcleanup.AccountTasks.NextRuntime(ctx, s.pool, s.scope, lease.RequestID)
+	if err != nil {
+		return nil, accountInventoryError(err)
+	}
+
+	return target, nil
+}
+
+func (s Store) recordRuntime(
+	ctx context.Context, lease accountdelete.Lease, target bookdelete.AnalysisRuntimeTarget, at time.Time,
+) error {
+	if err := s.require(ctx, capturedAccountMatches, lease); err != nil {
+		return err
+	}
+	recorded, err := runcleanup.AccountTasks.RecordRuntime(ctx, s.pool, s.scope, lease.RequestID, target.RunID, at)
+	if err != nil {
+		return accountInventoryError(err)
+	}
+	if !recorded {
+		return accountdelete.ErrIntegrity
+	}
+
+	return nil
 }
 
 func (s Store) removable(ctx context.Context, lease accountdelete.Lease) (bool, error) {

@@ -31,10 +31,18 @@ func (f fixture) installRunInventory(t *testing.T, filename string) {
 			"migrations/analysis/0002_session_deletion_inventory.sql",
 			"migrations/analysis/0004_run_admission.sql",
 			"migrations/analysis/0005_run_deletion.sql",
+			"migrations/analysis/0007_input_artifacts.sql",
+			"migrations/analysis/0008_input_grants.sql",
+			"migrations/analysis/0009_dispatch_submission.sql",
+			"migrations/analysis/0010_run_runtime_deletion.sql",
 		},
 	}[filename]
 	if !ok {
 		paths = []string{"engineering/sql/book-deletion-inventory/" + filename}
+	}
+	// 0010 also alters the Account tables of 0001.
+	if filename == "analysis.sql" {
+		f.installAccountInventory(t)
 	}
 	for _, path := range paths {
 		ddl, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "..", filepath.FromSlash(path)))
@@ -43,6 +51,25 @@ func (f fixture) installRunInventory(t *testing.T, filename string) {
 		}
 		f.exec(t, string(ddl))
 	}
+}
+
+// installAccountInventory applies analysis/0001 once. Both the Analysis fixture and the Account one need it.
+func (f fixture) installAccountInventory(t *testing.T) {
+	t.Helper()
+
+	var installed bool
+	if err := f.db.Pool.QueryRow(f.context,
+		`SELECT to_regclass('trading_analysis_account_deletion_worksets') IS NOT NULL`).Scan(&installed); err != nil {
+		t.Fatal(err)
+	}
+	if installed {
+		return
+	}
+	ddl, err := os.ReadFile("../../../../../../migrations/analysis/0001_account_deletion_inventory.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.exec(t, string(ddl))
 }
 
 func (f fixture) runtimeAdmission(t *testing.T) deletion.AdmitBookFunc {

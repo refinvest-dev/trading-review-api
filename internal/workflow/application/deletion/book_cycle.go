@@ -54,6 +54,10 @@ func (c *BookCycle) cancelAndVerify(ctx context.Context, lease bookdelete.Lease)
 		if err != nil || remote.Valid() {
 			return err
 		}
+		analytics, err := c.worker.ProcessAnalysisRuntime(ctx, lease, c.effects.AnalysisRuntime)
+		if err != nil || analytics.Valid() {
+			return err
+		}
 		_, err = c.worker.VerifyComputeRuntime(ctx, lease)
 		return err
 	}

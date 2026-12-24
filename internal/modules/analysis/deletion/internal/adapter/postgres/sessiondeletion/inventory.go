@@ -5,6 +5,7 @@ package sessiondeletion
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/deletion/internal/adapter/postgres/runcleanup"
@@ -90,7 +91,39 @@ func inventoryError(err error) error {
 // Session's Book; the Session itself is in the workset.
 func Runs(pool *pgxpool.Pool, scope *database.Scope) bookdelete.AnalysisRuns {
 	s := Store{pool: pool, scope: scope}
-	return bookdelete.AnalysisRuns{Removable: s.removable, Purge: s.purge, VerifyAbsent: s.verifyAbsent}
+	return bookdelete.AnalysisRuns{
+		NextRuntime: s.nextRuntime, RecordRuntime: s.recordRuntime,
+		Removable: s.removable, Purge: s.purge, VerifyAbsent: s.verifyAbsent,
+	}
+}
+
+func (s Store) nextRuntime(ctx context.Context, lease bookdelete.Lease) (*bookdelete.AnalysisRuntimeTarget, error) {
+	if err := s.require(ctx, capturedSessionMatches, lease); err != nil {
+		return nil, err
+	}
+	target, err := runcleanup.SessionTasks.NextRuntime(ctx, s.pool, s.scope, lease.RequestID)
+	if err != nil {
+		return nil, executionError(err)
+	}
+
+	return target, nil
+}
+
+func (s Store) recordRuntime(
+	ctx context.Context, lease bookdelete.Lease, target bookdelete.AnalysisRuntimeTarget, at time.Time,
+) error {
+	if err := s.require(ctx, capturedSessionMatches, lease); err != nil {
+		return err
+	}
+	recorded, err := runcleanup.SessionTasks.RecordRuntime(ctx, s.pool, s.scope, lease.RequestID, target.RunID, at)
+	if err != nil {
+		return executionError(err)
+	}
+	if !recorded {
+		return bookdelete.ErrIntegrity
+	}
+
+	return nil
 }
 
 func (s Store) removable(ctx context.Context, lease bookdelete.Lease) (bool, error) {

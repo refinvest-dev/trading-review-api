@@ -44,6 +44,9 @@ Run ID 기반 create fence·source generation 분리·실행 자원 실제 종�
 Go는 새 실행/공개를 즉시 차단하고 원 intent를 보존해 재조정하지만, 빈 job 목록/404·cancel 접수만으로 전체 삭제 COMPLETED를 표시할 수 없다.
 새 Analytics deletion endpoint·Normalization receipt의 재라벨·임의 runtime table 접근으로 이 공백을 메우지 않는다.
 
+후속(2026-12-24): 이 공백은 Context ADR-105 C2의 Analytics 삭제 operation과 Compute 구현으로 닫혔고, Go 삭제 Worker의 호출·`ABSENT` 확인은
+[U4](../../../engineering/ANALYSIS_RUNTIME_DELETION_VERIFICATION.md)가 격리 구현했다. 결과가 생긴 뒤의 삭제는 아직 열려 있다.
+
 Raw-only는 기존 Ledger/Analysis를 보존하며 현재 raw generation과 immutable source generation을 같은 카운터로 취급하지 않는다.
 Book/Session 삭제의 target closure는 Record의 request-time checklist를 따르고 임의로 모든 Book 범위에 확대하지 않는다.
 미채택/실패 spool은 원 자원/intent·stage incarnation·shared adoption을 확인한 durable cleanup으로 처리한다.
