@@ -11,7 +11,7 @@
 | [`contract/artifactgrant`](../internal/modules/tradingrecord/contract/artifactgrant/artifactgrant.go) | 발급 Command/Result, redemption 결과, 거절 구분, route prefix |
 | [`normalization/internal/application`](../internal/modules/tradingrecord/normalization/internal/application/issue_grant.go) | 발급(적격 조회 → Tx 밖 객체 확인·token 생성 → 기록 Tx)과 [소비](../internal/modules/tradingrecord/normalization/internal/application/redeem_grant.go) |
 | [`adapter/postgres`](../internal/modules/tradingrecord/normalization/internal/adapter/postgres/grant.go) | 적격 조건, 부모 공유 잠금, `INSERT ... SELECT`, 단일 사용 `UPDATE ... RETURNING` |
-| [`granttoken`](../internal/modules/tradingrecord/normalization/internal/adapter/granttoken/token.go) | 32 byte 난수 + HMAC-SHA256 token, 저장은 SHA-256 hex |
+| [`granttoken`](../internal/platform/granttoken/token.go) | 32 byte 난수 + HMAC-SHA256 token, 저장은 SHA-256 hex |
 | [`rawlocal.Reader`](../internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal/reader.go) | 쓰기 능력이 없는 RIA1 복호화 읽기. 크기·SHA-256 확인 후 반환 |
 | [`adapter/http/artifactgrant`](../internal/modules/tradingrecord/normalization/internal/adapter/http/artifactgrant/handler.go) | `GET /internal/trading-review/artifact-grants/{token}` |
 | [`normalization.NewGrants`](../internal/modules/tradingrecord/normalization/grant.go) | 신뢰된 조립용 공개 API |
@@ -38,7 +38,7 @@
 ## 증적
 
 단위 test:
-[token](../internal/modules/tradingrecord/normalization/internal/adapter/granttoken/token_test.go),
+[token](../internal/platform/granttoken/token_test.go),
 [reader](../internal/modules/tradingrecord/internal/adapter/outbound/storage/rawlocal/reader_test.go),
 [Use Case](../internal/modules/tradingrecord/normalization/internal/application/grant_test.go),
 [handler](../internal/modules/tradingrecord/normalization/internal/adapter/http/artifactgrant/handler_test.go).
