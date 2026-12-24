@@ -216,6 +216,9 @@ D8의 [C1~C5](input-artifact-storage.md#context에서-먼저-정할-것)와 아�
 U1은 [격리 구현](../../../engineering/ANALYSIS_INPUT_STORE_VERIFICATION.md)했다(2026-12-23, 미연결). AIW-A01~A08의 결과는 그 기록에 있다.
 U2는 [격리 구현](../../../engineering/ANALYSIS_INPUT_GRANT_VERIFICATION.md)했다(2026-12-24, 발급 소비자 없음). AIW-A09~A13의 결과와
 U3에 남긴 attempt token·send fence 조건은 그 기록에 있다. U2가 grant table에 `analysis/0008`을 썼으므로 U3의 column은 그 다음 번호다.
+U3는 [격리 구현](../../../engineering/ANALYSIS_SUBMISSION_VERIFICATION.md)했다(2026-12-24, Worker 없음, `analysis/0009`). 위 두 조건을 더했고,
+응답 표에 없는 `409 INPUT_REFERENCE_EXPIRED` 등 [설계와 다르게 한 것](../../../engineering/ANALYSIS_SUBMISSION_VERIFICATION.md#설계에-없거나-다르게-한-것)과
+poll 단위로 넘긴 파일 유실 질문은 그 기록에 있다.
 
 ### 수용 기준 초안
 

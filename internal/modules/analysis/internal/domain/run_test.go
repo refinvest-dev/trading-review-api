@@ -122,3 +122,28 @@ func TestStoredRunIsRefusedWhenItNoLongerMatches(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkerTransitionsKeepTheRunValid(t *testing.T) {
+	queued := newRun(t)
+	later := queued.CreatedAt.Add(time.Minute)
+
+	dispatching := queued.InputBound(later).Dispatching(later)
+	if dispatching.Status != StatusPending || dispatching.ProgressStage != StageDispatching || dispatching.Version != 2 ||
+		dispatching.Validate() != nil {
+		t.Fatalf("dispatching %+v", dispatching)
+	}
+	running := dispatching.Started(later.Add(time.Second))
+	if running.Status != StatusRunning || running.Version != 3 || running.CompletedAt != nil || running.Validate() != nil {
+		t.Fatalf("running %+v", running)
+	}
+
+	// A clock behind the last write does not move UpdatedAt back.
+	failed := dispatching.Fail(Failure{Code: "TEMPORARY_DEPENDENCY_FAILURE", Retryable: true}, queued.CreatedAt)
+	if failed.Status != StatusFailed || failed.ProgressStage != StageTerminal || failed.Version != 3 ||
+		failed.UpdatedAt != later || failed.CompletedAt == nil || *failed.CompletedAt != later || failed.Validate() != nil {
+		t.Fatalf("failed %+v", failed)
+	}
+	if queued.Failure != nil || queued.Version != 0 {
+		t.Fatalf("a transition changed its receiver %+v", queued)
+	}
+}

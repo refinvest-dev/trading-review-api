@@ -16,7 +16,8 @@ C1~C6을 정했다(context#119·#120·#121·#122). 이 문서의 해당 부분�
 [U1에서 정한 것](#u1에서-정한-것)에 적는다. grant(D8-5)·삭제 연동(D8-7)·Worker 조립(D8-8)은 없다.
 
 후속(2026-12-24): grant(D8-5, U2)는 [격리 구현](../../../engineering/ANALYSIS_INPUT_GRANT_VERIFICATION.md)했다. 부모 잠금의 차이와 U3에
-남긴 발급·교환 조건은 그 기록에 있다. 삭제 연동(D8-7)·Worker 조립(D8-8)은 없다.
+남긴 발급·교환 조건은 그 기록에 있다. 그 조건(현재 attempt token·send fence)은
+[U3](../../../engineering/ANALYSIS_SUBMISSION_VERIFICATION.md)가 더했다. 삭제 연동(D8-7)·Worker 조립(D8-8)은 없다.
 
 ## 정리할 문제
 

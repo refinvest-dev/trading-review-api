@@ -61,7 +61,7 @@ func newPreparationRig(t *testing.T) preparationRig {
 
 func preparationOn(t *testing.T, a analysisRig) preparationRig {
 	t.Helper()
-	a.installMigrations(t, "analysis/0007_input_artifacts.sql")
+	a.installMigrations(t, "analysis/0007_input_artifacts.sql", "analysis/0009_dispatch_submission.sql")
 
 	r := preparationRig{analysisRig: a, root: t.TempDir(), workspace: t.TempDir(), kek: make([]byte, 32)}
 	for _, directory := range []string{"control", "data"} {
@@ -170,9 +170,12 @@ func (r preparationRig) admitted(t *testing.T, key, end string) analysis.Run {
 	return r.mustAdmit(t, cmd)
 }
 
+// unclaimed prepares a Run that no Worker claimed.
+func unclaimed(runID int64) contract.Claim { return contract.Claim{RunID: runID} }
+
 func (r preparationRig) mustBind(t *testing.T, capability *analysisprep.Preparation, runID int64) contract.Input {
 	t.Helper()
-	result, err := capability.Prepare(r.ctx, runID)
+	result, err := capability.Prepare(r.ctx, unclaimed(runID))
 	if err != nil || result.State != contract.Bound || result.Failure != nil || result.Input == nil {
 		t.Fatalf("prepare %d = %+v %+v, %v", runID, result, result.Failure, err)
 	}
@@ -182,7 +185,7 @@ func (r preparationRig) mustBind(t *testing.T, capability *analysisprep.Preparat
 
 func (r preparationRig) mustEnd(t *testing.T, capability *analysisprep.Preparation, runID int64, want contract.Result) {
 	t.Helper()
-	got, err := capability.Prepare(r.ctx, runID)
+	got, err := capability.Prepare(r.ctx, unclaimed(runID))
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("prepare %d = %+v %+v, %v; want %+v %+v", runID, got, got.Failure, err, want, want.Failure)
 	}
@@ -455,7 +458,7 @@ func TestAnalysisPreparationRestoresDamagedFiles(t *testing.T) {
 	before := r.onDisk(t)
 	broken := r.options(t)
 	broken.UnwrapDEK = func(context.Context, string, string, []byte) ([]byte, error) { return nil, errors.New("no key") }
-	if result, err := assemble(t, broken).Prepare(r.ctx, run.ID); !errors.Is(err, contract.ErrUnavailable) {
+	if result, err := assemble(t, broken).Prepare(r.ctx, unclaimed(run.ID)); !errors.Is(err, contract.ErrUnavailable) {
 		t.Fatalf("%+v %v", result, err)
 	}
 	if !reflect.DeepEqual(r.onDisk(t), before) {
@@ -514,7 +517,7 @@ func TestAnalysisPreparationFailureCodes(t *testing.T) {
 	options.Build = func(context.Context, analyticsinput.Command, io.Writer, io.Writer) (analyticsinput.Result, error) {
 		return analyticsinput.Result{}, analyticsinput.ErrUnavailable
 	}
-	if result, err := assemble(t, options).Prepare(r.ctx, run.ID); !errors.Is(err, contract.ErrUnavailable) {
+	if result, err := assemble(t, options).Prepare(r.ctx, unclaimed(run.ID)); !errors.Is(err, contract.ErrUnavailable) {
 		t.Fatalf("%+v %v", result, err)
 	}
 
@@ -537,7 +540,7 @@ FROM trading_ledger_revisions WHERE id=ledger_revision_id) WHERE id=$1`, run.ID)
 	r.finish(t, run.ID, "FAILED")
 	r.mustEnd(t, capability, run.ID, obsoleteResult)
 	r.mustEnd(t, capability, run.ID+999, obsoleteResult)
-	if _, err := capability.Prepare(r.ctx, 0); !errors.Is(err, contract.ErrInvalidArgument) {
+	if _, err := capability.Prepare(r.ctx, unclaimed(0)); !errors.Is(err, contract.ErrInvalidArgument) {
 		t.Fatal(err)
 	}
 }
@@ -577,7 +580,7 @@ func TestAnalysisPreparationRecoversAnUnknownBindCommit(t *testing.T) {
 				return recordadmission.Bind(wire.Pool, scope)
 			}
 
-			result, err := assemble(t, options).Prepare(r.ctx, run.ID)
+			result, err := assemble(t, options).Prepare(r.ctx, unclaimed(run.ID))
 			if !errors.Is(err, contract.ErrOutcomeUnknown) || !reflect.DeepEqual(result, contract.Result{}) ||
 				armed == nil || !armed.Triggered() {
 				t.Fatalf("lost commit: %+v %v", result, err)
@@ -683,7 +686,7 @@ func TestAnalysisPreparationCrashProcess(t *testing.T) {
 	options := preparationOptions(t, pool, runner, os.Getenv(crashEnvironment+"_ROOT"),
 		os.Getenv(crashEnvironment+"_WORKSPACE"), kek)
 	crashAt(&options, point)
-	result, err := assemble(t, options).Prepare(ctx, runID)
+	result, err := assemble(t, options).Prepare(ctx, unclaimed(runID))
 	t.Fatalf("the process did not stop at %s: %+v %v", point, result, err)
 }
 
@@ -778,7 +781,7 @@ type prepared struct {
 func (r preparationRig) startPreparation(capability *analysisprep.Preparation, runID int64) <-chan prepared {
 	done := make(chan prepared, 1)
 	go func() {
-		result, err := capability.Prepare(r.ctx, runID)
+		result, err := capability.Prepare(r.ctx, unclaimed(runID))
 		done <- prepared{result, err}
 	}()
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/preparation"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
 	record "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analysisadmission"
 )
@@ -39,6 +40,8 @@ type Binding struct {
 	InputIdentityJSON   []byte
 	AnalysisInputHash   string
 	CapabilitySnapshot  []string
+	// ClaimEpoch is the Worker claim that wrote the binding; zero without one.
+	ClaimEpoch int64
 }
 
 // Grant is one single-use read of a bound file. Only the SHA-256 of its token is stored.
@@ -69,8 +72,8 @@ type RunReader interface {
 // Store is bound to one transaction.
 type Store interface {
 	RunReader
-	// DispatchPending is true while nothing has taken the Run past its queue entry.
-	DispatchPending(ctx context.Context, runID int64) (bool, error)
+	// Claimed locks the Dispatch and is true while the Run still prepares its input under the claim.
+	Claimed(ctx context.Context, claim contract.Claim) (bool, error)
 	// InsertFile keeps an existing row of the same Revision and role.
 	InsertFile(ctx context.Context, file File, at time.Time) error
 	// InsertBinding reports false when the Run already has one.
@@ -85,12 +88,16 @@ type Tx func(context.Context, func(context.Context, Store, record.LockSource) er
 // GrantStore is bound to one transaction that issues or consumes grants.
 type GrantStore interface {
 	RunReader
+	// SentAttempt returns the current attempt token of the Run; sent is false unless a create of the Compute
+	// job may have been sent and the Dispatch is not closed.
+	SentAttempt(ctx context.Context, runID int64) (token string, sent bool, err error)
 	InsertGrant(ctx context.Context, grant Grant) error
 	// FindGrantRun reads without a lock which Run an unconsumed grant belongs to.
 	FindGrantRun(ctx context.Context, tokenHash string) (runID int64, found bool, err error)
 	// ConsumeGrant marks the grant used in one statement and returns its file. It finds nothing unless the
-	// grant is unused and unexpired, carries the given deletion generation and still names the file bound to
-	// a PENDING or RUNNING Run. The caller holds the parents of the Run.
+	// grant is unused and unexpired, carries the given deletion generation and the current attempt token of a
+	// sent create, and still names the file bound to a PENDING or RUNNING Run. The caller holds the parents
+	// of the Run.
 	ConsumeGrant(ctx context.Context, tokenHash string, deletionGeneration int64, at time.Time) (
 		file File, found bool, err error,
 	)

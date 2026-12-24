@@ -1,6 +1,6 @@
 package analysisrun
 
-// failureCodes is the public TradingReviewFailureCode enum (context openapi/core-api.yaml at 29f222f).
+// failureCodes is the public TradingReviewFailureCode enum (context openapi/core-api.yaml at 83be1b1).
 // A stored code outside it is not sent.
 var failureCodes = map[string]bool{
 	"MISSING_REQUIRED_ARTIFACT":             true,
@@ -22,6 +22,7 @@ var failureCodes = map[string]bool{
 	"MISSING_CAPABILITY":                    true,
 	"INVALID_ANALYSIS_CONFIG":               true,
 	"ANALYTICS_INPUT_UNAVAILABLE":           true,
+	"ANALYTICS_INPUT_TOO_LARGE":             true,
 	"INCOMPLETE_ANALYSIS_RESULT":            true,
 	"RESULT_NOT_AVAILABLE":                  true,
 	"VERSION_UNAVAILABLE":                   true,

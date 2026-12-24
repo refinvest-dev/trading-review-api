@@ -85,6 +85,9 @@ go test -count=1 -run "AnalysisPreparation|ConcurrentAnalysisPreparations|Analys
 
 ## 남은 것과 한계
 
+후속(2026-12-24): [U3](ANALYSIS_SUBMISSION_VERIFICATION.md)가 claim epoch·nonce 대조와 binding의 `claim_epoch`, 조회 목록의
+`ANALYTICS_INPUT_TOO_LARGE`를 더했다. 아래의 해당 두 항목은 U1 당시의 상태다.
+
 - 삭제(U4): binding 행 정리, Go root의 Revision 파일 정리, binding이 있는 Run의 삭제 완료. 지금은 Go root를 지우는 경로가 없다.
 - D8-3 후보의 binding column 중 `bind한 claim epoch`는 없고 claim epoch·nonce 대조도 하지 않는다. claim을 만드는 U3가 더한다.
 - `SweepTemporaries`를 주기적으로 부르는 것은 Worker(U5)다. ADR-105의 임시 파일 `PT24H` 상한은 그때까지 지켜지지 않는다.

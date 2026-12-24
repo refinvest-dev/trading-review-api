@@ -11,10 +11,11 @@ import (
 
 var (
 	ErrInvalidArgument = errors.New("invalid analysis input grant argument")
-	// ErrNotIssuable means the Run, its binding, a parent or the deletion generation no longer allows a grant.
+	// ErrNotIssuable means the Run, its binding, a parent, the deletion generation or the sent create of the
+	// attempt does not allow a grant.
 	ErrNotIssuable = errors.New("analysis input grant is not issuable")
-	// ErrInputMissing means a bound file is lost or has another size or header. Preparing the Run again
-	// rebuilds it while the Run is still PENDING.
+	// ErrInputMissing means a bound file is lost or has another size or header. preparation.Restore rebuilds
+	// it.
 	ErrInputMissing = errors.New("analysis input file is missing")
 	// ErrNotFound is the single answer for every refused redemption.
 	ErrNotFound    = errors.New("analysis input grant not found")
@@ -27,7 +28,8 @@ const RedemptionPath = "/internal/trading-review/analysis-input-grants/"
 // IssueCommand names the Compute attempt the grants belong to.
 type IssueCommand struct {
 	RunID int64
-	// AttemptToken is the opaque token of the attempt, at most 128 bytes.
+	// AttemptToken is the opaque token of the attempt, at most 128 bytes. It has to be the one the Run's sent
+	// create carries.
 	AttemptToken string
 	// DeletionGeneration is the Run's execution fence (ADR-105): zero while no deletion blocks the Run.
 	DeletionGeneration int64

@@ -48,6 +48,8 @@ API가 시작되지 않는다. **grant를 발급하는 소비자는 없다**(cre
 ## U3에 남긴 조건
 
 U1·접수 schema에 값이 없어 만들지 않았다. U3가 값을 만들면서 발급과 교환에 더해야 한다.
+후속(2026-12-24): [U3](ANALYSIS_SUBMISSION_VERIFICATION.md)가 attempt token 대조와 send fence를 발급·교환에 더하고 create 제출에서
+발급을 호출한다. 재시도 attempt의 파일 복구는 일부만 정했다. 아래는 U2 당시의 상태다.
 
 - **현재 attempt token 대조.** grant 행은 발급 때의 `attemptToken`을 저장하지만 비교할 "현재 attempt"가 아직 없다.
   교환은 attempt token을 검사하지 않는다.

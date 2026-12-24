@@ -64,9 +64,23 @@ type Result struct {
 	Input   *Input
 }
 
-// Prepare binds the input files of one PENDING Run that has not been sent to Compute. It is safe to call
-// again and by two callers at once. For a bound Run it rebuilds a file that is lost or damaged.
-type Prepare func(ctx context.Context, runID int64) (Result, error)
+// Claim names a Run and the Worker claim its preparation runs under. Epoch and Nonce are zero for a Run that
+// no Worker claimed.
+type Claim struct {
+	RunID int64
+	Epoch int64
+	Nonce string
+}
+
+// Prepare binds the input files of one PENDING Run that has not been sent to Compute. The binding is written
+// only while the claim is current. It is safe to call again and by two callers at once. For a bound Run it
+// rebuilds a file that is lost or damaged.
+type Prepare func(ctx context.Context, claim Claim) (Result, error)
+
+// Restore rebuilds a lost or damaged input file of a bound Run that is PENDING or RUNNING, so that it can be
+// granted again. It never binds, stores nothing about the Run and has no deadline: a create whose outcome is
+// unknown is resent after the preparation deadline.
+type Restore func(ctx context.Context, runID int64) (Result, error)
 
 // SweepTemporaries removes the unfinished files that no writer holds and returns how many.
 type SweepTemporaries func(ctx context.Context) (int, error)
