@@ -111,10 +111,11 @@ func trackingOn(t *testing.T, s submissionRig) trackingRig {
 func (r trackingRig) tracker(t *testing.T, pool *pgxpool.Pool, runner *database.Runner, timeout time.Duration,
 ) *tracking.Tracking {
 	t.Helper()
-	built, err := bootstrap.NewAnalysisTracking(pool, runner, bootstrap.AnalysisTrackingSettings{
-		ComputeOrigin: r.server.URL, ComputeRootCAs: r.settings.ComputeRootCAs, Credential: r.settings.Credential,
-		RequestTimeout: timeout,
-	})
+	built, err := bootstrap.NewAnalysisTracking(pool, runner, r.preparation, r.grants,
+		bootstrap.AnalysisTrackingSettings{
+			ComputeOrigin: r.server.URL, ComputeRootCAs: r.settings.ComputeRootCAs, Credential: r.settings.Credential,
+			RequestTimeout: timeout,
+		})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -364,7 +365,7 @@ func TestAnalysisTrackingDropsALateAnswer(t *testing.T) {
 	r.exec(t, `UPDATE trading_analysis_dispatches SET attempt_token='next-token',update_expected_revision=1
 WHERE run_id=$1`, runID)
 	r.due(t, runID)
-	r.compute.observeWith(reports(func(job map[string]any) { job["grantRevision"] = 1 }))
+	r.compute.observeWith(reports(func(job map[string]any) { job["status"], job["grantRevision"] = "RUNNING", 1 }))
 	r.poll(t, nil)
 	r.due(t, runID)
 	r.compute.observeWith(reports(func(job map[string]any) {
@@ -709,9 +710,18 @@ func TestAnalysisTrackingSettingsAreChecked(t *testing.T) {
 			ComputeOrigin: r.server.URL, Credential: r.settings.Credential,
 		}
 		change(&settings)
-		built, err := bootstrap.NewAnalysisTracking(r.pool, r.runner, settings)
+		built, err := bootstrap.NewAnalysisTracking(r.pool, r.runner, r.preparation, r.grants, settings)
 		if !errors.Is(err, trackcontract.ErrInvalidArgument) || built != nil {
 			t.Error(name, err)
 		}
+	}
+	valid := bootstrap.AnalysisTrackingSettings{ComputeOrigin: r.server.URL, Credential: r.settings.Credential}
+	if built, err := bootstrap.NewAnalysisTracking(r.pool, r.runner, nil, r.grants, valid); built != nil ||
+		!errors.Is(err, trackcontract.ErrInvalidArgument) {
+		t.Error("no preparation", err)
+	}
+	if built, err := bootstrap.NewAnalysisTracking(r.pool, r.runner, r.preparation, nil, valid); built != nil ||
+		!errors.Is(err, trackcontract.ErrInvalidArgument) {
+		t.Error("no grants", err)
 	}
 }

@@ -10,24 +10,28 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/tracking/internal/port"
 )
 
-// The backoff of a status call without a usable answer (D13-2). It has no limit of attempts: an outage of
-// Compute alone never fails a Run.
+// The backoff of a call without a usable answer (D13-2). It has no limit of attempts: an outage of Compute alone
+// never fails a Run.
 const (
 	firstFailureDelay = 5 * time.Second
 	maxFailureDelay   = 5 * time.Minute
-	maxJitter         = 250 * time.Millisecond
+	// The wait before the next attempt of a failed one is 1s, then 2s (ANALYTICS_RETRY_V1).
+	firstRetryDelay = time.Second
+	maxJitter       = 250 * time.Millisecond
 )
 
 // Why a Dispatch waits or stopped. These are diagnostic state, not public failure codes.
 const (
 	waitingUnavailable = "STATUS_UNAVAILABLE"
 	waitingRefused     = "COMPUTE_ACCESS_REFUSED"
+	waitingRetry       = "RETRY_BACKOFF"
 	heldNotFound       = "JOB_NOT_FOUND"
 	heldConflict       = "JOB_STATE_CONFLICT"
 	heldBroken         = "STORED_STATE_MISMATCH"
 )
 
-// Poll asks Compute about one due job and stores what follows from the answer.
+// Poll asks Compute about one due job, stores what follows from the answer and sends the grant update the job
+// asks for.
 func (s *Service) Poll(ctx context.Context) (bool, error) {
 	claim, found, err := s.claim(ctx)
 	if err != nil || !found {
@@ -48,11 +52,17 @@ func (s *Service) Poll(ctx context.Context) (bool, error) {
 		return true, err
 	}
 
+	var update *port.GrantUpdate
 	err = s.underClaim(ctx, claim, func(ctx context.Context, h *held) (bool, error) {
-		reason, err = s.reflect(ctx, h, reply)
+		update, reason, err = s.reflect(ctx, h, reply)
 
 		return true, err
 	})
+	if err == nil && update != nil {
+		// The intent is committed, which raised the row version the claim writes next.
+		claim.Version++
+		reason, err = s.renew(ctx, work, claim, *update)
+	}
 
 	return true, report(ctx, reason, err)
 }
@@ -106,16 +116,18 @@ func report(ctx context.Context, reason, err error) error {
 }
 
 // reflect turns one reply into the next state of the Dispatch and the Run (D13-4, D13-6 and D13-7). reason names
-// why a person is needed, if one is.
-func (s *Service) reflect(ctx context.Context, h *held, reply port.Reply) (reason, err error) {
+// why a person is needed, if one is. update is set when the lease stays to send one.
+func (s *Service) reflect(ctx context.Context, h *held, reply port.Reply) (
+	update *port.GrantUpdate, reason, err error,
+) {
 	switch {
 	case h.closed:
 		// The job ID is kept so that the deletion can stop the job (D13-9).
 		h.obsolete()
-		return nil, nil
+		return nil, nil, nil
 	case h.broken:
 		h.hold(heldBroken)
-		return contract.ErrPollHeld, nil
+		return nil, contract.ErrPollHeld, nil
 	}
 
 	switch reply.Outcome {
@@ -124,28 +136,30 @@ func (s *Service) reflect(ctx context.Context, h *held, reply port.Reply) (reaso
 	case port.NotFound:
 		// The result cannot be known, and a create under the same key could make a second job.
 		h.hold(heldNotFound)
-		return contract.ErrPollHeld, nil
+		return nil, contract.ErrPollHeld, nil
 	case port.Conflict:
 		h.hold(heldConflict)
-		return contract.ErrPollHeld, nil
+		return nil, contract.ErrPollHeld, nil
 	case port.Refused:
 		s.backOff(h, waitingRefused)
-		return contract.ErrAccessRefused, nil
+		return nil, contract.ErrAccessRefused, nil
 	default:
 		s.backOff(h, waitingUnavailable)
-		return nil, nil
+		return nil, nil, nil
 	}
 }
 
 // observed judges a status answer against what is stored and follows it.
-func (s *Service) observed(ctx context.Context, h *held, o track.Observation) (reason, err error) {
+func (s *Service) observed(ctx context.Context, h *held, o track.Observation) (
+	update *port.GrantUpdate, reason, err error,
+) {
 	inputHash, bound, err := h.store.LoadInputHash(ctx, h.run.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !bound {
 		h.hold(heldBroken)
-		return contract.ErrPollHeld, nil
+		return nil, contract.ErrPollHeld, nil
 	}
 
 	d := &h.dispatch
@@ -153,7 +167,7 @@ func (s *Service) observed(ctx context.Context, h *held, o track.Observation) (r
 	case track.Late:
 		// Nothing of it is stored.
 		s.again(h)
-		return nil, nil
+		return nil, nil, nil
 	case track.Mismatch:
 		d.PollFailures, d.LastPolledAt = 0, h.now
 		// A job that has not ended would keep running for a Run that is closed. The cancellation is its own
@@ -162,39 +176,58 @@ func (s *Service) observed(ctx context.Context, h *held, o track.Observation) (r
 			d.CancelNextAt = h.now
 		}
 
-		return contract.ErrDefect, h.fail(ctx, track.InternalFailure())
+		return nil, contract.ErrDefect, h.fail(ctx, track.InternalFailure())
 	}
 
-	d.PollFailures, d.LastPolledAt, d.LastFailureCode = 0, h.now, ""
+	waited := d.LastFailureCode
+	d.LastPolledAt, d.LastFailureCode = h.now, ""
 	d.Attempt, d.GrantRevision, d.ConfirmedToken = o.Attempt, o.GrantRevision, o.AttemptToken
 	if d.RetryCutoffAt.IsZero() {
 		d.RetryCutoffAt = o.RetryCutoffAt.Truncate(time.Microsecond)
 	}
-	if d.UpdateExpectedRevision != nil && o.GrantRevision > *d.UpdateExpectedRevision {
+	// A sent update is settled once the job shows it, or once it no longer waits for one.
+	if d.UpdateExpectedRevision != nil && (o.GrantRevision > *d.UpdateExpectedRevision || o.Status != track.Pending) {
 		d.UpdateExpectedRevision = nil
+	}
+	unconfirmed := d.UpdateExpectedRevision != nil
+	// Failures keep counting while a sent update is not in the job, so that its resends slow down.
+	if !unconfirmed {
+		d.PollFailures = 0
 	}
 
 	switch o.Status {
 	case track.Pending, track.Running:
-		s.again(h)
-		return nil, nil
+		mode := track.NextGrant(o, unconfirmed, h.grantsExpired())
+		switch {
+		case mode == "":
+			s.again(h)
+		case mode == track.StartRetryAttempt && !unconfirmed && waited != waitingRetry:
+			// The failed attempt is left alone for its backoff before the next one starts.
+			d.LastFailureCode = waitingRetry
+			d.NextAttemptAt = h.now.Add(s.delay(firstRetryDelay, o.Attempt-1))
+			h.release(port.PhaseSubmitted)
+		default:
+			update, err = s.plan(h, o, mode, inputHash)
+		}
+
+		return update, nil, err
 	case track.Completed:
 		d.PayloadID, d.ResultHash = o.PayloadID, o.ResultHash
 		d.NextAttemptAt = h.now
 		h.release(port.PhaseResultReady)
 		if h.run.ProgressStage == domain.StagePersistingResult {
-			return nil, nil
+			return nil, nil, nil
 		}
 		h.run = h.run.ResultReady(h.now)
 
-		return nil, h.store.SaveRun(ctx, h.run)
+		return nil, nil, h.store.SaveRun(ctx, h.run)
 	default:
 		ending := track.Conclude(o)
 		if ending.Defect {
 			reason = contract.ErrDefect
 		}
 
-		return reason, h.fail(ctx, ending)
+		return nil, reason, h.fail(ctx, ending)
 	}
 }
 
@@ -218,16 +251,22 @@ func (s *Service) again(h *held) {
 	h.release(port.PhaseSubmitted)
 }
 
-// backOff keeps a job whose status could not be read. The count of failures is stored, so a restart continues it.
-func (s *Service) backOff(h *held, why string) {
-	delay := firstFailureDelay
-	for range h.dispatch.PollFailures {
+// delay is min(first*2^doublings, 5m) plus at most maxJitter.
+func (s *Service) delay(first time.Duration, doublings int) time.Duration {
+	delay := first
+	for range doublings {
 		if delay >= maxFailureDelay {
 			break
 		}
 		delay *= 2
 	}
-	delay = min(delay, maxFailureDelay) + time.Duration(s.dependencies.Jitter()*float64(maxJitter))
+
+	return min(delay, maxFailureDelay) + time.Duration(s.dependencies.Jitter()*float64(maxJitter))
+}
+
+// backOff keeps a job that a call could not move on. The count of failures is stored, so a restart continues it.
+func (s *Service) backOff(h *held, why string) {
+	delay := s.delay(firstFailureDelay, h.dispatch.PollFailures)
 
 	h.dispatch.PollFailures++
 	h.dispatch.LastFailureCode = why

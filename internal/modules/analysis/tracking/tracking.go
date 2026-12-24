@@ -1,5 +1,6 @@
 // Package tracking assembles following a confirmed Compute job until it ends (D13 of the analysis Worker
-// design). It borrows the pool and Runner of its caller (ADR-0008) and starts no Worker.
+// design): polling it, renewing its input grants, starting its retries and cancelling it. It borrows the pool and
+// Runner of its caller (ADR-0008) and starts no Worker.
 package tracking
 
 import (
@@ -9,6 +10,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/inputgrant"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/preparation"
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/tracking"
 	client "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/tracking/internal/adapter/compute"
 	store "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/tracking/internal/adapter/postgres"
@@ -24,7 +27,7 @@ const (
 	defaultRequestTimeout = 20 * time.Second
 	defaultPollLease      = time.Minute
 	defaultPollInterval   = 5 * time.Second
-	// A lease has to outlast one Compute call and the transactions around it.
+	// A lease has to outlast the two Compute calls of a poll that sends grants, and the transactions around them.
 	leaseTimeouts = 3
 )
 
@@ -33,6 +36,9 @@ type Options struct {
 	Runner *database.Runner
 	// BindSource is the Record capability that locks the Revision in a transaction of this feature.
 	BindSource func(*database.Scope) record.LockSource
+
+	Issue   inputgrant.Issue
+	Restore preparation.Restore
 
 	ComputeOrigin  string
 	ComputeRootCAs *x509.CertPool
@@ -44,9 +50,10 @@ type Options struct {
 	PollInterval   time.Duration
 }
 
-// Tracking is one instance. Each tick polls at most one job, so the caller bounds how many are asked at once.
+// Tracking is one instance. Each tick takes at most one job, so the caller bounds how many are asked at once.
 type Tracking struct {
 	Poll      contract.Tick
+	Cancel    contract.Tick
 	CountHeld contract.CountHeld
 	close     func()
 }
@@ -87,13 +94,16 @@ func New(o Options) (*Tracking, error) {
 	}
 
 	service, err := application.New(application.Dependencies{
-		Queue: store.NewQueue(o.Pool), WithTx: withTx, Compute: compute,
-		NewNonce: identity.RandomUUID, Jitter: rand.Float64,
+		Queue: store.NewQueue(o.Pool), WithTx: withTx, Compute: compute, Issue: o.Issue, Restore: o.Restore,
+		NewNonce: identity.RandomUUID, NewAttemptToken: identity.RandomUUID, NewUpdateKey: identity.RandomUUID,
+		Jitter: rand.Float64,
 	}, application.Settings{Lease: o.PollLease, Interval: o.PollInterval})
 	if err != nil {
 		compute.Close()
 		return nil, err
 	}
 
-	return &Tracking{Poll: service.Poll, CountHeld: service.CountHeld, close: compute.Close}, nil
+	return &Tracking{
+		Poll: service.Poll, Cancel: service.Cancel, CountHeld: service.CountHeld, close: compute.Close,
+	}, nil
 }

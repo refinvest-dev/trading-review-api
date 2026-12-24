@@ -1,4 +1,4 @@
-// Package postgres claims submitted Analysis Dispatches and stores what polling finds.
+// Package postgres claims confirmed Analysis Dispatches and stores what following their jobs finds.
 package postgres
 
 import (
@@ -36,6 +36,29 @@ SET claim_epoch=d.claim_epoch+1,lease_nonce=$1::uuid,
 FROM due WHERE d.run_id=due.run_id
 RETURNING d.run_id,d.claim_epoch,d.version`
 
+// A cancellation is of a Run that is closed, so nothing else of it is written and no parent is locked.
+const claimCancellationQuery = `
+WITH due AS (
+  SELECT run_id FROM trading_analysis_dispatches
+  WHERE status='TERMINAL_FAILURE' AND cancel_next_at<=clock_timestamp() AND cancel_attempts<$3 AND job_id IS NOT NULL
+    AND (lease_until IS NULL OR lease_until<=clock_timestamp())
+  ORDER BY cancel_next_at,run_id
+  FOR UPDATE SKIP LOCKED LIMIT 1
+)
+UPDATE trading_analysis_dispatches d
+SET claim_epoch=d.claim_epoch+1,lease_nonce=$1::uuid,
+  lease_until=clock_timestamp()+make_interval(secs=>$2),version=d.version+1,updated_at=clock_timestamp(),
+  cancel_attempts=d.cancel_attempts+1
+FROM due WHERE d.run_id=due.run_id
+RETURNING d.run_id,d.claim_epoch,d.version,d.job_id,d.cancel_attempts`
+
+const finishCancellationQuery = `
+UPDATE trading_analysis_dispatches SET lease_nonce=NULL,lease_until=NULL,version=version+1,
+  updated_at=clock_timestamp(),
+  cancel_next_at=CASE WHEN $5 THEN clock_timestamp()+make_interval(secs=>$6) END
+WHERE run_id=$1 AND status='TERMINAL_FAILURE' AND claim_epoch=$2 AND lease_nonce=$3::uuid AND version=$4
+  AND lease_until>clock_timestamp()`
+
 // Queue claims outside any caller transaction: one statement takes the lease.
 type Queue struct{ pool *pgxpool.Pool }
 
@@ -52,6 +75,30 @@ func (q *Queue) Claim(ctx context.Context, nonce string, lease time.Duration) (p
 	}
 
 	return claim, true, nil
+}
+
+func (q *Queue) ClaimCancellation(ctx context.Context, nonce string, lease time.Duration, limit int) (
+	port.Cancellation, bool, error,
+) {
+	claim := port.Cancellation{Claim: port.Claim{Nonce: nonce}}
+	err := q.pool.QueryRow(ctx, claimCancellationQuery, nonce, lease.Seconds(), limit).
+		Scan(&claim.RunID, &claim.Epoch, &claim.Version, &claim.JobID, &claim.Attempts)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return port.Cancellation{}, false, nil
+	}
+	if err != nil {
+		return port.Cancellation{}, false, err
+	}
+
+	return claim, true, nil
+}
+
+// FinishCancellation writes nothing for a claim that is no longer current.
+func (q *Queue) FinishCancellation(ctx context.Context, claim port.Claim, again bool, delay time.Duration) error {
+	_, err := q.pool.Exec(ctx, finishCancellationQuery,
+		claim.RunID, claim.Epoch, claim.Nonce, claim.Version, again, delay.Seconds())
+
+	return err
 }
 
 // CountHeld reads the held Dispatches without locking them.
@@ -102,19 +149,20 @@ func (s *Store) run(ctx context.Context, where string, runID int64) (domain.Run,
 func (s *Store) LockDispatch(ctx context.Context, runID int64) (port.Dispatch, bool, error) {
 	d := port.Dispatch{RunID: runID}
 	var nonce, jobID, retryPolicy, issuing, confirmed, failure, payload, resultHash pgtype.Text
-	var until, cutoff, polled, cancelNext *time.Time
+	var until, cutoff, polled, cancelNext, sent, grantExpires *time.Time
 	var maxPayload, grantRevision, expectedRevision pgtype.Int8
 	var attempt pgtype.Int4
 	err := s.scope.Scan(ctx, s.pool, `
 SELECT status,claim_epoch,lease_nonce::text,lease_until,version,next_attempt_at,
   job_id,retry_policy_version,max_payload_bytes,attempt_token,
   compute_attempt_token,job_attempt,grant_revision,retry_cutoff_at,update_expected_revision,
-  poll_failures,last_polled_at,last_failure_code,terminal_payload_id,terminal_result_hash,cancel_next_at
+  poll_failures,last_polled_at,last_failure_code,terminal_payload_id,terminal_result_hash,cancel_next_at,
+  create_started_at,grant_expires_at
 FROM trading_analysis_dispatches WHERE run_id=$1 FOR UPDATE`, []any{runID},
 		&d.Phase, &d.ClaimEpoch, &nonce, &until, &d.Version, &d.NextAttemptAt,
 		&jobID, &retryPolicy, &maxPayload, &issuing,
 		&confirmed, &attempt, &grantRevision, &cutoff, &expectedRevision,
-		&d.PollFailures, &polled, &failure, &payload, &resultHash, &cancelNext)
+		&d.PollFailures, &polled, &failure, &payload, &resultHash, &cancelNext, &sent, &grantExpires)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return port.Dispatch{}, false, nil
 	}
@@ -129,6 +177,7 @@ FROM trading_analysis_dispatches WHERE run_id=$1 FOR UPDATE`, []any{runID},
 	d.PayloadID, d.ResultHash = payload.String, resultHash.String
 	d.LeaseUntil, d.RetryCutoffAt = moment(until), moment(cutoff)
 	d.LastPolledAt, d.CancelNextAt = moment(polled), moment(cancelNext)
+	d.SentAt, d.GrantExpiresAt = moment(sent), moment(grantExpires)
 	if expectedRevision.Valid {
 		d.UpdateExpectedRevision = &expectedRevision.Int64
 	}
@@ -158,12 +207,12 @@ UPDATE trading_analysis_dispatches SET
   status=$2,lease_nonce=$3::uuid,lease_until=$4,version=$5,next_attempt_at=$6,updated_at=$7,
   compute_attempt_token=$8,job_attempt=$9,grant_revision=$10,retry_cutoff_at=$11,update_expected_revision=$12,
   poll_failures=$13,last_polled_at=$14,last_failure_code=$15,terminal_payload_id=$16,terminal_result_hash=$17,
-  cancel_next_at=$18
+  cancel_next_at=$18,attempt_token=$19,grant_expires_at=$20
 WHERE run_id=$1 AND version=$5-1`,
 		d.RunID, d.Phase, text(d.LeaseNonce), instant(d.LeaseUntil), d.Version, d.NextAttemptAt, at,
 		text(d.ConfirmedToken), d.Attempt, d.GrantRevision, instant(d.RetryCutoffAt), expected,
 		d.PollFailures, instant(d.LastPolledAt), text(d.LastFailureCode), text(d.PayloadID), text(d.ResultHash),
-		instant(d.CancelNextAt))
+		instant(d.CancelNextAt), text(d.IssuingToken), instant(d.GrantExpiresAt))
 	if err != nil {
 		return err
 	}

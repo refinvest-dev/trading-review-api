@@ -90,7 +90,8 @@ func (a analysisRig) installInputStorage(t *testing.T) {
 	}
 	if !present {
 		a.installMigrations(t, "analysis/0007_input_artifacts.sql", "analysis/0008_input_grants.sql",
-			"analysis/0009_dispatch_submission.sql", "analysis/0011_run_polling.sql")
+			"analysis/0009_dispatch_submission.sql", "analysis/0011_run_polling.sql",
+			"analysis/0013_run_cancellation_due.sql")
 	}
 }
 
