@@ -123,19 +123,20 @@ func (s *Store) run(ctx context.Context, where string, runID int64) (domain.Run,
 func (s *Store) LockDispatch(ctx context.Context, runID int64) (port.Dispatch, bool, error) {
 	d := port.Dispatch{RunID: runID}
 	var nonce, failure, key, token, schema, hashSpecification, retryPolicy, jobID pgtype.Text
-	var until, sent, jobCreated, cutoff *time.Time
+	var until, sent, jobCreated, cutoff, grantExpires *time.Time
 	var maxPayload, grantRevision pgtype.Int8
 	var attempt pgtype.Int4
 	err := s.scope.Scan(ctx, s.pool, `
 SELECT status,claim_epoch,lease_nonce::text,lease_until,version,next_attempt_at,
   prepare_failures,create_failures,unknown_resends,last_failure_code,
   compute_key,attempt_token,max_payload_bytes,result_schema_version,result_hash_specification_version,
-  retry_policy_version,create_started_at,job_id,job_attempt,grant_revision,job_created_at,retry_cutoff_at
+  retry_policy_version,create_started_at,job_id,job_attempt,grant_revision,job_created_at,retry_cutoff_at,
+  grant_expires_at
 FROM trading_analysis_dispatches WHERE run_id=$1 FOR UPDATE`, []any{runID},
 		&d.Phase, &d.ClaimEpoch, &nonce, &until, &d.Version, &d.NextAttemptAt,
 		&d.PrepareFailures, &d.CreateFailures, &d.UnknownResends, &failure,
 		&key, &token, &maxPayload, &schema, &hashSpecification,
-		&retryPolicy, &sent, &jobID, &attempt, &grantRevision, &jobCreated, &cutoff)
+		&retryPolicy, &sent, &jobID, &attempt, &grantRevision, &jobCreated, &cutoff, &grantExpires)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return port.Dispatch{}, false, nil
 	}
@@ -155,6 +156,9 @@ FROM trading_analysis_dispatches WHERE run_id=$1 FOR UPDATE`, []any{runID},
 		}
 	}
 	d.SentAt = sent
+	if grantExpires != nil {
+		d.GrantExpiresAt = grantExpires.UTC()
+	}
 	if jobID.Valid {
 		d.Job = &port.Job{ID: jobID.String, Attempt: int(attempt.Int32), GrantRevision: grantRevision.Int64}
 		if jobCreated != nil {
@@ -202,14 +206,15 @@ UPDATE trading_analysis_dispatches SET
   prepare_failures=$8,create_failures=$9,unknown_resends=$10,last_failure_code=$11,
   compute_key=$12,attempt_token=$13,max_payload_bytes=$14,result_schema_version=$15,
   result_hash_specification_version=$16,retry_policy_version=$17,create_started_at=$18,
-  job_id=$19,job_attempt=$20,grant_revision=$21,job_created_at=$22,retry_cutoff_at=$23
+  job_id=$19,job_attempt=$20,grant_revision=$21,job_created_at=$22,retry_cutoff_at=$23,grant_expires_at=$24
 WHERE run_id=$1 AND version=$5-1`,
 		d.RunID, d.Phase, text(d.LeaseNonce), instant(d.LeaseUntil), d.Version, d.NextAttemptAt, at,
 		d.PrepareFailures, d.CreateFailures, d.UnknownResends, text(d.LastFailureCode),
 		text(intent.ComputeKey), text(intent.AttemptToken), number(d.Intent != nil, intent.MaxPayloadBytes),
 		text(intent.ResultSchemaVersion), text(intent.ResultHashSpecification), text(intent.RetryPolicyVersion),
 		d.SentAt, text(job.ID), number(d.Job != nil, int64(job.Attempt)), number(d.Job != nil, job.GrantRevision),
-		instant(job.CreatedAt), instant(job.RetryCutoffAt))
+		instant(job.CreatedAt), instant(job.RetryCutoffAt),
+		instant(d.GrantExpiresAt))
 	if err != nil {
 		return err
 	}

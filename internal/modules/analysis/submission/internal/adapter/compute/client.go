@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/inputgrant"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/submission/internal/port"
 )
 
@@ -34,9 +35,6 @@ const (
 	maxJobIDBytes      = 160
 	maxRetryAfter      = 24 * 60 * 60
 	maxAttempts        = 3
-	inputHashVersion   = "TRADING_ANALYTICS_INPUT_HASH_V1"
-	deliveryPolicy     = "ANALYTICS_RESULT_DELIVERY_V1"
-	deliveryTransport  = "SINGLE_RESOURCE"
 	codeInternal       = "INTERNAL_ERROR"
 	codeCapacity       = "TRADING_REVIEW_CAPACITY_EXCEEDED"
 	codeRunDeleted     = "RUN_DELETED"
@@ -168,12 +166,13 @@ func (c *Client) request(ctx context.Context, create port.Create) (*http.Request
 		AnalysisConfigHash:      create.ConfigHash,
 		CapabilitySnapshot:      append([]string{}, create.Binding.CapabilitySnapshot...),
 		ExpectedInputHash:       create.Binding.AnalysisInputHash,
-		InputHashSpecification:  inputHashVersion,
+		InputHashSpecification:  domain.InputHashSpecification,
 		ResultSchemaVersion:     create.ResultSchemaVersion,
 		ResultHashSpecification: create.ResultHashSpecification,
 		RetryPolicyVersion:      create.RetryPolicyVersion,
 		ResultDeliveryPolicy: delivery{
-			PolicyVersion: deliveryPolicy, TransportMode: deliveryTransport, MaxPayloadBytes: create.MaxPayloadBytes,
+			PolicyVersion: domain.ResultDeliveryPolicy, TransportMode: domain.ResultTransportMode,
+			MaxPayloadBytes: create.MaxPayloadBytes,
 		},
 		DeletionGeneration: create.DeletionGeneration,
 		AttemptToken:       create.AttemptToken,
@@ -312,11 +311,12 @@ func (r accepted) matches(create port.Create, fresh bool) bool {
 
 	return jobStatuses[r.Status] && r.Attempt >= 1 && r.Attempt <= maxAttempts && *r.GrantRevision >= 0 &&
 		(r.Attempt > 1 && r.AttemptToken != "" || r.AttemptToken == create.AttemptToken) &&
-		r.InputHashSpecification == inputHashVersion && r.AnalysisConfigHash == create.ConfigHash &&
+		r.InputHashSpecification == domain.InputHashSpecification && r.AnalysisConfigHash == create.ConfigHash &&
 		r.TargetVersionSet.VersionSetHash == create.VersionSetHash &&
 		r.RetryPolicyVersion == create.RetryPolicyVersion &&
 		r.ResultDeliveryPolicy == delivery{
-			PolicyVersion: deliveryPolicy, TransportMode: deliveryTransport, MaxPayloadBytes: create.MaxPayloadBytes,
+			PolicyVersion: domain.ResultDeliveryPolicy, TransportMode: domain.ResultTransportMode,
+			MaxPayloadBytes: create.MaxPayloadBytes,
 		} && !r.RetryCutoffAt.IsZero()
 }
 

@@ -50,6 +50,7 @@ func (r resultRig) installDeletion(t *testing.T) {
 		migrations + "analysis/0008_input_grants.sql",
 		migrations + "analysis/0009_dispatch_submission.sql",
 		migrations + "analysis/0010_run_runtime_deletion.sql",
+		migrations + "analysis/0011_run_polling.sql",
 	} {
 		ddl, err := os.ReadFile(path)
 		if err != nil {

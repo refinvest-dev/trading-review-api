@@ -185,7 +185,7 @@ Run 행은 Record의 `PRIMARY_DATA` Tx 안에서 Revision보다 **먼저** 지�
 | DB·spool·네트워크의 일시 오류 | 상태를 바꾸지 않고 backoff. attempt를 쓰지 않음 |
 | 삭제·비활성 | `FAILED`를 쓰지 않음. `OBSOLETE`, 가능하면 `DISCARDED_STALE` |
 
-code는 모두 [공개 enum](../../../internal/modules/analysis/ownerhttp/internal/adapter/http/analysisrun/failure_codes.go)에 있다. 새 code는 없다.
+code는 모두 [공개 enum](../../../internal/modules/analysis/internal/domain/failure_codes.go)에 있다. 새 code는 없다.
 
 ## Context에서 먼저 정할 것
 

@@ -1,8 +1,7 @@
-package analysisrun
+package domain
 
-// failureCodes is the public TradingReviewFailureCode enum (context openapi/core-api.yaml at 83be1b1).
-// A stored code outside it is not sent.
-var failureCodes = map[string]bool{
+// publicFailureCodes is the public TradingReviewFailureCode enum (context openapi/core-api.yaml at 83be1b1).
+var publicFailureCodes = map[string]bool{
 	"MISSING_REQUIRED_ARTIFACT":             true,
 	"FILE_FORMAT_INVALID":                   true,
 	"REQUIRED_COLUMN_MISSING":               true,
@@ -69,3 +68,6 @@ var failureCodes = map[string]bool{
 	"RESULT_PAYLOAD_EXPIRED":                true,
 	"INTERNAL_ERROR":                        true,
 }
+
+// IsPublicFailureCode reports whether a Run may carry code. A stored code outside the enum is not sent.
+func IsPublicFailureCode(code string) bool { return publicFailureCodes[code] }

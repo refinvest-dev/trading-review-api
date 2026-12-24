@@ -182,14 +182,20 @@ func (s *Service) send(ctx context.Context, intent sending) port.Reply {
 
 	create := intent.create
 	create.Grants = grants
+	reply := s.dependencies.Compute.Create(ctx, create)
+	// Compute may hold these grants whatever it answered, so polling waits for them to run out (D13-4).
+	reply.GrantExpiresAt = grants.ExpiresAt
 
-	return s.dependencies.Compute.Create(ctx, create)
+	return reply
 }
 
 // answered stores the reply of one send as the response table of D9-3 says. reason names why a person is
 // needed, if one is.
 func (s *Service) answered(ctx context.Context, h *held, intent sending, reply port.Reply) (reason, err error) {
 	d := &h.dispatch
+	if reply.GrantExpiresAt.After(d.GrantExpiresAt) {
+		d.GrantExpiresAt = reply.GrantExpiresAt
+	}
 	// Only a reply that stored nothing, with no earlier send of unknown outcome, proves that there is no job.
 	noJob := !intent.prior && reply.Outcome != port.Unknown && reply.Outcome != port.Confirmed
 

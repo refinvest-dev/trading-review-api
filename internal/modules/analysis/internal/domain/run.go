@@ -22,19 +22,20 @@ const (
 )
 
 const (
-	StageQueued      = "QUEUED"
-	StageDispatching = "DISPATCHING"
-	StageTerminal    = "TERMINAL"
+	StageQueued           = "QUEUED"
+	StageDispatching      = "DISPATCHING"
+	StagePersistingResult = "PERSISTING_RESULT"
+	StageTerminal         = "TERMINAL"
 )
 
 var (
 	runningStages = []string{StageDispatching, "RECONSTRUCTING_REVIEW_UNITS", "CALCULATING_METRICS",
-		"BUILDING_EVIDENCE", "PERSISTING_RESULT"}
+		"BUILDING_EVIDENCE", StagePersistingResult}
 	qualityStatuses = []string{"PENDING", "ACCEPTABLE", "ACCEPTABLE_WITH_EXCLUSIONS", "REJECTED"}
 )
 
-// Run is one analysis of a published Revision. Everything up to Status is fixed at admission. The transitions
-// after a confirmed job arrive with polling and publication.
+// Run is one analysis of a published Revision. Everything up to Status is fixed at admission. Completion
+// arrives with publication.
 type Run struct {
 	ID                int64
 	OwnerID           int64
@@ -175,6 +176,13 @@ func (r Run) Dispatching(now time.Time) Run {
 // Started records the confirmed Compute job of a PENDING Run.
 func (r Run) Started(now time.Time) Run {
 	r.Status, r.ProgressStage = StatusRunning, StageDispatching
+
+	return r.changed(now)
+}
+
+// ResultReady records that Compute completed the job of a RUNNING Run and its result is not yet published.
+func (r Run) ResultReady(now time.Time) Run {
+	r.ProgressStage = StagePersistingResult
 
 	return r.changed(now)
 }

@@ -6,6 +6,8 @@ job 생성 확인([D9](preparation-deadline-and-leases.md), `SUBMITTED`) 다음�
 [AW04~06 후보](polling-grants-and-retries.md)가 다음과 다르게 말한 곳은 이 문서를 따른다.
 수치는 모두 **측정 전 기본값**이다.
 
+2026-12-25에 U6은 [격리 구현](../../../engineering/ANALYSIS_POLL_VERIFICATION.md)했다. 설계와 다르게 한 것은 그 기록에 있다. U7은 구현하지 않았다.
+
 대조한 source는 Go `e467cf0`, Context `3106d56`(origin/main), Compute `f7f6332`다. 읽었고 실행하지 않았다.
 
 ## 정해진 것과 정할 것
@@ -156,7 +158,7 @@ Run을 닫는 것은 취소 결과를 기다리지 않는다. 실패가 확정�
 
 | Compute `failure.code` | 공개 code | `retryable` |
 |---|---|---|
-| [공개 enum](../../../internal/modules/analysis/ownerhttp/internal/adapter/http/analysisrun/failure_codes.go)에 있음(`RETRY_EXHAUSTED`, `INPUT_CONTENT_*`, `ENGINE_INVARIANT_VIOLATION`, `RESULT_PAYLOAD_TOO_LARGE` 등) | 같은 이름 | Compute 값 |
+| [공개 enum](../../../internal/modules/analysis/internal/domain/failure_codes.go)에 있음(`RETRY_EXHAUSTED`, `INPUT_CONTENT_*`, `ENGINE_INVARIANT_VIOLATION`, `RESULT_PAYLOAD_TOO_LARGE` 등) | 같은 이름 | Compute 값 |
 | 공개 enum에 없음 | `INTERNAL_ERROR` + incident | `false` |
 
 [ADR-102](https://github.com/refinvest-dev/context/blob/3106d56/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md#실행-상태와-실패)가 Run을 끝내는 code를
