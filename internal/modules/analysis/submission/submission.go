@@ -55,9 +55,10 @@ type Options struct {
 // Submission is one instance of both stages. Each tick takes at most one Run, so the caller bounds how many
 // run at once; preparation is slow and submission short, and they are driven apart.
 type Submission struct {
-	Prepare contract.Tick
-	Submit  contract.Tick
-	close   func()
+	Prepare   contract.Tick
+	Submit    contract.Tick
+	CountHeld contract.CountHeld
+	close     func()
 }
 
 // Close releases idle connections. It does not wait for running ticks.
@@ -110,5 +111,7 @@ func New(o Options) (*Submission, error) {
 		return nil, err
 	}
 
-	return &Submission{Prepare: service.Prepare, Submit: service.Submit, close: compute.Close}, nil
+	return &Submission{
+		Prepare: service.Prepare, Submit: service.Submit, CountHeld: service.CountHeld, close: compute.Close,
+	}, nil
 }

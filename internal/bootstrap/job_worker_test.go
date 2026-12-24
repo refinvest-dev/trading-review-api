@@ -8,12 +8,12 @@ import (
 	"time"
 )
 
-func TestNormalizationWorkerDrainsTheRunningTickAndClaimsNoMore(t *testing.T) {
+func TestJobWorkerDrainsTheRunningTickAndClaimsNoMore(t *testing.T) {
 	for name, finishes := range map[string]bool{"finishes in the drain budget": true, "canceled after it": false} {
 		t.Run(name, func(t *testing.T) {
 			started, release := make(chan struct{}, 8), make(chan struct{})
 			canceled := make(chan bool, 8)
-			job := &normalizationJob{name: "job", timeout: time.Minute}
+			job := &workerJob{name: "job", timeout: time.Minute, interval: time.Millisecond}
 			job.tick = func(ctx context.Context) (bool, error) {
 				started <- struct{}{}
 				select {
@@ -24,7 +24,7 @@ func TestNormalizationWorkerDrainsTheRunningTickAndClaimsNoMore(t *testing.T) {
 				}
 				return true, nil
 			}
-			worker := &normalizationWorker{jobs: []*normalizationJob{job}, interval: time.Millisecond, drain: 2 * time.Second}
+			worker := &jobWorker{jobs: []*workerJob{job}, drain: 2 * time.Second}
 			if !finishes {
 				worker.drain = 20 * time.Millisecond
 			}

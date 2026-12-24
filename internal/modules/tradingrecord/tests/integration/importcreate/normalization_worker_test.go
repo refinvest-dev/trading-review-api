@@ -96,7 +96,7 @@ JOIN trading_normalization_runs r ON r.id=d.run_id`).Scan(&computeKey, &attemptT
 	query := dsn.Query()
 	query.Set("search_path", database.ConnConfig.RuntimeParams["search_path"])
 	dsn.RawQuery = query.Encode()
-	stop, address := startNormalizationWorker(t, map[string]string{
+	stop, address := startWorkerMain(t, map[string]string{
 		"TRADING_REVIEW_DATABASE_URL": dsn.String(), "TRADING_REVIEW_STARTUP_TIMEOUT": "8s",
 		"TRADING_REVIEW_WORKER_MODE": "normalization", "TRADING_REVIEW_WORKER_ADDR": "127.0.0.1:0",
 		"TRADING_REVIEW_NORMALIZATION_WORKSPACE_ROOT":    workspace,
@@ -178,8 +178,9 @@ FROM trading_import_sessions s WHERE s.id=$1`, r.session).Scan(&session, &revisi
 	}
 }
 
-// startNormalizationWorker runs the Worker Main and returns its stop function and health address.
-func startNormalizationWorker(t *testing.T, values map[string]string) (func(), string) {
+// startWorkerMain runs the Worker Main and returns its stop function and health address. The sinks receive what
+// it logs.
+func startWorkerMain(t *testing.T, values map[string]string, sinks ...io.Writer) (func(), string) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	log := importMainLog{listening: make(chan string, 1), draining: make(chan struct{})}
@@ -188,7 +189,7 @@ func startNormalizationWorker(t *testing.T, values map[string]string) (func(), s
 		done <- bootstrap.Main(ctx, config.Worker, func(key string) (string, bool) {
 			value, present := values[key]
 			return value, present
-		}, log)
+		}, io.MultiWriter(append(sinks, log)...))
 		close(done)
 	}()
 

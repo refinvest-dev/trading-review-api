@@ -14,8 +14,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-// AnalysisSubmissionSettings are explicit values. No environment variable or runtime file supplies them until
-// a Worker mode exists.
+// AnalysisSubmissionSettings are explicit values. The analysis Worker mode takes them from its settings.
 type AnalysisSubmissionSettings struct {
 	ComputeOrigin  string
 	ComputeRootCAs *x509.CertPool
@@ -27,8 +26,8 @@ type AnalysisSubmissionSettings struct {
 	MaxPayloadBytes int64
 }
 
-// NewAnalysisSubmission composes both stages over a composed preparation and grant issuance. Main does not
-// call it.
+// NewAnalysisSubmission composes both stages over a composed preparation and grant issuance. Main reaches it
+// only through the analysis Worker mode.
 func NewAnalysisSubmission(
 	pool *pgxpool.Pool,
 	runner *database.Runner,

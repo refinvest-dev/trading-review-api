@@ -89,6 +89,8 @@ type Binding struct {
 // Queue takes one due Dispatch of a phase. It waits for no parent.
 type Queue interface {
 	Claim(ctx context.Context, phase, nonce string, lease time.Duration) (claim Claim, found bool, err error)
+	// CountHeld counts the Dispatches in PhaseHeld.
+	CountHeld(ctx context.Context) (int, error)
 }
 
 // Store is bound to one transaction.

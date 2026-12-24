@@ -65,7 +65,7 @@ Core는 삭제가 접수된 `RESULT_READY` Run의 stage도 지운다. Go는 수�
 - [Main 통합 test](../internal/modules/tradingrecord/tests/integration/importcreate/normalization_worker_test.go): API Main과
   Worker Main을 같은 test DB에 띄워 접수된 Run이 제출 → API에서 원본 1회 다운로드(두 번째는 404) → poll → 검증·발행 →
   ACK까지 가는 것, ready와 정상 종료. Compute는 test용 TLS server다. 같은 파일에 staging·ACK 정리 조건.
-- [drain unit test](../internal/bootstrap/normalization_worker_test.go): 종료 신호가 진행 중 tick을 끊지 않는 것,
+- [drain unit test](../internal/bootstrap/job_worker_test.go): 종료 신호가 진행 중 tick을 끊지 않는 것,
   drain 예산 뒤 취소, 새 claim 없음.
 - [spool 정리 test](../internal/modules/tradingrecord/internal/adapter/outbound/storage/workspace/result_sweep_test.go):
   잠긴 copy와 다른 이름의 파일은 남는다.

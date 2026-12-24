@@ -296,13 +296,17 @@ type sizedRig struct {
 }
 
 // newSizedRig serves one generated payload, bound to the submitted job, to a receiver whose statements are traced.
-func newSizedRig(t *testing.T, pin normalizationrun.ResultPin, payload []byte, lease, requestTimeout time.Duration) sizedRig {
+// after changes the admitted Run once more, before anything is sent.
+func newSizedRig(t *testing.T, pin normalizationrun.ResultPin, payload []byte, lease, requestTimeout time.Duration,
+	after ...func(*testing.T, dispatchRig),
+) sizedRig {
 	t.Helper()
 	decoded, err := canonicaljson.Decode(string(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := sizedRig{resultRig: newResultRig(t, storeSized(pin)), trace: &queryTrace{}, lease: lease}
+	prepare := append([]func(*testing.T, dispatchRig){storeSized(pin)}, after...)
+	r := sizedRig{resultRig: newResultRig(t, prepare...), trace: &queryTrace{}, lease: lease}
 	// The fixture context ends after 45 seconds, which a large publication can pass.
 	long, cancel := context.WithTimeout(context.Background(), time.Hour)
 	t.Cleanup(cancel)

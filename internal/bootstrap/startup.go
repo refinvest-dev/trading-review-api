@@ -163,7 +163,15 @@ func openWithSettings(startup context.Context, cfg config.Config, logger *slog.L
 			r.closeResources()
 			return nil, err
 		}
-		r.normalization = worker
+		r.jobs = worker
+	}
+	if cfg.Analysis != nil {
+		worker, err := prepareAnalysisWorker(startup, pool, runner, *cfg.Analysis, cfg.DrainTimeout, logger)
+		if err != nil {
+			r.closeResources()
+			return nil, err
+		}
+		r.jobs = worker
 	}
 	r.handler = r.healthHandler()
 	if cfg.APIMode == config.OwnerQuery {

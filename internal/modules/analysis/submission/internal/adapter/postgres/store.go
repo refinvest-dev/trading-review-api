@@ -56,6 +56,15 @@ type Queue struct{ pool *pgxpool.Pool }
 
 func NewQueue(pool *pgxpool.Pool) *Queue { return &Queue{pool: pool} }
 
+// CountHeld reads the held Dispatches without locking them.
+func (q *Queue) CountHeld(ctx context.Context) (int, error) {
+	var held int
+	err := q.pool.QueryRow(ctx, `SELECT count(*) FROM trading_analysis_dispatches WHERE status=$1`,
+		port.PhaseHeld).Scan(&held)
+
+	return held, err
+}
+
 func (q *Queue) Claim(ctx context.Context, phase, nonce string, lease time.Duration) (port.Claim, bool, error) {
 	query, known := claims[phase]
 	if !known {
