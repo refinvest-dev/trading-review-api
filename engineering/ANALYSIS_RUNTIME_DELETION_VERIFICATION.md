@@ -95,7 +95,7 @@ Go 1.27 windows/amd64에서 2026-12-24에 실행했다.
 - **결과 발행 단위가 생기면 결과 삭제가 추가로 필요하다.** 결과 객체·결과 행·최신 분석 pointer의 purge와 부재 확인을 더하고, 지금 보류하는
   `COMPLETED` Run을 그때 연다. 결과를 쓰기 전에 이 조건을 먼저 넣지 않으면 그 Run이 있는 삭제는 끝나지 않는다.
 - poll·grant 갱신 단위는 삭제 뒤의 `409 RUN_DELETED`를 실패가 아닌 중단으로 읽어야 한다(create는 [U3](ANALYSIS_SUBMISSION_VERIFICATION.md)가 그렇게 한다).
-- U5: 분석 Worker·Main 연결, 실제 Compute 확인.
+- U5: 분석 Worker·Main 연결, 실제 Compute 확인. 이후 [U5](ANALYSIS_WORKER_VERIFICATION.md)에서 했다.
 - 삭제와 무관한 보존(P365D)·회원 탈퇴의 Run 정리, 폐기 key 보존 기한.
 
 ## 결정이 필요한 것

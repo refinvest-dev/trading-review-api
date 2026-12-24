@@ -136,7 +136,7 @@ go test -count=1 -run "AnalysisSubmission" ./internal/modules/tradingrecord/test
 
 - 실제 Compute job API·Worker, 운영의 credential·TLS 신뢰, 큰 입력의 시간·lease, 다수 Run의 부하는 확인하지 않았다.
 - U4: binding·grant·파일 정리, fence가 있는 `OBSOLETE`·`CREATE_HELD`·`SUBMITTED` Run의 삭제(Compute의 Run ID 삭제 operation).
-- U5: Worker 모드, 준비·제출 pool 크기(D9 G5), 실제 Compute 확인, 큰 Revision의 시간 측정, lease·한도 확정(G4).
+- U5: Worker 모드, 준비·제출 pool 크기(D9 G5), 실제 Compute 확인, 큰 Revision의 시간 측정, lease·한도 확정(G4). 이후 [U5](ANALYSIS_WORKER_VERIFICATION.md)에서 확정(G4)을 뺀 항목을 했다.
 - poll·결과: terminal 반영, grant 갱신·재시도, `maxPayloadBytes`를 결과 수신이 따르는 것(G2).
 - `CREATE_HELD`를 푸는 운영 절차와 도구가 없다(G3).
 - `ErrNeedsOperator`를 경보로 연결하는 것은 Worker 조립의 일이다.

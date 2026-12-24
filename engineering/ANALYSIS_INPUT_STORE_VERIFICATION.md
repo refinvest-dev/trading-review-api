@@ -91,7 +91,7 @@ go test -count=1 -run "AnalysisPreparation|ConcurrentAnalysisPreparations|Analys
 
 - 삭제(U4): binding 행 정리, Go root의 Revision 파일 정리, binding이 있는 Run의 삭제 완료. 지금은 Go root를 지우는 경로가 없다.
 - D8-3 후보의 binding column 중 `bind한 claim epoch`는 없고 claim epoch·nonce 대조도 하지 않는다. claim을 만드는 U3가 더한다.
-- `SweepTemporaries`를 주기적으로 부르는 것은 Worker(U5)다. ADR-105의 임시 파일 `PT24H` 상한은 그때까지 지켜지지 않는다.
+- `SweepTemporaries`를 주기적으로 부르는 것은 Worker(U5)다. ADR-105의 임시 파일 `PT24H` 상한은 그때까지 지켜지지 않는다. 주기 실행은 [U5](ANALYSIS_WORKER_VERIFICATION.md)가 연결했다.
 - 실패 저장(U3) 전에 `ANALYTICS_INPUT_TOO_LARGE`를 [조회의 공개 code 목록](../internal/modules/analysis/ownerhttp/internal/adapter/http/analysisrun/failure_codes.go)에
   더해야 한다. 지금 목록에 없어 저장하면 조회가 실패한다. code 이름은 Context가 검토를 요청해 둔 상태다.
 - key는 version 하나만 읽는다. key 교체, backup 제외 적용, 감싼 key 접근 제거는 다루지 않았다.

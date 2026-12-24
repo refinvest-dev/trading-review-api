@@ -122,6 +122,7 @@ Main의 health-only 자원/listener 수명은 현재 구현했지만 실제 pin/
 | Worker book-deletion | 200 | 최신 작업 조회·처리가 정상이고 DB 기술 probe 성공 시 200. 세부 기준은 [Book 삭제 실행](../../engineering/BOOK_DELETION_WORKER_RUNTIME.md) |
 | Worker raw-artifact-deletion | 200 | book-deletion과 같은 기준. 세부 기준은 [Raw-only 삭제 실행](../../engineering/RAW_ARTIFACT_DELETION_WORKER_RUNTIME.md) |
 | Worker import-session-deletion | 200 | book-deletion과 같은 기준. 지원 범위는 [ImportSession 삭제 Worker 검증](../../engineering/IMPORT_SESSION_DELETION_WORKER_VERIFICATION.md) |
+| Worker analysis | 200 | 모든 job의 최신 tick이 성공하고 DB 기술 probe 성공 시 200. 큰 Revision의 첫 준비가 끝나기 전에는 503이다([검증 기록](../../engineering/ANALYSIS_WORKER_VERIFICATION.md)) |
 
 응답은 `{"status":"ok"}` 또는 `{"status":"not_ready"}`이며 `Cache-Control: no-store`다.
 HEAD에는 본문이 없다. DB 상세·URL·driver 오류를 응답하지 않는다. readiness는 business table,
@@ -183,6 +184,13 @@ Raw-only를 뺀 세 모드는 Go 분석 입력 root(`{prefix}ANALYSIS_INPUT_ROOT
 종료 신호 뒤에도 진행 중인 tick을 `DRAIN_TIMEOUT` 동안 끝낼 수 있게 하고 그 뒤 취소한다. 설정, API의 grant 경로,
 켜기 전 조건은 [S6 검증 기록](../../engineering/NORMALIZATION_WORKER_VERIFICATION.md)에 있다. Core의 정규화
 scheduler가 같은 DB에서 돌고 있으면 켜지 않는다. Core는 `REFINVEST_TRADING_NORMALIZATION_SCHEDULER_ENABLED=false`로 끈다.
+
+### Analysis Worker
+
+`TRADING_REVIEW_WORKER_MODE=analysis`는 접수한 분석 Run의 입력 파일 준비와 Compute job create를 각각의 loop로 실행하고,
+crash가 남긴 임시 입력 파일을 주기적으로 지운다. job loop와 종료 순서는 Normalization Worker와 같은 code다. 사람이 확인해야
+하는 상태는 `analysis_operator_required` Error log로 남긴다. 결과 poll·수신·발행이 없어 Run은 `RUNNING`에서 멈춘다.
+설정, API의 입력 grant 경로, 켜기 전 조건은 [U5 검증 기록](../../engineering/ANALYSIS_WORKER_VERIFICATION.md)에 있다.
 
 ## Startup 실패 진단
 

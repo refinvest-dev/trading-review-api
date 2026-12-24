@@ -240,7 +240,7 @@ U3는 [격리 구현](../../../engineering/ANALYSIS_SUBMISSION_VERIFICATION.md)�
 poll 단위로 넘긴 파일 유실 질문은 그 기록에 있다.
 
 U4는 [격리 구현](../../../engineering/ANALYSIS_RUNTIME_DELETION_VERIFICATION.md)했다(2026-12-24, `analysis/0010`). AIW-A23·A24·A30~A33과 U1이 남긴 A05의 결과는 그 기록에 있다.
-실제 Compute와의 확인은 U5에 남는다.
+실제 Compute와의 확인은 [U5](../../../engineering/ANALYSIS_WORKER_VERIFICATION.md)에서 했다.
 
 ### 수용 기준 초안
 
