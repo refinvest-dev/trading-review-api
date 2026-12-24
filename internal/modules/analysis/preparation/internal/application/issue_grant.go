@@ -12,13 +12,8 @@ import (
 	record "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analysisadmission"
 )
 
-const (
-	// grantLifetime stays below the five minute Context maximum. Compute rejects a grant that expires more
-	// than five minutes after its own database clock, so the margin absorbs a clock that runs ahead.
-	grantLifetime = 4*time.Minute + 30*time.Second
-	// maxAttemptTokenBytes is the width of the stored token.
-	maxAttemptTokenBytes = 128
-)
+// maxAttemptTokenBytes is the width of the stored token.
+const maxAttemptTokenBytes = 128
 
 type Issuer struct {
 	withTx port.GrantTx
@@ -114,7 +109,7 @@ func (i *Issuer) record(ctx context.Context, command inputgrant.IssueCommand, ch
 		if err != nil {
 			return err
 		}
-		expires = now.Add(grantLifetime).Truncate(time.Microsecond)
+		expires = now.Add(inputgrant.Lifetime).Truncate(time.Microsecond)
 
 		for _, role := range roles {
 			file := current.files[role]
