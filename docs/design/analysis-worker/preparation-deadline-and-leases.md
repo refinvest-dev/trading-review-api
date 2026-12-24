@@ -13,6 +13,8 @@ C1~C6을 정했다. C1(`deletionGeneration`)·C3(입력 한도)·C5(Revision 불
 후속(2026-12-24): Compute가 ADR-105 C2의 삭제 operation을 구현했고(compute-api#139·#141) U4를 **보낸 Run의 삭제까지** 넓혀
 [격리 구현](../../../engineering/ANALYSIS_RUNTIME_DELETION_VERIFICATION.md)했다. 규칙은 [삭제 연동](#삭제-연동u4)에 있다. 이 문서의 이전 "보낸 Run은 계속 보류"는 그 범위로 바뀌었다.
 
+후속(2026-12-25): poll 이후는 [D13](poll-grant-and-retry.md)·[D14](result-publication-and-ack.md), 결과 조회는 [D10](result-reads.md) 설계 문서에 있다.
+
 ## 정해진 것과 정할 것
 
 | 구분 | 내용 | 출처 |

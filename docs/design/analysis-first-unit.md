@@ -19,6 +19,10 @@ HTTP를 [격리 구현](../../engineering/ANALYSIS_HTTP_VERIFICATION.md)했다. 
 [D8](analysis-worker/input-artifact-storage.md)·[D9](analysis-worker/preparation-deadline-and-leases.md)는 구현과 채택이 아니라 제안이며,
 Context가 먼저 정할 질문(C1~C6)과 구현 후속 단위(U1~U5)를 적었다.
 
+후속(2026-12-25): Context [ADR-106](https://github.com/refinvest-dev/context/blob/3106d56/docs/TRADING_REVIEW_ANALYSIS_RESULT_READ_POLICY.md)이 결과 조회 1차
+범위(네 operation)를 채택했고 이 조회의 구현과 실제 수용 전에는 접수를 열지 않는다. job 생성 이후의 **설계 결정 문서**
+[D13](analysis-worker/poll-grant-and-retry.md)·[D14](analysis-worker/result-publication-and-ack.md)·[D10](analysis-worker/result-reads.md)를 썼다(구현 아님).
+
 후속(2026-12-23): Context [ADR-105](https://github.com/refinvest-dev/context/blob/83be1b1/docs/TRADING_REVIEW_ANALYSIS_PREPARATION_POLICY.md)가
 C1~C6을 정했다. `deletionGeneration`은 Run의 실행 fence(접수 `0`, 삭제가 막으면 `1`), 입력 한도 초과는 `ANALYTICS_INPUT_TOO_LARGE`, 입력 파일은
 `PSEUDONYMIZED_FINANCIAL`·Revision 수명 상한, Revision hash·count 불일치는 `INTERNAL_ERROR`, 기한 뒤 재전송 성공은 `RUNNING`이다. 보낸 Run의 삭제용
@@ -55,9 +59,11 @@ Compute operation은 wire만 채택됐다(C2).
 | D7 | Run·Dispatch table | [접수 범위를 작성](../../engineering/ANALYSIS_ADMISSION_VERIFICATION.md#설계). 적용한 환경 없음 | 삭제 정리 | Go | [MIGRATION_PLAN](../../engineering/MIGRATION_PLAN.md#db-인계)대로 `migrations/analysis/`가 소유 |
 | D8 | 입력 artifact 저장·grant 교환·정리 | 계약은 ADR-069, `deletionGeneration`·한도 code·보존 등급은 ADR-105. Go 저장·grant·정리는 **설계 결정 문서 작성**([D8](analysis-worker/input-artifact-storage.md)) | Worker 준비·제출 | Go. 보낸 Run의 삭제(C2)는 [U4 격리 구현](../../engineering/ANALYSIS_RUNTIME_DELETION_VERIFICATION.md) | Revision 단위·내용 주소 파일을 Go 소유 root에 저장, 정규화 grant(S1)의 단일 사용 token을 분석 전용 table·route·secret으로 재사용 |
 | D9 | 준비 기한·lease·재시도 예산 | 준비 1시간은 ADR-102가 채택하고 접수가 Run에 고정한다. lease·예산은 **설계 결정 문서 작성**([D9](analysis-worker/preparation-deadline-and-leases.md)), 수치는 측정 전 기본값. 기한 뒤 확인된 job은 `RUNNING`(ADR-105 C6). ADR-071 DRAFT | Worker | Go·운영 | 정규화 Worker의 방식. 기한은 새 작업의 시작 기준이며 UNKNOWN은 기한만으로 실패시키지 않고 예산 뒤 보류. ADR-071 hard deadline은 채택하지 않음 |
-| D10 | 결과 조회(AP02·03·04·06 나머지, LP05 evidence) | DRAFT | 조회 operation 5개 | Context | 2단계로 미룸. 발행 저장은 검증한 원 결과를 보존 |
+| D10 | 결과 조회(AP02·03·04·06 나머지, LP05 evidence) | **1차 채택**(ADR-106: Review·Metric·ReviewUnit 네 조회). evidence는 다음 차수 | 네 조회의 구현. 접수 활성화 | Go | [D10 설계 결정 문서](analysis-worker/result-reads.md) 작성. evidence는 미룸 |
 | D11 | 실제 Member 권위·Core 중계·scope 등록 | operation profile은 작업본 | HTTP 활성화 | Context·Core | 비활성 유지 |
 | D12 | 재처리의 private R2/A2 수명(ADR-073) | DRAFT | 재처리 재분석 | Context | 첫 범위에서 제외 |
+| D13 | poll·grant 갱신·재시도 | job 규약은 ADR-069, 상태 표는 ADR-102 | 결과 수신 | Go. 끝낼 수 없는 Run의 종료(C7)는 Context | [설계 결정 문서](analysis-worker/poll-grant-and-retry.md) 작성 |
+| D14 | 결과 수신·보존·발행·ACK·결과 삭제 | 전송·검증은 ADR-069, 보존·삭제는 ADR-106, 최신 포인터는 ADR-102 | 결과 조회, 완료 Run의 삭제 | Go. Book 응답의 pointer(C8)는 Context | [설계 결정 문서](analysis-worker/result-publication-and-ack.md) 작성. 원본과 조회 색인을 PostgreSQL에 보존 |
 
 근거: [ADR-078](https://github.com/refinvest-dev/context/blob/020f6d609050cb08eba2939c10f35c8b2db9955d/docs/DECISIONS.md)·
 [접수 후보](https://github.com/refinvest-dev/context/blob/020f6d609050cb08eba2939c10f35c8b2db9955d/docs/TRADING_REVIEW_ANALYSIS_CONTRACT_DRAFT.md)·

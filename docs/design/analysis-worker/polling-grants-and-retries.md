@@ -3,6 +3,8 @@
 상태: [Worker 명세](README.md)의 후보. 숫자/enum은 기존 ANALYTICS_RETRY_V1·정본 protocol에 한정한다.
 Normalization grant action·일반 Backtest timeout·미채택 Analytics hard deadline을 가져오지 않는다.
 
+후속(2026-12-25): [D13](poll-grant-and-retry.md)이 이 후보를 대체한다. 특히 갱신 key/body는 저장하지 않고 다음 status로 확인한다.
+
 ## AW04 status 관측과 저장
 
 1. due poll 항목을 claim/commit하고 새 scope에서 current parent/data Guard·Run/job/claim binding을 확인한다.

@@ -14,7 +14,10 @@ AP01~06·ADR-071/073~078 DRAFT의 채택이나 업무 구현 전환을 의미하
 | [D8 입력 artifact 저장·grant·정리](input-artifact-storage.md) | AW02·AW03·AW10의 입력 파일 저장·단일 사용 grant·삭제 정합 결정 |
 | [D9 준비 기한·lease·재시도 예산](preparation-deadline-and-leases.md) | AW01~03의 기한·claim·예산·UNKNOWN·실패 mapping과 구현 후속 단위 |
 | [poll·grant·재시도](polling-grants-and-retries.md) | AW04~06 status·update receipt·Compute attempt/terminal |
+| [D13 poll·grant 갱신·재시도](poll-grant-and-retry.md) | AW04~06의 poll claim·mode 선택·갱신 UNKNOWN·파일 유실·terminal 반영 결정 |
 | [결과·발행](results-and-publication.md) | AW07~08 descriptor/단일 payload·sealed stage·일반/복합 공개 |
+| [D14 결과 수신·보존·발행·ACK](result-publication-and-ack.md) | AW07~09의 저장 배치·검증·발행 Tx·최신 포인터·ACK·결과 삭제 결정 |
+| [D10 결과 조회](result-reads.md) | ADR-106의 네 조회와 완료 Run의 상태·목록 표현 |
 | [ACK·정리·종료](ack-cleanup-and-shutdown.md) | AW09~11 outbox·실제 부재·drain/join |
 | [source·수용 계획](review-and-acceptance.md) | AWR-R01~10·AWR-A01~28 미실행 계획·후속 gate |
 
@@ -93,6 +96,29 @@ unexpected Compute CANCELLED의 접근 가능한 public Run terminal projection�
 Worker는 원 브라우저 JWT/context를 저장하지 않는다. durable owner/source와 검증한 service/control 권한·현재 Member/data Guard를 사용한다.
 Worker authority의 실제 profile/쓰기 선형화는 후속 gate이며 owner 문자열·과거 DTO 자체가 권한은 아니다.
 
+
+## job 생성 이후의 설계와 순서
+
+2026-12-25에 D13·D14·D10 **설계 결정 문서**를 썼다. 구현이 아니며, 이 README와 AW04~09 후보 문서가 다르게 말하는 곳은 새 문서를 따른다.
+단위 번호는 D9의 U1~U5에 잇는다.
+
+| 순서 | 단위 | 선행 | 상세 |
+|---|---|---|---|
+| 1 | U6 poll·terminal 반영 | U3 | [D13](poll-grant-and-retry.md#구현-후속-단위) |
+| 1 | U8 결과 저장 schema와 삭제 확장 | U4 | [D14](result-publication-and-ack.md#구현-후속-단위) |
+| 2 | U7 grant 갱신·재시도·파일 유실 | U6 | D13 |
+| 2 | U9 완료 Run의 상태·목록 표현 | U8 | [D10](result-reads.md#d10-6-완료-run의-상태목록-표현) |
+| 2 | U10 결과 수신·검증·staging | U6, U8 | D14 |
+| 3 | U11 발행·최신 포인터·ACK | U9, U10 | D14 |
+| 4 | U12 Worker 연결·실제 Compute·크기 측정 | U7, U11 | D14 |
+| 4 | U13 Review·Metric 조회 | U11 | [D10](result-reads.md#구현-후속-단위) |
+| 5 | U14 ReviewUnit 목록·상세 | U13 | D10 |
+
+순서 번호가 같은 단위는 서로 기다리지 않는다. 삭제(U8)와 완료 표현(U9)은 발행(U11)보다 먼저여야 한다.
+
+Context에 먼저 올릴 질문: [C7](poll-grant-and-retry.md#context에서-먼저-정할-것)(생성 확인 뒤 끝낼 수 없는 Run의 종료),
+[C8](result-publication-and-ack.md#context에서-먼저-정할-것)(Book 응답의 `latestAnalysisRunId`),
+[C9](result-reads.md#context에서-먼저-정할-것)(실측 응답이 중계 한도를 넘을 때).
 
 ## 후속 저장 Port·SQL 상세화
 
