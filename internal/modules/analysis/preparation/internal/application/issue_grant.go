@@ -55,7 +55,7 @@ func (i *Issuer) Execute(ctx context.Context, command inputgrant.IssueCommand) (
 	var found target
 	err := i.withTx(ctx, func(ctx context.Context, store port.GrantStore, lock record.LockSource) error {
 		var err error
-		found, err = readTarget(ctx, store, lock, command.RunID)
+		found, err = readTarget(ctx, store, lock, command)
 
 		return err
 	})
@@ -106,7 +106,7 @@ func (i *Issuer) record(ctx context.Context, command inputgrant.IssueCommand, ch
 ) (time.Time, error) {
 	var expires time.Time
 	err := i.withTx(ctx, func(ctx context.Context, store port.GrantStore, lock record.LockSource) error {
-		current, err := readTarget(ctx, store, lock, command.RunID)
+		current, err := readTarget(ctx, store, lock, command)
 		if err != nil {
 			return err
 		}
@@ -136,11 +136,21 @@ func (i *Issuer) record(ctx context.Context, command inputgrant.IssueCommand, ch
 	return expires, err
 }
 
-// readTarget locks the Run and reads its binding and both files.
-func readTarget(ctx context.Context, store port.GrantStore, lock record.LockSource, runID int64) (target, error) {
-	run, err := lockGrantRun(ctx, store, lock, runID)
+// readTarget locks the Run, checks that the command names the attempt of its sent create and reads its binding
+// and both files.
+func readTarget(ctx context.Context, store port.GrantStore, lock record.LockSource,
+	command inputgrant.IssueCommand,
+) (target, error) {
+	run, err := lockGrantRun(ctx, store, lock, command.RunID)
 	if err != nil {
 		return target{}, err
+	}
+	token, sent, err := store.SentAttempt(ctx, run.ID)
+	if err != nil {
+		return target{}, err
+	}
+	if !sent || token != command.AttemptToken {
+		return target{}, inputgrant.ErrNotIssuable
 	}
 
 	binding, bound, err := store.LoadBinding(ctx, run.ID)

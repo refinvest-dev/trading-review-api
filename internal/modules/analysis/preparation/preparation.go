@@ -48,6 +48,7 @@ type Options struct {
 
 type Preparation struct {
 	Prepare          contract.Prepare
+	Restore          contract.Restore
 	SweepTemporaries contract.SweepTemporaries
 	close            func()
 }
@@ -91,7 +92,9 @@ func New(o Options) (*Preparation, error) {
 		return nil, err
 	}
 
-	return &Preparation{Prepare: service.Prepare, SweepTemporaries: service.Sweep, close: files.Close}, nil
+	return &Preparation{
+		Prepare: service.Prepare, Restore: service.Restore, SweepTemporaries: service.Sweep, close: files.Close,
+	}, nil
 }
 
 // txError marks a commit that may have happened. Everything else returns as it is, so the application keeps

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/preparation"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/adapter/postgres/runrow"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/preparation/internal/port"
@@ -54,13 +55,20 @@ func (s *Store) run(ctx context.Context, where string, runID int64) (domain.Run,
 	return run, err == nil, err
 }
 
-func (s *Store) DispatchPending(ctx context.Context, runID int64) (bool, error) {
-	var pending bool
+// Claimed locks the Dispatch and reports whether it still prepares under the claim, so a reclaim waits until
+// this transaction ends.
+func (s *Store) Claimed(ctx context.Context, claim contract.Claim) (bool, error) {
+	var current bool
 	err := s.scope.Scan(ctx, s.pool, `
-SELECT EXISTS(SELECT 1 FROM trading_analysis_dispatches WHERE run_id=$1 AND status='PENDING')`,
-		[]any{runID}, &pending)
+SELECT status='PENDING' AND claim_epoch=$2 AND COALESCE(lease_nonce::text,'')=$3
+  AND COALESCE(lease_until>clock_timestamp(),true)
+FROM trading_analysis_dispatches WHERE run_id=$1 FOR UPDATE`,
+		[]any{claim.RunID, claim.Epoch, claim.Nonce}, &current)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
 
-	return pending, err
+	return current, err
 }
 
 func (s *Store) LoadBinding(ctx context.Context, runID int64) (port.Binding, bool, error) {
@@ -118,11 +126,12 @@ ON CONFLICT(revision_id,role) DO NOTHING`,
 func (s *Store) InsertBinding(ctx context.Context, binding port.Binding, at time.Time) (bool, error) {
 	count, err := s.scope.Exec(ctx, s.pool, `
 INSERT INTO trading_analysis_input_bindings(run_id,ledger_revision_id,ledger_reference_id,manifest_reference_id,
-  input_identity_json,analysis_input_hash,capability_snapshot,bound_at)
-VALUES($1,$2::uuid,$3,$4,$5,$6,$7,$8)
+  input_identity_json,analysis_input_hash,capability_snapshot,bound_at,claim_epoch)
+VALUES($1,$2::uuid,$3,$4,$5,$6,$7,$8,$9)
 ON CONFLICT(run_id) DO NOTHING`,
 		binding.RunID, binding.RevisionID, binding.LedgerReferenceID, binding.ManifestReferenceID,
-		string(binding.InputIdentityJSON), binding.AnalysisInputHash, binding.CapabilitySnapshot, at)
+		string(binding.InputIdentityJSON), binding.AnalysisInputHash, binding.CapabilitySnapshot, at,
+		binding.ClaimEpoch)
 
 	return count == 1, err
 }

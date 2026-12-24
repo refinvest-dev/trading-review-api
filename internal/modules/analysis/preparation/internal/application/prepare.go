@@ -71,12 +71,30 @@ func failed(code string, retryable bool) error {
 	}}
 }
 
-func (s *Service) Prepare(ctx context.Context, runID int64) (contract.Result, error) {
+// request is one preparation: under a claim of a waiting Run, or restoring the files of a bound one.
+type request struct {
+	claim     contract.Claim
+	restoring bool
+}
+
+func (s *Service) Prepare(ctx context.Context, claim contract.Claim) (contract.Result, error) {
+	if claim.RunID <= 0 || claim.Epoch < 0 || (claim.Epoch == 0) != (claim.Nonce == "") {
+		return contract.Result{}, contract.ErrInvalidArgument
+	}
+
+	return s.decide(ctx, request{claim: claim})
+}
+
+func (s *Service) Restore(ctx context.Context, runID int64) (contract.Result, error) {
 	if runID <= 0 {
 		return contract.Result{}, contract.ErrInvalidArgument
 	}
 
-	result, err := s.prepare(ctx, runID)
+	return s.decide(ctx, request{claim: contract.Claim{RunID: runID}, restoring: true})
+}
+
+func (s *Service) decide(ctx context.Context, asked request) (contract.Result, error) {
+	result, err := s.prepare(ctx, asked)
 	var decided decision
 	switch {
 	case errors.As(err, &decided):
@@ -100,7 +118,7 @@ func outward(ctx context.Context, err error) error {
 	return contract.ErrUnavailable
 }
 
-func (s *Service) prepare(ctx context.Context, runID int64) (contract.Result, error) {
+func (s *Service) prepare(ctx context.Context, asked request) (contract.Result, error) {
 	select {
 	case s.slots <- struct{}{}:
 		defer func() { <-s.slots }()
@@ -108,7 +126,7 @@ func (s *Service) prepare(ctx context.Context, runID int64) (contract.Result, er
 		return contract.Result{}, ctx.Err()
 	}
 
-	current, err := s.inspect(ctx, runID)
+	current, err := s.inspect(ctx, asked)
 	if err != nil {
 		return contract.Result{}, err
 	}
@@ -136,21 +154,21 @@ func (s *Service) prepare(ctx context.Context, runID int64) (contract.Result, er
 	}
 	defer built.clear()
 
-	return s.store(ctx, lease, current, built, intact)
+	return s.store(ctx, lease, asked.claim, current, built, intact)
 }
 
-// inspect checks, parents first, that the Run still waits for its input and reads what is already stored.
-func (s *Service) inspect(ctx context.Context, runID int64) (state, error) {
+// inspect checks, parents first, that the Run still needs its input and reads what is already stored.
+func (s *Service) inspect(ctx context.Context, asked request) (state, error) {
 	var out state
-	err := s.withRun(ctx, runID, func(
+	err := s.withRun(ctx, asked, func(
 		ctx context.Context, store port.Store, run domain.Run, source record.Source,
 	) error {
 		now, err := store.Now(ctx)
 		if err != nil {
 			return err
 		}
-		// The deadline is the last time new work may start; nothing has been sent for this Run.
-		if !now.Before(run.PreparationDeadline) {
+		// The deadline is the last time new work may start. A restore starts none.
+		if !asked.restoring && !now.Before(run.PreparationDeadline) {
 			return failed(contract.CodeTemporaryDependency, true)
 		}
 		if !pinnedBy(run, source) {
@@ -164,6 +182,9 @@ func (s *Service) inspect(ctx context.Context, runID int64) (state, error) {
 		if out.binding, out.bound, err = store.LoadBinding(ctx, run.ID); err != nil {
 			return err
 		}
+		if asked.restoring && !out.bound {
+			return obsolete()
+		}
 		out.files, err = loadFiles(ctx, store, run.RevisionID)
 
 		return err
@@ -173,12 +194,13 @@ func (s *Service) inspect(ctx context.Context, runID int64) (state, error) {
 }
 
 // withRun runs fn in one transaction that holds the Account, Book and Session of the Run's Revision and then
-// the Run. A Run or parent that no longer waits for work ends the preparation.
-func (s *Service) withRun(ctx context.Context, runID int64,
+// the Run. A Run or parent that no longer needs the files, or a claim that is no longer current, ends the
+// preparation.
+func (s *Service) withRun(ctx context.Context, asked request,
 	fn func(context.Context, port.Store, domain.Run, record.Source) error,
 ) error {
 	return s.dependencies.WithTx(ctx, func(ctx context.Context, store port.Store, lock record.LockSource) error {
-		run, source, err := lockRun(ctx, store, lock, runID)
+		run, source, err := lockRun(ctx, store, lock, asked.claim.RunID)
 		switch {
 		case errors.Is(err, errRunGone), errors.Is(err, record.ErrNotFound), errors.Is(err, record.ErrDeleted):
 			return obsolete()
@@ -187,14 +209,21 @@ func (s *Service) withRun(ctx context.Context, runID int64,
 		case err != nil:
 			return err
 		}
+		if asked.restoring {
+			if run.Status != domain.StatusPending && run.Status != domain.StatusRunning {
+				return obsolete()
+			}
+
+			return fn(ctx, store, run, source)
+		}
 		if run.Status != domain.StatusPending {
 			return obsolete()
 		}
-		pending, err := store.DispatchPending(ctx, runID)
+		claimed, err := store.Claimed(ctx, asked.claim)
 		if err != nil {
 			return err
 		}
-		if !pending {
+		if !claimed {
 			return obsolete()
 		}
 
@@ -324,8 +353,8 @@ func matches(files map[string]port.File, made built) error {
 }
 
 // store writes what is missing and binds the Run, unless it is already bound.
-func (s *Service) store(ctx context.Context, lease revisionfiles.Lease, current state, made built,
-	intact map[string]bool,
+func (s *Service) store(ctx context.Context, lease revisionfiles.Lease, claim contract.Claim, current state,
+	made built, intact map[string]bool,
 ) (contract.Result, error) {
 	if err := matches(current.files, made); err != nil {
 		return contract.Result{}, err
@@ -366,7 +395,7 @@ func (s *Service) store(ctx context.Context, lease revisionfiles.Lease, current 
 		if err := writable(lease); err != nil {
 			return contract.Result{}, err
 		}
-		if binding, committed, err = s.bind(ctx, current.run, files, made); err != nil {
+		if binding, committed, err = s.bind(ctx, claim, current.run, files, made); err != nil {
 			return contract.Result{}, err
 		}
 	}
@@ -412,13 +441,15 @@ func (s *Service) stage(ctx context.Context, file port.File, made built) (port.S
 	return temporary, err
 }
 
-// bind commits the file rows and the binding of the Run, after checking the Run and its parents again. It
-// returns the committed rows, which hold another key when a concurrent writer stored the Revision first.
-func (s *Service) bind(ctx context.Context, expected domain.Run, files map[string]port.File, made built) (
-	port.Binding, map[string]port.File, error,
-) {
+// bind commits the file rows and the binding of the Run, after checking the Run, its parents and the claim
+// again. It returns the committed rows, which hold another key when a concurrent writer stored the Revision
+// first.
+func (s *Service) bind(ctx context.Context, claim contract.Claim, expected domain.Run, files map[string]port.File,
+	made built,
+) (port.Binding, map[string]port.File, error) {
 	binding := port.Binding{
 		RunID:               expected.ID,
+		ClaimEpoch:          claim.Epoch,
 		RevisionID:          expected.RevisionID,
 		LedgerReferenceID:   made.result.LedgerRevisionContent.CoreReferenceID,
 		ManifestReferenceID: made.result.ReconciliationManifest.CoreReferenceID,
@@ -428,7 +459,7 @@ func (s *Service) bind(ctx context.Context, expected domain.Run, files map[strin
 	}
 
 	var committed map[string]port.File
-	err := s.withRun(ctx, expected.ID, func(
+	err := s.withRun(ctx, request{claim: claim}, func(
 		ctx context.Context, store port.Store, run domain.Run, _ record.Source,
 	) error {
 		now, err := store.Now(ctx)

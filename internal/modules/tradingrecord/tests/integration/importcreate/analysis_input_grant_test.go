@@ -58,6 +58,7 @@ func grantsOn(t *testing.T, r preparationRig, runID int64) inputGrantRig {
 	g := inputGrantRig{preparationRig: r, preparation: r.composed(t, 0)}
 	g.bound = g.mustBind(t, g.preparation, runID)
 	g.content = g.mustHoldPair(t, g.bound)
+	g.sent(t, runID, inputAttempt)
 
 	secretFile := filepath.Join(t.TempDir(), "input.secret")
 	if err := os.WriteFile(secretFile, sharedGrantSecret, 0o600); err != nil {
@@ -70,6 +71,23 @@ func grantsOn(t *testing.T, r preparationRig, runID int64) inputGrantRig {
 	g.inputs = g.compose(t, g.settings)
 
 	return g
+}
+
+// sent records the committed intent of a create the way the submission stage does, so that grants of the
+// attempt can be issued.
+func (g inputGrantRig) sent(t *testing.T, runID int64, attempt string) {
+	t.Helper()
+	g.exec(t, `UPDATE trading_analysis_dispatches SET status='CREATE_UNKNOWN',compute_key='key-'||run_id,
+attempt_token=$2,max_payload_bytes=1,result_schema_version='schema',result_hash_specification_version='hash',
+retry_policy_version='policy',create_started_at=clock_timestamp() WHERE run_id=$1`, runID, attempt)
+}
+
+func (g inputGrantRig) mustRestore(t *testing.T) {
+	t.Helper()
+	result, err := g.preparation.Restore(g.ctx, g.bound.RunID)
+	if err != nil || result.State != contract.Bound {
+		t.Fatalf("restore = %+v, %v", result, err)
+	}
 }
 
 func newInputGrantRig(t *testing.T) inputGrantRig {
@@ -301,6 +319,13 @@ VALUES(` + owned + `,'` + kind + `',$1,1)`,
 	run := func(apply, revert string) change {
 		return change{apply, revert, id(g.bound.RunID), inputgrant.ErrNotIssuable}
 	}
+	dispatch := func(apply, revert string) change {
+		return change{
+			`UPDATE trading_analysis_dispatches SET ` + apply + ` WHERE run_id=$1`,
+			`UPDATE trading_analysis_dispatches SET ` + revert + ` WHERE run_id=$1`,
+			id(g.bound.RunID), inputgrant.ErrNotIssuable,
+		}
+	}
 	const reopen = `UPDATE trading_analysis_runs SET status='PENDING',progress_stage='QUEUED',completed_at=NULL,
 failure_code=NULL,failure_retryable=NULL WHERE id=$1`
 	parent := func(table, value, restore string, target any) change {
@@ -328,6 +353,11 @@ completed_at=created_at WHERE id=$1`, reopen),
 			`UPDATE trading_analysis_runs SET reconciliation_manifest_hash=repeat('c',64) WHERE id=$1`,
 			`UPDATE trading_analysis_runs SET reconciliation_manifest_hash=(SELECT reconciliation_manifest_hash
 FROM trading_ledger_revisions WHERE id=ledger_revision_id) WHERE id=$1`),
+		// The current attempt of the Dispatch and its send fence (AIW-A10, D8-5).
+		"another attempt": dispatch(`attempt_token='attempt-2'`, `attempt_token='`+inputAttempt+`'`),
+		"no send fence": dispatch(`status='SUBMIT_READY',create_started_at=NULL`,
+			`status='CREATE_UNKNOWN',create_started_at=clock_timestamp()`),
+		"dispatch obsolete":   dispatch(`status='OBSOLETE'`, `status='CREATE_UNKNOWN'`),
 		"deletion generation": grantRow(`deletion_generation=1`, `deletion_generation=0`),
 		"role":                grantRow(`role='reconciliationManifest'`, `role='ledgerRevisionContent'`),
 		"hash":                grantRow(`sha256=repeat('b',64)`, `sha256='`+g.bound.LedgerRevisionContent.SHA256+`'`),
@@ -385,6 +415,7 @@ func TestAnalysisInputGrantRefusesOtherRequests(t *testing.T) {
 		g.mustNotIssue(t, name, command, tc.want)
 	}
 	unbound := g.admitted(t, "unbound", "2025-03-01")
+	g.sent(t, unbound.ID, inputAttempt)
 	g.mustNotIssue(t, "unbound Run", inputgrant.IssueCommand{RunID: unbound.ID, AttemptToken: inputAttempt},
 		inputgrant.ErrNotIssuable)
 
@@ -406,7 +437,7 @@ func TestAnalysisInputGrantRefusesOtherRequests(t *testing.T) {
 	}
 	g.mustDeliver(t, grant, ledgerFile)
 
-	// A lost file, another size or another header stops issuance; preparing the Run again restores it.
+	// A lost file, another size or another header stops issuance; restoring the files of the Run mends it.
 	ledger := filepath.Join(g.root, filepath.FromSlash(filePath(g.bound, ledgerFile)))
 	for name, damage := range map[string]func([]byte) []byte{
 		"removed":      nil,
@@ -426,7 +457,7 @@ func TestAnalysisInputGrantRefusesOtherRequests(t *testing.T) {
 			t.Fatal(err)
 		}
 		g.mustNotIssue(t, name, g.request(), inputgrant.ErrInputMissing)
-		g.mustBind(t, g.preparation, g.bound.RunID)
+		g.mustRestore(t)
 		g.mustDeliver(t, g.issueInputs(t).LedgerRevisionContent, ledgerFile)
 	}
 
@@ -445,7 +476,7 @@ func TestAnalysisInputGrantRefusesOtherRequests(t *testing.T) {
 		response.Body.String() != `{"code":"TEMPORARY_DEPENDENCY_FAILURE"}` {
 		t.Fatal("damaged file", response.Code, response.Body.String())
 	}
-	g.mustBind(t, g.preparation, g.bound.RunID)
+	g.mustRestore(t)
 	g.mustNotDeliver(t, "used after a failed read", damaged)
 	g.mustDeliver(t, g.issueInputs(t).LedgerRevisionContent, ledgerFile)
 }
@@ -771,7 +802,7 @@ func TestAnalysisInputGrantsThroughTheAPIProcess(t *testing.T) {
 	if response, _ := get(damaged.AccessURI); response.StatusCode != http.StatusServiceUnavailable {
 		t.Fatal("damaged file", response.StatusCode)
 	}
-	g.mustBind(t, g.preparation, g.bound.RunID)
+	g.mustRestore(t)
 
 	if source := os.Getenv(computeSourceEnvironment); source != "" {
 		fetchWithCompute(t, source, address, identity.tlsCertificate.Certificate[0], g.bound, issue())

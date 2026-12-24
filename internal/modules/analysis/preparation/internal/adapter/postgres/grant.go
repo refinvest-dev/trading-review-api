@@ -11,6 +11,19 @@ import (
 
 var _ port.GrantStore = (*Store)(nil)
 
+func (s *Store) SentAttempt(ctx context.Context, runID int64) (string, bool, error) {
+	var token string
+	err := s.scope.Scan(ctx, s.pool, `
+SELECT attempt_token FROM trading_analysis_dispatches
+WHERE run_id=$1 AND create_started_at IS NOT NULL AND status IN ('CREATE_UNKNOWN','CREATE_HELD','SUBMITTED')`,
+		[]any{runID}, &token)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+
+	return token, err == nil, err
+}
+
 func (s *Store) InsertGrant(ctx context.Context, grant port.Grant) error {
 	_, err := s.scope.Exec(ctx, s.pool, `
 INSERT INTO trading_analysis_input_grants(token_hash,run_id,ledger_revision_id,role,sha256,attempt_token,
@@ -41,11 +54,14 @@ func (s *Store) ConsumeGrant(ctx context.Context, tokenHash string, deletionGene
 	var file port.File
 	err := s.scope.Scan(ctx, s.pool, `
 UPDATE trading_analysis_input_grants g SET consumed_at=$3
-FROM trading_analysis_runs r, trading_analysis_input_bindings b, trading_analysis_input_files f
+FROM trading_analysis_runs r, trading_analysis_input_bindings b, trading_analysis_input_files f,
+  trading_analysis_dispatches d
 WHERE g.token_hash=$1 AND g.consumed_at IS NULL AND g.expires_at>$3 AND g.deletion_generation=$2
   AND r.id=g.run_id AND r.status IN ('PENDING','RUNNING') AND r.ledger_revision_id=g.ledger_revision_id
   AND b.run_id=r.id AND b.ledger_revision_id=g.ledger_revision_id
   AND f.revision_id=g.ledger_revision_id AND f.role=g.role AND f.sha256=g.sha256
+  AND d.run_id=r.id AND d.create_started_at IS NOT NULL AND d.attempt_token=g.attempt_token
+  AND d.status IN ('CREATE_UNKNOWN','CREATE_HELD','SUBMITTED')
 RETURNING f.revision_id::text,f.role,f.media_type,f.byte_size,f.sha256,f.key_version,f.wrapped_dek`,
 		[]any{tokenHash, deletionGeneration, at},
 		&file.RevisionID, &file.Role, &file.MediaType, &file.ByteSize, &file.SHA256, &file.KeyVersion,
