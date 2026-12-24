@@ -55,6 +55,8 @@ type Dispatch struct {
 	Intent *Intent
 	// SentAt is the send fence: nil means Compute cannot have the job.
 	SentAt *time.Time
+	// GrantExpiresAt is when the grant pair of the last send expires; zero when none was issued.
+	GrantExpiresAt time.Time
 	// Job is nil until Compute confirmed one.
 	Job *Job
 }
@@ -152,6 +154,8 @@ type Reply struct {
 	Job        Job
 	RetryAfter time.Duration
 	Code       string
+	// GrantExpiresAt is set by the sender when it issued grants for this send.
+	GrantExpiresAt time.Time
 }
 
 // Compute sends one create. It never retries on its own.

@@ -56,11 +56,18 @@ type fakeAnalytics struct {
 	deletions  []computeDeletion
 	tombstones map[string]bool
 	erase      func(http.ResponseWriter, computeDeletion) bool
+	// The status operation: the job IDs asked for and a replacement of its default reply.
+	asked   []string
+	observe func(http.ResponseWriter, *http.Request, map[string]any) bool
 }
 
 func (f *fakeAnalytics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPut {
 		f.serveDeletion(w, r)
+		return
+	}
+	if r.Method == http.MethodGet {
+		f.serveStatus(w, r)
 		return
 	}
 	raw, _ := io.ReadAll(r.Body)
