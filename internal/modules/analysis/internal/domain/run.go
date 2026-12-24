@@ -22,18 +22,19 @@ const (
 )
 
 const (
-	StageQueued   = "QUEUED"
-	StageTerminal = "TERMINAL"
+	StageQueued      = "QUEUED"
+	StageDispatching = "DISPATCHING"
+	StageTerminal    = "TERMINAL"
 )
 
 var (
-	runningStages = []string{"DISPATCHING", "RECONSTRUCTING_REVIEW_UNITS", "CALCULATING_METRICS",
+	runningStages = []string{StageDispatching, "RECONSTRUCTING_REVIEW_UNITS", "CALCULATING_METRICS",
 		"BUILDING_EVIDENCE", "PERSISTING_RESULT"}
 	qualityStatuses = []string{"PENDING", "ACCEPTABLE", "ACCEPTABLE_WITH_EXCLUSIONS", "REJECTED"}
 )
 
-// Run is one analysis of a published Revision. Everything up to Status is fixed at admission. The
-// transitions arrive with the Worker.
+// Run is one analysis of a published Revision. Everything up to Status is fixed at admission. The transitions
+// after a confirmed job arrive with polling and publication.
 type Run struct {
 	ID                int64
 	OwnerID           int64
@@ -160,6 +161,36 @@ func NewRun(p RunParams, now time.Time) (Run, error) {
 // PENDING. Version counts what a Worker did to the Run: deletion holds a Run whose version is not zero, because
 // it cannot yet prove what the Run left outside the database.
 func (r Run) InputBound(now time.Time) Run {
+	return r.changed(now)
+}
+
+// Dispatching records that a create of the Compute job may be sent. The public state stays PENDING until a job
+// is confirmed (ADR-102).
+func (r Run) Dispatching(now time.Time) Run {
+	r.ProgressStage = StageDispatching
+
+	return r.changed(now)
+}
+
+// Started records the confirmed Compute job of a PENDING Run.
+func (r Run) Started(now time.Time) Run {
+	r.Status, r.ProgressStage = StatusRunning, StageDispatching
+
+	return r.changed(now)
+}
+
+// Fail closes a Run that is not terminal.
+func (r Run) Fail(failure Failure, now time.Time) Run {
+	r.Status, r.ProgressStage, r.Failure = StatusFailed, StageTerminal, &failure
+	r = r.changed(now)
+	completed := r.UpdatedAt
+	r.CompletedAt = &completed
+
+	return r
+}
+
+// changed stamps one Worker transition. UpdatedAt never goes back.
+func (r Run) changed(now time.Time) Run {
 	if at := now.UTC().Truncate(time.Microsecond); at.After(r.UpdatedAt) {
 		r.UpdatedAt = at
 	}
@@ -205,7 +236,7 @@ func (r Run) validateState() error {
 
 	switch r.Status {
 	case StatusPending:
-		if r.ProgressStage != StageQueued && r.ProgressStage != "DISPATCHING" {
+		if r.ProgressStage != StageQueued && r.ProgressStage != StageDispatching {
 			return ErrInvalidRun
 		}
 	case StatusRunning:
