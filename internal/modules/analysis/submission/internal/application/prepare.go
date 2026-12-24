@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/preparation"
+	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/submission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/submission/internal/port"
 )
 
@@ -25,9 +26,17 @@ func (s *Service) Prepare(ctx context.Context) (bool, error) {
 		return true, err
 	}
 
-	return true, outcome(ctx, s.underClaim(ctx, claim, func(ctx context.Context, h *held) error {
+	var reason error
+	err = s.underClaim(ctx, claim, func(ctx context.Context, h *held) error {
+		reason = nil
+		if !h.closed && prepareErr == nil && result.State == preparation.Failed && result.Failure.Code == codeInternal {
+			reason = contract.ErrDefect
+		}
+
 		return s.prepared(ctx, h, result, prepareErr)
-	}))
+	})
+
+	return true, report(ctx, reason, err)
 }
 
 // prepared stores what the preparation found. Its own parent check decides whether the Run is closed: an

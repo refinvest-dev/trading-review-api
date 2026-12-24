@@ -70,6 +70,16 @@ func (s *Service) claim(ctx context.Context, phase string, lease time.Duration) 
 	return claim, found, nil
 }
 
+// CountHeld is the number of Runs whose create is held.
+func (s *Service) CountHeld(ctx context.Context) (int, error) {
+	held, err := s.dependencies.Queue.CountHeld(ctx)
+	if err != nil {
+		return 0, unavailable(ctx)
+	}
+
+	return held, nil
+}
+
 // held is what one transaction holds of a claimed Dispatch.
 type held struct {
 	store    port.Store

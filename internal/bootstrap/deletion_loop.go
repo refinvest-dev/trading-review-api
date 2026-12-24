@@ -230,9 +230,10 @@ func (w *deletionLoop) observe(logger *slog.Logger, err error) {
 		w.ready.Store(true)
 		logger.Warn(event, "code", "execution_failure_recorded", "terminal", rawFailure.Terminal)
 	case errors.Is(err, bookdelete.ErrAnalysisRuntimeConflict):
-		// The request is stored as held. The Worker goes on with the others and an operator has to look at it.
+		// The request is stored as held. The Worker goes on with the others and an operator has to look at it,
+		// so this is an alert.
 		w.ready.Store(true)
-		logger.Warn(event, "code", "analysis_runtime_conflict")
+		logger.Error(event, "code", "analysis_runtime_conflict")
 	default:
 		w.ready.Store(false)
 		code := "tick_failed"

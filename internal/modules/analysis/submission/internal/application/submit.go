@@ -47,9 +47,9 @@ func (s *Service) Submit(ctx context.Context) (bool, error) {
 		}
 	}
 
-	intent, needsOperator, err := s.intend(ctx, claim)
+	intent, reason, err := s.intend(ctx, claim)
 	if err != nil || intent == nil {
-		return true, report(ctx, needsOperator, err)
+		return true, report(ctx, reason, err)
 	}
 
 	work, cancel := context.WithTimeout(ctx, workDeadline(s.settings.SubmitLease))
@@ -61,28 +61,28 @@ func (s *Service) Submit(ctx context.Context) (bool, error) {
 	}
 
 	err = s.underClaim(ctx, intent.claim, func(ctx context.Context, h *held) error {
-		needsOperator, err = s.answered(ctx, h, *intent, reply)
+		reason, err = s.answered(ctx, h, *intent, reply)
 
 		return err
 	})
 
-	return true, report(ctx, needsOperator, err)
+	return true, report(ctx, reason, err)
 }
 
-// report returns ErrNeedsOperator only for something that was stored.
-func report(ctx context.Context, needsOperator bool, err error) error {
-	if err == nil && needsOperator {
-		return contract.ErrNeedsOperator
+// report returns the reason a person is needed only for something that was stored.
+func report(ctx context.Context, reason, err error) error {
+	if err == nil && reason != nil {
+		return reason
 	}
 
 	return outcome(ctx, err)
 }
 
 // intend commits the intent to send and the send fence (D9-3), or ends the Run or its Dispatch instead. It
-// returns nil when nothing is to be sent.
-func (s *Service) intend(ctx context.Context, claim port.Claim) (intent *sending, needsOperator bool, err error) {
+// returns nil when nothing is to be sent, and the reason a person is needed, if any.
+func (s *Service) intend(ctx context.Context, claim port.Claim) (intent *sending, reason error, err error) {
 	err = s.underClaim(ctx, claim, func(ctx context.Context, h *held) error {
-		intent, needsOperator = nil, false
+		intent, reason = nil, nil
 		prior := claim.Phase == port.PhaseUnknown
 		if h.closed {
 			h.obsolete()
@@ -96,7 +96,7 @@ func (s *Service) intend(ctx context.Context, claim port.Claim) (intent *sending
 		if !prior {
 			switch {
 			case h.broken || !bound:
-				needsOperator = true
+				reason = contract.ErrDefect
 				return h.fail(ctx, codeInternal, false)
 			case h.expired():
 				return h.fail(ctx, preparation.CodeTemporaryDependency, true)
@@ -104,7 +104,7 @@ func (s *Service) intend(ctx context.Context, claim port.Claim) (intent *sending
 		} else {
 			// A Run that may have a job is never failed for what this service found wrong afterwards.
 			if h.broken || !bound || h.dispatch.UnknownResends >= maxUnknownResends {
-				needsOperator = true
+				reason = contract.ErrCreateHeld
 				h.release(port.PhaseHeld)
 
 				return nil
@@ -154,7 +154,7 @@ func (s *Service) intend(ctx context.Context, claim port.Claim) (intent *sending
 		intent = nil
 	}
 
-	return intent, needsOperator, err
+	return intent, reason, err
 }
 
 // send issues new grants and sends the create with them. Earlier grants stay usable: an earlier send may have
@@ -186,8 +186,9 @@ func (s *Service) send(ctx context.Context, intent sending) port.Reply {
 	return s.dependencies.Compute.Create(ctx, create)
 }
 
-// answered stores the reply of one send as the response table of D9-3 says.
-func (s *Service) answered(ctx context.Context, h *held, intent sending, reply port.Reply) (bool, error) {
+// answered stores the reply of one send as the response table of D9-3 says. reason names why a person is
+// needed, if one is.
+func (s *Service) answered(ctx context.Context, h *held, intent sending, reply port.Reply) (reason, err error) {
 	d := &h.dispatch
 	// Only a reply that stored nothing, with no earlier send of unknown outcome, proves that there is no job.
 	noJob := !intent.prior && reply.Outcome != port.Unknown && reply.Outcome != port.Confirmed
@@ -200,13 +201,13 @@ func (s *Service) answered(ctx context.Context, h *held, intent sending, reply p
 		if h.closed {
 			// The job is kept so that the deletion can stop it (D9-7).
 			h.obsolete()
-			return false, nil
+			return nil, nil
 		}
 		h.run = h.run.Started(h.now)
 		h.release(port.PhaseSubmitted)
 		d.NextAttemptAt = h.now
 
-		return false, h.store.SaveRun(ctx, h.run)
+		return nil, h.store.SaveRun(ctx, h.run)
 
 	case h.closed || reply.Outcome == port.Deleted:
 		if noJob {
@@ -214,25 +215,30 @@ func (s *Service) answered(ctx context.Context, h *held, intent sending, reply p
 		}
 		h.obsolete()
 
-		return false, nil
+		return nil, nil
 
 	case reply.Outcome == port.Rejected && noJob:
 		d.SentAt = nil
+		if reply.Code == codeInternal {
+			reason = contract.ErrDefect
+		}
 
-		return reply.Code == codeInternal, h.fail(ctx, reply.Code, false)
+		return reason, h.fail(ctx, reply.Code, false)
 
 	case noJob:
 		d.SentAt = nil
 		d.LastFailureCode = lastFailure(reply.Outcome)
-		needsOperator := reply.Outcome == port.Refused
+		if reply.Outcome == port.Refused {
+			reason = contract.ErrAccessRefused
+		}
 		if h.expired() {
-			return needsOperator, h.fail(ctx, preparation.CodeTemporaryDependency, true)
+			return reason, h.fail(ctx, preparation.CodeTemporaryDependency, true)
 		}
 		h.wait(max(min(reply.RetryAfter, maxRetryAfter), s.backoff(d.CreateFailures, maxStageDelay)))
 		d.CreateFailures++
 		h.release(port.PhaseReady)
 
-		return needsOperator, nil
+		return reason, nil
 
 	case reply.Outcome == port.Refused || reply.Outcome == port.NotSent:
 		// Nothing about the earlier send was asked, so the resend does not count against the unknown budget.
@@ -241,21 +247,24 @@ func (s *Service) answered(ctx context.Context, h *held, intent sending, reply p
 		d.NextAttemptAt = h.now.Add(s.backoff(d.CreateFailures, maxStageDelay))
 		d.CreateFailures++
 		h.release(port.PhaseUnknown)
+		if reply.Outcome == port.Refused {
+			reason = contract.ErrAccessRefused
+		}
 
-		return reply.Outcome == port.Refused, nil
+		return reason, nil
 
 	default:
 		// The outcome stays unknown. The deadline alone never fails such a Run.
 		d.LastFailureCode = cmp.Or(reply.Code, lastFailure(reply.Outcome))
 		if d.UnknownResends >= maxUnknownResends {
 			h.release(port.PhaseHeld)
-			return true, nil
+			return contract.ErrCreateHeld, nil
 		}
 		floor := min(reply.RetryAfter, maxRetryAfter)
 		d.NextAttemptAt = h.now.Add(max(floor, s.backoff(d.UnknownResends, maxUnknownDelay)))
 		h.release(port.PhaseUnknown)
 
-		return false, nil
+		return nil, nil
 	}
 }
 

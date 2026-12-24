@@ -764,24 +764,24 @@ func responseRows(s submissionRig) []responseRow {
 		{name: "422 identity", reply: refuse(422, "ARTIFACT_IDENTITY_CONFLICT"),
 			want: failed("ARTIFACT_IDENTITY_CONFLICT")},
 		{name: "422 request", reply: refuse(422, "REQUEST_INVALID"), want: failed("INTERNAL_ERROR"),
-			err: contract.ErrNeedsOperator},
+			err: contract.ErrDefect},
 		{name: "409 key", reply: refuse(409, "IDEMPOTENCY_CONFLICT"), want: failed("INTERNAL_ERROR"),
-			err: contract.ErrNeedsOperator},
+			err: contract.ErrDefect},
 		{name: "409 artifact", reply: refuse(409, "ARTIFACT_IDENTITY_CONFLICT"), want: failed("INTERNAL_ERROR"),
-			err: contract.ErrNeedsOperator},
+			err: contract.ErrDefect},
 		{name: "409 expired grant", reply: refuse(409, "INPUT_REFERENCE_EXPIRED"),
 			want: requeued("INPUT_GRANT_EXPIRED", 5)},
 		{name: "409 deleted", reply: refuse(409, "RUN_DELETED"), want: func(got submissionState) bool {
 			return got.phase == "OBSOLETE" && got.run == "PENDING" && got.failure == "" && !got.leased
 		}},
 		{name: "400 key", reply: refuse(400, "IDEMPOTENCY_KEY_INVALID"), want: failed("INTERNAL_ERROR"),
-			err: contract.ErrNeedsOperator},
+			err: contract.ErrDefect},
 		{name: "401", reply: refuse(401, "UNAUTHORIZED"), want: requeued("COMPUTE_ACCESS_REFUSED", 5),
-			err: contract.ErrNeedsOperator},
+			err: contract.ErrAccessRefused},
 		{name: "403", reply: raw(403, "text/plain", "forbidden"), want: requeued("COMPUTE_ACCESS_REFUSED", 5),
-			err: contract.ErrNeedsOperator},
+			err: contract.ErrAccessRefused},
 		{name: "no route", reply: raw(404, "application/json", `{"detail":"Not Found"}`),
-			want: requeued("COMPUTE_ACCESS_REFUSED", 5), err: contract.ErrNeedsOperator},
+			want: requeued("COMPUTE_ACCESS_REFUSED", 5), err: contract.ErrAccessRefused},
 		{name: "timeout", reply: func(http.ResponseWriter, analyticsCall) bool {
 			time.Sleep(s.settings.RequestTimeout + 500*time.Millisecond)
 			return true
@@ -856,7 +856,7 @@ func TestAnalysisSubmissionKeepsAnUnknownCreateUnknown(t *testing.T) {
 		}},
 		// Nothing was asked about the earlier send, so these do not use the unknown budget.
 		{name: "401", reply: refuse(401, "UNAUTHORIZED"), want: stillUnknown(0, "COMPUTE_ACCESS_REFUSED"),
-			err: contract.ErrNeedsOperator},
+			err: contract.ErrAccessRefused},
 		{name: "deleted", reply: refuse(409, "RUN_DELETED"), want: func(got submissionState) bool {
 			return got.phase == "OBSOLETE" && got.run == "PENDING" && got.fenced
 		}},
@@ -937,7 +937,7 @@ func TestAnalysisSubmissionHoldsAnUnknownCreate(t *testing.T) {
 		handled, err := stages.Submit(s.ctx)
 		got := s.state(t, runID)
 		last := send == 8
-		if !handled || errors.Is(err, contract.ErrNeedsOperator) != last || got.resends != send ||
+		if !handled || errors.Is(err, contract.ErrCreateHeld) != last || (err != nil) != last || got.resends != send ||
 			got.run != "PENDING" || got.failure != "" || !got.fenced {
 			t.Fatalf("send %d = %v %+v", send, err, got)
 		}
@@ -955,6 +955,15 @@ func TestAnalysisSubmissionHoldsAnUnknownCreate(t *testing.T) {
 		t.Fatal("new instances and claims moved the deadline", admitted, deadline())
 	}
 
+	// The count a Worker alerts from does not depend on the tick that held the Run.
+	held := func(want int) {
+		t.Helper()
+		if got, err := s.instance(t, s.pool, s.runner).CountHeld(s.ctx); err != nil || got != want {
+			t.Fatal("held", got, err)
+		}
+	}
+	held(1)
+
 	// Nothing claims a held Run, also past its deadline.
 	s.passDeadline(t, runID)
 	mustTick(t, s.ctx, s.stages.Submit, false)
@@ -970,7 +979,8 @@ func TestAnalysisSubmissionHoldsAnUnknownCreate(t *testing.T) {
 	s.exec(t, `UPDATE trading_analysis_dispatches SET unknown_resends=8 WHERE run_id=$1`, second)
 	s.due(t, second)
 	sent := len(s.compute.sent())
-	s.submit(t, contract.ErrNeedsOperator)
+	s.submit(t, contract.ErrCreateHeld)
+	held(2)
 	if got := s.state(t, second); got.phase != "CREATE_HELD" || got.resends != 8 || len(s.compute.sent()) != sent {
 		t.Fatalf("held at claim = %+v", got)
 	}
@@ -1089,12 +1099,13 @@ func TestAnalysisSubmissionFailsWhatCannotBeMended(t *testing.T) {
 
 	// The builder cannot make the input of this Revision (F1): the first claim closes the Run.
 	for index, tc := range []struct {
-		err  error
-		code string
+		err    error
+		code   string
+		reason error
 	}{
-		{analyticsinput.ErrUnsupported, "INPUT_SCHEMA_UNSUPPORTED"},
-		{analyticsinput.ErrEvidenceReference, "EVIDENCE_REFERENCE_INVALID"},
-		{analyticsinput.ErrIntegrity, "INTERNAL_ERROR"},
+		{analyticsinput.ErrUnsupported, "INPUT_SCHEMA_UNSUPPORTED", nil},
+		{analyticsinput.ErrEvidenceReference, "EVIDENCE_REFERENCE_INVALID", nil},
+		{analyticsinput.ErrIntegrity, "INTERNAL_ERROR", contract.ErrDefect},
 	} {
 		options := s.options(t)
 		options.Build = func(context.Context, analyticsinput.Command, io.Writer, io.Writer) (analyticsinput.Result, error) {
@@ -1104,7 +1115,10 @@ func TestAnalysisSubmissionFailsWhatCannotBeMended(t *testing.T) {
 		failing.preparation = assemble(t, options)
 		stages := failing.instance(t, s.pool, s.runner)
 		runID := s.run(t, 10+index)
-		mustTick(t, s.ctx, stages.Prepare, true)
+		handled, err := stages.Prepare(s.ctx)
+		if !handled || !errors.Is(err, tc.reason) {
+			t.Fatal(tc.err, handled, err)
+		}
 		if got := s.state(t, runID); got.phase != "TERMINAL_FAILURE" || got.run != "FAILED" || got.stage != "TERMINAL" ||
 			got.failure != tc.code || got.retryable || !got.completed || got.prepareFailures != 0 {
 			t.Fatalf("%v = %+v", tc.err, got)
