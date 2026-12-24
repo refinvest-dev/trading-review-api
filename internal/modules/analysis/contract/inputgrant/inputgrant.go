@@ -22,6 +22,11 @@ var (
 	ErrUnavailable = errors.New("analysis input grant unavailable")
 )
 
+// Lifetime is how long an issued grant can be redeemed. It stays below the five minute Context maximum: Compute
+// rejects a grant that expires more than five minutes after its own database clock, so the margin absorbs a clock
+// that runs ahead.
+const Lifetime = 4*time.Minute + 30*time.Second
+
 // RedemptionPath is the route prefix Compute calls. One token follows it as a single path segment.
 const RedemptionPath = "/internal/trading-review/analysis-input-grants/"
 

@@ -59,6 +59,13 @@ type fakeAnalytics struct {
 	// The status operation: the job IDs asked for and a replacement of its default reply.
 	asked   []string
 	observe func(http.ResponseWriter, *http.Request, map[string]any) bool
+	// The grant update and cancellation operations: their calls, the first receipt of each update key and a
+	// replacement of each default reply.
+	updates  []jobCall
+	receipts map[string]grantReceipt
+	renew    func(http.ResponseWriter, jobCall) bool
+	cancels  []jobCall
+	stop     func(http.ResponseWriter, jobCall) bool
 }
 
 func (f *fakeAnalytics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -73,6 +80,9 @@ func (f *fakeAnalytics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	raw, _ := io.ReadAll(r.Body)
 	call := analyticsCall{
 		key: r.Header.Get("Idempotency-Key"), credential: r.Header.Get("X-Internal-Api-Key"), raw: raw,
+	}
+	if r.Method == http.MethodPost && f.serveJob(w, r.URL.Path, call) {
+		return
 	}
 	if r.Method != http.MethodPost || r.URL.Path != "/trading-review/analytics-jobs" ||
 		json.Unmarshal(raw, &call.body) != nil {

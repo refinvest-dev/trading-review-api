@@ -1,4 +1,5 @@
-// Package domain judges a status answer of an Analytics job against what is stored for it (D13-3 and D13-7).
+// Package domain judges a status answer of an Analytics job against what is stored for it and says what the job
+// asks for next (D13-3, D13-4 and D13-7).
 package domain
 
 import (
@@ -22,11 +23,12 @@ const (
 // Terminal reports that the job will not change any more.
 func (s Status) Terminal() bool { return s == Completed || s == Failed || s == Cancelled }
 
+// LiveDeletionGeneration is the execution fence of a Run that no deletion blocks (ADR-105 C1).
+const LiveDeletionGeneration int64 = 0
+
 const (
-	jobKind = "ANALYTICS"
-	// liveDeletionGeneration is the execution fence of a Run that no deletion blocks (ADR-105 C1).
-	liveDeletionGeneration int64 = 0
-	codeInternal                 = "INTERNAL_ERROR"
+	jobKind      = "ANALYTICS"
+	codeInternal = "INTERNAL_ERROR"
 )
 
 // Delivery is the result delivery policy of a job.
@@ -54,6 +56,9 @@ type Observation struct {
 	RetryPolicyVersion     string
 	Delivery               Delivery
 	RetryCutoffAt          time.Time
+	// RetryAvailable and AttemptFailed are of a pending job whose last attempt failed and can be tried again.
+	RetryAvailable bool
+	AttemptFailed  bool
 
 	// PayloadID and ResultHash are of a completed job only.
 	PayloadID  string
@@ -105,7 +110,7 @@ func (s Stored) Judge(o Observation) Judgement {
 		o.RetryPolicyVersion != s.RetryPolicyVersion ||
 		o.Delivery != (Delivery{PolicyVersion: analysis.ResultDeliveryPolicy,
 			TransportMode: analysis.ResultTransportMode, MaxPayloadBytes: s.MaxPayloadBytes}) ||
-		o.DeletionGeneration != liveDeletionGeneration ||
+		o.DeletionGeneration != LiveDeletionGeneration ||
 		// Stored times have microseconds.
 		!s.RetryCutoffAt.IsZero() && !o.RetryCutoffAt.Truncate(time.Microsecond).Equal(s.RetryCutoffAt) {
 		return Mismatch
@@ -129,6 +134,32 @@ func (s Stored) sameVersionSet(raw []byte) bool {
 	computed, err := set.ComputedHash()
 
 	return err == nil && computed == s.VersionSetHash
+}
+
+// GrantMode is what a grant update asks of a job (D13-5).
+type GrantMode string
+
+const (
+	// ReplaceQueuedGrants gives a job that has not been claimed new grants for the same attempt.
+	ReplaceQueuedGrants GrantMode = "REPLACE_QUEUED_GRANTS"
+	// StartRetryAttempt starts the next attempt of a job whose last one failed.
+	StartRetryAttempt GrantMode = "START_RETRY_ATTEMPT"
+)
+
+// NextGrant is the update a job asks for, or empty when there is nothing to send (D13-4). unconfirmed is a sent
+// replacement the job does not show, and expired is that the last issued grants ran out. The attempts and the
+// cutoff are not counted here: Compute keeps them and ends a job that has none left.
+func NextGrant(o Observation, unconfirmed, expired bool) GrantMode {
+	switch {
+	case o.Status != Pending || o.RetryAvailable != o.AttemptFailed:
+		return ""
+	case o.RetryAvailable:
+		return StartRetryAttempt
+	case unconfirmed || expired:
+		return ReplaceQueuedGrants
+	default:
+		return ""
+	}
 }
 
 // Ending is how a Run closes for a job that ended without completing.

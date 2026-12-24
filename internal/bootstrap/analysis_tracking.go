@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/tracking"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/preparation"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/tracking"
 	recordadmission "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/analysisadmission"
 	record "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analysisadmission"
@@ -24,11 +25,16 @@ type AnalysisTrackingSettings struct {
 	PollInterval   time.Duration
 }
 
-// NewAnalysisTracking composes polling of confirmed jobs. No mode of Main reaches it.
+// NewAnalysisTracking composes following confirmed jobs over a composed preparation and grant issuance. No mode
+// of Main reaches it.
 func NewAnalysisTracking(
-	pool *pgxpool.Pool, runner *database.Runner, settings AnalysisTrackingSettings,
+	pool *pgxpool.Pool,
+	runner *database.Runner,
+	prepared *preparation.Preparation,
+	grants *preparation.Grants,
+	settings AnalysisTrackingSettings,
 ) (*tracking.Tracking, error) {
-	if pool == nil || runner == nil {
+	if pool == nil || runner == nil || prepared == nil || grants == nil {
 		return nil, contract.ErrInvalidArgument
 	}
 
@@ -38,6 +44,8 @@ func NewAnalysisTracking(
 		BindSource: func(scope *database.Scope) record.LockSource {
 			return recordadmission.Bind(pool, scope)
 		},
+		Issue:          grants.Issue,
+		Restore:        prepared.Restore,
 		ComputeOrigin:  settings.ComputeOrigin,
 		ComputeRootCAs: settings.ComputeRootCAs,
 		Credential:     settings.Credential,

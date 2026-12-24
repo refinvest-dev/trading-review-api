@@ -1,17 +1,9 @@
-// Package compute asks Compute for the status of an Analytics job.
 package compute
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
-	"errors"
-	"io"
-	"mime"
-	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -20,115 +12,26 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/tracking/internal/port"
 )
 
-var _ port.Compute = (*Client)(nil)
-
-var ErrConfig = errors.New("invalid Analytics Compute settings")
-
-const (
-	jobsPath = "/trading-review/analytics-jobs/"
-
-	// A status answer echoes the version set and a failure; no part of it is large.
-	maxReplyBytes = 64 << 10
-	// maxPayloadIDBytes is the width of the column that stores the payload.
-	maxPayloadIDBytes = 160
-	maxAttempts       = 3
-	codeJobNotFound   = "JOB_NOT_FOUND"
-)
-
-type Options struct {
-	Origin     string
-	RootCAs    *x509.CertPool
-	Credential func(context.Context) (string, error)
-	Timeout    time.Duration
-}
-
-type Client struct {
-	origin     string
-	credential func(context.Context) (string, error)
-	transport  *http.Transport
-	http       *http.Client
-}
-
-func New(options Options) (*Client, error) {
-	origin, err := url.Parse(options.Origin)
-	if err != nil || origin.Scheme != "https" || origin.Hostname() == "" || origin.User != nil ||
-		origin.Opaque != "" || origin.RawQuery != "" || origin.ForceQuery || origin.Fragment != "" ||
-		origin.RawPath != "" || (origin.Path != "" && origin.Path != "/") ||
-		options.Credential == nil || options.Timeout <= 0 {
-		return nil, ErrConfig
-	}
-
-	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
-	if options.RootCAs != nil {
-		tlsConfig.RootCAs = options.RootCAs.Clone()
-	}
-	dialer := &net.Dialer{Timeout: options.Timeout, KeepAlive: 30 * time.Second}
-	transport := &http.Transport{
-		DialContext: dialer.DialContext, TLSClientConfig: tlsConfig, TLSHandshakeTimeout: options.Timeout,
-		DisableCompression: true, MaxResponseHeaderBytes: 8192, IdleConnTimeout: 30 * time.Second,
-	}
-
-	return &Client{
-		origin: strings.TrimSuffix(origin.String(), "/"), credential: options.Credential, transport: transport,
-		http: &http.Client{Transport: transport, Timeout: options.Timeout,
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-	}, nil
-}
-
-func (c *Client) Close() { c.transport.CloseIdleConnections() }
+// maxPayloadIDBytes is the width of the column that stores the payload.
+const maxPayloadIDBytes = 160
 
 // Status asks once. An answer that proves nothing is Unavailable.
 func (c *Client) Status(ctx context.Context, jobID string) port.Reply {
-	call, cancel := context.WithTimeout(ctx, c.http.Timeout)
-	defer cancel()
+	reply := port.Reply{Outcome: port.Unavailable}
+	c.call(ctx, http.MethodGet, jobID, "", "", nil, func(response *http.Response) {
+		reply = classifyStatus(response)
+	})
 
-	request, ok := c.request(call, jobID)
-	if !ok {
-		return port.Reply{Outcome: port.Unavailable}
-	}
-	response, err := c.http.Do(request)
-	if err != nil {
-		return port.Reply{Outcome: port.Unavailable}
-	}
-	defer response.Body.Close()
-
-	return classify(response)
+	return reply
 }
 
-func (c *Client) request(ctx context.Context, jobID string) (*http.Request, bool) {
-	// The ID is one path segment. Escaping does not protect the two that name another path.
-	if jobID == "" || jobID == "." || jobID == ".." {
-		return nil, false
-	}
-	key, err := c.credential(ctx)
-	if err != nil || key == "" || len(key) > 512 || strings.ContainsAny(key, "\r\n") {
-		return nil, false
-	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+jobsPath+url.PathEscape(jobID), nil)
-	if err != nil {
-		return nil, false
-	}
-	request.Header.Set("Accept", "application/json")
-	request.Header.Set("X-Internal-Api-Key", key)
-
-	return request, true
-}
-
-// classify follows D13-6.
-func classify(response *http.Response) port.Reply {
+// classifyStatus follows D13-6.
+func classifyStatus(response *http.Response) port.Reply {
 	switch response.StatusCode {
 	case http.StatusOK:
 		return answered(response)
 	case http.StatusNotFound:
-		// Only Compute's own answer says the job is gone. Any other 404 is a route that is not there.
-		var reply struct {
-			Code string `json:"code"`
-		}
-		if decode(response, &reply) && reply.Code == codeJobNotFound {
-			return port.Reply{Outcome: port.NotFound}
-		}
-
-		return port.Reply{Outcome: port.Refused}
+		return port.Reply{Outcome: notFound(response)}
 	case http.StatusUnauthorized, http.StatusForbidden, http.StatusMethodNotAllowed:
 		return port.Reply{Outcome: port.Refused}
 	case http.StatusConflict:
@@ -167,6 +70,8 @@ type status struct {
 	RetryPolicyVersion     string          `json:"retryPolicyVersion"`
 	ResultDeliveryPolicy   *delivery       `json:"resultDeliveryPolicy"`
 	RetryCutoffAt          time.Time       `json:"retryCutoffAt"`
+	RetryAvailable         *bool           `json:"retryAvailable"`
+	LastAttemptFailure     *failure        `json:"lastAttemptFailure"`
 	TerminalPayloadID      string          `json:"terminalPayloadId"`
 	ResultHash             string          `json:"resultHash"`
 	Failure                *failure        `json:"failure"`
@@ -191,7 +96,9 @@ func answered(response *http.Response) port.Reply {
 			TransportMode:   reply.ResultDeliveryPolicy.TransportMode,
 			MaxPayloadBytes: reply.ResultDeliveryPolicy.MaxPayloadBytes,
 		},
-		RetryCutoffAt: reply.RetryCutoffAt.UTC(),
+		RetryCutoffAt:  reply.RetryCutoffAt.UTC(),
+		RetryAvailable: *reply.RetryAvailable,
+		AttemptFailed:  reply.LastAttemptFailure != nil,
 	}
 	switch reply.Status {
 	case track.Completed:
@@ -208,7 +115,7 @@ func (s status) complete() bool {
 		s.Attempt > maxAttempts || s.AttemptToken == "" || s.DeletionGeneration == nil || *s.DeletionGeneration < 0 ||
 		s.GrantRevision == nil || *s.GrantRevision < 0 || s.ExpectedInputHash == "" || s.InputHashSpecification == "" ||
 		s.ConfigHash == "" || len(s.VersionSet) == 0 || s.RetryPolicyVersion == "" || s.ResultDeliveryPolicy == nil ||
-		s.RetryCutoffAt.IsZero() {
+		s.RetryCutoffAt.IsZero() || s.RetryAvailable == nil {
 		return false
 	}
 
@@ -223,14 +130,4 @@ func (s status) complete() bool {
 	default:
 		return false
 	}
-}
-
-func decode(response *http.Response, into any) bool {
-	mediaType, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
-	if err != nil || mediaType != "application/json" || response.Header.Get("Content-Encoding") != "" {
-		return false
-	}
-	raw, err := io.ReadAll(io.LimitReader(response.Body, maxReplyBytes+1))
-
-	return err == nil && len(raw) <= maxReplyBytes && json.Unmarshal(raw, into) == nil
 }

@@ -2,7 +2,11 @@
 //
 // A poll claims one Dispatch with a queue-only statement, looks at its source under the Account, Book and Session
 // of the Run's Revision, the Run and the Dispatch, in that order, asks Compute outside any transaction and stores
-// the answer under the same locks. A write lands only while the claim is current.
+// the answer under the same locks. A job that waits for grants gets them under the same claim: the intent is
+// committed, the grants are issued and sent outside the transaction, and the reply is stored. A write lands only
+// while the claim is current.
+//
+// A cancellation is of a Run that is already closed. It claims and finishes with queue-only statements.
 package application
 
 import (
@@ -10,6 +14,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/inputgrant"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/preparation"
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/tracking"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/tracking/internal/port"
@@ -20,15 +26,20 @@ type Dependencies struct {
 	Queue   port.Queue
 	WithTx  port.Tx
 	Compute port.Compute
+	Issue   inputgrant.Issue
+	Restore preparation.Restore
 
-	// NewNonce names a claim.
-	NewNonce func() (string, error)
+	// NewNonce names a claim, NewAttemptToken the next Compute attempt of a Run and NewUpdateKey one send of new
+	// grants.
+	NewNonce        func() (string, error)
+	NewAttemptToken func() (string, error)
+	NewUpdateKey    func() (string, error)
 	// Jitter returns a value in [0,1).
 	Jitter func() float64
 }
 
 type Settings struct {
-	// Lease covers one status call and the two transactions around it. It is not renewed.
+	// Lease covers one status call, one grant update and the transactions around them. It is not renewed.
 	Lease time.Duration
 	// Interval is the wait until the next poll of a job that has not ended.
 	Interval time.Duration
@@ -41,7 +52,8 @@ type Service struct {
 
 func New(dependencies Dependencies, settings Settings) (*Service, error) {
 	d := dependencies
-	if d.Queue == nil || d.WithTx == nil || d.Compute == nil || d.NewNonce == nil || d.Jitter == nil ||
+	if d.Queue == nil || d.WithTx == nil || d.Compute == nil || d.Issue == nil || d.Restore == nil || d.NewNonce == nil ||
+		d.NewAttemptToken == nil || d.NewUpdateKey == nil || d.Jitter == nil ||
 		settings.Lease <= 0 || settings.Interval <= 0 {
 		return nil, contract.ErrInvalidArgument
 	}

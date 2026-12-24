@@ -73,6 +73,8 @@ U1·U2에서 바꾼 것:
 `RUNNING` Run의 파일을 다시 만들 수 없을 때 Run을 어떤 code로 언제 닫는지, 진행 중인 job을 어떻게 끝내는지는 갱신 호출을 가진
 단위가 job 상태와 함께 정해야 한다. 이 단위에는 그 호출이 없다.
 
+후속(2026-12-25): [U7](ANALYSIS_RENEWAL_VERIFICATION.md)이 D13-5의 표대로 같은 `Restore`를 부르고, 만들 수 없으면 그 code로 Run을 닫고 job 취소를 예약한다.
+
 ## 결과
 
 실행 환경: Windows 11, Go 1.27.4, 이 작업용으로 새로 만든 PostgreSQL 17 cluster의 loopback `refinvest_integration`, test용
