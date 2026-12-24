@@ -18,9 +18,10 @@ import (
 
 var (
 	ErrInvalidConfig = errors.New("invalid analysis config")
-	// ErrRequestNotation is a period end of an admission request that is not written as the public schema
-	// requires.
-	ErrRequestNotation   = errors.New("invalid analysis period notation")
+	// ErrRequestSchema is the config of an admission request that is not written as the public schema
+	// requires: a missing, unknown, repeated or null property, another JSON type, or the notation of a period
+	// end.
+	ErrRequestSchema     = errors.New("analysis config does not follow the request schema")
 	ErrInvalidVersionSet = errors.New("invalid analytics version set")
 )
 
@@ -109,49 +110,85 @@ func ParseConfig(raw []byte) (Config, error) {
 
 // ParseRequestedConfig reads the config of an admission request (ADR-102). Only timezoneDatabaseVersion
 // may be omitted; it then takes the given value. Null is not an omission. The period ends may be written
-// with any offset and are converted to the canonical UTC spelling.
+// with any offset and are converted to the canonical UTC spelling. The whole schema of the request is
+// checked, as ErrRequestSchema, before what any value says, as ErrInvalidConfig.
 func ParseRequestedConfig(raw []byte, timezoneDatabaseVersion string) (Config, error) {
+	root, err := requestedProperties(raw)
+	if err != nil {
+		return Config{}, err
+	}
+
 	d := &document{failure: ErrInvalidConfig}
-	root := d.objectWithOptional(raw, "timezoneDatabaseVersion", configNames...)
 	if stated, ok := root["timezoneDatabaseVersion"]; ok {
 		timezoneDatabaseVersion = d.text(stated)
 	}
-
-	if d.err == nil {
-		period, err := normalizePeriod(root["analysisPeriod"])
-		if err != nil {
-			return Config{}, err
-		}
-		root["analysisPeriod"] = period
+	period, err := normalizePeriod(root["analysisPeriod"])
+	if err != nil {
+		return Config{}, err
 	}
+	root["analysisPeriod"] = period
 
 	return parseConfig(d, root, timezoneDatabaseVersion)
+}
+
+// The properties of the objects inside a config.
+var (
+	periodNames        = []string{"startInclusive", "endExclusive"}
+	metricMinimumNames = []string{"reentryEligibleLosses", "exposurePairs", "priorBaselineEpisodes",
+		"holdingWins", "holdingLosses"}
+	findingMinimumNames = []string{"reentryEligibleLosses", "exposurePairs", "holdingWins", "holdingLosses"}
+)
+
+// requestedProperties reads a requested config only as far as the public schema types it: the properties of
+// every object and the JSON type of every value. What a value says is not looked at.
+func requestedProperties(raw []byte) (map[string]json.RawMessage, error) {
+	d := &document{failure: ErrRequestSchema}
+	root := d.objectWithOptional(raw, "timezoneDatabaseVersion", configNames...)
+
+	d.integerType(root["schemaVersion"])
+	for _, name := range []string{"reviewTimezone", "outcomeBasis", "fundingTreatment", "eligibleReviewUnitPolicy",
+		"reversalTreatment", "reentryWindow", "baselinePolicy"} {
+		d.text(root[name])
+	}
+	if stated, ok := root["timezoneDatabaseVersion"]; ok {
+		d.text(stated)
+	}
+
+	period := d.object(root["analysisPeriod"], periodNames...)
+	for _, name := range periodNames {
+		d.text(period[name])
+	}
+	metric := d.object(root["metricMinimums"], metricMinimumNames...)
+	for _, name := range metricMinimumNames {
+		d.integerType(metric[name])
+	}
+	finding := d.object(root["findingMinimums"], findingMinimumNames...)
+	for _, name := range findingMinimumNames {
+		d.integerType(finding[name])
+	}
+
+	return root, d.err
 }
 
 // normalizePeriod rewrites the period of a request in the canonical spelling. The notation of both ends is
 // checked before what they say, and nothing is rounded or truncated.
 func normalizePeriod(raw json.RawMessage) (json.RawMessage, error) {
-	names := [2]string{"startInclusive", "endExclusive"}
-	d := &document{failure: ErrInvalidConfig}
-	period := d.object(raw, names[:]...)
-	if d.err != nil {
-		return nil, d.err
-	}
+	d := &document{failure: ErrRequestSchema}
+	period := d.object(raw, periodNames...)
 
 	var stated [2][]string
-	for i, name := range names {
-		notation := &document{failure: ErrRequestNotation}
-		stated[i] = requestedInstant.FindStringSubmatch(notation.text(period[name]))
-		if notation.err != nil || stated[i] == nil {
-			return nil, ErrRequestNotation
+	for i, name := range periodNames {
+		stated[i] = requestedInstant.FindStringSubmatch(d.text(period[name]))
+		if d.err != nil || stated[i] == nil {
+			return nil, ErrRequestSchema
 		}
 		if _, err := time.Parse(time.DateOnly, stated[i][1]); err != nil {
-			return nil, ErrRequestNotation
+			return nil, ErrRequestSchema
 		}
 	}
 
 	canonical := map[string]any{}
-	for i, name := range names {
+	for i, name := range periodNames {
 		text, second, fraction := stated[i][0], stated[i][2], stated[i][3]
 		if second == "60" || len(fraction) > len(".000000") {
 			return nil, ErrInvalidConfig
@@ -186,11 +223,9 @@ func parseConfig(d *document, root map[string]json.RawMessage, timezoneDatabaseV
 	d.fixed(root["reentryWindow"], reentryWindow)
 	d.fixed(root["baselinePolicy"], baselinePolicy)
 
-	period := d.object(root["analysisPeriod"], "startInclusive", "endExclusive")
-	metric := d.object(root["metricMinimums"], "reentryEligibleLosses", "exposurePairs",
-		"priorBaselineEpisodes", "holdingWins", "holdingLosses")
-	finding := d.object(root["findingMinimums"], "reentryEligibleLosses", "exposurePairs",
-		"holdingWins", "holdingLosses")
+	period := d.object(root["analysisPeriod"], periodNames...)
+	metric := d.object(root["metricMinimums"], metricMinimumNames...)
+	finding := d.object(root["findingMinimums"], findingMinimumNames...)
 
 	params := ConfigParams{
 		Period: Period{

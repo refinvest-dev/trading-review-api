@@ -215,6 +215,20 @@ func TestAnalysisHTTPAdmitsAndReadsTheSameRun(t *testing.T) {
 	queried := s.postRequest(t, s.token(analysisAdmitScope), "key", body)
 	queried.URL.RawQuery = "force=true"
 	s.send(t, queried, 400, "REQUEST_INVALID")
+	// ADR-102: a config of another shape is a malformed request and a value it cannot use is not.
+	for _, change := range [][2]string{
+		{`"reviewTimezone":"UTC",`, ``},
+		{`"reviewTimezone":"UTC"`, `"reviewTimezone":"UTC","extra":true`},
+		{`"reviewTimezone":"UTC"`, `"reviewTimezone":1`},
+		{`"reviewTimezone":"UTC"`, `"reviewTimezone":null`},
+		{`"schemaVersion":1`, `"schemaVersion":1.0`},
+	} {
+		changed := strings.Replace(analysisConfigJSON, change[0], change[1], 1)
+		if changed == analysisConfigJSON {
+			t.Fatal("the config has no", change[0])
+		}
+		s.post(t, "key", analysisBody(changed), 400, "REQUEST_INVALID")
+	}
 	s.post(t, "key", analysisBody(strings.Replace(analysisConfigJSON, `"2025a"`, `"2024a"`, 1)), 422, "INVALID_ANALYSIS_CONFIG")
 	other := strings.Replace(string(approvedVersionSet(t)), "sha256:1111", "sha256:2222", 1)
 	s.post(t, "key", `{"analysisConfig":`+analysisConfigJSON+`,"analyticsVersionSet":`+other+`}`, 422, "VERSION_UNAVAILABLE")

@@ -9,8 +9,10 @@ import (
 )
 
 var (
-	ErrInvalidArgument    = errors.New("invalid analysis request")
-	ErrInvalidKey         = errors.New("invalid analysis idempotency key")
+	// ErrInvalidArgument is a malformed request, including an analysisConfig that does not follow the schema.
+	ErrInvalidArgument = errors.New("invalid analysis request")
+	ErrInvalidKey      = errors.New("invalid analysis idempotency key")
+	// ErrInvalidConfig is an analysisConfig that follows the schema and states a value that cannot be used.
 	ErrInvalidConfig      = errors.New("invalid requested analysis config")
 	ErrVersionUnavailable = errors.New("analytics version set is not approved")
 	// ErrInputUnavailable is a Revision published without the complete V2 engine inputs.
