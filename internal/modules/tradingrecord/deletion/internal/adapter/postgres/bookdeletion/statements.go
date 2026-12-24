@@ -18,6 +18,8 @@ type kind struct {
 	// lockLive locks the live rows under the already locked Account control.
 	lockLive    func(context.Context, *Store, bookdelete.Lease) (ident.AccountID, error)
 	primaryRows func(context.Context, *Store) (primaryRows, error)
+	// keepsBook says that the Book stays, so its latest analysis pointer has to be moved.
+	keepsBook bool
 
 	// rootPresent takes the request ID.
 	rootPresent string

@@ -84,8 +84,8 @@ func loadPrimaryRows(ctx context.Context, pool *pgxpool.Pool, scope *database.Sc
 // Delete must run under the original deletion authority, after the caller
 // has compared the captured identity sets against the live work.
 func (r BookPrimaryRows) Delete(ctx context.Context, requestID int64) error {
-	clearBooks := `UPDATE trading_books SET latest_ledger_revision_id=NULL
-WHERE id IN ` + r.bookIDs + ` AND latest_ledger_revision_id IS NOT NULL`
+	clearBooks := `UPDATE trading_books SET latest_ledger_revision_id=NULL,latest_analysis_run_id=NULL
+WHERE id IN ` + r.bookIDs + ` AND num_nonnulls(latest_ledger_revision_id,latest_analysis_run_id) > 0`
 	clearSessions := `UPDATE trading_import_sessions SET active_normalization_run_id=NULL,created_ledger_revision_id=NULL
 WHERE id IN ` + CapturedSessionIDs + ` AND trading_book_id IN ` + r.bookIDs + `
   AND (active_normalization_run_id IS NOT NULL OR created_ledger_revision_id IS NOT NULL)`

@@ -445,10 +445,11 @@ func (r sentRig) mustStillHoldBoth(t *testing.T) {
 	}
 }
 
+// sendAll takes every admitted Run to a confirmed Compute job.
 func (r sentRig) sendAll(t *testing.T) {
 	t.Helper()
 	r.prepareAll(t)
-	for range 3 {
+	for range len(r.runs) {
 		r.s.submit(t, nil)
 	}
 }

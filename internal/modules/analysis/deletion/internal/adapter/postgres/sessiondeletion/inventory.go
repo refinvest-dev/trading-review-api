@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/deletion/internal/adapter/postgres/runcleanup"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
@@ -94,6 +95,7 @@ func Runs(pool *pgxpool.Pool, scope *database.Scope) bookdelete.AnalysisRuns {
 	return bookdelete.AnalysisRuns{
 		NextRuntime: s.nextRuntime, RecordRuntime: s.recordRuntime,
 		Removable: s.removable, Purge: s.purge, VerifyAbsent: s.verifyAbsent,
+		Captured: s.captured, LatestRun: s.latestRun,
 	}
 }
 
@@ -151,6 +153,45 @@ func (s Store) purge(ctx context.Context, lease bookdelete.Lease) error {
 	}
 
 	return s.verifyAbsent(ctx, lease)
+}
+
+// captured reads the request's own tasks, which stay after the Runs are removed.
+func (s Store) captured(ctx context.Context, lease bookdelete.Lease, runID int64) (bool, error) {
+	if err := s.require(ctx, capturedSessionMatches, lease); err != nil {
+		return false, err
+	}
+	var captured bool
+	err := s.scope.Scan(ctx, s.pool, `
+SELECT EXISTS (SELECT 1 FROM trading_analysis_session_deletion_tasks WHERE request_id=$1 AND run_id=$2)`,
+		[]any{lease.RequestID, runID}, &captured)
+	if err != nil {
+		return false, executionError(err)
+	}
+
+	return captured, nil
+}
+
+// latestRun applies the ADR-102 pointer rule to the Runs that are left: completed, admitted to be published as
+// latest, on the given Revision, and admitted last. Run IDs order two admissions of the same instant.
+func (s Store) latestRun(ctx context.Context, lease bookdelete.Lease, revisionID string) (*int64, error) {
+	if err := s.require(ctx, capturedSessionMatches, lease); err != nil {
+		return nil, err
+	}
+	var runID int64
+	err := s.scope.Scan(ctx, s.pool, `
+SELECT id FROM trading_analysis_runs
+WHERE owner_member_id=$1 AND trading_book_id=$2 AND ledger_revision_id=$3::text::uuid
+  AND status='COMPLETED' AND publish_as_latest
+ORDER BY created_at DESC, id DESC
+LIMIT 1`, []any{lease.OwnerID, lease.BookID, revisionID}, &runID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, executionError(err)
+	}
+
+	return &runID, nil
 }
 
 // verifyAbsent confirms that no Run of the Session is stored and that the Book has

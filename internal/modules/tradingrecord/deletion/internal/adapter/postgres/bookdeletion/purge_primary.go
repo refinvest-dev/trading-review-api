@@ -65,6 +65,12 @@ func (s *Store) PurgePrimary(ctx context.Context, lease bookdelete.Lease) (bookd
 	if err := s.purgePrimaryRows(ctx, lease.RequestID, recorded); err != nil {
 		return unconfirmed, err
 	}
+	// The pointer follows the latest Revision, so it moves after the rows did.
+	if s.kind.keepsBook {
+		if err := s.moveLatestAnalysisRun(ctx, lease, recorded); err != nil {
+			return unconfirmed, err
+		}
+	}
 	if recorded {
 		return bookdelete.PrimaryPurgeAlreadyRecorded, nil
 	}

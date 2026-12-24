@@ -5,6 +5,9 @@
 [D10](result-reads.md)이다. [AW07~08 후보](results-and-publication.md)·[AW09~10 후보](ack-cleanup-and-shutdown.md)가 다르게 말한 곳은
 이 문서를 따른다. 일반 분석만 다루며 재처리의 private R2/A2는 범위 밖이다. 수치는 모두 **측정 전 기본값**이다.
 
+후속(2026-12-25): [U8](../../../engineering/ANALYSIS_RESULT_STORAGE_VERIFICATION.md)을 격리 구현했다. D14-8의 "지금 보류한다"는 그 전의
+상태이며, 구현하면서 정한 table·column은 그 기록에 있다.
+
 대조한 source는 D13과 같다(Go `e467cf0`, Context `3106d56`, Compute `f7f6332`). 읽었고 실행하지 않았다.
 
 ## 정해진 것과 정할 것

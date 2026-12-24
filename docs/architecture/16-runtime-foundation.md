@@ -176,7 +176,9 @@ Main 시작, 주기적 복구, 저장소 격리, 읽기 전용 DB 거절, 배치
 [Raw-only 실행 검증](../../engineering/RAW_ARTIFACT_DELETION_WORKER_RUNTIME.md),
 [ImportSession 실행 검증](../../engineering/IMPORT_SESSION_DELETION_WORKER_VERIFICATION.md)에 설정과 지원 범위를 기록했다.
 Raw-only를 뺀 세 모드는 Go 분석 입력 root(`{prefix}ANALYSIS_INPUT_ROOT`)와 분석 migration이 더 필요하다
-([U4 설정과 적용 순서](../../engineering/ANALYSIS_RUNTIME_DELETION_VERIFICATION.md#설정과-적용-순서)).
+([U4 설정과 적용 순서](../../engineering/ANALYSIS_RUNTIME_DELETION_VERIFICATION.md#설정과-적용-순서)). 같은 세 모드는
+`migrations/analysis/0012`와 `migrations/tradingrecord/0012`도 필요하다
+([U8 적용 순서](../../engineering/ANALYSIS_RESULT_STORAGE_VERIFICATION.md#설정과-적용-순서)).
 
 ### Normalization Worker
 

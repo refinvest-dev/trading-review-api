@@ -36,12 +36,20 @@ type AnalysisRuns struct {
 	NextRuntime func(context.Context, Lease) (*AnalysisRuntimeTarget, error)
 	// RecordRuntime stores that the Run was confirmed absent at the given time.
 	RecordRuntime func(context.Context, Lease, AnalysisRuntimeTarget, time.Time) error
-	// Removable reports false while a captured Run may still have a Compute job
-	// or a result.
+	// Removable reports false while a captured Run may still have a Compute job,
+	// or is in a state Purge cannot prove gone.
 	Removable func(context.Context, Lease) (bool, error)
-	// Purge removes the captured Runs before Record removes their Revisions.
+	// Purge removes the captured Runs and their results before Record removes their Revisions.
 	Purge        func(context.Context, Lease) error
 	VerifyAbsent func(context.Context, Lease) error
+
+	// Captured and LatestRun move the latest pointer of a Book that stays. Only an ImportSession deletion
+	// supplies them: a Book or Account deletion removes the pointer with its Book.
+	//
+	// Captured reports whether the request captured the Run, removed or not.
+	Captured func(context.Context, Lease, int64) (bool, error)
+	// LatestRun names the Run the pointer takes for the Book's latest Revision, or nil.
+	LatestRun func(context.Context, Lease, string) (*int64, error)
 }
 
 // Execution supplies Record capabilities bound to one Workflow transaction.

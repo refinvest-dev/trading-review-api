@@ -35,6 +35,8 @@ func (f fixture) installRunInventory(t *testing.T, filename string) {
 			"migrations/analysis/0008_input_grants.sql",
 			"migrations/analysis/0009_dispatch_submission.sql",
 			"migrations/analysis/0010_run_runtime_deletion.sql",
+			"migrations/analysis/0011_run_polling.sql",
+			"migrations/analysis/0012_result_storage.sql",
 		},
 	}[filename]
 	if !ok {

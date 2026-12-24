@@ -66,11 +66,14 @@ func installWorksetMigrations(t *testing.T, ctx context.Context, pool *pgxpool.P
 	}
 	install(t, ctx, pool, string(ddl))
 
-	delegation, err := os.ReadFile(filepath.Join(filepath.Dir(parentMigration), "0010_import_session_deletion.sql"))
-	if err != nil {
-		t.Fatal("ImportSession deletion migration:", err)
+	// The later Record migrations that the deletion steps need.
+	for _, name := range []string{"0010_import_session_deletion.sql", "0012_latest_analysis_run.sql"} {
+		migration, err := os.ReadFile(filepath.Join(filepath.Dir(parentMigration), name))
+		if err != nil {
+			t.Fatal("Record deletion migration:", err)
+		}
+		install(t, ctx, pool, string(migration))
 	}
-	install(t, ctx, pool, string(delegation))
 }
 
 func install(t *testing.T, ctx context.Context, pool *pgxpool.Pool, sql string) {

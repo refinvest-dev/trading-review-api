@@ -25,6 +25,7 @@ var sessionKind = kind{
 	claim:       claimSessionDeletion,
 	lockRequest: lockSessionRequest,
 	lockLive:    lockSessionScope,
+	keepsBook:   true,
 	primaryRows: func(ctx context.Context, s *Store) (primaryRows, error) {
 		return deletionworkset.SessionPrimary(ctx, s.pool, s.scope)
 	},
