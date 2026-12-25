@@ -305,7 +305,7 @@ func (r receiptRig) resultOf(t *testing.T, runID int64, job map[string]any, padd
 	for _, id := range []string{reentry, exposure, holding} {
 		metric := map[string]any{"metricId": id, "definitionId": id, "definitionVersion": "1",
 			"status": "INSUFFICIENT_SAMPLE", "findingEligibility": "INELIGIBLE_METRIC_STATUS",
-			"requiredCapabilities": []any{"TRADES"}, "populationCount": count(0), "eligibleCount": count(0),
+			"requiredCapabilities": []any{"CLOSED_OUTCOME"}, "populationCount": count(0), "eligibleCount": count(0),
 			"excludedCount": count(0), "excludedReasonCounts": map[string]any{}, "scalarInputs": []any{},
 			"relationIds": []any{}, "membershipIds": []any{}, "values": values[id]}
 		switch id {

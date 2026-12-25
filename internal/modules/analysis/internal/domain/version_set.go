@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"maps"
 	"regexp"
+	"slices"
 
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
@@ -20,6 +21,9 @@ var (
 	metricIDs  = []string{"ENTRY_WITHIN_WINDOW_AFTER_LOSS", "INITIAL_EXPOSURE_CHANGE_AFTER_LOSS",
 		"WIN_LOSS_HOLDING_DURATION_DIFFERENCE"}
 )
+
+// MetricIDs are the Metrics every result has, in ascending order.
+func MetricIDs() []string { return slices.Clone(metricIDs) }
 
 // VersionSetParams holds every value of an InternalAnalyticsVersionSet that is not fixed.
 type VersionSetParams struct {

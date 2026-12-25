@@ -12,6 +12,7 @@ import (
 	"time"
 
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/admission"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/resultquery"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/runquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/ownerhttp"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
@@ -21,6 +22,11 @@ const (
 	admitPath = "/internal/trading-review/v1/ledger-revisions/revision/analyses"
 	getPath   = "/internal/trading-review/v1/analysis-runs/7"
 	listPath  = "/internal/trading-review/v1/books/9/analysis-runs"
+
+	reviewPath = getPath + "/review"
+	metricPath = getPath + "/metrics/" + holdingMetric
+
+	holdingMetric = "WIN_LOSS_HOLDING_DURATION_DIFFERENCE"
 )
 
 func allow(ctx context.Context, _ owneradmission.Request, run func(context.Context, owneradmission.Member) error) error {
@@ -36,15 +42,21 @@ func run() contract.Run {
 	}
 }
 
-// options serves all three operations over use cases that answer one stored Run.
+// options serves all operations over use cases that answer one stored Run.
 func options() ownerhttp.Options {
 	return ownerhttp.Options{
 		Timeout: time.Second,
-		Access:  owneradmission.AnalysisAccess{Admit: allow, GetRun: allow, ListRuns: allow},
-		Admit:   func(context.Context, contract.Command) (contract.Run, error) { return run(), nil },
-		Get:     func(context.Context, query.GetQuery) (contract.Run, error) { return run(), nil },
+		Access: owneradmission.AnalysisAccess{
+			Admit: allow, GetRun: allow, ListRuns: allow, GetReview: allow, GetMetric: allow,
+		},
+		Admit: func(context.Context, contract.Command) (contract.Run, error) { return run(), nil },
+		Get:   func(context.Context, query.GetQuery) (contract.Run, error) { return run(), nil },
 		List: func(_ context.Context, q query.ListQuery) (query.Page, error) {
 			return query.Page{Items: []contract.Run{run()}, Page: q.Page, Size: q.Size, Total: 1}, nil
+		},
+		GetReview: func(context.Context, resultquery.ReviewQuery) (resultquery.Review, error) { return review(), nil },
+		GetMetric: func(_ context.Context, q resultquery.MetricQuery) (resultquery.Metric, error) {
+			return metric(q.MetricID), nil
 		},
 	}
 }
@@ -191,7 +203,7 @@ func TestUnknownOutcomeSurvivesTheEndOfTheRequest(t *testing.T) {
 
 func TestTransportAndAdmissionComeBeforeTheUseCase(t *testing.T) {
 	o := options()
-	o.Admit, o.Get, o.List = nil, nil, nil
+	o.Admit, o.Get, o.List, o.GetReview, o.GetMetric = nil, nil, nil, nil, nil
 	o.Get = func(context.Context, query.GetQuery) (contract.Run, error) {
 		t.Fatal("use case reached")
 		return contract.Run{}, nil
@@ -226,7 +238,10 @@ func TestTransportAndAdmissionComeBeforeTheUseCase(t *testing.T) {
 	}
 
 	// An operation that was not given is not a route.
-	for _, r := range []*http.Request{request(http.MethodPost, admitPath), request(http.MethodGet, listPath)} {
+	for _, r := range []*http.Request{
+		request(http.MethodPost, admitPath), request(http.MethodGet, listPath),
+		request(http.MethodGet, reviewPath), request(http.MethodGet, metricPath),
+	} {
 		if status, body := serve(t, o, r); status != 404 || body != nil {
 			t.Fatal("disabled operation", r.URL.Path, status, body)
 		}
@@ -345,7 +360,9 @@ func TestACompletedRunIsServedWithItsResult(t *testing.T) {
 func TestEachOperationNeedsItsAdmission(t *testing.T) {
 	for name, change := range map[string]func(*ownerhttp.Options){
 		"timeout":      func(o *ownerhttp.Options) { o.Timeout = 0 },
-		"no operation": func(o *ownerhttp.Options) { o.Admit, o.Get, o.List = nil, nil, nil },
+		"no operation": func(o *ownerhttp.Options) { o.Admit, o.Get, o.List, o.GetReview, o.GetMetric = nil, nil, nil, nil, nil },
+		"review":       func(o *ownerhttp.Options) { o.Access.GetReview = nil },
+		"metric":       func(o *ownerhttp.Options) { o.Access.GetMetric = nil },
 		"admit":        func(o *ownerhttp.Options) { o.Access.Admit = nil },
 		"get":          func(o *ownerhttp.Options) { o.Access.GetRun = nil },
 		"list":         func(o *ownerhttp.Options) { o.Access.ListRuns = nil },

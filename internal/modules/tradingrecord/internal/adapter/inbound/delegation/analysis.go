@@ -8,12 +8,14 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/authority"
 )
 
-// Analysis admits the ADR-102 operations, whose use cases belong to the Analysis module.
+// Analysis admits the ADR-102 and ADR-106 operations, whose use cases belong to the Analysis module.
 func (g *Gate) Analysis() owneradmission.AnalysisAccess {
 	return owneradmission.AnalysisAccess{
-		Admit:    g.authorize(authority.AnalysisAdmitProfile),
-		GetRun:   g.authorize(authority.AnalysisRunGetProfile),
-		ListRuns: g.authorize(authority.AnalysisRunListProfile),
+		Admit:     g.authorize(authority.AnalysisAdmitProfile),
+		GetRun:    g.authorize(authority.AnalysisRunGetProfile),
+		ListRuns:  g.authorize(authority.AnalysisRunListProfile),
+		GetReview: g.authorize(authority.AnalysisReviewGetProfile),
+		GetMetric: g.authorize(authority.AnalysisMetricGetProfile),
 	}
 }
 

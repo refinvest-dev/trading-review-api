@@ -366,6 +366,7 @@ func TestAnalysisWorkerWithARealCompute(t *testing.T) {
 	worker := real.start(t, "worker")
 	// ARP-A11: from there the Go Worker follows the job, publishes its result and acknowledges it.
 	r.mustPublish(t, compute, first, firstJob, 1)
+	r.serve(t).mustShowResult(t, first)
 	worker.stop()
 
 	// AIW-A27: the worker dies after it consumed both grants; a new worker takes the job after its lease.

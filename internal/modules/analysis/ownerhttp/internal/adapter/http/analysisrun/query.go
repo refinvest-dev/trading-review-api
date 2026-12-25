@@ -15,9 +15,29 @@ import (
 func (h *Handler) get(
 	ctx context.Context, w http.ResponseWriter, r *http.Request, request owneradmission.Request, id string,
 ) {
-	var run contract.Run
+	run, err := readOne(ctx, r, request, h.options.Access.GetRun,
+		func(ctx context.Context, owner int64) (contract.Run, error) {
+			return h.options.Get(ctx, query.GetQuery{OwnerID: owner, RunID: id})
+		})
+	if err == nil && strconv.FormatInt(run.ID, 10) != id {
+		err = query.ErrIntegrity
+	}
+	if err != nil {
+		writeError(w, r, traceID(ctx), err)
+		return
+	}
+
+	writeRun(ctx, w, r, http.StatusOK, run)
+}
+
+// readOne admits a request that has neither a query nor a body, and reads one resource for its owner.
+func readOne[T any](
+	ctx context.Context, r *http.Request, request owneradmission.Request, authorize owneradmission.Authorize,
+	read func(ctx context.Context, owner int64) (T, error),
+) (T, error) {
+	var resource T
 	found := false
-	err := h.options.Access.GetRun(ctx, request, func(ctx context.Context, member owneradmission.Member) error {
+	err := authorize(ctx, request, func(ctx context.Context, member owneradmission.Member) error {
 		if !bodiless(r) || r.URL.RawQuery != "" || r.URL.ForceQuery {
 			return query.ErrInvalidArgument
 		}
@@ -26,23 +46,18 @@ func (h *Handler) get(
 			return owneradmission.ErrAuthorityUnavailable
 		}
 
-		run, err = h.options.Get(ctx, query.GetQuery{OwnerID: owner, RunID: id})
+		resource, err = read(ctx, owner)
 		found = err == nil
 		return err
 	})
 	if ctx.Err() != nil {
 		err = ctx.Err()
 	}
-	if err != nil {
-		writeError(w, r, traceID(ctx), err)
-		return
-	}
-	if !found || strconv.FormatInt(run.ID, 10) != id {
-		writeError(w, r, traceID(ctx), query.ErrIntegrity)
-		return
+	if err == nil && !found {
+		err = query.ErrIntegrity
 	}
 
-	writeRun(ctx, w, r, http.StatusOK, run)
+	return resource, err
 }
 
 func (h *Handler) list(

@@ -15,14 +15,19 @@ const analysisAudience = "refinvest:trading-review:analysis:v1"
 func TestAnalysisOperationsNeedTheirOwnScopeAndCallerFlag(t *testing.T) {
 	scopes := []string{
 		"trading-review:analysis:admit", "trading-review:analysis:run:read", "trading-review:analysis:runs:list",
+		"trading-review:analysis:review:read", "trading-review:analysis:metric:read",
 	}
 	allow := []func(*delegation.Caller){
 		func(c *delegation.Caller) { c.AdmitAnalysisAllowed = true },
 		func(c *delegation.Caller) { c.GetAnalysisRunAllowed = true },
 		func(c *delegation.Caller) { c.ListAnalysisRunsAllowed = true },
+		func(c *delegation.Caller) { c.GetAnalysisReviewAllowed = true },
+		func(c *delegation.Caller) { c.GetAnalysisMetricAllowed = true },
 	}
 	operations := func(access owneradmission.AnalysisAccess) []owneradmission.Authorize {
-		return []owneradmission.Authorize{access.Admit, access.GetRun, access.ListRuns}
+		return []owneradmission.Authorize{
+			access.Admit, access.GetRun, access.ListRuns, access.GetReview, access.GetMetric,
+		}
 	}
 
 	for allowed := range scopes {
@@ -66,16 +71,22 @@ func TestAnalysisOperationsNeedTheirOwnScopeAndCallerFlag(t *testing.T) {
 }
 
 func TestAnalysisFlagsNeedTheAnalysisOperationsAndCore(t *testing.T) {
-	calls := 0
-	o := options(t, &calls)
-	o.Callers[0].AdmitAnalysisAllowed = true
-	if _, err := delegation.New(o); !errors.Is(err, owneradmission.ErrConfig) {
-		t.Fatal("flag without the operations", err)
-	}
-	o.Analysis = true
-	o.Callers[0].ID = "gateway"
-	if _, err := delegation.New(o); !errors.Is(err, owneradmission.ErrConfig) {
-		t.Fatal("another caller", err)
+	for _, allow := range []func(*delegation.Caller){
+		func(c *delegation.Caller) { c.AdmitAnalysisAllowed = true },
+		func(c *delegation.Caller) { c.GetAnalysisReviewAllowed = true },
+		func(c *delegation.Caller) { c.GetAnalysisMetricAllowed = true },
+	} {
+		calls := 0
+		o := options(t, &calls)
+		allow(&o.Callers[0])
+		if _, err := delegation.New(o); !errors.Is(err, owneradmission.ErrConfig) {
+			t.Fatal("flag without the operations", err)
+		}
+		o.Analysis = true
+		o.Callers[0].ID = "gateway"
+		if _, err := delegation.New(o); !errors.Is(err, owneradmission.ErrConfig) {
+			t.Fatal("another caller", err)
+		}
 	}
 }
 

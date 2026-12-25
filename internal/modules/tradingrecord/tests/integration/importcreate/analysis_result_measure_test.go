@@ -52,6 +52,10 @@ func TestAnalysisResultSizeMeasurement(t *testing.T) {
 			for round := range rounds {
 				r.measureResult(t, real, binary, values, round)
 			}
+			reads := r.serve(t)
+			runID := r.number(t, `SELECT max(id) FROM trading_analysis_runs`)
+			reads.mustShowResult(t, runID)
+			reads.measureReads(t, runID)
 			r.measureResultDeletion(t, real, erase)
 		})
 	}

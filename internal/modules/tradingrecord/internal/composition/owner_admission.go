@@ -57,6 +57,8 @@ type OwnerAdmissionCaller struct {
 	AdmitAnalysisAllowed       bool
 	GetAnalysisRunAllowed      bool
 	ListAnalysisRunsAllowed    bool
+	GetAnalysisReviewAllowed   bool
+	GetAnalysisMetricAllowed   bool
 }
 
 type OwnerAdmissionOptions struct {
@@ -271,6 +273,8 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 			AdmitAnalysisAllowed:       caller.AdmitAnalysisAllowed,
 			GetAnalysisRunAllowed:      caller.GetAnalysisRunAllowed,
 			ListAnalysisRunsAllowed:    caller.ListAnalysisRunsAllowed,
+			GetAnalysisReviewAllowed:   caller.GetAnalysisReviewAllowed,
+			GetAnalysisMetricAllowed:   caller.GetAnalysisMetricAllowed,
 		})
 		forbidden = append(forbidden, caller.Credentials...)
 	}
