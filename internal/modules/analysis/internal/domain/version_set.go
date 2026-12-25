@@ -121,3 +121,8 @@ func (v VersionSet) Wire() map[string]any {
 		"versionSetHash":                     v.params.VersionSetHash,
 	}
 }
+
+// Definitions are the pinned versions of the Metric definitions by Metric ID.
+func (v VersionSet) Definitions() map[string]string {
+	return maps.Clone(v.params.MetricDefinitionVersions)
+}

@@ -92,3 +92,45 @@ func TestResultSpoolsOfOneRunShareTheWorkspace(t *testing.T) {
 		t.Fatalf("one spool is still open: %v, %v", result, err)
 	}
 }
+
+// A spool lent under a Revision keeps the deletion of its files waiting, and the deletion marker refuses a new one.
+func TestRevisionSpoolFollowsTheDeletionOfTheRevision(t *testing.T) {
+	w, root := fixtureWorkspace(t)
+	const revision = testRun
+	spool, err := w.CreateRevisionSpool(t.Context(), revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := bytes.Repeat([]byte("synthetic-result;"), 4096)
+	if _, err := spool.Write(plain); err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(root, "data", "*", "payload-*.spool"))
+	if err != nil || len(files) != 1 {
+		t.Fatal("spool file:", files, err)
+	}
+	if sealed, err := os.ReadFile(files[0]); err != nil || bytes.Contains(sealed, []byte("synthetic")) {
+		t.Fatal("the copy on disk is not ciphertext", err)
+	}
+	reader, err := spool.Reader()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(reader)
+	if closeErr := reader.Close(); err != nil || closeErr != nil || !bytes.Equal(got, plain) {
+		t.Fatal("read back differs", err, closeErr)
+	}
+
+	if ran, err := w.WhenRevisionIdle(t.Context(), revision, func() error { return nil }); ran || err != nil {
+		t.Fatal("the Revision counted as idle", ran, err)
+	}
+	if err := spool.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(files[0]); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the copy remains:", err)
+	}
+	if ran, err := w.WhenRevisionIdle(t.Context(), revision, func() error { return nil }); !ran || err != nil {
+		t.Fatal("the Revision is still held", ran, err)
+	}
+}

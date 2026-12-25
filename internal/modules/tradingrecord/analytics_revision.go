@@ -22,3 +22,8 @@ func (m *Module) NewAnalyticsRevisionReader(runner *database.Runner) (analyticsr
 func OpenRevisionFileGuard(workspaceRoot string) (revisionfiles.Guard, func(), error) {
 	return composition.OpenRevisionFileGuard(workspaceRoot)
 }
+
+// OpenRevisionSpools lets Analysis keep a downloaded result on disk, under the same rules, until it is stored.
+func OpenRevisionSpools(workspaceRoot string) (revisionfiles.CreateSpool, func(), error) {
+	return composition.OpenRevisionSpools(workspaceRoot)
+}

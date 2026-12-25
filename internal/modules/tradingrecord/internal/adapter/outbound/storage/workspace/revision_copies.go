@@ -15,6 +15,15 @@ import (
 
 // WriteRevision holds the shared lock of the Revision and refuses one whose deletion already started.
 func (w *Workspaces) WriteRevision(ctx context.Context, revisionID string) (revisionfiles.Lease, error) {
+	lease, err := w.leaseRevision(ctx, revisionID)
+	if err != nil {
+		return nil, err
+	}
+
+	return lease, nil
+}
+
+func (w *Workspaces) leaseRevision(ctx context.Context, revisionID string) (*revisionLease, error) {
 	control, key, err := w.revisionLock(ctx, revisionID)
 	if err != nil {
 		return nil, err

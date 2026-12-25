@@ -14,10 +14,8 @@ import (
 )
 
 const (
-	// The versions a create asks for. Each has one value in the contract.
-	resultSchemaVersion     = "TRADING_ANALYTICS_RESULT_SCHEMA_V1"
-	resultHashSpecification = "TRADING_ANALYTICS_RESULT_HASH_V1"
-	retryPolicyVersion      = "ANALYTICS_RETRY_V1"
+	// The retry policy a create asks for. It has one value in the contract.
+	retryPolicyVersion = "ANALYTICS_RETRY_V1"
 	// liveDeletionGeneration is the execution fence of a Run that no deletion blocks (ADR-105 C1).
 	liveDeletionGeneration int64 = 0
 
@@ -121,8 +119,8 @@ func (s *Service) intend(ctx context.Context, claim port.Claim) (intent *sending
 				ComputeKey:              computeKeyPrefix + strconv.FormatInt(h.run.ID, 10),
 				AttemptToken:            token,
 				MaxPayloadBytes:         s.settings.MaxPayloadBytes,
-				ResultSchemaVersion:     resultSchemaVersion,
-				ResultHashSpecification: resultHashSpecification,
+				ResultSchemaVersion:     domain.ResultSchemaVersion,
+				ResultHashSpecification: domain.ResultHashSpecification,
 				RetryPolicyVersion:      retryPolicyVersion,
 			}
 		}
