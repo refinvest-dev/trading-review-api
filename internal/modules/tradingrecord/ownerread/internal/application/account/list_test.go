@@ -343,3 +343,67 @@ func TestListAccountsFailureNeverReturnsPartialSuccess(t *testing.T) {
 		})
 	}
 }
+
+func TestListAccountsReadsTheRequestedPage(t *testing.T) {
+	newest := listItem(7)
+	newest.View.CreatedAt = newest.View.CreatedAt.Add(time.Hour)
+
+	for _, tc := range []struct {
+		name  string
+		page  int64
+		size  int32
+		total int64
+		items []port.AccountListItem
+	}{
+		{"full page", 0, 3, 4, []port.AccountListItem{newest, listItem(9), listItem(8)}},
+		{"partial last page", 1, 3, 4, []port.AccountListItem{listItem(6)}},
+		{"after the last page", 3, 1, 2, nil},
+		{"negative total", 0, 20, -1, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls []string
+			reader := listReader{
+				func(_ context.Context, owner ident.OwnerID, offset int64, size int32) (port.AccountListSnapshot, error) {
+					calls = append(calls, "read")
+					if owner != 7 || offset != tc.page*int64(tc.size) || size != tc.size {
+						t.Fatal("wrong read inputs", owner, offset, size)
+					}
+					return port.AccountListSnapshot{Items: tc.items, Total: tc.total}, nil
+				},
+			}
+			s, err := app.NewLister(
+				func(ctx context.Context, fn func(context.Context, port.AccountListReader) error) error {
+					calls = append(calls, "begin")
+					return fn(ctx, reader)
+				},
+				func(_ context.Context, owner ident.OwnerID) error {
+					calls = append(calls, "authorize")
+					if owner != 7 {
+						t.Fatal("wrong authorized owner", owner)
+					}
+					return nil
+				},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var wantErr error
+			want := query.AccountPage{Items: []query.Account{}, Page: tc.page, Size: tc.size, Total: tc.total}
+			for _, item := range tc.items {
+				want.Items = append(want.Items, item.View)
+			}
+			if tc.total < 0 {
+				want, wantErr = query.AccountPage{}, query.ErrUnavailable
+			}
+
+			result, err := s.Execute(context.Background(), query.ListAccountsQuery{OwnerID: "7", Page: tc.page, Size: tc.size})
+			if !errors.Is(err, wantErr) || !reflect.DeepEqual(result, want) {
+				t.Fatal(result, err)
+			}
+			if !reflect.DeepEqual(calls, []string{"authorize", "begin", "read"}) {
+				t.Fatal(calls)
+			}
+		})
+	}
+}
