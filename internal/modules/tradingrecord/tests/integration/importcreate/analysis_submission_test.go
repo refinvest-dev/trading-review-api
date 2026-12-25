@@ -461,7 +461,7 @@ func TestAnalysisSubmissionTakesARunToRunning(t *testing.T) {
 	s.assertCreate(t, runID, got.token)
 	// Opt-in, like the input reader check: the body goes through the checks of a Compute checkout.
 	if source := os.Getenv("TRADING_REVIEW_TEST_COMPUTE_SRC"); source != "" {
-		validateWithCompute(t, source, s.compute.sent()[0].raw)
+		validateWithCompute(t, source, computeCreateCheck, s.compute.sent()[0].raw)
 	} else {
 		t.Log("Compute create validation not run: TRADING_REVIEW_TEST_COMPUTE_SRC is not set")
 	}
@@ -481,15 +481,15 @@ require_supported_version_set(body["targetVersionSet"], body["targetVersionSet"]
 print("accepted")
 `
 
-func validateWithCompute(t *testing.T, source string, body []byte) {
+func validateWithCompute(t *testing.T, source, check string, body []byte) {
 	t.Helper()
-	python := exec.CommandContext(t.Context(), "python", "-B", "-c", computeCreateCheck, source)
+	python := exec.CommandContext(t.Context(), "python", "-B", "-c", check, source)
 	python.Env = append(os.Environ(), "PYTHONDONTWRITEBYTECODE=1")
 	python.Stdin = bytes.NewReader(body)
 	python.Dir = t.TempDir()
 	output, err := python.CombinedOutput()
 	if err != nil || strings.TrimSpace(string(output)) != "accepted" {
-		t.Fatalf("Compute create checks: %v\n%s", err, output)
+		t.Fatalf("Compute checks: %v\n%s", err, output)
 	}
 }
 

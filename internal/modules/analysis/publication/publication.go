@@ -1,6 +1,5 @@
-// Package publication assembles receiving the result of a completed Compute job into a sealed stage (D14 of the
-// analysis Worker design, steps 1 to 6). Publishing a stage and acknowledging it will join it. It borrows the pool
-// and Runner of its caller (ADR-0008) and starts no Worker.
+// Package publication assembles receiving the result of a completed Compute job, publishing it and acknowledging it
+// (D14 of the analysis Worker design). It borrows the pool and Runner of its caller (ADR-0008) and starts no Worker.
 package publication
 
 import (
@@ -28,6 +27,10 @@ const (
 	defaultTransferTimeout = 5 * time.Minute
 	defaultLease           = 15 * time.Minute
 
+	// shortLease is of one publication transaction, or of one acknowledgement. It has to outlast its request twice.
+	shortLease    = time.Minute
+	leaseRequests = 2
+
 	// One staging transaction writes at most 4 MiB of payload or this many index rows.
 	chunkBatch = 4
 	rowBatch   = 2000
@@ -39,8 +42,10 @@ const (
 type Options struct {
 	Pool   *pgxpool.Pool
 	Runner *database.Runner
-	// BindSource is the Record capability that locks the Revision in a transaction of this feature.
+	// BindSource is the Record capability that locks the Revision in a transaction of this feature, and BindLatest
+	// the one that moves the latest analysis pointer of the locked Book.
 	BindSource func(*database.Scope) record.LockSource
+	BindLatest func(*database.Scope) record.LatestAnalysis
 	Revisions  analyticsrevision.Reader
 	Spools     revisionfiles.CreateSpool
 	// NewResultID allocates the ID of a stored result. It is called outside a transaction.
@@ -50,17 +55,19 @@ type Options struct {
 	ComputeRootCAs *x509.CertPool
 	Credential     func(context.Context) (string, error)
 
-	// Zero takes the default of each.
+	// Zero takes the default of each. RequestTimeout is at most half of the lease of an acknowledgement.
 	RequestTimeout  time.Duration
 	TransferTimeout time.Duration
 	Lease           time.Duration
 }
 
-// Publication is one instance. Each tick holds the IDs of one result and one payload on disk, so the caller bounds
-// how many run at once.
+// Publication is one instance. Each Receive holds the IDs of one result and one payload on disk, so the caller
+// bounds how many run at once.
 type Publication struct {
-	Receive contract.Tick
-	close   func()
+	Receive     contract.Tick
+	Publish     contract.Tick
+	Acknowledge contract.Tick
+	close       func()
 }
 
 // Close releases idle connections. It does not wait for running ticks.
@@ -80,7 +87,8 @@ func New(o Options) (*Publication, error) {
 	if o.Lease == 0 {
 		o.Lease = defaultLease
 	}
-	if o.Pool == nil || o.Runner == nil || o.BindSource == nil || o.Lease < leaseTransfers*o.TransferTimeout {
+	if o.Pool == nil || o.Runner == nil || o.BindSource == nil || o.BindLatest == nil ||
+		o.Lease < leaseTransfers*o.TransferTimeout || shortLease < leaseRequests*o.RequestTimeout {
 		return nil, contract.ErrInvalidArgument
 	}
 
@@ -92,20 +100,25 @@ func New(o Options) (*Publication, error) {
 		return nil, contract.ErrInvalidArgument
 	}
 
-	withTx := func(ctx context.Context, fn func(context.Context, port.Store, record.LockSource) error) error {
+	withTx := func(ctx context.Context, fn func(context.Context, port.Store, port.Record) error) error {
 		return o.Runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			return fn(ctx, store.New(o.Pool, scope), o.BindSource(scope))
+			return fn(ctx, store.New(o.Pool, scope), port.Record{Lock: o.BindSource(scope), Latest: o.BindLatest(scope)})
 		})
 	}
 
 	service, err := application.New(application.Dependencies{
-		Queue: store.NewQueue(o.Pool), WithTx: withTx, Compute: compute, Spools: o.Spools, Revisions: o.Revisions,
+		Queue: store.NewQueue(o.Pool), WithTx: withTx, Compute: compute,
+		Outbox: store.NewAcknowledgements(o.Pool), Spools: o.Spools, Revisions: o.Revisions,
 		NewResultID: o.NewResultID, NewNonce: identity.RandomUUID, Jitter: rand.Float64,
-	}, application.Settings{Lease: o.Lease, PageSize: pageSize, ChunkBatch: chunkBatch, RowBatch: rowBatch})
+	}, application.Settings{
+		Lease: o.Lease, ShortLease: shortLease, PageSize: pageSize, ChunkBatch: chunkBatch, RowBatch: rowBatch,
+	})
 	if err != nil {
 		compute.Close()
 		return nil, err
 	}
 
-	return &Publication{Receive: service.Receive, close: compute.Close}, nil
+	return &Publication{
+		Receive: service.Receive, Publish: service.Publish, Acknowledge: service.Acknowledge, close: compute.Close,
+	}, nil
 }

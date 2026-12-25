@@ -1,4 +1,4 @@
-// Package compute fetches the terminal result of an Analytics job from Compute.
+// Package compute fetches the terminal result of an Analytics job from Compute and acknowledges it.
 package compute
 
 import (
@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -69,8 +70,15 @@ func New(options Options) (*Client, error) {
 
 func (c *Client) Close() { c.transport.CloseIdleConnections() }
 
-// get asks for one resource by its ID. No address from an answer is ever followed.
+// get asks for one resource by its ID.
 func (c *Client) get(ctx context.Context, before, id, after, accept string) (*http.Response, bool) {
+	return c.send(ctx, http.MethodGet, before, id, after, nil, map[string]string{"Accept": accept})
+}
+
+// send makes one request about the resource with the ID. No address from an answer is ever followed.
+func (c *Client) send(ctx context.Context, method, before, id, after string, body io.Reader,
+	headers map[string]string,
+) (*http.Response, bool) {
 	// The ID is one path segment. Escaping does not protect the two that name another path.
 	if id == "" || id == "." || id == ".." {
 		return nil, false
@@ -79,11 +87,13 @@ func (c *Client) get(ctx context.Context, before, id, after, accept string) (*ht
 	if err != nil || key == "" || len(key) > 512 || strings.ContainsAny(key, "\r\n") {
 		return nil, false
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+before+url.PathEscape(id)+after, nil)
+	request, err := http.NewRequestWithContext(ctx, method, c.origin+before+url.PathEscape(id)+after, body)
 	if err != nil {
 		return nil, false
 	}
-	request.Header.Set("Accept", accept)
+	for name, value := range headers {
+		request.Header.Set(name, value)
+	}
 	request.Header.Set("Accept-Encoding", "identity")
 	request.Header.Set("X-Internal-Api-Key", key)
 
@@ -110,21 +120,28 @@ func refusal(response *http.Response) port.Outcome {
 		return port.Unavailable
 	}
 
-	var reply struct {
-		Code string `json:"code"`
-	}
-	raw, ok := document(response)
-	if ok && json.Unmarshal(raw, &reply) != nil {
-		reply.Code = ""
-	}
+	code := errorCode(response)
 	switch {
-	case reply.Code == codePayloadExpired && response.StatusCode != http.StatusConflict:
+	case code == codePayloadExpired && response.StatusCode != http.StatusConflict:
 		return port.Expired
-	case reply.Code == codeJobNotFound, reply.Code == codeNotAvailable, reply.Code == codePayloadNotFound:
+	case code == codeJobNotFound, code == codeNotAvailable, code == codePayloadNotFound:
 		return port.Unknown
 	case response.StatusCode == http.StatusNotFound:
 		return port.Refused
 	default:
 		return port.Unavailable
 	}
+}
+
+// errorCode is the code of an error answer, or empty when the answer is not one of Compute's.
+func errorCode(response *http.Response) string {
+	var reply struct {
+		Code string `json:"code"`
+	}
+	raw, ok := document(response)
+	if !ok || json.Unmarshal(raw, &reply) != nil {
+		return ""
+	}
+
+	return reply.Code
 }

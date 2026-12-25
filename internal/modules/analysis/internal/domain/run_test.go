@@ -147,3 +147,50 @@ func TestWorkerTransitionsKeepTheRunValid(t *testing.T) {
 		t.Fatalf("a transition changed its receiver %+v", queued)
 	}
 }
+
+// The three conditions of ADR-102 for the latest analysis pointer.
+func TestRunTakesTheLatestPointer(t *testing.T) {
+	at := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	run := Run{ID: 5, RevisionID: "latest", PublishAsLatest: true, CreatedAt: at}
+	named := func(id int64, revision string, created time.Time) *Run {
+		return &Run{ID: id, RevisionID: revision, CreatedAt: created}
+	}
+	private := run
+	private.PublishAsLatest = false
+	for _, tc := range []struct {
+		name    string
+		run     Run
+		latest  string
+		current *Run
+		want    bool
+	}{
+		{"no pointer", run, "latest", nil, true},
+		{"not to be the latest", private, "latest", nil, false},
+		{"older Revision", run, "newer", nil, false},
+		{"Book without a Revision", run, "", nil, false},
+		{"pointer to another Revision", run, "latest", named(9, "older", at.Add(time.Hour)), true},
+		{"admitted later", run, "latest", named(9, "latest", at.Add(-time.Microsecond)), true},
+		{"admitted earlier", run, "latest", named(1, "latest", at.Add(time.Microsecond)), false},
+		{"same time, higher ID", run, "latest", named(4, "latest", at), true},
+		{"same time, lower ID", run, "latest", named(6, "latest", at), false},
+		{"itself", run, "latest", &run, false},
+	} {
+		if got := tc.run.TakesLatest(tc.latest, tc.current); got != tc.want {
+			t.Errorf("%s = %v", tc.name, got)
+		}
+	}
+}
+
+func TestCompletedRunIsTerminal(t *testing.T) {
+	at := time.Date(2026, 12, 25, 0, 0, 0, 123456789, time.UTC)
+	run := Run{Status: StatusRunning, ProgressStage: StagePersistingResult, Version: 4, UpdatedAt: at.Add(time.Second)}
+	done := run.Complete(at)
+	// The clock does not go back behind the last transition.
+	if done.validateState() != nil || done.Status != StatusCompleted || done.Version != 5 || done.Failure != nil ||
+		!done.CompletedAt.Equal(run.UpdatedAt) || run.CompletedAt != nil {
+		t.Fatalf("%+v", done)
+	}
+	if done = run.Complete(at.Add(time.Hour)); !done.CompletedAt.Equal(at.Add(time.Hour).Truncate(time.Microsecond)) {
+		t.Fatal(done.CompletedAt)
+	}
+}

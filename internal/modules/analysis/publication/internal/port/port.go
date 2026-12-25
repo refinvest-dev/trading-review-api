@@ -1,4 +1,5 @@
-// Package port is what receiving a result needs from the database, the disk, Compute and the Record module.
+// Package port is what receiving, publishing and acknowledging a result needs from the database, the disk, Compute
+// and the Record module.
 package port
 
 import (
@@ -15,6 +16,7 @@ import (
 // The phases of a Dispatch this feature reads and writes. Only PhaseResultReady is claimed.
 const (
 	PhaseResultReady = "RESULT_READY"
+	PhasePublished   = "PUBLISHED"
 	// PhaseHeld cannot be judged automatically. Nothing claims it.
 	PhaseHeld     = "POLL_HELD"
 	PhaseObsolete = "OBSOLETE"
@@ -72,9 +74,12 @@ type Stage struct {
 	ResultHashSpecification string
 }
 
-// Queue takes one due result. It waits for no parent and leaves a Run whose stage is sealed.
+// Queue takes one due result. It waits for no parent.
 type Queue interface {
+	// Claim takes a result that is still to be received.
 	Claim(ctx context.Context, nonce string, lease time.Duration) (claim Claim, found bool, err error)
+	// ClaimSealed takes a result whose stage is sealed and not yet published.
+	ClaimSealed(ctx context.Context, nonce string, lease time.Duration) (claim Claim, found bool, err error)
 }
 
 // Store is bound to one transaction.
@@ -101,10 +106,23 @@ type Store interface {
 	AddUnits(ctx context.Context, runID int64, units []result.Unit) error
 	// SealStage marks the stage of the claim complete. It fails when there is no such stage.
 	SealStage(ctx context.Context, runID, claimEpoch int64) error
+	// LoadSealed returns the header of a sealed stage.
+	LoadSealed(ctx context.Context, runID int64) (stage Stage, found bool, err error)
+	// PublishStage makes the sealed stage of the claim the result of its Run. It copies nothing and fails when
+	// there is no such stage.
+	PublishStage(ctx context.Context, runID, claimEpoch int64, at time.Time) error
+	// AddAcknowledgement queues what Compute is told about the result, due at once.
+	AddAcknowledgement(ctx context.Context, ack result.Acknowledgement, at time.Time) error
 }
 
-// Tx runs one transaction with the store and the Record source lock of it.
-type Tx func(context.Context, func(context.Context, Store, record.LockSource) error) error
+// Record is the Record side of one transaction. Latest needs the locks of Lock.
+type Record struct {
+	Lock   record.LockSource
+	Latest record.LatestAnalysis
+}
+
+// Tx runs one transaction with the store and the Record capabilities of it.
+type Tx func(context.Context, func(context.Context, Store, Record) error) error
 
 // Outcome says what one call to Compute proved.
 type Outcome int
@@ -152,6 +170,8 @@ type Compute interface {
 	Descriptor(ctx context.Context, jobID string) Lookup
 	// Payload writes the bytes to sink while it counts and hashes them.
 	Payload(ctx context.Context, download Download, sink io.Writer) Transfer
+	// Acknowledge sends the stored body under the stored key.
+	Acknowledge(ctx context.Context, delivery Delivery) Reply
 }
 
 // Spools hold a downloaded payload until it is verified and staged.

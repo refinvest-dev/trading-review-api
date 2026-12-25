@@ -1,4 +1,5 @@
-// Package postgres claims completed Analysis Dispatches and stores their received results.
+// Package postgres claims completed Analysis Dispatches, stores and publishes their results and keeps the outbox of
+// their acknowledgements.
 package postgres
 
 import (
@@ -22,13 +23,20 @@ var (
 	errChanged = errors.New("analysis dispatch, run or stage changed under its lock")
 )
 
-// A sealed result needs no Compute any more; it waits for its publication.
-const claimQuery = `
+// What a claim takes: a result to receive has no stage, or one that an earlier receipt did not finish. A sealed one
+// needs no Compute any more.
+const (
+	unreceived = `NOT EXISTS (SELECT 1 FROM trading_analysis_results r WHERE r.run_id=d.run_id AND r.status<>'STAGING')`
+	sealed     = `EXISTS (SELECT 1 FROM trading_analysis_results r WHERE r.run_id=d.run_id AND r.status='SEALED')`
+)
+
+func claimQuery(which string) string {
+	return `
 WITH due AS (
   SELECT d.run_id FROM trading_analysis_dispatches d
   WHERE d.status='RESULT_READY' AND d.next_attempt_at<=clock_timestamp()
     AND (d.lease_until IS NULL OR d.lease_until<=clock_timestamp())
-    AND NOT EXISTS (SELECT 1 FROM trading_analysis_results r WHERE r.run_id=d.run_id AND r.status<>'STAGING')
+    AND ` + which + `
   ORDER BY d.next_attempt_at,d.run_id
   FOR UPDATE OF d SKIP LOCKED LIMIT 1
 )
@@ -37,6 +45,7 @@ SET claim_epoch=d.claim_epoch+1,lease_nonce=$1::uuid,
   lease_until=clock_timestamp()+make_interval(secs=>$2),version=d.version+1,updated_at=clock_timestamp()
 FROM due WHERE d.run_id=due.run_id
 RETURNING d.run_id,d.claim_epoch,d.version`
+}
 
 // Queue claims outside any caller transaction: one statement takes the lease.
 type Queue struct{ pool *pgxpool.Pool }
@@ -44,8 +53,16 @@ type Queue struct{ pool *pgxpool.Pool }
 func NewQueue(pool *pgxpool.Pool) *Queue { return &Queue{pool: pool} }
 
 func (q *Queue) Claim(ctx context.Context, nonce string, lease time.Duration) (port.Claim, bool, error) {
+	return q.claim(ctx, unreceived, nonce, lease)
+}
+
+func (q *Queue) ClaimSealed(ctx context.Context, nonce string, lease time.Duration) (port.Claim, bool, error) {
+	return q.claim(ctx, sealed, nonce, lease)
+}
+
+func (q *Queue) claim(ctx context.Context, which, nonce string, lease time.Duration) (port.Claim, bool, error) {
 	claim := port.Claim{Nonce: nonce}
-	err := q.pool.QueryRow(ctx, claimQuery, nonce, lease.Seconds()).Scan(&claim.RunID, &claim.Epoch, &claim.Version)
+	err := q.pool.QueryRow(ctx, claimQuery(which), nonce, lease.Seconds()).Scan(&claim.RunID, &claim.Epoch, &claim.Version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return port.Claim{}, false, nil
 	}
