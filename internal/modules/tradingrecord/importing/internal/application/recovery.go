@@ -5,16 +5,13 @@ import (
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 )
 
 // replayPreparedFailure makes one bounded, replay-only check after advisory miss.
 // The exact miss control forces rollback, including a provisional namespace row.
 func (s *Service) replayPreparedFailure(
 	ctx context.Context,
-	owner ident.OwnerID,
-	parent ident.BookID,
-	cmd command.Command,
+	req creationRequest,
 	preparationErr error,
 ) (command.Result, error) {
 	if err := ctx.Err(); err != nil {
@@ -27,17 +24,17 @@ func (s *Service) replayPreparedFailure(
 		if store == nil {
 			return command.ErrUnavailable
 		}
-		claim, err := store.AcquireFence(ctx, owner, cmd.Key)
+		claim, err := store.AcquireFence(ctx, req.owner, req.Key)
 		if err != nil {
 			return err
 		}
-		if err := parentGuard(ctx, store, owner, parent); err != nil {
+		if _, err := loadParent(ctx, store, req); err != nil {
 			return err
 		}
 		if claim.New {
 			return port.ErrNoCreationReceipt
 		}
-		result, err = replay(ctx, store, owner, parent, cmd, claim)
+		result, err = replay(ctx, store, req, claim)
 		return err
 	})
 	if err == port.ErrNoCreationReceipt {
