@@ -10,6 +10,7 @@
 [U10](../../../engineering/ANALYSIS_RESULT_RECEIPT_VERIFICATION.md)도 격리 구현했다. G9는 `analysis/publication`, G11은 `tradingrecord`의
 spool을 공개 contract로 빌리는 것으로 정했다. U10은 stale 결과를 보류만 했다.
 [U11](../../../engineering/ANALYSIS_PUBLICATION_VERIFICATION.md)도 격리 구현했다. 응답표에 없던 경우의 처리는 그 기록에 있다.
+[U12](../../../engineering/ANALYSIS_PIPELINE_VERIFICATION.md)가 Worker에 연결하고 실제 Compute와 큰 결과로 확인했다.
 
 대조한 source는 D13과 같다(Go `e467cf0`, Context `3106d56`, Compute `f7f6332`). 읽었고 실행하지 않았다.
 

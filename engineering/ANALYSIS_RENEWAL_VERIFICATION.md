@@ -4,7 +4,7 @@
 [U6](ANALYSIS_POLL_VERIFICATION.md)의 poll이 기다리기만 하던 job에 grant를 다시 보내거나 다음 attempt를 시작하고, U6이 예약한 취소를
 보낸다.
 
-**tick을 돌리는 Worker는 없다.** `bootstrap.NewAnalysisTracking`의 호출자는 test뿐이고 Worker 모드·Main·설정 연결은 U12다.
+**tick을 돌리는 Worker는 없다.** `bootstrap.NewAnalysisTracking`의 호출자는 test뿐이고 Worker 모드·Main·설정 연결은 U12다(후속: [U12](ANALYSIS_PIPELINE_VERIFICATION.md)가 연결했다).
 `migrations/analysis/0013`은 테스트 schema에만 적용했고 기존 DB에는 적용·baseline·repair하지 않았다.
 **결과 단위(U8~U12) 전에는 활성화하지 않는다.**
 
@@ -56,6 +56,7 @@
   `/trading-review/` 아래의 모든 `404`를 그 code로 바꾼다. 따라서 U6·U7의 "route 부재"와 "job 없음" 구분은 실제 Compute에 성립하지 않는다.
   base URL이나 route가 잘못된 배포에서는 poll이 `POLL_HELD`가 되고 취소는 "job 없음"으로 끝난다. 이 변경에서 고치지 않았다. **Worker 연결(U12)
   전에 정해야 한다.** Compute source는 읽었고 실행하지 않았다.
+  후속: [U12](ANALYSIS_PIPELINE_VERIFICATION.md#없는-route와-없는-job)가 구분한다.
 
 ## 남은 한계
 
@@ -77,7 +78,7 @@ test Compute의 갱신·취소 동작은 [`analysis_renewal_compute_test.go`](..
 | APG-A09 | 통과 | `TestAnalysisTrackingAppliesAnUpdateOnce`, `...SurvivesALostCommitOfAnUpdate`, `...StoresNoSecretOfAnUpdate` |
 | APG-A10 | 통과 | `TestAnalysisTrackingStartsARetry`, `...SendsNothingPastTheCutoff` |
 | APG-A11 | 통과 | `TestAnalysisTrackingRestoresInputForARetry`, `...FailsAnInputThatCannotBeRestored`, `...CancelsTheJobOfAClosedRun` |
-| APG-A12 | **미실행**(U12로 넘긴다) | 실제 Compute의 입력 fetch 실패 → 새 attempt → `COMPLETED` |
+| APG-A12 | U5~U7에서는 미실행. [U12](ANALYSIS_PIPELINE_VERIFICATION.md)에서 통과 | 실제 Compute의 입력 fetch 실패 → 새 attempt → `COMPLETED` |
 
 표 밖에서 확인한 것: 갱신 응답표, 복원이 일시 실패하는 경우, lease를 잃은 tick, 두 instance의 취소, 8회 상한, 삭제와 갱신의 순서.
 
