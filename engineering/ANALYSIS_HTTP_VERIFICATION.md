@@ -54,6 +54,7 @@ caller는 `core-api`뿐이다.
 - `FAILED`의 `failure`는 `code`·`message`·`retryable`이다. message는 고정 문구이고 `details`는 내지 않는다. `code`가 공개
   `TradingReviewFailureCode` 밖이면 `500`이다.
 - `COMPLETED`는 `resultId`·`resultHash`·`evidenceHash`가 필수인데 저장할 column이 없다. 발행 단위 전까지 `500`으로 거절한다.
+  (후속: [U9](ANALYSIS_COMPLETED_RUN_VERIFICATION.md)가 발행된 결과로 채운다. 발행된 결과가 없는 `COMPLETED`는 계속 `500`이다.)
   목록에 그런 Run이 하나라도 있으면 그 page 전체가 `500`이다.
 
 ## 수용 조건과 결과
@@ -96,7 +97,7 @@ Go 1.27.4 windows/amd64에서 2026-12-23에 실행했다. 기준은 접수 branc
 ## 열기 전에 남은 것
 
 - [삭제의 Run 정리](ANALYSIS_RUN_DELETION_VERIFICATION.md)는 발송한 적 없는 Run까지다. Worker가 진행시킨 Run은 삭제를 보류시킨다.
-- 결과 조회 채택과 결과 column. 그 전에는 `COMPLETED`를 낼 수 없다.
+- 결과 조회 구현과 결과 발행(U11). `COMPLETED`의 표현은 [U9](ANALYSIS_COMPLETED_RUN_VERIFICATION.md)가 더했다.
 - Main mode·runtime 설정 선택, Core 중계, 실제 Core 위임 발급과 권위 서버, Auth의 Member 잠금 함수.
 - Worker, `startedAt`, 100건 목록 응답의 크기·지연 측정.
 

@@ -90,3 +90,19 @@ func (r *Reader) ListByBookID(
 
 	return runs, err
 }
+
+func (r *Reader) PublishedResultsByRunIDs(ctx context.Context, runIDs []int64) (map[int64]domain.PublishedResult, error) {
+	results := make(map[int64]domain.PublishedResult, len(runIDs))
+	err := r.scope.ReadRows(ctx, r.pool, runrow.PublishedResults, []any{runIDs}, func(rows pgx.Rows) error {
+		for rows.Next() {
+			runID, result, err := runrow.ScanPublishedResult(rows.Scan)
+			if err != nil {
+				return err
+			}
+			results[runID] = result
+		}
+		return nil
+	})
+
+	return results, err
+}

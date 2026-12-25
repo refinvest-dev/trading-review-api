@@ -19,6 +19,8 @@ type Store interface {
 	LoadByID(ctx context.Context, ownerID, runID int64) (domain.Run, error)
 	// LoadLive is the Run of a logical execution that has not failed. found is false when there is none.
 	LoadLive(ctx context.Context, logicalKey string) (run domain.Run, found bool, err error)
+	// LoadPublishedResult is the published result of a Run. found is false when it has none.
+	LoadPublishedResult(ctx context.Context, runID int64) (result domain.PublishedResult, found bool, err error)
 	// LatestFailedID is zero when the logical execution never failed.
 	LatestFailedID(ctx context.Context, logicalKey string) (int64, error)
 	// Insert stores the Run identity, the Run and its Dispatch.

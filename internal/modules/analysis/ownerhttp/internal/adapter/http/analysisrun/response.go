@@ -26,6 +26,9 @@ type runResponse struct {
 	QualityStatus string           `json:"qualityStatus"`
 	CreatedAt     time.Time        `json:"createdAt"`
 	UpdatedAt     time.Time        `json:"updatedAt"`
+	ResultID      string           `json:"resultId,omitempty"`
+	ResultHash    string           `json:"resultHash,omitempty"`
+	EvidenceHash  string           `json:"evidenceHash,omitempty"`
 	CompletedAt   *time.Time       `json:"completedAt,omitempty"`
 	Failure       *failureResponse `json:"failure,omitempty"`
 }
@@ -45,12 +48,12 @@ type pageResponse struct {
 
 const failureMessage = "분석을 완료하지 못했습니다."
 
-// toResponse refuses a state the public schema cannot carry. A COMPLETED Run requires result fields
-// that only the publication unit will store, so it is refused until then.
+// toResponse refuses a state the public schema cannot carry.
 func toResponse(run contract.Run) (runResponse, error) {
 	if run.ID <= 0 || run.BookID <= 0 || run.RevisionID == "" || run.ProgressStage == "" ||
 		!json.Valid(run.VersionSet) || !json.Valid(run.AnalysisConfig) || run.AnalysisConfigHash == "" ||
-		run.QualityStatus == "" || run.CreatedAt.IsZero() || run.UpdatedAt.IsZero() {
+		run.QualityStatus == "" || run.CreatedAt.IsZero() || run.UpdatedAt.IsZero() ||
+		(run.Result != nil) != (run.Status == domain.StatusCompleted) {
 		return runResponse{}, contract.ErrIntegrity
 	}
 
@@ -73,6 +76,15 @@ func toResponse(run contract.Run) (runResponse, error) {
 		if run.CompletedAt != nil || run.Failure != nil {
 			return runResponse{}, contract.ErrIntegrity
 		}
+	case domain.StatusCompleted:
+		if run.CompletedAt == nil || run.Failure != nil || run.Result.ID <= 0 ||
+			!domain.IsSHA256(run.Result.ResultHash) || !domain.IsSHA256(run.Result.EvidenceHash) {
+			return runResponse{}, contract.ErrIntegrity
+		}
+		completed := run.CompletedAt.UTC()
+		out.CompletedAt = &completed
+		out.ResultID = strconv.FormatInt(run.Result.ID, 10)
+		out.ResultHash, out.EvidenceHash = run.Result.ResultHash, run.Result.EvidenceHash
 	case "FAILED":
 		if run.CompletedAt == nil || run.Failure == nil || !domain.IsPublicFailureCode(run.Failure.Code) {
 			return runResponse{}, contract.ErrIntegrity

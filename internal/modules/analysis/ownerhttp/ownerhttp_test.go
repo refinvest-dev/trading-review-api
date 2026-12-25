@@ -244,7 +244,23 @@ func TestResponsesOutsideThePublicSchemaAreNotSent(t *testing.T) {
 		"private code": func(r *contract.Run) {
 			r.Status, r.CompletedAt, r.Failure = "FAILED", &completed, &contract.Failure{Code: "PRIVATE"}
 		},
-		"version set": func(r *contract.Run) { r.VersionSet = nil },
+		"version set":           func(r *contract.Run) { r.VersionSet = nil },
+		"completed with no end": func(r *contract.Run) { *r = completedRun(); r.CompletedAt = nil },
+		"completed with a failure": func(r *contract.Run) {
+			*r = completedRun()
+			r.Failure = &contract.Failure{Code: "RETRY_EXHAUSTED"}
+		},
+		"result ID":     func(r *contract.Run) { *r = completedRun(); r.Result.ID = 0 },
+		"result hash":   func(r *contract.Run) { *r = completedRun(); r.Result.ResultHash = strings.Repeat("A", 64) },
+		"evidence hash": func(r *contract.Run) { *r = completedRun(); r.Result.EvidenceHash = "" },
+		"running with a result": func(r *contract.Run) {
+			*r = completedRun()
+			r.Status, r.CompletedAt = "RUNNING", nil
+		},
+		"failed with a result": func(r *contract.Run) {
+			*r = completedRun()
+			r.Status, r.Failure = "FAILED", &contract.Failure{Code: "RETRY_EXHAUSTED"}
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			stored := run()
@@ -287,6 +303,42 @@ func TestAnOversizedInputFailureIsServed(t *testing.T) {
 	failure, _ := body["failure"].(map[string]any)
 	if status != http.StatusOK || failure["code"] != "ANALYTICS_INPUT_TOO_LARGE" || failure["retryable"] != false {
 		t.Fatalf("get = %d %v", status, body)
+	}
+}
+
+func completedRun() contract.Run {
+	stored := run()
+	completed := stored.CreatedAt
+	stored.Status, stored.ProgressStage, stored.CompletedAt = "COMPLETED", "TERMINAL", &completed
+	// The ID is one a JavaScript number cannot carry.
+	stored.Result = &contract.Result{
+		ID: 9007199254740993, ResultHash: strings.Repeat("a", 64), EvidenceHash: strings.Repeat("b", 64),
+	}
+
+	return stored
+}
+
+// The three operations serve a COMPLETED Run in the same form (ADR-102 returns an existing Run as it is).
+func TestACompletedRunIsServedWithItsResult(t *testing.T) {
+	o := options()
+	o.Admit = func(context.Context, contract.Command) (contract.Run, error) { return completedRun(), nil }
+	o.Get = func(context.Context, query.GetQuery) (contract.Run, error) { return completedRun(), nil }
+	o.List = func(_ context.Context, q query.ListQuery) (query.Page, error) {
+		return query.Page{Items: []contract.Run{completedRun()}, Page: q.Page, Size: q.Size, Total: 1}, nil
+	}
+
+	for _, r := range []*http.Request{
+		request(http.MethodPost, admitPath), request(http.MethodGet, getPath), request(http.MethodGet, listPath),
+	} {
+		_, body := serve(t, o, r)
+		if items, listed := body["items"].([]any); listed {
+			body = items[0].(map[string]any)
+		}
+		if body["status"] != "COMPLETED" || body["resultId"] != "9007199254740993" ||
+			body["resultHash"] != strings.Repeat("a", 64) || body["evidenceHash"] != strings.Repeat("b", 64) ||
+			body["completedAt"] != "2026-01-02T03:04:05Z" || body["failure"] != nil || len(body) != 15 {
+			t.Fatal(r.Method, r.URL.Path, body)
+		}
 	}
 }
 

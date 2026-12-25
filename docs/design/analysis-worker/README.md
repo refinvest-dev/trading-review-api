@@ -104,6 +104,7 @@ Worker authority의 실제 profile/쓰기 선형화는 후속 gate이며 owner �
 U8도 [격리 구현](../../../engineering/ANALYSIS_RESULT_STORAGE_VERIFICATION.md)했다(2026-12-25, 결과를 쓰는 code 없음).
 U7도 [격리 구현](../../../engineering/ANALYSIS_RENEWAL_VERIFICATION.md)했다(2026-12-25, Worker 없음).
 U10은 sealed stage까지 [격리 구현](../../../engineering/ANALYSIS_RESULT_RECEIPT_VERIFICATION.md)했다(2026-12-25, Worker·발행 없음).
+U9도 [격리 구현](../../../engineering/ANALYSIS_COMPLETED_RUN_VERIFICATION.md)했다(2026-12-25).
 
 | 순서 | 단위 | 선행 | 상세 |
 |---|---|---|---|

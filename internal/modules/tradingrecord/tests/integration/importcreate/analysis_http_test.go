@@ -319,7 +319,8 @@ func TestAnalysisHTTPAdmitsAndReadsTheSameRun(t *testing.T) {
 		t.Fatal("failed Run", failed)
 	}
 
-	// A code outside the public enum, and a COMPLETED Run that has no result yet, are not sent.
+	// A code outside the public enum, and a COMPLETED Run that has no result, are not sent.
+	s.installMigrations(t, "analysis/0012_result_storage.sql")
 	s.exec(t, `UPDATE trading_analysis_runs SET failure_code='PRIVATE_DETAIL'`)
 	s.get(t, id, 500, "INTERNAL_ERROR")
 	s.list(t, "", 500, "INTERNAL_ERROR")

@@ -65,6 +65,15 @@ type Run struct {
 	UpdatedAt          time.Time
 	CompletedAt        *time.Time
 	Failure            *Failure
+	// Result is set exactly when the Run is COMPLETED.
+	Result *Result
+}
+
+// Result names the published result of a COMPLETED Run.
+type Result struct {
+	ID           int64
+	ResultHash   string
+	EvidenceHash string
 }
 
 type Failure struct {

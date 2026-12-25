@@ -101,15 +101,20 @@ func (s *Service) Admit(ctx context.Context, cmd contract.Command) (contract.Run
 	}
 
 	var run domain.Run
+	var result *domain.PublishedResult
 	err = s.WithTx(ctx, func(ctx context.Context, store port.Store, lockSource record.LockSource) error {
 		run, err = s.admit(ctx, store, lockSource, req, id)
+		if err != nil {
+			return err
+		}
+		result, err = publishedResult(ctx, store, run)
 		return err
 	})
 	if err != nil {
 		return contract.Run{}, err
 	}
 
-	return view(run), nil
+	return view(run, result), nil
 }
 
 func (s *Service) parse(cmd contract.Command) (request, error) {
@@ -294,6 +299,23 @@ func load(ctx context.Context, store port.Store, ownerID, runID int64) (domain.R
 	return run, nil
 }
 
+// publishedResult is nil for a Run that is not COMPLETED. A COMPLETED Run without a result is a fault, and the
+// transaction then keeps nothing of the request.
+func publishedResult(ctx context.Context, store port.Store, run domain.Run) (*domain.PublishedResult, error) {
+	if run.Status != domain.StatusCompleted {
+		return nil, nil
+	}
+	result, found, err := store.LoadPublishedResult(ctx, run.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !found || result.Validate() != nil {
+		return nil, contract.ErrIntegrity
+	}
+
+	return &result, nil
+}
+
 func sourceError(err error) error {
 	switch {
 	case errors.Is(err, record.ErrNotFound):
@@ -307,7 +329,7 @@ func sourceError(err error) error {
 	}
 }
 
-func view(run domain.Run) contract.Run {
+func view(run domain.Run, result *domain.PublishedResult) contract.Run {
 	out := contract.Run{
 		ID:                 run.ID,
 		BookID:             run.BookID,
@@ -324,6 +346,11 @@ func view(run domain.Run) contract.Run {
 	}
 	if run.Failure != nil {
 		out.Failure = &contract.Failure{Code: run.Failure.Code, Retryable: run.Failure.Retryable}
+	}
+	if result != nil {
+		out.Result = &contract.Result{
+			ID: result.ID, ResultHash: result.ResultHash, EvidenceHash: result.EvidenceHash,
+		}
 	}
 
 	return out
