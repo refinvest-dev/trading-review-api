@@ -1,4 +1,4 @@
-// Package analysisrun serves the three internal ADR-102 operations.
+// Package analysisrun serves the internal ADR-102 operations and ADR-106 result reads.
 package analysisrun
 
 import (
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/admission"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/resultquery"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/runquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/httpinput"
@@ -19,20 +20,25 @@ import (
 // Options holds the use cases and the admission of their operations. An operation without both is not
 // served. At least one is required.
 type Options struct {
-	Timeout time.Duration
-	Access  owneradmission.AnalysisAccess
-	Admit   contract.Admit
-	Get     query.Get
-	List    query.List
+	Timeout   time.Duration
+	Access    owneradmission.AnalysisAccess
+	Admit     contract.Admit
+	Get       query.Get
+	List      query.List
+	GetReview resultquery.GetReview
+	GetMetric resultquery.GetMetric
 }
 
 type Handler struct{ options Options }
 
 func New(o Options) (*Handler, error) {
-	if o.Timeout <= 0 || (o.Admit == nil && o.Get == nil && o.List == nil) ||
+	served := o.Admit != nil || o.Get != nil || o.List != nil || o.GetReview != nil || o.GetMetric != nil
+	if o.Timeout <= 0 || !served ||
 		o.Admit != nil && o.Access.Admit == nil ||
 		o.Get != nil && o.Access.GetRun == nil ||
-		o.List != nil && o.Access.ListRuns == nil {
+		o.List != nil && o.Access.ListRuns == nil ||
+		o.GetReview != nil && o.Access.GetReview == nil ||
+		o.GetMetric != nil && o.Access.GetMetric == nil {
 		return nil, owneradmission.ErrConfig
 	}
 
@@ -45,6 +51,8 @@ const (
 	runPrefix      = "/internal/trading-review/v1/analysis-runs/"
 	bookPrefix     = "/internal/trading-review/v1/books/"
 	runsSuffix     = "/analysis-runs"
+	reviewSuffix   = "/review"
+	metricsInfix   = "/metrics/"
 )
 
 // operation serves one matched request after the shared transport checks.
@@ -64,6 +72,15 @@ func (h *Handler) route(r *http.Request) (operation, string) {
 		}
 		if id, ok := segment(path, bookPrefix, runsSuffix); ok && h.options.List != nil {
 			return h.list, id
+		}
+		if id, ok := segment(path, runPrefix, reviewSuffix); ok && h.options.GetReview != nil {
+			return h.review, id
+		}
+		if run, metric, ok := strings.Cut(path, metricsInfix); ok && h.options.GetMetric != nil {
+			id, named := segment(run, runPrefix, "")
+			if named && metric != "" && !strings.Contains(metric, "/") {
+				return h.metric(metric), id
+			}
 		}
 	}
 

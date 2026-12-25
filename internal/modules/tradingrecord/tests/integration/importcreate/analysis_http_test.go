@@ -63,6 +63,7 @@ func (a analysisRig) serve(t *testing.T) analysisHTTP {
 	caller := &identity.options.Callers[0]
 	caller.CreateImportAllowed = false
 	caller.AdmitAnalysisAllowed, caller.GetAnalysisRunAllowed, caller.ListAnalysisRunsAllowed = true, true, true
+	caller.GetAnalysisReviewAllowed, caller.GetAnalysisMetricAllowed = true, true
 
 	file := filepath.Join(t.TempDir(), "version-set.json")
 	if err := os.WriteFile(file, approvedVersionSet(t), 0600); err != nil {
@@ -102,7 +103,8 @@ func (s analysisHTTP) request(t *testing.T, method, path, token, body string) *h
 	return r
 }
 
-// send checks what every response of the three operations has.
+// send checks what every response of the operations has. Whether a missing result can be asked for again depends on
+// its Run, so the caller checks that.
 func (s analysisHTTP) send(t *testing.T, r *http.Request, status int, code string) map[string]any {
 	t.Helper()
 	response, err := s.server.Client().Do(r)
@@ -119,7 +121,7 @@ func (s analysisHTTP) send(t *testing.T, r *http.Request, status int, code strin
 	}
 	retryable := status >= 502 || code == "CONCURRENT_MODIFICATION"
 	if status >= 400 && (len(body) != 4 || body["code"] != code || body["traceId"] != importTrace[3:35] ||
-		body["retryable"] != retryable || body["message"] == "") {
+		body["retryable"] != retryable && code != "RESULT_NOT_AVAILABLE" || body["message"] == "") {
 		t.Fatalf("%s %s error = %v, want %s", r.Method, r.URL.RequestURI(), body, code)
 	}
 	return body
@@ -413,6 +415,9 @@ func TestAnalysisHTTPAnswersGoneAfterAParentDeletion(t *testing.T) {
 			}
 
 			s.get(t, id, 410, "RESOURCE_DELETED")
+			for _, read := range resultReads() {
+				s.readResult(t, read, id, 410, "RESOURCE_DELETED")
+			}
 			s.list(t, "", 410, "RESOURCE_DELETED")
 			s.post(t, "key", analysisBody(analysisConfigJSON), 410, "RESOURCE_DELETED")
 			s.send(t, s.request(t, http.MethodGet, s.listPath(""), s.foreign(analysisListScope), ""), 404, "RESOURCE_NOT_FOUND")

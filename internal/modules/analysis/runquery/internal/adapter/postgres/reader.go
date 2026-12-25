@@ -3,7 +3,6 @@ package postgres
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -26,28 +25,16 @@ type Reader struct {
 func New(pool *pgxpool.Pool, scope *database.Scope) *Reader { return &Reader{pool: pool, scope: scope} }
 
 func (r *Reader) RequireSnapshot(ctx context.Context) error {
-	var isolation string
-	if err := r.scope.Scan(ctx, r.pool, `SELECT current_setting('transaction_isolation')`, nil, &isolation); err != nil {
-		return err
-	}
-	if isolation != "repeatable read" {
+	snapshot, err := runrow.InSnapshot(ctx, r.pool, r.scope)
+	if err == nil && !snapshot {
 		return query.ErrUnavailable
 	}
 
-	return nil
+	return err
 }
 
 func (r *Reader) FindByID(ctx context.Context, ownerID, runID int64) (domain.Run, bool, error) {
-	run, err := runrow.Scan(func(destinations ...any) error {
-		return r.scope.Scan(ctx, r.pool,
-			`SELECT `+runrow.Columns+` FROM trading_analysis_runs WHERE id=$1 AND owner_member_id=$2`,
-			[]any{runID, ownerID}, destinations...)
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.Run{}, false, nil
-	}
-
-	return run, err == nil, err
+	return runrow.FindOwned(ctx, r.pool, r.scope, ownerID, runID)
 }
 
 func (r *Reader) SessionIDsByBookID(ctx context.Context, ownerID, bookID int64) ([]int64, error) {

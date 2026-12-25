@@ -26,6 +26,7 @@ Book 삭제 Worker가 쓰는 migration에 [tradingrecord/0010](../migrations/tra
 [analysis/0002](../migrations/analysis/0002_session_deletion_inventory.sql)가 필요하다. Worker의 DB role에는 Book 삭제 Worker와 같은
 원장 정리 권한과 `trading_books` 갱신 권한이 있어야 한다. 운영 DB의 적용과 권한은 확인하지 않았다.
 Core의 `trading_ledger_revision_records` index(V23)는 Worker를 켜기 전의 선행 조건이며 운영 적용을 확인하지 않았다.
+[`trading_ledger_allocations`의 index 두 개](LEDGER_DELETION_SIZE_VERIFICATION.md#결정)도 선행 조건이며 Core migration이 아직 없다.
 
 ## 격리 PostgreSQL 결과
 

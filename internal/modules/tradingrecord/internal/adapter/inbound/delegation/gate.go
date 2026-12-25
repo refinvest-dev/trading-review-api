@@ -76,6 +76,8 @@ type Caller struct {
 	AdmitAnalysisAllowed       bool
 	GetAnalysisRunAllowed      bool
 	ListAnalysisRunsAllowed    bool
+	GetAnalysisReviewAllowed   bool
+	GetAnalysisMetricAllowed   bool
 }
 
 type Options struct {
@@ -98,7 +100,7 @@ type Options struct {
 	GetImportSession    importsession.Get
 	ListImportSessions  importsession.List
 	UploadArtifact      importartifact.UploadSession
-	// Analysis serves the Authorize capabilities of the ADR-102 operations, which hold no use case here.
+	// Analysis serves the Authorize capabilities of the ADR-102 and ADR-106 operations, which hold no use case here.
 	Analysis    bool
 	Timeout     time.Duration
 	MaxInFlight int
@@ -124,6 +126,8 @@ type credential struct {
 	analysisAdmitAllowed     bool
 	analysisRunGetAllowed    bool
 	analysisRunListAllowed   bool
+	analysisReviewGetAllowed bool
+	analysisMetricGetAllowed bool
 }
 
 var actorPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
@@ -205,8 +209,9 @@ func New(o Options) (*Gate, error) {
 		if caller.UploadArtifactAllowed && (o.UploadArtifact == nil || caller.ID != "core-api") {
 			return nil, owneradmission.ErrConfig
 		}
-		if (caller.AdmitAnalysisAllowed || caller.GetAnalysisRunAllowed || caller.ListAnalysisRunsAllowed) &&
-			(!o.Analysis || caller.ID != "core-api") {
+		analysis := caller.AdmitAnalysisAllowed || caller.GetAnalysisRunAllowed || caller.ListAnalysisRunsAllowed ||
+			caller.GetAnalysisReviewAllowed || caller.GetAnalysisMetricAllowed
+		if analysis && (!o.Analysis || caller.ID != "core-api") {
 			return nil, owneradmission.ErrConfig
 		}
 		actors[caller.ID] = true
@@ -235,6 +240,8 @@ func New(o Options) (*Gate, error) {
 				analysisAdmitAllowed:     caller.AdmitAnalysisAllowed,
 				analysisRunGetAllowed:    caller.GetAnalysisRunAllowed,
 				analysisRunListAllowed:   caller.ListAnalysisRunsAllowed,
+				analysisReviewGetAllowed: caller.GetAnalysisReviewAllowed,
+				analysisMetricGetAllowed: caller.GetAnalysisMetricAllowed,
 			})
 		}
 	}
@@ -381,6 +388,10 @@ func (g *Gate) runWithDecision(
 				allowed = candidate.analysisRunGetAllowed
 			case authority.AnalysisRunListProfile:
 				allowed = candidate.analysisRunListAllowed
+			case authority.AnalysisReviewGetProfile:
+				allowed = candidate.analysisReviewGetAllowed
+			case authority.AnalysisMetricGetProfile:
+				allowed = candidate.analysisMetricGetAllowed
 			}
 		}
 	}

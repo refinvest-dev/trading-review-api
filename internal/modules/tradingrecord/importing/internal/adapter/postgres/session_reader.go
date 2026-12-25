@@ -12,9 +12,9 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/adapter/importpins"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	pins "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/revisionquality"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
-	"github.com/refinvest-dev/trading-review-api/internal/platform/strictjson"
 )
 
 type SessionReader struct {
@@ -121,7 +121,7 @@ func validateOutcome(view *importsession.SessionView) error {
 			return importsession.ErrIntegrity
 		}
 	case "ACCEPTED":
-		if view.CreatedLedgerRevisionID == nil || view.CompletedAt == nil || view.Failure != nil || !hasQuality || !validQuality(view.QualitySummary) {
+		if view.CreatedLedgerRevisionID == nil || view.CompletedAt == nil || view.Failure != nil || !hasQuality || !revisionquality.Valid(view.QualitySummary) {
 			return importsession.ErrIntegrity
 		}
 	case "REJECTED", "PROCESSING_FAILED":
@@ -134,60 +134,6 @@ func validateOutcome(view *importsession.SessionView) error {
 		return importsession.ErrIntegrity
 	}
 	return nil
-}
-
-func validQuality(raw []byte) bool {
-	fields, err := strictjson.Object(raw, "qualityStatus", "rowCountsByArtifactRole", "ignoredNonTradingRowCounts",
-		"validationIssues", "reconciliationStatusCounts", "capability", "excludedReasonCounts")
-	if err != nil || len(fields) != 7 {
-		return false
-	}
-	var qualityStatus string
-	if json.Unmarshal(fields["qualityStatus"], &qualityStatus) != nil {
-		return false
-	}
-	switch qualityStatus {
-	case "PENDING", "ACCEPTABLE", "ACCEPTABLE_WITH_EXCLUSIONS", "REJECTED":
-	default:
-		return false
-	}
-	for _, name := range []string{"rowCountsByArtifactRole", "ignoredNonTradingRowCounts", "reconciliationStatusCounts", "excludedReasonCounts"} {
-		var counts map[string]*int64
-		if json.Unmarshal(fields[name], &counts) != nil || counts == nil {
-			return false
-		}
-		for _, count := range counts {
-			if count == nil || *count < 0 {
-				return false
-			}
-		}
-	}
-	var capabilities []string
-	if json.Unmarshal(fields["capability"], &capabilities) != nil || capabilities == nil {
-		return false
-	}
-	var issues []json.RawMessage
-	if json.Unmarshal(fields["validationIssues"], &issues) != nil || issues == nil {
-		return false
-	}
-	for _, issue := range issues {
-		fields, err := strictjson.Object(issue, "code", "severity", "artifactRole", "sourceRowNumber", "field")
-		if err != nil {
-			return false
-		}
-		var value struct {
-			Code, Severity, ArtifactRole string
-			Field                        *string
-			SourceRowNumber              *int64
-		}
-		if json.Unmarshal(issue, &value) != nil || value.Code == "" ||
-			(value.Severity != "WARNING" && value.Severity != "ERROR") ||
-			(value.ArtifactRole != "TRADE_HISTORY" && value.ArtifactRole != "POSITION_HISTORY") ||
-			(value.SourceRowNumber != nil && *value.SourceRowNumber <= 0) || len(fields) < 3 {
-			return false
-		}
-	}
-	return true
 }
 
 func projectArtifactRoles(view *importsession.SessionView) error {

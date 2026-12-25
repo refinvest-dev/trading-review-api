@@ -1,5 +1,7 @@
 package postgres
 
+import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/revisionquality"
+
 // All Scope, Session, Artifact, and Publication fields share one READ COMMITTED statement snapshot.
 // Create holds the Member lock and supplies its Book. An independent read resolves the Book by Session ID.
 const currentSessionSQL = `
@@ -54,7 +56,7 @@ const sessionProjectionSQL = `jsonb_build_object(
     'CreatedLedgerRevisionID',r.id::text,
     'QualitySummary',CASE WHEN octet_length(r.quality_report_json::text)+octet_length(r.capability_json::text)<=$6
         AND jsonb_typeof(r.quality_report_json)='object' AND jsonb_typeof(r.capability_json)='array'
-        THEN r.quality_report_json || jsonb_build_object('capability',r.capability_json) END,
+        THEN ` + revisionquality.Summary + ` END,
     'Artifacts',COALESCE((SELECT jsonb_agg(jsonb_build_object(
         'ID', d.id::text,'ImportSessionID',d.import_session_id::text,'Role',d.artifact_role,'Filename',d.filename,
         'ContentType',d.content_type,'ByteSize',d.byte_size,'SHA256',d.content_sha256,'DialectCandidate',d.dialect_candidate,

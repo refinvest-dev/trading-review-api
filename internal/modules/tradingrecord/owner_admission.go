@@ -45,6 +45,8 @@ type OwnerQueryCaller struct {
 	AdmitAnalysisAllowed       bool
 	GetAnalysisRunAllowed      bool
 	ListAnalysisRunsAllowed    bool
+	GetAnalysisReviewAllowed   bool
+	GetAnalysisMetricAllowed   bool
 }
 
 func (OwnerQueryCaller) String() string     { return "OwnerQueryCaller(redacted)" }
@@ -98,7 +100,7 @@ func NewRawArtifactDeletionHTTP(options OwnerQueryAdmissionOptions, execute arti
 	return composition.NewRawArtifactDeletionHTTP(ownerAdmissionOptions(options, nil, nil), execute)
 }
 
-// NewAnalysisAccess prepares the admission of the three ADR-102 operations with its own authority
+// NewAnalysisAccess prepares the admission of the ADR-102 and ADR-106 operations with its own authority
 // client. It mounts no route; close is called after the caller has stopped and joined requests.
 func NewAnalysisAccess(options OwnerQueryAdmissionOptions) (owneradmission.AnalysisAccess, func(), error) {
 	return composition.NewAnalysisAccess(ownerAdmissionOptions(options, nil, nil))
@@ -145,6 +147,8 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 			AdmitAnalysisAllowed:       caller.AdmitAnalysisAllowed,
 			GetAnalysisRunAllowed:      caller.GetAnalysisRunAllowed,
 			ListAnalysisRunsAllowed:    caller.ListAnalysisRunsAllowed,
+			GetAnalysisReviewAllowed:   caller.GetAnalysisReviewAllowed,
+			GetAnalysisMetricAllowed:   caller.GetAnalysisMetricAllowed,
 		})
 	}
 	return options

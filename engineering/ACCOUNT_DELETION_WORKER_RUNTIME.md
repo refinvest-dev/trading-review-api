@@ -24,6 +24,7 @@
 - [.env.example](../.env.example)의 `TRADING_REVIEW_ACCOUNT_DELETE_*`에 Core·Go raw root, Core workspace·Revision·JVM
   임시 저장소, storage ID와 Compute HTTPS 설정을 지정한다. Compute는 기존 `REFINVEST_INTERNAL_API_KEY`를 사용한다.
   기본 poll은 1초, Compute 요청 제한은 5초, tick 제한은 20초, lease는 1분이다.
+  큰 Revision의 정리에는 [`trading_ledger_allocations`의 index 두 개](LEDGER_DELETION_SIZE_VERIFICATION.md#결정)가 먼저 필요하다.
 - Account 실행에는 [Record migration 0007](../migrations/tradingrecord/0007_account_deletion_retained_book_scope.sql)을 포함한
   Record·Analysis 삭제 workset과 기존 운영 데이터 인계가 필요하다. 실제 배포 전 Core의 Trading Review writer와 legacy
   파일 writer를 중단하고 인계된 로컬 저장소를 지정해야 한다.
