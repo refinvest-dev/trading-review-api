@@ -19,6 +19,7 @@ Go API Main은 `owner-query` TLS 설정에서 `bookDeleteEnabled`를 명시한 �
   `REFINVEST_INTERNAL_API_KEY`로 HTTPS Compute를 호출한다. 선택한 CA 파일을 지정하면 그 CA를 사용하며
   생략하면 시스템 trust store를 사용한다.
 - 기본값은 poll 1초, Compute 요청 제한 5초, tick 제한 20초, lease 1분이다.
+  큰 Revision을 이 안에 정리하려면 [`trading_ledger_allocations`의 index 두 개](LEDGER_DELETION_SIZE_VERIFICATION.md#결정)가 먼저 있어야 한다. Core migration은 아직 없다.
   한 tick은 요청 하나를 선점하고 항목 또는 체크포인트가 lease를 반환하면 끝난다.
   Compute 대기나 정리 지연에도 다음 실행 시각은 PostgreSQL이 결정한다.
   아직 진행할 수 있는 항목이 없으면 현재 lease 만료 후 다시 시도한다.

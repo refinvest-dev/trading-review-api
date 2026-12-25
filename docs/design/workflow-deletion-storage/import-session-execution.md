@@ -137,6 +137,7 @@ Go 코드나 Worker를 실행한 결과가 아니다.
 Worker 기본값은 tick 20초, lease 1분이므로 index 없이는 이 크기를 정리하지 못한다. 시간이 초과되면 Tx가 rollback되어 같은 일을 반복한다.
 Book 삭제도 같은 영향을 받는다. Session 하나, record 20,000건인 Book에서 5.9초가 0.8초로 줄었다.
 **이 index는 Session 삭제 Worker를 켜기 위한 선행 조건이다.** Core migration V23으로 병합됐다([core-api#210](https://github.com/refinvest-dev/core-api/pull/210)). 운영 DB 적용은 확인하지 않았다.
+후속(2026-12-26): V23만으로는 부족하다. allocation이 많은 Revision에는 [`trading_ledger_allocations`의 index 두 개](../../../engineering/LEDGER_DELETION_SIZE_VERIFICATION.md)가 더 필요하다.
 
 ## 구현 순서
 
