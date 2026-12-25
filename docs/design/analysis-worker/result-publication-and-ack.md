@@ -7,6 +7,8 @@
 
 후속(2026-12-25): [U8](../../../engineering/ANALYSIS_RESULT_STORAGE_VERIFICATION.md)을 격리 구현했다. D14-8의 "지금 보류한다"는 그 전의
 상태이며, 구현하면서 정한 table·column은 그 기록에 있다.
+[U10](../../../engineering/ANALYSIS_RESULT_RECEIPT_VERIFICATION.md)도 격리 구현했다. G9는 `analysis/publication`, G11은 `tradingrecord`의
+spool을 공개 contract로 빌리는 것으로 정했다. 발행 전 단계라 stale 결과는 폐기 ACK 대신 보류한다(D14-6은 U11).
 
 대조한 source는 D13과 같다(Go `e467cf0`, Context `3106d56`, Compute `f7f6332`). 읽었고 실행하지 않았다.
 
