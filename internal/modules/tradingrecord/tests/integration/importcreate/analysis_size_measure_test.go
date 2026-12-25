@@ -4,9 +4,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -25,19 +23,7 @@ func TestAnalysisPreparationSizeMeasurement(t *testing.T) {
 	if os.Getenv("TRADING_REVIEW_MEASURE_ANALYSIS_PREPARATION") != "1" {
 		t.Skip("set TRADING_REVIEW_MEASURE_ANALYSIS_PREPARATION=1 for the local preparation measurement")
 	}
-	rounds, err := strconv.Atoi(os.Getenv("TRADING_REVIEW_MEASURE_ROUNDS"))
-	if err != nil || rounds < 1 {
-		rounds = 1
-	}
-	// The Worker is the binary a deployment runs, so that its peak memory is that of this work alone.
-	binary := filepath.Join(t.TempDir(), "worker")
-	if runtime.GOOS == "windows" {
-		binary += ".exe"
-	}
-	build := exec.Command("go", "build", "-o", binary, "github.com/refinvest-dev/trading-review-api/cmd/worker")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatal("build the Worker:", err, string(output))
-	}
+	rounds, binary := measuredRounds(), buildWorker(t)
 
 	for _, shape := range sizedShapes(t) {
 		payload := readSized(t, generateSized(t, shape), "v2")
@@ -52,14 +38,11 @@ func TestAnalysisPreparationSizeMeasurement(t *testing.T) {
 					published.revisionOf(t, published.session))),
 				compute: &fakeAnalytics{jobs: map[string]map[string]any{}},
 			}
+			r.installResultStorage(t)
 			server := httptest.NewTLSServer(r.compute)
 			t.Cleanup(server.Close)
-			values := analysisWorkerValues(t, r.preparationRig, server.URL,
-				writeFixture(t, "compute.pem", certificatePEM(server.Certificate().Raw)), "https://trading-review.test")
-			// The defaults of the leases are the ones being measured.
-			for _, name := range []string{"REQUEST_TIMEOUT", "PREPARE_LEASE", "SUBMIT_LEASE", "SWEEP_INTERVAL"} {
-				delete(values, "TRADING_REVIEW_ANALYSIS_WORKER_"+name)
-			}
+			values := defaultWorkerTimes(analysisWorkerValues(t, r.preparationRig, server.URL,
+				writeFixture(t, "compute.pem", certificatePEM(server.Certificate().Raw)), "https://trading-review.test"))
 
 			for round := range rounds {
 				measurePreparation(t, r, binary, values, payload, round)
@@ -73,14 +56,7 @@ func measurePreparation(t *testing.T, r submissionRig, binary string, values map
 	round int,
 ) {
 	t.Helper()
-	environment := slices.DeleteFunc(os.Environ(), func(entry string) bool {
-		name := strings.ToUpper(entry)
-		return strings.HasPrefix(name, "TRADING_REVIEW_") || strings.HasPrefix(name, "REFINVEST_")
-	})
-	for name, value := range values {
-		environment = append(environment, name+"="+value)
-	}
-	worker, stop := startWorkerProcess(t, binary, environment)
+	worker, stop := startWorkerProcess(t, binary, workerProcessEnvironment(values))
 	defer stop()
 	idle := peakMemory(t, worker.Process.Pid)
 

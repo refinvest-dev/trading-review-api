@@ -32,6 +32,8 @@ const (
 	maxAttempts   = 3
 
 	codeJobNotFound = "JOB_NOT_FOUND"
+
+	cancellation = "/cancellation"
 )
 
 type Options struct {
@@ -131,14 +133,31 @@ func (c *Client) request(ctx context.Context, method, jobID, operation string, b
 	return request, true
 }
 
-// notFound reads a 404. Only Compute's own code says the job is gone; any other is a route that is not there.
-// Compute also gives that code for a route it does not have under /trading-review/, which this cannot tell apart.
+// notFound reads a 404. Only Compute's own code can say that the job is gone, and missing has to confirm it; any
+// other is a route that is not there.
 func notFound(response *http.Response) port.Outcome {
 	if code, ok := errorCode(response); ok && code == codeJobNotFound {
 		return port.NotFound
 	}
 
 	return port.Refused
+}
+
+// missing confirms that a job Compute gave JOB_NOT_FOUND for is missing. Compute gives the code for every path under
+// /trading-review/ that it does not have as well, which is a wrong address or release and no fact about the job. It
+// refuses the method of a GET where only a POST is served, so such a GET shows the route and changes nothing.
+func (c *Client) missing(ctx context.Context, jobID string) port.Outcome {
+	outcome := port.Unavailable
+	c.call(ctx, http.MethodGet, jobID, cancellation, "", nil, func(response *http.Response) {
+		switch response.StatusCode {
+		case http.StatusMethodNotAllowed:
+			outcome = port.NotFound
+		case http.StatusNotFound, http.StatusUnauthorized, http.StatusForbidden:
+			outcome = port.Refused
+		}
+	})
+
+	return outcome
 }
 
 func errorCode(response *http.Response) (string, bool) {

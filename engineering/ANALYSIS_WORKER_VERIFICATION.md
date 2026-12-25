@@ -5,6 +5,9 @@
 연결하고 실제 Compute와 확인했다. **운영 활성화는 하지 않았고 분석 접수를 열지 않는다.** 결과 poll·검증·발행·ACK가 없어
 제출한 Run은 `RUNNING`에서 멈춘다.
 
+후속: [U12](ANALYSIS_PIPELINE_VERIFICATION.md)가 이 모드에 남은 단계를 연결했다. 추가된 필수 설정(`SNOWFLAKE_NODE`)·연결 수·경보와 필요한 migration은 그 기록을 따른다. 아래는
+U5 당시의 상태다.
+
 대조 기준: Context `3106d56`(ADR-105·106), Compute `f7f6332`.
 
 ## Worker 모드

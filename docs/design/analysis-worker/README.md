@@ -100,12 +100,13 @@ Worker authority의 실제 profile/쓰기 선형화는 후속 gate이며 owner �
 ## job 생성 이후의 설계와 순서
 
 2026-12-25에 D13·D14·D10 **설계 결정 문서**를 썼다. 구현이 아니며, 이 README와 AW04~09 후보 문서가 다르게 말하는 곳은 새 문서를 따른다.
-단위 번호는 D9의 U1~U5에 잇는다. U6은 [격리 구현](../../../engineering/ANALYSIS_POLL_VERIFICATION.md)했다(2026-12-25, Worker 없음).
-U8도 [격리 구현](../../../engineering/ANALYSIS_RESULT_STORAGE_VERIFICATION.md)했다(2026-12-25, 결과를 쓰는 code 없음).
-U7도 [격리 구현](../../../engineering/ANALYSIS_RENEWAL_VERIFICATION.md)했다(2026-12-25, Worker 없음).
-U10은 sealed stage까지 [격리 구현](../../../engineering/ANALYSIS_RESULT_RECEIPT_VERIFICATION.md)했다(2026-12-25, Worker·발행 없음).
+단위 번호는 D9의 U1~U5에 잇는다. U6은 [격리 구현](../../../engineering/ANALYSIS_POLL_VERIFICATION.md)했다(2026-12-25).
+U8도 [격리 구현](../../../engineering/ANALYSIS_RESULT_STORAGE_VERIFICATION.md)했다(2026-12-25).
+U7도 [격리 구현](../../../engineering/ANALYSIS_RENEWAL_VERIFICATION.md)했다(2026-12-25).
+U10은 sealed stage까지 [격리 구현](../../../engineering/ANALYSIS_RESULT_RECEIPT_VERIFICATION.md)했다(2026-12-25).
 U9도 [격리 구현](../../../engineering/ANALYSIS_COMPLETED_RUN_VERIFICATION.md)했다(2026-12-25).
-U11도 [격리 구현](../../../engineering/ANALYSIS_PUBLICATION_VERIFICATION.md)했다(2026-12-25, Worker 없음).
+U11도 [격리 구현](../../../engineering/ANALYSIS_PUBLICATION_VERIFICATION.md)했다(2026-12-25).
+U12는 U5의 Worker 모드에 U6~U11을 연결해 [실제 Compute로 확인](../../../engineering/ANALYSIS_PIPELINE_VERIFICATION.md)했다(2026-12-25, 모드 기본 꺼짐).
 
 | 순서 | 단위 | 선행 | 상세 |
 |---|---|---|---|

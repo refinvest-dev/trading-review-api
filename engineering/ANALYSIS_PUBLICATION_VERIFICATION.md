@@ -3,7 +3,7 @@
 [D14-5](../docs/design/analysis-worker/result-publication-and-ack.md#d14-5-발행-tx)·[D14-6](../docs/design/analysis-worker/result-publication-and-ack.md#d14-6-ack)·[D14-7](../docs/design/analysis-worker/result-publication-and-ack.md#d14-7-최신-포인터)의
 구현이다(2026-12-25). 봉인한 결과(`SEALED`)를 발행해 Run을 `COMPLETED`로 만들고, 그 사실을 Compute에 알린다.
 
-**tick을 돌리는 Worker는 없다(U12).** 배선된 경로에서는 아직 발행되지 않는다. 새 migration은 없다. 쓰는 환경에는 `analysis/0012`·`0014`와
+이 단위에는 tick을 돌리는 Worker가 없다(후속: [U12](ANALYSIS_PIPELINE_VERIFICATION.md)가 연결했다). 새 migration은 없다. 쓰는 환경에는 `analysis/0012`·`0014`와
 `tradingrecord/0012`가 있어야 하고, [U8](ANALYSIS_RESULT_STORAGE_VERIFICATION.md)의 삭제와 [U9](ANALYSIS_COMPLETED_RUN_VERIFICATION.md)의 조회가 먼저 배포돼 있어야 한다.
 계약은 Context `3106d56`, ACK의 판정은 Compute `f7f6332`의 code와 대조했다.
 
@@ -78,7 +78,8 @@ request schema로 검증했다(`TRADING_REVIEW_TEST_COMPUTE_SRC`를 준 실행�
 ## 하지 않은 것
 
 - Worker·설정 연결, 실제 Compute와의 접수→`COMPLETED`→ACK(ARP-A11), 발행 Tx 시간의 측정(ARP-A12)은 U12다.
-- 실제 Compute는 없는 route에도 `JOB_NOT_FOUND`를 준다([U7 기록](ANALYSIS_RENEWAL_VERIFICATION.md)). 주소를 잘못 설정하면 ACK가 `HELD`로 멈춘다.
+- 실제 Compute는 없는 route에도 `JOB_NOT_FOUND`를 준다([U7 기록](ANALYSIS_RENEWAL_VERIFICATION.md)). 주소를 잘못 설정하면 ACK가 `HELD`로 멈춘다
+  (후속: [U12](ANALYSIS_PIPELINE_VERIFICATION.md#없는-route와-없는-job)가 구분한다).
   결과는 이미 저장돼 있어 Run에는 영향이 없고, Compute payload는 만료로 지워진다.
 - `HELD` ACK와 보류한 Run을 다시 진행하는 운영 절차. Book 조회 응답의 `latestAnalysisRunId`(C8).
 - `go test -race`, Linux(CI).

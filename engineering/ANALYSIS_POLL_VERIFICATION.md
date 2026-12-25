@@ -4,7 +4,7 @@
 [U3](ANALYSIS_SUBMISSION_VERIFICATION.md)가 `SUBMITTED`로 둔 job의 상태를 조회해 Run을 실패로 닫거나, 완료한 job을
 `RESULT_READY`로 넘기거나, 판정할 수 없는 job을 `POLL_HELD`로 둔다.
 
-**tick을 돌리는 Worker는 없다.** `bootstrap.NewAnalysisTracking`의 호출자는 test뿐이고 Worker 모드·Main·설정 연결은 U12다.
+**tick을 돌리는 Worker는 없다.** `bootstrap.NewAnalysisTracking`의 호출자는 test뿐이고 Worker 모드·Main·설정 연결은 U12다(후속: [U12](ANALYSIS_PIPELINE_VERIFICATION.md)가 연결했다).
 `migrations/analysis/0011`은 테스트 schema에만 적용했고 기존 DB에는 적용·baseline·repair하지 않았다.
 **U7(grant 갱신·재시도·취소)과 결과 단위 전에는 활성화하지 않는다.**
 

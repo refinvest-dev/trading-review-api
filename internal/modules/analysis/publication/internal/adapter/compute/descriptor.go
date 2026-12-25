@@ -63,7 +63,11 @@ func (c *Client) Descriptor(ctx context.Context, jobID string) port.Lookup {
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return port.Lookup{Outcome: refusal(response)}
+		outcome, code := refusal(response)
+		if code == codeJobNotFound {
+			outcome = c.missing(ctx, jobID)
+		}
+		return port.Lookup{Outcome: outcome}
 	}
 
 	// What is not JSON came from something in between, not from Compute.
@@ -77,6 +81,19 @@ func (c *Client) Descriptor(ctx context.Context, jobID string) port.Lookup {
 	}
 
 	return port.Lookup{Outcome: port.Received, Descriptor: found}
+}
+
+// missing judges a JOB_NOT_FOUND about a completed job.
+func (c *Client) missing(ctx context.Context, jobID string) port.Outcome {
+	served, known := c.serves(ctx, jobsPath, jobID, "/cancellation")
+	switch {
+	case !known:
+		return port.Unavailable
+	case !served:
+		return port.Refused
+	default:
+		return port.Unknown
+	}
 }
 
 // described reads the document by its schema. Whether the values are the ones of the Run is judged later.

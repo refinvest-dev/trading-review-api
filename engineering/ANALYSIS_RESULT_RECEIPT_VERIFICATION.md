@@ -101,12 +101,13 @@ skip 10개는 별도 환경 변수가 필요한 측정·실제 Compute test와 �
 실행은 대량 timeout으로 실패해 근거로 쓰지 않는다.
 
 **미실행.** `go test -race`, Linux(CI), 실제 Compute가 만든 payload의 수신, 큰 결과의 시간·heap·DB 크기([ARP-A12](../docs/design/analysis-worker/result-publication-and-ack.md#수용-기준-초안)).
-검증은 item 하나씩 읽지만 ID 집합과 색인 row는 메모리에 두므로, 최대 크기에서의 사용량은 U12에서 재야 한다.
+검증은 item 하나씩 읽지만 ID 집합과 색인 row는 메모리에 두므로, 최대 크기에서의 사용량은 U12에서 재야 한다(후속: [측정 결과](ANALYSIS_PIPELINE_VERIFICATION.md#arp-a12-큰-결과)).
 
 ## 하지 않은 것
 
 - 발행 Tx, `COMPLETED`, 최신 포인터, ACK와 폐기(U11), 완료 Run의 공개 표현(U9), Worker·설정 연결(U12).
 - 실제 Compute는 없는 route에도 `JOB_NOT_FOUND`를 준다([U7 기록](ANALYSIS_RENEWAL_VERIFICATION.md)). 주소를 잘못 설정하면 처음 확인하는 결과가
   모두 보류된다. Run을 실패로 바꾸지는 않지만 자동으로 풀리지 않으므로 U12 전에 구분 방법을 정한다.
+  후속: [U12](ANALYSIS_PIPELINE_VERIFICATION.md#없는-route와-없는-job)가 구분한다.
 - 보류한 결과를 다시 진행하거나 닫는 운영 절차([C7](../docs/design/analysis-worker/poll-grant-and-retry.md#context에서-먼저-정할-것)).
 - 기존 DB migration, 운영 역할·권한, 결과 ID node의 운영 등록.

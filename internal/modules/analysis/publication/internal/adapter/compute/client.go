@@ -102,6 +102,26 @@ func (c *Client) send(ctx context.Context, method, before, id, after string, bod
 	return response, err == nil
 }
 
+// serves reports whether Compute has the route that takes a POST at a path. Compute gives JOB_NOT_FOUND for every path
+// under /trading-review/ that it does not have as well as for a missing job. It refuses the method of a GET where only
+// a POST is served, so such a GET shows the route and changes nothing. known is false when the answer says neither.
+func (c *Client) serves(ctx context.Context, before, id, after string) (served, known bool) {
+	response, ok := c.get(ctx, before, id, after, "application/json")
+	if !ok {
+		return false, false
+	}
+	defer response.Body.Close()
+
+	switch response.StatusCode {
+	case http.StatusMethodNotAllowed:
+		return true, true
+	case http.StatusNotFound, http.StatusUnauthorized, http.StatusForbidden:
+		return false, true
+	default:
+		return false, false
+	}
+}
+
 // Codes of Compute's own answers. A 404 without one of them is a route that is not there.
 const (
 	codeJobNotFound     = "JOB_NOT_FOUND"
@@ -110,26 +130,26 @@ const (
 	codePayloadExpired  = "RESULT_PAYLOAD_EXPIRED"
 )
 
-// refusal classifies an answer that is not a 200.
-func refusal(response *http.Response) port.Outcome {
+// refusal classifies an answer that is not a 200. code is the one Compute gave, if it gave one.
+func refusal(response *http.Response) (outcome port.Outcome, code string) {
 	switch response.StatusCode {
 	case http.StatusUnauthorized, http.StatusForbidden, http.StatusMethodNotAllowed:
-		return port.Refused
+		return port.Refused, ""
 	case http.StatusNotFound, http.StatusGone, http.StatusConflict:
 	default:
-		return port.Unavailable
+		return port.Unavailable, ""
 	}
 
-	code := errorCode(response)
+	code = errorCode(response)
 	switch {
 	case code == codePayloadExpired && response.StatusCode != http.StatusConflict:
-		return port.Expired
+		return port.Expired, code
 	case code == codeJobNotFound, code == codeNotAvailable, code == codePayloadNotFound:
-		return port.Unknown
+		return port.Unknown, code
 	case response.StatusCode == http.StatusNotFound:
-		return port.Refused
+		return port.Refused, code
 	default:
-		return port.Unavailable
+		return port.Unavailable, code
 	}
 }
 

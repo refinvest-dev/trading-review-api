@@ -76,6 +76,9 @@ func (c *Client) UpdateGrants(ctx context.Context, update port.GrantUpdate) port
 	if !built {
 		return port.UpdateReply{Outcome: port.NotSent}
 	}
+	if reply.Outcome == port.NotFound {
+		reply.Outcome = c.missing(ctx, update.JobID)
+	}
 
 	return reply
 }

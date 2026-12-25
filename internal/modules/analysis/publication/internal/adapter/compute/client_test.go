@@ -86,7 +86,7 @@ func TestRefusalTellsComputesAnswersFromForeignOnes(t *testing.T) {
 		{409, `{"code":"RESULT_NOT_AVAILABLE"}`, port.Unknown}, {409, `{"code":"OTHER"}`, port.Unavailable},
 		{410, "", port.Unavailable}, {302, "", port.Unavailable}, {429, "", port.Unavailable}, {503, "", port.Unavailable},
 	} {
-		got := refusal(&http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.body)),
+		got, _ := refusal(&http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.body)),
 			Header: http.Header{"Content-Type": {"application/json"}}})
 		if got != tc.want {
 			t.Errorf("%d %s = %v, want %v", tc.status, tc.body, got, tc.want)

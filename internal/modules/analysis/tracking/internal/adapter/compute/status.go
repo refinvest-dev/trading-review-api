@@ -21,6 +21,9 @@ func (c *Client) Status(ctx context.Context, jobID string) port.Reply {
 	c.call(ctx, http.MethodGet, jobID, "", "", nil, func(response *http.Response) {
 		reply = classifyStatus(response)
 	})
+	if reply.Outcome == port.NotFound {
+		reply.Outcome = c.missing(ctx, jobID)
+	}
 
 	return reply
 }

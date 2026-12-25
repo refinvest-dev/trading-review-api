@@ -15,7 +15,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 )
 
-// AnalysisPublicationSettings are explicit values.
+// AnalysisPublicationSettings are explicit values. The analysis Worker mode takes them from its settings.
 type AnalysisPublicationSettings struct {
 	// WorkspaceRoot is the lock and deletion marker root that Book deletion uses. A downloaded payload stays there,
 	// encrypted, until it is stored.
@@ -33,7 +33,8 @@ type AnalysisPublicationSettings struct {
 	Lease           time.Duration
 }
 
-// NewAnalysisPublication composes receiving, publishing and acknowledging results. No mode of Main reaches it.
+// NewAnalysisPublication composes receiving, publishing and acknowledging results. Main reaches it only through the
+// analysis Worker mode.
 func NewAnalysisPublication(
 	pool *pgxpool.Pool, runner *database.Runner, settings AnalysisPublicationSettings,
 ) (*publication.Publication, func(), error) {
