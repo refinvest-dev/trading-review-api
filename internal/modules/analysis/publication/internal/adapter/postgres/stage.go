@@ -2,8 +2,10 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	result "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/publication/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/publication/internal/port"
@@ -88,4 +90,26 @@ func (s *Store) SealStage(ctx context.Context, runID, claimEpoch int64) error {
 	return s.one(ctx, `
 UPDATE trading_analysis_results SET status='SEALED' WHERE run_id=$1 AND claim_epoch=$2 AND status='STAGING'`,
 		runID, claimEpoch)
+}
+
+func (s *Store) LoadSealed(ctx context.Context, runID int64) (port.Stage, bool, error) {
+	stage := port.Stage{RunID: runID}
+	err := s.scope.Scan(ctx, s.pool, `
+SELECT result_id,claim_epoch,payload_id,byte_size,payload_sha256,result_hash,evidence_hash,counts_json,
+  section_digests_json,result_schema_version,result_hash_specification_version
+FROM trading_analysis_results WHERE run_id=$1 AND status='SEALED'`, []any{runID},
+		&stage.ResultID, &stage.ClaimEpoch, &stage.PayloadID, &stage.ByteSize, &stage.PayloadSHA256, &stage.ResultHash,
+		&stage.EvidenceHash, &stage.CountsJSON, &stage.SectionDigestsJSON, &stage.ResultSchemaVersion,
+		&stage.ResultHashSpecification)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return port.Stage{}, false, nil
+	}
+
+	return stage, err == nil, err
+}
+
+func (s *Store) PublishStage(ctx context.Context, runID, claimEpoch int64, at time.Time) error {
+	return s.one(ctx, `
+UPDATE trading_analysis_results SET status='PUBLISHED',published_at=$3
+WHERE run_id=$1 AND claim_epoch=$2 AND status='SEALED'`, runID, claimEpoch, at)
 }

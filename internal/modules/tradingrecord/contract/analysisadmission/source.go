@@ -37,3 +37,18 @@ type Source struct {
 // deletion writers use and reads the Revision under those locks. They are held until the
 // transaction ends. Only the original files being deleted or expired does not block it.
 type LockSource func(ctx context.Context, ownerID int64, revisionID string) (Source, error)
+
+// Latest is what a Book points to. An empty RevisionID and a zero RunID are none.
+type Latest struct {
+	RevisionID string
+	RunID      int64
+}
+
+// LatestAnalysis reads and moves the latest analysis pointer of a Book. The transaction has to hold the Book lock
+// that LockSource takes. Record keeps the pointer; which Run it names is decided by Analysis, which owns the Runs.
+type LatestAnalysis interface {
+	Latest(ctx context.Context, ownerID, bookID int64) (Latest, error)
+	// MoveLatest names runID instead of what Latest returned. It returns ErrIntegrity when the Book no longer
+	// points there.
+	MoveLatest(ctx context.Context, ownerID, bookID int64, from Latest, runID int64) error
+}

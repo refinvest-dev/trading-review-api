@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
-	"time"
 
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/publication"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
@@ -21,20 +20,15 @@ type receipt struct {
 	// expected is what the descriptor and the payload have to agree with.
 	expected   result.Expected
 	descriptor result.Descriptor
+	// terminal is set once a descriptor is known to be of the Run, also when its result must not be published.
+	terminal *result.Terminal
 }
 
 // Receive takes one due result from its descriptor to a sealed stage, or stores why it could not.
 func (s *Service) Receive(ctx context.Context) (bool, error) {
-	nonce, err := s.dependencies.NewNonce()
-	if err != nil {
-		return false, contract.ErrUnavailable
-	}
-	claim, found, err := s.dependencies.Queue.Claim(ctx, nonce, s.settings.Lease)
-	if err != nil {
-		return false, unavailable(ctx)
-	}
-	if !found {
-		return false, nil
+	claim, found, err := s.claim(ctx, s.settings.Lease, s.dependencies.Queue.Claim)
+	if err != nil || !found {
+		return false, err
 	}
 
 	// The rest of the lease is for storing how the receipt ended.
@@ -42,7 +36,7 @@ func (s *Service) Receive(ctx context.Context) (bool, error) {
 	defer cancel()
 	r := receipt{claim: claim}
 
-	return true, s.settle(ctx, &r.claim, s.receive(work, &r))
+	return true, s.settle(ctx, &r, s.receive(work, &r))
 }
 
 func (s *Service) receive(ctx context.Context, r *receipt) error {
@@ -121,11 +115,14 @@ func (s *Service) describe(ctx context.Context, r *receipt) error {
 		return waiting(waitingUnavailable)
 	}
 
-	switch judgement := r.expected.Judge(lookup.Descriptor); {
-	case judgement.Stale:
-		return heldBy(heldStale)
-	case judgement.Code != "":
+	judgement := r.expected.Judge(lookup.Descriptor)
+	if judgement.Code != "" {
 		return failed(judgement.Code)
+	}
+	terminal := lookup.Descriptor.Terminal(r.run.ID)
+	r.terminal = &terminal
+	if judgement.Stale {
+		return heldBy(heldStale)
 	}
 	r.descriptor = lookup.Descriptor
 
@@ -133,7 +130,7 @@ func (s *Service) describe(ctx context.Context, r *receipt) error {
 		if h.closed || h.broken {
 			return false, waiting(waitingLocal)
 		}
-		h.dispatch.ExpiresAt = r.descriptor.ExpiresAt.UTC().Truncate(time.Microsecond)
+		h.dispatch.ExpiresAt = terminal.ExpiresAt
 		if h.expired() {
 			return false, failed(result.CodePayloadExpired)
 		}

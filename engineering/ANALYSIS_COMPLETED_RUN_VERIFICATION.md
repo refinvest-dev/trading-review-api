@@ -4,6 +4,7 @@
 replay가 공개 `TradingAnalysisRunCompleted`의 `resultId`·`resultHash`·`evidenceHash`·`completedAt`을 싣는다. 전에는 `500`이었다.
 
 **발행(U11)은 포함하지 않는다.** 결과를 발행하는 code가 없어 실제로 `COMPLETED`가 되는 Run은 아직 없다. Main 선택도 바꾸지 않았다.
+(후속: [U11](ANALYSIS_PUBLICATION_VERIFICATION.md)이 발행을 구현했고, 그 test가 실제로 발행한 Run을 이 HTTP로 읽는다.)
 공개 형태는 Context `3106d56`의 `openapi/core-api.yaml`과 대조했다.
 
 ## 구현

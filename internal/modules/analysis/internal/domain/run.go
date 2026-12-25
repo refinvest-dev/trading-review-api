@@ -34,8 +34,7 @@ var (
 	qualityStatuses = []string{"PENDING", "ACCEPTABLE", "ACCEPTABLE_WITH_EXCLUSIONS", "REJECTED"}
 )
 
-// Run is one analysis of a published Revision. Everything up to Status is fixed at admission. Completion
-// arrives with publication.
+// Run is one analysis of a published Revision. Everything up to Status is fixed at admission.
 type Run struct {
 	ID                int64
 	OwnerID           int64
@@ -187,14 +186,44 @@ func (r Run) ResultReady(now time.Time) Run {
 	return r.changed(now)
 }
 
+// Complete closes a RUNNING Run whose result is published in the same transaction. The result takes CompletedAt as
+// its time of publication (ADR-106).
+func (r Run) Complete(now time.Time) Run {
+	r.Status = StatusCompleted
+
+	return r.closed(now)
+}
+
 // Fail closes a Run that is not terminal.
 func (r Run) Fail(failure Failure, now time.Time) Run {
-	r.Status, r.ProgressStage, r.Failure = StatusFailed, StageTerminal, &failure
+	r.Status, r.Failure = StatusFailed, &failure
+
+	return r.closed(now)
+}
+
+func (r Run) closed(now time.Time) Run {
+	r.ProgressStage = StageTerminal
 	r = r.changed(now)
 	completed := r.UpdatedAt
 	r.CompletedAt = &completed
 
 	return r
+}
+
+// TakesLatest reports whether the Run, once completed, becomes the latest analysis of its Book (ADR-102).
+// latestRevisionID is the latest Revision of the Book and current the Run its pointer names, or nil.
+func (r Run) TakesLatest(latestRevisionID string, current *Run) bool {
+	if !r.PublishAsLatest || r.RevisionID != latestRevisionID {
+		return false
+	}
+	if current == nil || current.RevisionID != r.RevisionID {
+		return true
+	}
+	if !current.CreatedAt.Equal(r.CreatedAt) {
+		return current.CreatedAt.Before(r.CreatedAt)
+	}
+
+	return current.ID < r.ID
 }
 
 // changed stamps one Worker transition. UpdatedAt never goes back.

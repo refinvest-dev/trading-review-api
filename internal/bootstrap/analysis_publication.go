@@ -33,7 +33,7 @@ type AnalysisPublicationSettings struct {
 	Lease           time.Duration
 }
 
-// NewAnalysisPublication composes receiving results. No mode of Main reaches it.
+// NewAnalysisPublication composes receiving, publishing and acknowledging results. No mode of Main reaches it.
 func NewAnalysisPublication(
 	pool *pgxpool.Pool, runner *database.Runner, settings AnalysisPublicationSettings,
 ) (*publication.Publication, func(), error) {
@@ -63,6 +63,9 @@ func NewAnalysisPublication(
 		Runner: runner,
 		BindSource: func(scope *database.Scope) record.LockSource {
 			return recordadmission.Bind(pool, scope)
+		},
+		BindLatest: func(scope *database.Scope) record.LatestAnalysis {
+			return recordadmission.BindLatest(pool, scope)
 		},
 		Revisions:       revisions,
 		Spools:          spools,

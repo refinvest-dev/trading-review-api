@@ -105,6 +105,7 @@ U8도 [격리 구현](../../../engineering/ANALYSIS_RESULT_STORAGE_VERIFICATION.
 U7도 [격리 구현](../../../engineering/ANALYSIS_RENEWAL_VERIFICATION.md)했다(2026-12-25, Worker 없음).
 U10은 sealed stage까지 [격리 구현](../../../engineering/ANALYSIS_RESULT_RECEIPT_VERIFICATION.md)했다(2026-12-25, Worker·발행 없음).
 U9도 [격리 구현](../../../engineering/ANALYSIS_COMPLETED_RUN_VERIFICATION.md)했다(2026-12-25).
+U11도 [격리 구현](../../../engineering/ANALYSIS_PUBLICATION_VERIFICATION.md)했다(2026-12-25, Worker 없음).
 
 | 순서 | 단위 | 선행 | 상세 |
 |---|---|---|---|

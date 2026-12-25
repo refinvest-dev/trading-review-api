@@ -46,9 +46,10 @@ type computeResult struct {
 	descriptor map[string]any
 }
 
-// computeResults serves the two result operations.
+// computeResults serves the two result operations and the acknowledgement.
 type computeResults struct {
 	mu      sync.Mutex
+	acks    ackLog
 	results map[string]computeResult // by job ID
 	asked   []string
 	// describe and deliver may answer instead of the default by returning true.
@@ -57,6 +58,10 @@ type computeResults struct {
 }
 
 func (f *computeResults) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost {
+		f.acknowledge(w, r)
+		return
+	}
 	f.mu.Lock()
 	f.asked = append(f.asked, r.URL.Path)
 	describe, deliver := f.describe, f.deliver
@@ -142,6 +147,14 @@ func receiptOn(t *testing.T, tr trackingRig) receiptRig {
 	}
 	if !present {
 		tr.installMigrations(t, "analysis/0012_result_storage.sql")
+	}
+	if err := tr.pool.QueryRow(tr.ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.columns
+WHERE table_schema=current_schema() AND table_name='trading_books' AND column_name='latest_analysis_run_id')`).
+		Scan(&present); err != nil {
+		t.Fatal(err)
+	}
+	if !present {
+		tr.installMigrations(t, "tradingrecord/"+pointerMigration)
 	}
 	tr.installMigrations(t, "analysis/0014_result_receipt.sql")
 	tr.ddl(t, `CREATE TABLE trading_review_snowflake_nodes(node_id bigint PRIMARY KEY,last_millisecond bigint NOT NULL,
@@ -727,13 +740,15 @@ func TestAnalysisResultIsHeldWhenItCannotBeJudged(t *testing.T) {
 		change   string
 		describe respond
 		why      string
+		// acks is how many results Compute is told to drop.
+		acks int
 	}{
-		{"no such job", "", refusing(http.StatusNotFound, "JOB_NOT_FOUND"), "RESULT_NOT_AVAILABLE"},
-		{"no result", "", refusing(http.StatusConflict, "RESULT_NOT_AVAILABLE"), "RESULT_NOT_AVAILABLE"},
-		{"another attempt", "", describing("attemptToken", "attempt-0"), "STALE_RESULT"},
-		{"another generation", "", describing("deletionGeneration", 1), "STALE_RESULT"},
+		{"no such job", "", refusing(http.StatusNotFound, "JOB_NOT_FOUND"), "RESULT_NOT_AVAILABLE", 0},
+		{"no result", "", refusing(http.StatusConflict, "RESULT_NOT_AVAILABLE"), "RESULT_NOT_AVAILABLE", 0},
+		{"another attempt", "", describing("attemptToken", "attempt-0"), "STALE_RESULT", 1},
+		{"another generation", "", describing("deletionGeneration", 1), "STALE_RESULT", 0},
 		{"another ledger", `UPDATE trading_analysis_runs SET ledger_content_hash=repeat('f',64) WHERE id=$1`, nil,
-			"STORED_STATE_MISMATCH"},
+			"STORED_STATE_MISMATCH", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r.results.with(nil, nil)
@@ -744,7 +759,7 @@ func TestAnalysisResultIsHeldWhenItCannotBeJudged(t *testing.T) {
 			r.results.with(tc.describe, nil)
 			r.receive(t, contract.ErrHeld)
 			got := r.received(t, runID)
-			if got.phase != "POLL_HELD" || got.run != "RUNNING" || got.waiting != tc.why || got.leased || got.rows != 0 {
+			if got.phase != "POLL_HELD" || got.run != "RUNNING" || got.waiting != tc.why || got.leased || got.rows != tc.acks || got.stored != "" {
 				t.Fatalf("held = %+v", got)
 			}
 			r.nothingToReceive(t)
@@ -923,8 +938,13 @@ FOR EACH ROW EXECUTE FUNCTION note_membership();`)
 			}
 
 			got := r.received(t, runID)
-			if got.phase != "OBSOLETE" || got.run == "FAILED" || got.rows != 0 || got.leased {
+			if got.phase != "OBSOLETE" || got.run != "RUNNING" || got.stored != "" || got.leased {
 				t.Fatalf("after the deletion = %+v", got)
+			}
+			// The descriptor was read, so Compute is told to drop the result. Nothing else is stored.
+			if ack := r.ack(t, runID); got.rows != 1 || ack.disposition != "DISCARDED_STALE" ||
+				ack.body["staleReason"] != "DELETED_GENERATION" {
+				t.Fatalf("%d rows, acknowledgement %+v", got.rows, ack)
 			}
 			r.mustKeepNothing(t)
 			r.nothingToReceive(t)
