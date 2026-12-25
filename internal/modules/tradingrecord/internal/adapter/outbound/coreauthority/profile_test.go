@@ -21,6 +21,7 @@ func TestTLSAuthorityBindsTheValidatedOperationProfile(t *testing.T) {
 		authority.ImportArtifactDeleteProfile, authority.ImportValidateProfile,
 		authority.AnalysisAdmitProfile, authority.AnalysisRunGetProfile, authority.AnalysisRunListProfile,
 		authority.AnalysisReviewGetProfile, authority.AnalysisMetricGetProfile,
+		authority.AnalysisUnitListProfile, authority.AnalysisUnitGetProfile,
 	}
 	for _, profile := range profiles {
 		t.Run(profile.Scope(), func(t *testing.T) {

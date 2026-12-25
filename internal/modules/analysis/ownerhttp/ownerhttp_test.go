@@ -25,6 +25,8 @@ const (
 
 	reviewPath = getPath + "/review"
 	metricPath = getPath + "/metrics/" + holdingMetric
+	unitsPath  = getPath + "/review-units"
+	unitPath   = unitsPath + "/unit"
 
 	holdingMetric = "WIN_LOSS_HOLDING_DURATION_DIFFERENCE"
 )
@@ -48,6 +50,7 @@ func options() ownerhttp.Options {
 		Timeout: time.Second,
 		Access: owneradmission.AnalysisAccess{
 			Admit: allow, GetRun: allow, ListRuns: allow, GetReview: allow, GetMetric: allow,
+			ListUnits: allow, GetUnit: allow,
 		},
 		Admit: func(context.Context, contract.Command) (contract.Run, error) { return run(), nil },
 		Get:   func(context.Context, query.GetQuery) (contract.Run, error) { return run(), nil },
@@ -58,7 +61,20 @@ func options() ownerhttp.Options {
 		GetMetric: func(_ context.Context, q resultquery.MetricQuery) (resultquery.Metric, error) {
 			return metric(q.MetricID), nil
 		},
+		ListUnits: func(_ context.Context, q resultquery.UnitsQuery) (resultquery.UnitPage, error) {
+			return resultquery.UnitPage{
+				RunID: 7, Items: []resultquery.Unit{unit("unit")}, Page: q.Page, Size: q.Size, Total: 1,
+			}, nil
+		},
+		GetUnit: func(_ context.Context, q resultquery.UnitQuery) (resultquery.Unit, error) {
+			return unit(q.UnitID), nil
+		},
 	}
+}
+
+// only leaves an adapter without operations, for a test to add its own.
+func only(o *ownerhttp.Options) {
+	*o = ownerhttp.Options{Timeout: o.Timeout, Access: o.Access}
 }
 
 func request(method, path string) *http.Request {
@@ -203,7 +219,7 @@ func TestUnknownOutcomeSurvivesTheEndOfTheRequest(t *testing.T) {
 
 func TestTransportAndAdmissionComeBeforeTheUseCase(t *testing.T) {
 	o := options()
-	o.Admit, o.Get, o.List, o.GetReview, o.GetMetric = nil, nil, nil, nil, nil
+	only(&o)
 	o.Get = func(context.Context, query.GetQuery) (contract.Run, error) {
 		t.Fatal("use case reached")
 		return contract.Run{}, nil
@@ -241,6 +257,7 @@ func TestTransportAndAdmissionComeBeforeTheUseCase(t *testing.T) {
 	for _, r := range []*http.Request{
 		request(http.MethodPost, admitPath), request(http.MethodGet, listPath),
 		request(http.MethodGet, reviewPath), request(http.MethodGet, metricPath),
+		request(http.MethodGet, unitsPath), request(http.MethodGet, unitPath),
 	} {
 		if status, body := serve(t, o, r); status != 404 || body != nil {
 			t.Fatal("disabled operation", r.URL.Path, status, body)
@@ -360,9 +377,11 @@ func TestACompletedRunIsServedWithItsResult(t *testing.T) {
 func TestEachOperationNeedsItsAdmission(t *testing.T) {
 	for name, change := range map[string]func(*ownerhttp.Options){
 		"timeout":      func(o *ownerhttp.Options) { o.Timeout = 0 },
-		"no operation": func(o *ownerhttp.Options) { o.Admit, o.Get, o.List, o.GetReview, o.GetMetric = nil, nil, nil, nil, nil },
+		"no operation": only,
 		"review":       func(o *ownerhttp.Options) { o.Access.GetReview = nil },
 		"metric":       func(o *ownerhttp.Options) { o.Access.GetMetric = nil },
+		"units":        func(o *ownerhttp.Options) { o.Access.ListUnits = nil },
+		"unit":         func(o *ownerhttp.Options) { o.Access.GetUnit = nil },
 		"admit":        func(o *ownerhttp.Options) { o.Access.Admit = nil },
 		"get":          func(o *ownerhttp.Options) { o.Access.GetRun = nil },
 		"list":         func(o *ownerhttp.Options) { o.Access.ListRuns = nil },

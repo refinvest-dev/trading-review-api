@@ -59,8 +59,17 @@ func (s analysisHTTP) readResult(t *testing.T, read resultRead, id string, statu
 	return s.send(t, s.request(t, http.MethodGet, analysisRunPath+id+read.suffix, s.token(read.scope), ""), status, code)
 }
 
-// exact keeps every number of a successful response as it was written.
+// exact is shown, also checked against the public schema when that check is on. It starts a process each time.
 func (s analysisHTTP) exact(t *testing.T, read resultRead, id string) map[string]any {
+	t.Helper()
+	raw := s.shown(t, read, id)
+	mustFitPublicSchema(t, read, raw)
+
+	return exactObject(t, raw)
+}
+
+// shown is the body of a successful response. exactObject keeps every number of it as it was written.
+func (s analysisHTTP) shown(t *testing.T, read resultRead, id string) []byte {
 	t.Helper()
 	response, err := s.server.Client().Do(
 		s.request(t, http.MethodGet, analysisRunPath+id+read.suffix, s.token(read.scope), ""))
@@ -72,9 +81,8 @@ func (s analysisHTTP) exact(t *testing.T, read resultRead, id string) map[string
 	if err != nil || response.StatusCode != http.StatusOK || response.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("%s = %d %.300s %v", read.name, response.StatusCode, raw, err)
 	}
-	mustFitPublicSchema(t, read, raw)
 
-	return exactObject(t, raw)
+	return raw
 }
 
 func exactObject(t *testing.T, raw []byte) map[string]any {
@@ -118,10 +126,10 @@ func mustFitPublicSchema(t *testing.T, read resultRead, body []byte) {
 	if document == "" {
 		return
 	}
-	schema := "BehaviorMetric"
-	if read.scope == analysisReviewScope {
-		schema = "TradingReview"
-	}
+	schema := map[string]string{
+		analysisReviewScope: "TradingReview", analysisMetricScope: "BehaviorMetric",
+		analysisUnitsScope: "ReviewUnitPage", analysisUnitScope: "ReviewUnit",
+	}[read.scope]
 	python := exec.CommandContext(t.Context(), "python", "-B", "-c", publicSchemaCheck, document, schema)
 	python.Stdin = bytes.NewReader(body)
 	python.Dir = t.TempDir()
@@ -233,9 +241,11 @@ func publishedRig(t *testing.T, otherAccount int64) (sentRig, analysisHTTP, int6
 func TestAnalysisResultReadsShowThePublishedPayload(t *testing.T) {
 	sent, s, runID := publishedRig(t, 9223372036854775806)
 	s.mustShowResult(t, runID)
+	s.mustShowUnits(t, runID)
 
 	sent.deleteOriginal(t, sent.second)
 	s.mustShowResult(t, runID)
+	s.mustShowUnits(t, runID)
 }
 
 // ARQ-A07: a read sees all of a result or is told that it is gone, whichever commits first.
@@ -255,6 +265,13 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			first := s.unitsOf(t, runID)[0]
+			units := func() (contract.UnitPage, error) {
+				return queries.Units(s.ctx, contract.UnitsQuery{OwnerID: owner, RunID: id, Size: 100})
+			}
+			unit := func() (contract.Unit, error) {
+				return queries.Unit(s.ctx, contract.UnitQuery{OwnerID: owner, RunID: id, UnitID: first})
+			}
 			read := func() (contract.Review, contract.Metric, error) {
 				review, reviewErr := queries.Review(s.ctx, contract.ReviewQuery{OwnerID: owner, RunID: id})
 				during = nil
@@ -266,9 +283,16 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(review.Metrics[2], metric) || metric.Memberships.Total == 0 {
 				t.Fatal("before the deletion", err)
 			}
+			page, pageErr := units()
+			one, oneErr := unit()
+			if err := cmp.Or(pageErr, oneErr); err != nil || page.Total == 0 || one.ID != first {
+				t.Fatal("units before the deletion", page.Total, one.ID, err)
+			}
 
-			// The deletion is admitted and removes every row while the read is between its statements.
-			during = func() {
+			// The deletion is admitted and removes every row while each read is between its statements: the Review
+			// starts the list, the list starts the unit, and the unit starts the deletion.
+			erase := func() {
+				during = nil
 				scope.admit(t, sent.runRig)
 				sent.finishDeletion(t, scope.request, func() tick {
 					return deletionTick(t, sent.analysisRig, name, sent.effects(t, 5*time.Second))
@@ -277,13 +301,33 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 					t.Fatal("the deletion left the result")
 				}
 			}
+			var gotUnit contract.Unit
+			var gotPage contract.UnitPage
+			during = func() {
+				during = func() {
+					during = erase
+					gotUnit, oneErr = unit()
+				}
+				gotPage, pageErr = units()
+			}
 			got, gone, err := read()
+			if err := cmp.Or(pageErr, oneErr); err != nil || !reflect.DeepEqual(gotPage, page) ||
+				!reflect.DeepEqual(gotUnit, one) {
+				t.Fatalf("a read of units lost what its snapshot had: %+v %+v %v", gotPage, gotUnit, err)
+			}
 			if !reflect.DeepEqual(got, review) {
 				t.Fatalf("a read lost what its snapshot had: %+v", got)
 			}
 			if !errors.Is(err, contract.ErrNotFound) && !errors.Is(err, contract.ErrDeleted) ||
 				!reflect.DeepEqual(gone, contract.Metric{}) {
 				t.Fatalf("after the deletion = %+v, %v", gone, err)
+			}
+			_, pageErr = units()
+			_, oneErr = unit()
+			for _, err := range []error{pageErr, oneErr} {
+				if !errors.Is(err, contract.ErrNotFound) && !errors.Is(err, contract.ErrDeleted) {
+					t.Fatal("units after the deletion", err)
+				}
 			}
 		})
 	}
@@ -376,6 +420,12 @@ func (a analysisRig) showable(t *testing.T, runID int64) {
 		"9007199254740993,9007199254740993,0", reentryValues), twenty...)
 	a.storeMetric(t, runID, metricExposure, projectionOf(metricExposure, "MISSING_CAPABILITY",
 		"INELIGIBLE_METRIC_STATUS", "0,0,0", exposureValues))
+
+	for _, m := range twenty {
+		a.storeUnit(t, runID, m.unit, true)
+	}
+	a.storeUnit(t, runID, "unit-\uff5e", false)
+	a.storeUnit(t, runID, "unit-\U0001f600", false)
 }
 
 // ARQ-A04.
@@ -432,13 +482,13 @@ func TestAnalysisResultReadsShareOneJudgement(t *testing.T) {
 	id := strconv.FormatInt(run.ID, 10)
 	all := func(t *testing.T, id string, status int, code string) {
 		t.Helper()
-		for _, read := range resultReads() {
+		for _, read := range everyRead() {
 			s.readResult(t, read, id, status, code)
 		}
 	}
 	unavailable := func(t *testing.T, retryable bool) {
 		t.Helper()
-		for _, read := range resultReads() {
+		for _, read := range everyRead() {
 			if body := s.readResult(t, read, id, 409, "RESULT_NOT_AVAILABLE"); body["retryable"] != retryable {
 				t.Fatal(read.name, body)
 			}
@@ -446,8 +496,8 @@ func TestAnalysisResultReadsShareOneJudgement(t *testing.T) {
 	}
 
 	scopes := []string{analysisAdmitScope, analysisGetScope, analysisListScope, analysisReviewScope, analysisMetricScope,
-		"trading-review:analysis:review-units:list"}
-	for _, read := range resultReads() {
+		analysisUnitsScope, analysisUnitScope}
+	for _, read := range everyRead() {
 		path := analysisRunPath + id + read.suffix
 		for _, scope := range scopes {
 			if scope != read.scope {
@@ -474,7 +524,7 @@ func TestAnalysisResultReadsShareOneJudgement(t *testing.T) {
 	all(t, id, 503, "TRADING_REVIEW_UNAVAILABLE")
 	s.ddl(t, `ALTER TABLE moved RENAME TO trading_analysis_runs`)
 
-	for _, read := range resultReads() {
+	for _, read := range everyRead() {
 		for _, suffix := range []string{"?owner=1", "?"} {
 			s.send(t, s.request(t, http.MethodGet, analysisRunPath+id+read.suffix+suffix, s.token(read.scope), ""),
 				400, "REQUEST_INVALID")
@@ -504,6 +554,7 @@ func TestAnalysisResultReadsShareOneJudgement(t *testing.T) {
 	// A COMPLETED Run whose result is not whole is a fault, and nothing is left out or filled in for it.
 	// Published Revisions refuse a change, and here two of them are damaged.
 	s.ddl(t, `ALTER TABLE trading_ledger_revisions DISABLE TRIGGER USER`)
+	unitsOnly := map[string]int{"units": 500, "unit": 500}
 	reviewOnly := func(metric string) map[string]int {
 		return map[string]int{"review": 500, metric: 500}
 	}
@@ -533,10 +584,18 @@ SET projection_json=replace(projection_json,'"status"','"metricHash":"a","status
 			metricReentry + `'`, reviewOnly(metricReentry)},
 		{"quality", `UPDATE trading_ledger_revisions SET quality_report_json=quality_report_json-'qualityStatus'`,
 			map[string]int{"review": 500}},
-		{"capability", `UPDATE trading_ledger_revisions SET capability_json='{}'`, nil},
+		{"capability", `UPDATE trading_ledger_revisions SET capability_json='{}'`,
+			map[string]int{"review": 500, metricReentry: 500, metricExposure: 500, metricHolding: 500}},
+		{"no unit in the Revision", `DELETE FROM trading_ledger_review_units WHERE review_unit_id='unit-10'`, unitsOnly},
+		{"unit under another ID", `UPDATE trading_ledger_review_units
+SET unit_json=jsonb_set(unit_json,'{reviewUnitId}','"unit-11"') WHERE review_unit_id='unit-10'`, unitsOnly},
+		{"unit without a direction", `UPDATE trading_ledger_review_units SET unit_json=unit_json-'direction'
+WHERE review_unit_id='unit-10'`, unitsOnly},
+		{"unit with a broken amount", `UPDATE trading_ledger_review_units
+SET unit_json=unit_json#-'{netTradingPnl,sourceScale}' WHERE review_unit_id='unit-10'`, unitsOnly},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			for _, table := range []string{"_metrics", "_memberships", "s"} {
+			for _, table := range []string{"_metrics", "_memberships", "_units", "s"} {
 				s.ddl(t, `DELETE FROM trading_analysis_result`+table)
 			}
 			s.showable(t, run.ID)
@@ -548,12 +607,13 @@ FROM trading_ledger_revisions WHERE id=$1::uuid`, s.revision).Scan(&capability, 
 			if c.name == "no header" {
 				s.exec(t, `DELETE FROM trading_analysis_result_memberships`)
 				s.exec(t, `DELETE FROM trading_analysis_result_metrics`)
+				s.exec(t, `DELETE FROM trading_analysis_result_units`)
 			}
 			if c.change != "" {
 				s.ddl(t, c.change)
 			}
 
-			for _, read := range resultReads() {
+			for _, read := range everyRead() {
 				status, code := 200, ""
 				if c.broken == nil || c.broken[read.name] != 0 {
 					status, code = 500, "INTERNAL_ERROR"
@@ -570,7 +630,7 @@ quality_report_json=$3::text::jsonb WHERE id=$1::uuid`, s.revision, capability, 
 	all(t, id, 410, "RESOURCE_DELETED")
 	s.finish(t, run.ID, "FAILED")
 	all(t, id, 410, "RESOURCE_DELETED")
-	for _, read := range resultReads() {
+	for _, read := range everyRead() {
 		s.send(t, s.request(t, http.MethodGet, analysisRunPath+id+read.suffix, s.foreign(read.scope), ""),
 			404, "RESOURCE_NOT_FOUND")
 	}

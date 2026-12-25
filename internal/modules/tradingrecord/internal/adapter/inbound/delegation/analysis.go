@@ -16,6 +16,8 @@ func (g *Gate) Analysis() owneradmission.AnalysisAccess {
 		ListRuns:  g.authorize(authority.AnalysisRunListProfile),
 		GetReview: g.authorize(authority.AnalysisReviewGetProfile),
 		GetMetric: g.authorize(authority.AnalysisMetricGetProfile),
+		ListUnits: g.authorize(authority.AnalysisUnitListProfile),
+		GetUnit:   g.authorize(authority.AnalysisUnitGetProfile),
 	}
 }
 

@@ -1,5 +1,5 @@
-// Package resultquery is the in-process contract of getTradingReview and getBehaviorMetric (ADR-106). It is
-// not an HTTP contract or proof of authentication.
+// Package resultquery is the in-process contract of the four result reads of ADR-106: getTradingReview,
+// getBehaviorMetric, listReviewUnits and getReviewUnit. It is not an HTTP contract or proof of authentication.
 package resultquery
 
 import (
@@ -11,7 +11,7 @@ import (
 
 var (
 	ErrInvalidArgument = errors.New("invalid analysis result query")
-	// ErrNotFound covers a Run that is absent or owned by someone else.
+	// ErrNotFound covers a Run that is absent or owned by someone else, and a unit its result does not name.
 	ErrNotFound = errors.New("analysis result not found")
 	// ErrDeleted is an owned Run whose ImportSession, Book or Account is being deleted, is deleted or is inactive.
 	ErrDeleted = errors.New("analysis result is deleted or its parent is inactive")
@@ -24,6 +24,12 @@ var (
 
 // MembershipPreview is how many memberships a Metric shows. Its total counts all of them.
 const MembershipPreview = 20
+
+// The bounds of a page of ReviewUnits.
+const (
+	MaxUnitPage     = 1<<31 - 1
+	MaxUnitPageSize = 100
+)
 
 // ReviewQuery is a request of a caller whose identity was verified. OwnerID is not a proof of it.
 type ReviewQuery struct {
@@ -97,7 +103,66 @@ type Membership struct {
 	ExclusionReason *string
 }
 
+// UnitsQuery lists the units a result names. Without a filter they are those of its outcome classifications. With
+// one they are those of the memberships that have the Metric and the Role, of which an empty one is any.
+type UnitsQuery struct {
+	OwnerID  int64
+	RunID    string
+	MetricID string
+	Role     string
+	Page     int64
+	Size     int32
+}
+
+type UnitQuery struct {
+	OwnerID int64
+	RunID   string
+	UnitID  string
+}
+
+// UnitPage is ordered by unit ID, in UTF-16 code unit order. Total counts units and not memberships.
+type UnitPage struct {
+	RunID int64
+	Items []Unit
+	Page  int64
+	Size  int32
+	Total int64
+}
+
+// Unit is a ReviewUnit of the analysed Revision with its stored texts. Its outcome is the one of the unit and not a
+// classification of the result. A nil value is one the unit does not have, which is not zero.
+type Unit struct {
+	RunID                 int64
+	ID                    string
+	Type                  string
+	InstrumentID          string
+	Direction             string
+	OpenedAt              *string
+	ClosedAt              *string
+	InitialQuantity       *Quantity
+	InitialNotional       *Money
+	NetTradingPnl         *Money
+	OutcomeClassification string
+	ReconstructionStatus  string
+	ReconciliationStatus  string
+	Capability            []string
+	ExclusionReasons      []string
+}
+
+type Quantity struct {
+	Value       string
+	SourceScale int64
+}
+
+type Money struct {
+	Amount      string
+	Currency    string
+	SourceScale int64
+}
+
 type (
 	GetReview func(context.Context, ReviewQuery) (Review, error)
 	GetMetric func(context.Context, MetricQuery) (Metric, error)
+	ListUnits func(context.Context, UnitsQuery) (UnitPage, error)
+	GetUnit   func(context.Context, UnitQuery) (Unit, error)
 )

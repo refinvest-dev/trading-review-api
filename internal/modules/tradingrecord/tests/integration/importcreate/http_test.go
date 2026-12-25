@@ -104,7 +104,8 @@ func newImportHTTPIdentityAt(t *testing.T, clock func() time.Time, beforeReply f
 		switch string(claims["scope"]) {
 		case `"` + importScope + `"`, `"` + importGetScope + `"`, `"` + importListScope + `"`, `"` + importUploadScope + `"`, `"` + importValidateScope + `"`,
 			`"` + analysisAdmitScope + `"`, `"` + analysisGetScope + `"`, `"` + analysisListScope + `"`,
-			`"` + analysisReviewScope + `"`, `"` + analysisMetricScope + `"`:
+			`"` + analysisReviewScope + `"`, `"` + analysisMetricScope + `"`, `"` + analysisUnitsScope + `"`,
+			`"` + analysisUnitScope + `"`:
 		default:
 			t.Error("wrong scope reached authority fixture")
 			w.WriteHeader(400)

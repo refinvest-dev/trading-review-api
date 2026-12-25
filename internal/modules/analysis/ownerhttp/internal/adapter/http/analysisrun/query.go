@@ -35,12 +35,25 @@ func readOne[T any](
 	ctx context.Context, r *http.Request, request owneradmission.Request, authorize owneradmission.Authorize,
 	read func(ctx context.Context, owner int64) (T, error),
 ) (T, error) {
+	return readAs(ctx, request, authorize, func(ctx context.Context, owner int64) (T, error) {
+		if !canonicalPath(r) || !bodiless(r) || r.URL.RawQuery != "" || r.URL.ForceQuery {
+			var none T
+			return none, query.ErrInvalidArgument
+		}
+
+		return read(ctx, owner)
+	})
+}
+
+// readAs runs read for the Member an admitted request is delegated by. A read also checks the rest of its input, so
+// that a Member without access learns nothing about it.
+func readAs[T any](
+	ctx context.Context, request owneradmission.Request, authorize owneradmission.Authorize,
+	read func(ctx context.Context, owner int64) (T, error),
+) (T, error) {
 	var resource T
 	found := false
 	err := authorize(ctx, request, func(ctx context.Context, member owneradmission.Member) error {
-		if !bodiless(r) || r.URL.RawQuery != "" || r.URL.ForceQuery {
-			return query.ErrInvalidArgument
-		}
 		owner, err := strconv.ParseInt(member.ID, 10, 64)
 		if err != nil {
 			return owneradmission.ErrAuthorityUnavailable
@@ -98,7 +111,7 @@ func (h *Handler) list(
 // so another spelling is a malformed request.
 func readListQuery(r *http.Request, book string) (query.ListQuery, error) {
 	number, err := strconv.ParseInt(book, 10, 64)
-	if err != nil || number <= 0 || strconv.FormatInt(number, 10) != book || !bodiless(r) ||
+	if err != nil || number <= 0 || strconv.FormatInt(number, 10) != book || !canonicalPath(r) || !bodiless(r) ||
 		r.URL.ForceQuery && r.URL.RawQuery == "" {
 		return query.ListQuery{}, query.ErrInvalidArgument
 	}
@@ -110,10 +123,11 @@ func readListQuery(r *http.Request, book string) (query.ListQuery, error) {
 	return query.ListQuery{BookID: book, Page: page, Size: size}, nil
 }
 
-// bodiless also refuses another spelling of the path and a fragment.
+// canonicalPath refuses another spelling of a path whose IDs need no escape.
+func canonicalPath(r *http.Request) bool { return r.URL.EscapedPath() == r.URL.Path }
+
 func bodiless(r *http.Request) bool {
-	if r.URL.EscapedPath() != r.URL.Path || r.URL.Fragment != "" ||
-		r.ContentLength != 0 || len(r.TransferEncoding) != 0 || len(r.Trailer) != 0 ||
+	if r.URL.Fragment != "" || r.ContentLength != 0 || len(r.TransferEncoding) != 0 || len(r.Trailer) != 0 ||
 		r.Body != nil && r.Body != http.NoBody {
 		return false
 	}

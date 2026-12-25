@@ -17,5 +17,5 @@ type Authorize func(ctx context.Context, request Request, run func(context.Conte
 // AnalysisAccess is the admission of the ADR-102 and ADR-106 operations. Each has its own scope and
 // caller allowlist entry under the Analysis audience.
 type AnalysisAccess struct {
-	Admit, GetRun, ListRuns, GetReview, GetMetric Authorize
+	Admit, GetRun, ListRuns, GetReview, GetMetric, ListUnits, GetUnit Authorize
 }

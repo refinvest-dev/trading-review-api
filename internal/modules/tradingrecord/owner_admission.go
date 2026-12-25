@@ -47,6 +47,8 @@ type OwnerQueryCaller struct {
 	ListAnalysisRunsAllowed    bool
 	GetAnalysisReviewAllowed   bool
 	GetAnalysisMetricAllowed   bool
+	ListAnalysisUnitsAllowed   bool
+	GetAnalysisUnitAllowed     bool
 }
 
 func (OwnerQueryCaller) String() string     { return "OwnerQueryCaller(redacted)" }
@@ -149,6 +151,8 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 			ListAnalysisRunsAllowed:    caller.ListAnalysisRunsAllowed,
 			GetAnalysisReviewAllowed:   caller.GetAnalysisReviewAllowed,
 			GetAnalysisMetricAllowed:   caller.GetAnalysisMetricAllowed,
+			ListAnalysisUnitsAllowed:   caller.ListAnalysisUnitsAllowed,
+			GetAnalysisUnitAllowed:     caller.GetAnalysisUnitAllowed,
 		})
 	}
 	return options

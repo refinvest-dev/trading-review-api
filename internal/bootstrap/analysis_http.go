@@ -18,9 +18,9 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-// NewAnalysisHTTP prepares the standalone handler of the three ADR-102 operations and of the Review and Metric
-// reads of ADR-106. Main does not call it: the operations stay closed to users until every result read is served
-// and Core relays them.
+// NewAnalysisHTTP prepares the standalone handler of the three ADR-102 operations and of the four result reads
+// of ADR-106. Main does not call it: the operations stay closed to users until the activation conditions of
+// ADR-106 hold and Core relays them.
 //
 // runner is the READ COMMITTED Runner of admission and snapshot a REPEATABLE READ one for the queries.
 // The pool and both Runners are borrowed. The caller drains requests before close.
@@ -62,6 +62,8 @@ func NewAnalysisHTTP(
 		List:      queries.List,
 		GetReview: results.Review,
 		GetMetric: results.Metric,
+		ListUnits: results.Units,
+		GetUnit:   results.Unit,
 	})
 	if err != nil {
 		closeAccess()

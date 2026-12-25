@@ -55,7 +55,9 @@ func TestAnalysisResultSizeMeasurement(t *testing.T) {
 			reads := r.serve(t)
 			runID := r.number(t, `SELECT max(id) FROM trading_analysis_runs`)
 			reads.mustShowResult(t, runID)
-			reads.measureReads(t, runID)
+			reads.mustShowUnits(t, runID)
+			reads.measureReads(t, runID, append(resultReads(), unitList("?size=100"),
+				unitList("?size=100&membershipRole=SUBJECT"), oneUnit(reads.unitsOf(t, runID)[0]))...)
 			r.measureResultDeletion(t, real, erase)
 		})
 	}
