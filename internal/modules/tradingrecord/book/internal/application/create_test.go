@@ -385,3 +385,126 @@ func TestBookInvalidInputAndAuthorityFailBeforeWork(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// failingStore fails one step that fakeStore always lets through.
+type failingStore struct {
+	*fakeStore
+	lookupErr error
+	// refuseLock is the number of the authority lock that fails; zero fails none.
+	refuseLock int
+	locks      int
+}
+
+func (f *failingStore) LockOwnerAuthority(ctx context.Context, owner ident.OwnerID, revision int64) error {
+	f.locks++
+	if err := f.fakeStore.LockOwnerAuthority(ctx, owner, revision); err != nil {
+		return err
+	}
+	if f.locks == f.refuseLock {
+		return command.ErrAuthorityUnavailable
+	}
+
+	return nil
+}
+
+func (f *failingStore) Lookup(ctx context.Context, owner ident.OwnerID, key string) (port.BookCreationClaim, error) {
+	claim, err := f.fakeStore.Lookup(ctx, owner, key)
+	if f.lookupErr != nil {
+		return port.BookCreationClaim{}, f.lookupErr
+	}
+
+	return claim, err
+}
+
+func TestBookCreationStopsAtFailedStep(t *testing.T) {
+	cause := errors.New("synthetic failure")
+
+	for _, test := range []struct {
+		name   string
+		change func(*Service, *failingStore, *command.Command, context.CancelFunc)
+		want   error
+		calls  string
+		ids    int
+	}{
+		{
+			name: "canceled during authority",
+			change: func(s *Service, _ *failingStore, _ *command.Command, cancel context.CancelFunc) {
+				s.authorize = func(context.Context, ident.OwnerID) (int64, error) {
+					cancel()
+					return 7, nil
+				}
+			},
+			want: context.Canceled,
+		},
+		{
+			name: "authority lock before lookup",
+			change: func(_ *Service, f *failingStore, _ *command.Command, _ context.CancelFunc) {
+				f.refuseLock = 1
+			},
+			want:  command.ErrAuthorityUnavailable,
+			calls: "authority",
+		},
+		{
+			name: "lookup",
+			change: func(_ *Service, f *failingStore, _ *command.Command, _ context.CancelFunc) {
+				f.lookupErr = cause
+			},
+			want:  cause,
+			calls: "authority,lookup",
+		},
+		{
+			name: "unsupported timezone of a new key",
+			change: func(_ *Service, _ *failingStore, cmd *command.Command, _ context.CancelFunc) {
+				cmd.ReviewTimezone = "SystemV/EST5"
+			},
+			want:  command.ErrInvalidTimezone,
+			calls: "authority,lookup,parent",
+		},
+		{
+			name: "ID allocation",
+			change: func(s *Service, _ *failingStore, _ *command.Command, _ context.CancelFunc) {
+				s.nextID = func(context.Context) (ident.BookID, error) { return 0, cause }
+			},
+			want:  cause,
+			calls: "authority,lookup,parent",
+		},
+		{
+			name: "invalid allocated ID",
+			change: func(s *Service, _ *failingStore, _ *command.Command, _ context.CancelFunc) {
+				s.nextID = func(context.Context) (ident.BookID, error) { return 0, nil }
+			},
+			want:  command.ErrIntegrity,
+			calls: "authority,lookup,parent",
+		},
+		{
+			name: "authority lock before claim",
+			change: func(_ *Service, f *failingStore, _ *command.Command, _ context.CancelFunc) {
+				f.refuseLock = 2
+			},
+			want:  command.ErrAuthorityUnavailable,
+			calls: "authority,lookup,parent,authority",
+			ids:   1,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			f := &failingStore{fakeStore: fixture(t)}
+			s, ids := service(t, f.fakeStore)
+			s.withTx = func(ctx context.Context, fn func(context.Context, port.BookCreationStore) error) error {
+				return fn(ctx, f)
+			}
+			cmd := input()
+			test.change(s, f, &cmd, cancel)
+
+			result, err := s.Execute(ctx, cmd)
+			if !errors.Is(err, test.want) || result != (command.Result{}) {
+				t.Fatal(result, err)
+			}
+			if got := strings.Join(f.calls, ","); got != test.calls || *ids != test.ids {
+				t.Fatal(got, *ids)
+			}
+		})
+	}
+}

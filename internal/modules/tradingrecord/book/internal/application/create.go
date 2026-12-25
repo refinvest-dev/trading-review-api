@@ -41,22 +41,59 @@ func New(
 }
 
 func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Result, error) {
-	if s == nil || s.withTx == nil || s.nextID == nil || s.now == nil || s.authorize == nil {
+	if !s.ready() {
 		return command.Result{}, command.ErrUnavailable
 	}
-
 	if err := ctx.Err(); err != nil {
 		return command.Result{}, err
 	}
 
-	ownerID, err := parseID(cmd.OwnerID)
+	req, err := parse(cmd)
 	if err != nil {
 		return command.Result{}, err
 	}
 
-	parentID, err := parseID(cmd.AccountID)
+	// The authority receipt is obtained outside both business transactions.
+	revision, err := s.authorizeOwner(ctx, req.owner)
 	if err != nil {
 		return command.Result{}, err
+	}
+
+	result, replayed, err := s.findReplay(ctx, req, revision)
+	if err != nil || replayed {
+		return result, err
+	}
+
+	// Durable ID allocation and clock selection are outside the business Tx. A preflight miss is not authority.
+	allocatedID, err := s.allocateID(ctx)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	return s.create(ctx, req, revision, allocatedID, s.now())
+}
+
+func (s *Service) ready() bool {
+	return s != nil && s.withTx != nil && s.nextID != nil && s.now != nil && s.authorize != nil
+}
+
+// request is a command whose form was checked.
+type request struct {
+	command.Command
+	owner       ident.OwnerID
+	parentID    ident.AccountID
+	fingerprint string
+}
+
+func parse(cmd command.Command) (request, error) {
+	ownerID, err := parseID(cmd.OwnerID)
+	if err != nil {
+		return request{}, err
+	}
+
+	parentID, err := parseID(cmd.AccountID)
+	if err != nil {
+		return request{}, err
 	}
 
 	if !validKey(cmd.Key) ||
@@ -65,42 +102,53 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 		cmd.PositionMode != "ONE_WAY" ||
 		cmd.SettlementAsset != "USDT" ||
 		!bookstate.ValidReviewTimezoneText(cmd.ReviewTimezone) {
-		return command.Result{}, command.ErrInvalidArgument
+		return request{}, command.ErrInvalidArgument
 	}
 
-	owner := ident.OwnerID(ownerID)
-	// The authority receipt is obtained outside both business transactions.
+	return request{
+		Command:     cmd,
+		owner:       ident.OwnerID(ownerID),
+		parentID:    ident.AccountID(parentID),
+		fingerprint: fingerprint(cmd),
+	}, nil
+}
+
+// authorizeOwner returns the Member revision that both transactions lock again.
+func (s *Service) authorizeOwner(ctx context.Context, owner ident.OwnerID) (int64, error) {
 	revision, err := s.authorize(ctx, owner)
 	if err != nil {
-		return command.Result{}, err
+		return 0, err
 	}
 	if revision <= 0 {
-		return command.Result{}, command.ErrAuthorityUnavailable
+		return 0, command.ErrAuthorityUnavailable
 	}
 
-	if err := ctx.Err(); err != nil {
-		return command.Result{}, err
-	}
+	return revision, ctx.Err()
+}
 
-	requestFingerprint := fingerprint(cmd)
-	var result command.Result
-	var replayed bool
+// findReplay runs the preflight transaction. It returns the stored Book of a key that was already used, or
+// checks that a new key may create one.
+func (s *Service) findReplay(
+	ctx context.Context,
+	req request,
+	revision int64,
+) (result command.Result, replayed bool, err error) {
 	err = s.withTx(ctx, func(ctx context.Context, store port.BookCreationStore) error {
-		if err := store.LockOwnerAuthority(ctx, owner, revision); err != nil {
+		if err := store.LockOwnerAuthority(ctx, req.owner, revision); err != nil {
 			return err
 		}
 
-		claim, err := store.Lookup(ctx, owner, cmd.Key)
+		claim, err := store.Lookup(ctx, req.owner, req.Key)
 		if err != nil {
 			return err
 		}
 
-		if _, err := loadParent(ctx, store, owner, ident.AccountID(parentID)); err != nil {
+		if _, err := loadParent(ctx, store, req); err != nil {
 			return err
 		}
 
 		if claim.New {
-			if !domain.ValidReviewTimezone(cmd.ReviewTimezone) {
+			if !domain.ValidReviewTimezone(req.ReviewTimezone) {
 				return command.ErrInvalidTimezone
 			}
 
@@ -108,34 +156,43 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 		}
 
 		replayed = true
-		result, err = replay(ctx, store, owner, ident.AccountID(parentID), claim, requestFingerprint, cmd.ReviewTimezone)
+		result, err = replay(ctx, store, req, claim)
 		return err
 	})
 	if err != nil {
-		return command.Result{}, err
+		return command.Result{}, false, err
 	}
 
-	if replayed {
-		return result, nil
-	}
+	return result, replayed, nil
+}
 
-	// Durable ID allocation and clock selection are outside the business Tx. A preflight miss is not authority.
+func (s *Service) allocateID(ctx context.Context) (ident.BookID, error) {
 	allocatedID, err := s.nextID(ctx)
 	if err != nil {
-		return command.Result{}, err
+		return 0, err
 	}
-
 	if allocatedID <= 0 {
-		return command.Result{}, command.ErrIntegrity
+		return 0, command.ErrIntegrity
 	}
 
-	createdAt := s.now()
-	err = s.withTx(ctx, func(ctx context.Context, store port.BookCreationStore) error {
-		if err := store.LockOwnerAuthority(ctx, owner, revision); err != nil {
+	return allocatedID, nil
+}
+
+// create runs the final transaction. A concurrent request may have used the key since the preflight.
+func (s *Service) create(
+	ctx context.Context,
+	req request,
+	revision int64,
+	allocatedID ident.BookID,
+	createdAt time.Time,
+) (command.Result, error) {
+	var result command.Result
+	err := s.withTx(ctx, func(ctx context.Context, store port.BookCreationStore) error {
+		if err := store.LockOwnerAuthority(ctx, req.owner, revision); err != nil {
 			return err
 		}
 
-		created, err := createOrReplay(ctx, store, owner, ident.AccountID(parentID), cmd, allocatedID, createdAt, requestFingerprint)
+		created, err := createOrReplay(ctx, store, req, allocatedID, createdAt)
 		if err != nil {
 			return err
 		}
@@ -153,34 +210,31 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 func createOrReplay(
 	ctx context.Context,
 	store port.BookCreationStore,
-	owner ident.OwnerID,
-	parentID ident.AccountID,
-	cmd command.Command,
+	req request,
 	allocatedID ident.BookID,
 	createdAt time.Time,
-	requestFingerprint string,
 ) (command.Result, error) {
-	claim, err := store.Claim(ctx, owner, cmd.Key, requestFingerprint)
+	claim, err := store.Claim(ctx, req.owner, req.Key, req.fingerprint)
 	if err != nil {
 		return command.Result{}, err
 	}
 
-	parent, err := loadParent(ctx, store, owner, parentID)
+	parent, err := loadParent(ctx, store, req)
 	if err != nil {
 		return command.Result{}, err
 	}
 
 	if !claim.New {
-		return replay(ctx, store, owner, parentID, claim, requestFingerprint, cmd.ReviewTimezone)
+		return replay(ctx, store, req, claim)
 	}
 
 	newBook, err := domain.New(parent, domain.NewParams{
 		ID:              allocatedID,
-		DisplayName:     cmd.DisplayName,
-		ProductFamily:   cmd.ProductFamily,
-		PositionMode:    cmd.PositionMode,
-		SettlementAsset: cmd.SettlementAsset,
-		ReviewTimezone:  cmd.ReviewTimezone,
+		DisplayName:     req.DisplayName,
+		ProductFamily:   req.ProductFamily,
+		PositionMode:    req.PositionMode,
+		SettlementAsset: req.SettlementAsset,
+		ReviewTimezone:  req.ReviewTimezone,
 	}, createdAt)
 	if err != nil {
 		return command.Result{}, errors.Join(command.ErrIntegrity, err)
@@ -191,36 +245,30 @@ func createOrReplay(
 		return command.Result{}, err
 	}
 
-	snapshot, err := validateInserted(storedBook, allocatedID, parentID, owner, cmd)
+	snapshot, err := validateInserted(storedBook, allocatedID, req)
 	if err != nil {
 		return command.Result{}, err
 	}
 
-	if err := store.Complete(ctx, owner, cmd.Key, snapshot.ID); err != nil {
+	if err := store.Complete(ctx, req.owner, req.Key, snapshot.ID); err != nil {
 		return command.Result{}, err
 	}
 
 	return view(snapshot), nil
 }
 
-func validateInserted(
-	storedBook *domain.Book,
-	allocatedID ident.BookID,
-	parentID ident.AccountID,
-	owner ident.OwnerID,
-	cmd command.Command,
-) (bookstate.Snapshot, error) {
+func validateInserted(storedBook *domain.Book, allocatedID ident.BookID, req request) (bookstate.Snapshot, error) {
 	snapshot, err := storedBook.Snapshot()
 	if err != nil ||
 		snapshot.ID != allocatedID ||
-		snapshot.AccountID != ident.AccountID(parentID) ||
-		snapshot.Owner != owner ||
+		snapshot.AccountID != req.parentID ||
+		snapshot.Owner != req.owner ||
 		snapshot.Venue != "BINANCE" ||
-		snapshot.DisplayName != cmd.DisplayName ||
-		snapshot.ProductFamily != cmd.ProductFamily ||
-		snapshot.PositionMode != cmd.PositionMode ||
-		snapshot.SettlementAsset != cmd.SettlementAsset ||
-		snapshot.ReviewTimezone != cmd.ReviewTimezone ||
+		snapshot.DisplayName != req.DisplayName ||
+		snapshot.ProductFamily != req.ProductFamily ||
+		snapshot.PositionMode != req.PositionMode ||
+		snapshot.SettlementAsset != req.SettlementAsset ||
+		snapshot.ReviewTimezone != req.ReviewTimezone ||
 		snapshot.Status != lifecycle.Active ||
 		snapshot.Version != 0 ||
 		snapshot.DeletionGeneration != 0 ||
@@ -232,18 +280,13 @@ func validateInserted(
 	return snapshot, nil
 }
 
-func loadParent(
-	ctx context.Context,
-	store port.BookCreationStore,
-	owner ident.OwnerID,
-	id ident.AccountID,
-) (domain.AccountParent, error) {
-	parent, err := store.LoadParentByID(ctx, owner, id)
+func loadParent(ctx context.Context, store port.BookCreationStore, req request) (domain.AccountParent, error) {
+	parent, err := store.LoadParentByID(ctx, req.owner, req.parentID)
 	if err != nil {
 		return domain.AccountParent{}, err
 	}
 
-	if parent.ID != id || parent.Owner != owner || parent.Venue != "BINANCE" {
+	if parent.ID != req.parentID || parent.Owner != req.owner || parent.Venue != "BINANCE" {
 		return domain.AccountParent{}, command.ErrIntegrity
 	}
 	if parent.Status != lifecycle.Active {
@@ -256,29 +299,27 @@ func loadParent(
 func replay(
 	ctx context.Context,
 	store port.BookCreationStore,
-	owner ident.OwnerID,
-	parentID ident.AccountID,
+	req request,
 	claim port.BookCreationClaim,
-	requestFingerprint, reviewTimezone string,
 ) (command.Result, error) {
 	if claim.BookID <= 0 || !validFingerprint(claim.Fingerprint) {
 		return command.Result{}, command.ErrIntegrity
 	}
-	if claim.Fingerprint != requestFingerprint {
+	if claim.Fingerprint != req.fingerprint {
 		return command.Result{}, command.ErrConflict
 	}
 
-	snapshot, err := store.LoadReplayByID(ctx, owner, claim.BookID)
+	snapshot, err := store.LoadReplayByID(ctx, req.owner, claim.BookID)
 	if err != nil {
 		return command.Result{}, err
 	}
 
 	if snapshot.ValidatePersistedMetadata() != nil ||
 		snapshot.ID != claim.BookID ||
-		snapshot.Owner != owner ||
-		snapshot.AccountID != parentID ||
+		snapshot.Owner != req.owner ||
+		snapshot.AccountID != req.parentID ||
 		snapshot.Venue != "BINANCE" ||
-		snapshot.ReviewTimezone != reviewTimezone {
+		snapshot.ReviewTimezone != req.ReviewTimezone {
 		return command.Result{}, command.ErrIntegrity
 	}
 	if snapshot.Status != lifecycle.Active {
