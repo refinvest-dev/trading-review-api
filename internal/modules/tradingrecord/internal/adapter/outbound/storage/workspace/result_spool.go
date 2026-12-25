@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/revisionfiles"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/port/outbound/storage"
 )
 
@@ -38,6 +39,22 @@ func (w *Workspaces) Create(ctx context.Context, runID string) (storage.ResultSp
 		_ = spool.Close()
 		return nil, storage.ErrResultSpool
 	}
+	return spool, nil
+}
+
+// CreateRevisionSpool opens one spool file in the Revision workspace, for a copy derived from the Revision. The
+// spool takes over the lock of the lease, and its name is one that Sweep recognizes.
+func (w *Workspaces) CreateRevisionSpool(ctx context.Context, revisionID string) (revisionfiles.Spool, error) {
+	lease, err := w.leaseRevision(ctx, revisionID)
+	if err != nil {
+		return nil, err
+	}
+	spool := &resultSpool{workspaces: w, control: lease.control, unlock: lease.unlock}
+	if err := spool.open(lease.key); err != nil {
+		_ = spool.Close()
+		return nil, revisionfiles.ErrUnavailable
+	}
+
 	return spool, nil
 }
 

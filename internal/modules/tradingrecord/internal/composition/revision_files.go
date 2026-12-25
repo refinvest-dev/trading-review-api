@@ -15,3 +15,13 @@ func OpenRevisionFileGuard(workspaceRoot string) (revisionfiles.Guard, func(), e
 	return revisionfiles.Guard{Write: workspaces.WriteRevision, WhenIdle: workspaces.WhenRevisionIdle},
 		workspaces.Close, nil
 }
+
+// OpenRevisionSpools binds the spools to the same workspace.
+func OpenRevisionSpools(workspaceRoot string) (revisionfiles.CreateSpool, func(), error) {
+	workspaces, err := workspace.Open(workspaceRoot)
+	if err != nil {
+		return nil, nil, revisionfiles.ErrUnavailable
+	}
+
+	return workspaces.CreateRevisionSpool, workspaces.Close, nil
+}

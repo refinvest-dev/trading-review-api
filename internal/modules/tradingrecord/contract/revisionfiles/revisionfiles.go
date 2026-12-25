@@ -6,6 +6,7 @@ package revisionfiles
 import (
 	"context"
 	"errors"
+	"io"
 )
 
 var (
@@ -28,3 +29,18 @@ type Guard struct {
 	// WhenIdle runs clean while no writer holds the Revision. ran is false when one does.
 	WhenIdle func(ctx context.Context, revisionID string, clean func() error) (ran bool, err error)
 }
+
+// Spool is a private copy on disk, encrypted with a key kept only in memory. It counts as a writer: a deletion of
+// the Revision's files waits until it is closed.
+type Spool interface {
+	io.Writer
+	// Reader returns the written bytes from the start. The caller closes it before Close and checks the hash of
+	// what it read.
+	Reader() (io.ReadCloser, error)
+	// Close removes the copy.
+	Close() error
+}
+
+// CreateSpool fails with ErrDeleted once the deletion has marked the Revision. A copy that a stopped process left
+// is unreadable, and the sweep of result spools removes it.
+type CreateSpool func(ctx context.Context, revisionID string) (Spool, error)
