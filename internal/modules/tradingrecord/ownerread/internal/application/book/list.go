@@ -29,75 +29,100 @@ func NewLister(
 }
 
 func (s *Lister) Execute(ctx context.Context, request query.ListBooksQuery) (query.BookPage, error) {
-	if s == nil || s.withTx == nil || s.authorize == nil {
+	if !s.ready() {
 		return query.BookPage{}, query.ErrUnavailable
 	}
-
 	if err := ctx.Err(); err != nil {
 		return query.BookPage{}, err
 	}
 
+	req, err := parseList(request)
+	if err != nil {
+		return query.BookPage{}, err
+	}
+
+	// The mandatory trusted authority callback runs outside the business Tx.
+	// This does not implement a remote authority/revocation linearization protocol.
+	if err := s.authorizeOwner(ctx, req.owner); err != nil {
+		return query.BookPage{}, err
+	}
+
+	return s.readPage(ctx, req)
+}
+
+func (s *Lister) ready() bool {
+	return s != nil && s.withTx != nil && s.authorize != nil
+}
+
+// listRequest is a query whose form was checked.
+type listRequest struct {
+	owner    ident.OwnerID
+	parentID ident.AccountID
+	page     int64
+	size     int32
+	offset   int64
+}
+
+func parseList(request query.ListBooksQuery) (listRequest, error) {
 	owner, parentID, err := ownerread.ParseIDs(query.Request{
 		OwnerID:    request.OwnerID,
 		ResourceID: request.AccountID,
 	})
 	if err != nil {
-		return query.BookPage{}, err
+		return listRequest{}, err
 	}
 
 	if request.Page < 0 || request.Size < 1 || request.Size > 100 {
-		return query.BookPage{}, query.ErrInvalidArgument
+		return listRequest{}, query.ErrInvalidArgument
 	}
 	if request.Page > math.MaxInt64/int64(request.Size) {
-		return query.BookPage{}, query.ErrInvalidArgument
+		return listRequest{}, query.ErrInvalidArgument
 	}
 
-	// The mandatory trusted authority callback runs outside the business Tx.
-	// This does not implement a remote authority/revocation linearization protocol.
+	return listRequest{
+		owner:    owner,
+		parentID: ident.AccountID(parentID),
+		page:     request.Page,
+		size:     request.Size,
+		offset:   request.Page * int64(request.Size),
+	}, nil
+}
+
+func (s *Lister) authorizeOwner(ctx context.Context, owner ident.OwnerID) error {
 	if err := s.authorize(ctx, owner); err != nil {
-		return query.BookPage{}, err
+		return err
 	}
 
-	if err := ctx.Err(); err != nil {
-		return query.BookPage{}, err
-	}
+	return ctx.Err()
+}
 
-	offset := request.Page * int64(request.Size)
+// readPage runs the only transaction. Its page counts only after the commit succeeds.
+func (s *Lister) readPage(ctx context.Context, req listRequest) (query.BookPage, error) {
 	var result query.BookPage
-
-	err = s.withTx(ctx, func(ctx context.Context, reader port.BookListReader) error {
+	err := s.withTx(ctx, func(ctx context.Context, reader port.BookListReader) error {
 		if reader == nil {
 			return query.ErrUnavailable
 		}
 
-		snapshot, err := reader.ListBooks(ctx, owner, ident.AccountID(parentID), offset, request.Size)
+		snapshot, err := reader.ListBooks(ctx, req.owner, req.parentID, req.offset, req.size)
 		if err != nil {
 			return err
 		}
 
-		if snapshot.ParentDeleted {
-			return query.ErrDeleted
-		}
-		if !snapshot.ParentFound {
-			return query.ErrNotFound
-		}
-		if snapshot.Parent.ID != ident.AccountID(parentID) {
-			return query.ErrUnavailable
-		}
-
-		if err := ownerread.AccessError(snapshot.Parent.RequireRead(owner)); err != nil {
+		// Parent errors take precedence over a corrupt page.
+		if err := requireParent(snapshot, req); err != nil {
 			return err
 		}
 
-		items, err := bookListItems(snapshot, owner, offset, request.Size)
+		items, err := bookListItems(snapshot, req.owner, req.offset, req.size)
 		if err != nil {
 			return err
 		}
 
 		result = query.BookPage{
 			Items: items,
-			Page:  request.Page,
-			Size:  request.Size,
+			Page:  req.page,
+			Size:  req.size,
 			Total: snapshot.Total,
 		}
 		return nil
@@ -107,6 +132,20 @@ func (s *Lister) Execute(ctx context.Context, request query.ListBooksQuery) (que
 	}
 
 	return result, nil
+}
+
+func requireParent(snapshot port.BookListSnapshot, req listRequest) error {
+	if snapshot.ParentDeleted {
+		return query.ErrDeleted
+	}
+	if !snapshot.ParentFound {
+		return query.ErrNotFound
+	}
+	if snapshot.Parent.ID != req.parentID {
+		return query.ErrUnavailable
+	}
+
+	return ownerread.AccessError(snapshot.Parent.RequireRead(req.owner))
 }
 
 func bookListItems(

@@ -411,3 +411,86 @@ func TestListBooksFailureSuppressesResult(t *testing.T) {
 		})
 	}
 }
+
+func TestListBooksReadsTheRequestedPage(t *testing.T) {
+	newest := bookListItem(18)
+	newest.View.CreatedAt = newest.View.CreatedAt.Add(time.Hour)
+
+	for _, tc := range []struct {
+		name  string
+		page  int64
+		size  int32
+		total int64
+		items []port.BookListItem
+	}{
+		{"full page", 0, 3, 4, []port.BookListItem{newest, bookListItem(20), bookListItem(19)}},
+		{"partial last page", 1, 3, 4, []port.BookListItem{bookListItem(17)}},
+		{"after the last page", 3, 1, 2, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls []string
+			reader := bookListReader{
+				read: func(_ context.Context, owner ident.OwnerID, parent ident.AccountID, offset int64, size int32) (port.BookListSnapshot, error) {
+					calls = append(calls, "read")
+					if owner != 7 || parent != 11 || offset != tc.page*int64(tc.size) || size != tc.size {
+						t.Fatal("wrong read inputs", owner, parent, offset, size)
+					}
+
+					snapshot := bookListSnapshot()
+					snapshot.Items, snapshot.Total = tc.items, tc.total
+					return snapshot, nil
+				},
+			}
+			s, err := app.NewLister(
+				func(ctx context.Context, fn func(context.Context, port.BookListReader) error) error {
+					calls = append(calls, "begin")
+					return fn(ctx, reader)
+				},
+				func(_ context.Context, owner ident.OwnerID) error {
+					calls = append(calls, "authorize")
+					if owner != 7 {
+						t.Fatal("wrong authorized owner", owner)
+					}
+					return nil
+				},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			request := bookListRequest()
+			request.Page, request.Size = tc.page, tc.size
+			want := query.BookPage{Items: []query.Book{}, Page: tc.page, Size: tc.size, Total: tc.total}
+			for _, item := range tc.items {
+				want.Items = append(want.Items, item.View)
+			}
+
+			result, err := s.Execute(context.Background(), request)
+			if err != nil || !reflect.DeepEqual(result, want) {
+				t.Fatal(result, err)
+			}
+			if !reflect.DeepEqual(calls, []string{"authorize", "begin", "read"}) {
+				t.Fatal(calls)
+			}
+		})
+	}
+}
+
+// Without items, no later item check can hide these failures.
+func TestListBooksRejectsCorruptEmptyPage(t *testing.T) {
+	for name, change := range map[string]func(*port.BookListSnapshot){
+		"negative total":  func(s *port.BookListSnapshot) { s.Total = -1 },
+		"another Account": func(s *port.BookListSnapshot) { s.Parent.ID = 12 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			snapshot := bookListSnapshot()
+			snapshot.Items, snapshot.Total = nil, 0
+			change(&snapshot)
+
+			result, err := bookListService(t, snapshot).Execute(context.Background(), bookListRequest())
+			if !errors.Is(err, query.ErrUnavailable) || !reflect.DeepEqual(result, query.BookPage{}) {
+				t.Fatal(result, err)
+			}
+		})
+	}
+}
