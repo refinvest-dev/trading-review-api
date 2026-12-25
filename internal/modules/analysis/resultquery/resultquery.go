@@ -29,6 +29,8 @@ type Options struct {
 type Queries struct {
 	Review contract.GetReview
 	Metric contract.GetMetric
+	Units  contract.ListUnits
+	Unit   contract.GetUnit
 }
 
 func New(o Options) (Queries, error) {
@@ -43,7 +45,9 @@ func New(o Options) (Queries, error) {
 	}
 	service := application.New(withTx)
 
-	return Queries{Review: service.Review, Metric: service.Metric}, nil
+	return Queries{
+		Review: service.Review, Metric: service.Metric, Units: service.Units, Unit: service.Unit,
+	}, nil
 }
 
 // txError keeps what the caller can act on. A read has no unknown outcome.

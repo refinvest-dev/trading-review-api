@@ -64,6 +64,7 @@ func (a analysisRig) serve(t *testing.T) analysisHTTP {
 	caller.CreateImportAllowed = false
 	caller.AdmitAnalysisAllowed, caller.GetAnalysisRunAllowed, caller.ListAnalysisRunsAllowed = true, true, true
 	caller.GetAnalysisReviewAllowed, caller.GetAnalysisMetricAllowed = true, true
+	caller.ListAnalysisUnitsAllowed, caller.GetAnalysisUnitAllowed = true, true
 
 	file := filepath.Join(t.TempDir(), "version-set.json")
 	if err := os.WriteFile(file, approvedVersionSet(t), 0600); err != nil {
@@ -415,7 +416,7 @@ func TestAnalysisHTTPAnswersGoneAfterAParentDeletion(t *testing.T) {
 			}
 
 			s.get(t, id, 410, "RESOURCE_DELETED")
-			for _, read := range resultReads() {
+			for _, read := range everyRead() {
 				s.readResult(t, read, id, 410, "RESOURCE_DELETED")
 			}
 			s.list(t, "", 410, "RESOURCE_DELETED")

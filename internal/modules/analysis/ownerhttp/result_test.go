@@ -61,11 +61,19 @@ func TestResultReadsFollowTheErrorTable(t *testing.T) {
 			return resultquery.Metric{}, c.err
 		}
 		mustFail(t, o, request(http.MethodGet, reviewPath), c.status, c.code, c.retryable)
-		mustFail(t, o, request(http.MethodGet, metricPath), c.status, c.code, c.retryable)
+		o.ListUnits = func(context.Context, resultquery.UnitsQuery) (resultquery.UnitPage, error) {
+			return resultquery.UnitPage{}, c.err
+		}
+		o.GetUnit = func(context.Context, resultquery.UnitQuery) (resultquery.Unit, error) {
+			return resultquery.Unit{}, c.err
+		}
+		for _, path := range []string{metricPath, unitsPath, unitPath} {
+			mustFail(t, o, request(http.MethodGet, path), c.status, c.code, c.retryable)
+		}
 	}
 }
 
-// The admission of one operation neither opens the other nor reaches its use case.
+// The admission of one operation neither opens another nor reaches its use case.
 func TestResultReadsUseTheirOwnAdmission(t *testing.T) {
 	refuse := func(context.Context, owneradmission.Request, func(context.Context, owneradmission.Member) error) error {
 		return owneradmission.ErrMemberDenied
@@ -73,6 +81,8 @@ func TestResultReadsUseTheirOwnAdmission(t *testing.T) {
 	for path, admission := range map[string]func(*ownerAccess) *owneradmission.Authorize{
 		reviewPath: func(a *ownerAccess) *owneradmission.Authorize { return &a.GetReview },
 		metricPath: func(a *ownerAccess) *owneradmission.Authorize { return &a.GetMetric },
+		unitsPath:  func(a *ownerAccess) *owneradmission.Authorize { return &a.ListUnits },
+		unitPath:   func(a *ownerAccess) *owneradmission.Authorize { return &a.GetUnit },
 	} {
 		o := options()
 		*admission(&o.Access) = refuse
@@ -83,6 +93,18 @@ func TestResultReadsUseTheirOwnAdmission(t *testing.T) {
 		o.GetMetric = func(context.Context, resultquery.MetricQuery) (resultquery.Metric, error) {
 			t.Error("a refused request reached its use case")
 			return resultquery.Metric{}, nil
+		}
+		o.ListUnits = func(context.Context, resultquery.UnitsQuery) (resultquery.UnitPage, error) {
+			t.Error("a refused request reached its use case")
+			return resultquery.UnitPage{}, nil
+		}
+		o.GetUnit = func(context.Context, resultquery.UnitQuery) (resultquery.Unit, error) {
+			t.Error("a refused request reached its use case")
+			return resultquery.Unit{}, nil
+		}
+		// Not even a malformed query is told to a Member without access.
+		if path == unitsPath {
+			mustFail(t, o, request(http.MethodGet, path+"?size=0"), 403, "MEMBER_ACCESS_DENIED", false)
 		}
 		mustFail(t, o, request(http.MethodGet, path), 403, "MEMBER_ACCESS_DENIED", false)
 	}

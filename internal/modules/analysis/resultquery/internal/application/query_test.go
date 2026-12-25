@@ -48,11 +48,18 @@ func TestParentAnswersOfAStoredRun(t *testing.T) {
 		}); !errors.Is(err, c.want) {
 			t.Fatal(name, "metric", err)
 		}
+		if _, err := service.Units(context.Background(), contract.UnitsQuery{OwnerID: 1, RunID: "7", Size: 20}); !errors.Is(err, c.want) {
+			t.Fatal(name, "units", err)
+		}
+		_, err = service.Unit(context.Background(), contract.UnitQuery{OwnerID: 1, RunID: "7", UnitID: "unit"})
+		if !errors.Is(err, c.want) {
+			t.Fatal(name, "unit", err)
+		}
 	}
 }
 
 // What a request cannot name is refused before a transaction is opened.
-func TestUnknownMetricsOpenNoTransaction(t *testing.T) {
+func TestUnknownInputOpensNoTransaction(t *testing.T) {
 	service := New(func(context.Context, func(context.Context, port.Reader, port.Record) error) error {
 		t.Error("a transaction was opened")
 		return nil
@@ -64,6 +71,19 @@ func TestUnknownMetricsOpenNoTransaction(t *testing.T) {
 		if _, err := service.Metric(context.Background(), q); !errors.Is(err, contract.ErrInvalidArgument) {
 			t.Fatal(q, err)
 		}
+	}
+	for _, q := range []contract.UnitsQuery{
+		{RunID: "7", Size: 20}, {OwnerID: 1, RunID: "7"}, {OwnerID: 1, RunID: "7", Size: 101},
+		{OwnerID: 1, RunID: "7", Size: 20, Page: -1}, {OwnerID: 1, RunID: "7", Size: 20, Page: 1 << 31},
+		{OwnerID: 1, RunID: "7", Size: 20, MetricID: "UNKNOWN"}, {OwnerID: 1, RunID: "7", Size: 20, Role: "subject"},
+	} {
+		if _, err := service.Units(context.Background(), q); !errors.Is(err, contract.ErrInvalidArgument) {
+			t.Fatal(q, err)
+		}
+	}
+	if _, err := service.Unit(context.Background(), contract.UnitQuery{RunID: "7", UnitID: "unit"}); !errors.Is(err,
+		contract.ErrInvalidArgument) {
+		t.Fatal(err)
 	}
 	_, err := service.Review(context.Background(), contract.ReviewQuery{RunID: "7"})
 	if !errors.Is(err, contract.ErrInvalidArgument) {

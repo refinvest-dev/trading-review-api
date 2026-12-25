@@ -1,6 +1,10 @@
 package domain
 
-import "strings"
+import (
+	"strings"
+
+	analysis "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
+)
 
 const (
 	metricReentry  = "ENTRY_WITHIN_WINDOW_AFTER_LOSS"
@@ -275,8 +279,7 @@ func (v *verifier) membership(s *shape, value any) string {
 		"allocationRecordIds", "canonicalRecordIds", "sourceEvidenceSnapshotIds")
 	id, unit := s.text(m["membershipId"]), v.unit(s, m["reviewUnitId"])
 	metric := s.oneOf(m["metricId"], metricReentry, metricExposure, metricHolding)
-	role := s.oneOf(m["role"], "SUBJECT", "COMPARISON", roleExcluded, "RELATION_CANDIDATE", "RELATED_ENTRY",
-		"PRIOR_BASELINE", roleBoundary)
+	role := s.oneOf(m["role"], analysis.MembershipRoles()...)
 	reason, excluded := s.nullableText(m["exclusionReason"])
 	s.require(excluded == (role == roleExcluded) && len(id) <= maxIdentity &&
 		id == strings.Join([]string{metric, unit, role, reason}, ":"))

@@ -97,7 +97,7 @@ Go 1.27.4 windows/amd64에서 2026-12-23에 실행했다. 기준은 접수 branc
 ## 열기 전에 남은 것
 
 - [삭제의 Run 정리](ANALYSIS_RUN_DELETION_VERIFICATION.md)는 발송한 적 없는 Run까지다. Worker가 진행시킨 Run은 삭제를 보류시킨다.
-- 결과 조회 구현([U13](ANALYSIS_RESULT_READ_VERIFICATION.md)이 Review·Metric을 더했다)과 결과 발행(U11). `COMPLETED`의 표현은 [U9](ANALYSIS_COMPLETED_RUN_VERIFICATION.md)가 더했다.
+- 결과 조회 구현([U13](ANALYSIS_RESULT_READ_VERIFICATION.md)이 Review·Metric을, [U14](ANALYSIS_REVIEW_UNIT_READ_VERIFICATION.md)가 ReviewUnit을 더했다)과 결과 발행(U11). `COMPLETED`의 표현은 [U9](ANALYSIS_COMPLETED_RUN_VERIFICATION.md)가 더했다.
 - Main mode·runtime 설정 선택, Core 중계, 실제 Core 위임 발급과 권위 서버, Auth의 Member 잠금 함수.
 - Worker, `startedAt`, 100건 목록 응답의 크기·지연 측정.
 

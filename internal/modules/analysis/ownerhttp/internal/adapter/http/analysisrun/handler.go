@@ -27,18 +27,23 @@ type Options struct {
 	List      query.List
 	GetReview resultquery.GetReview
 	GetMetric resultquery.GetMetric
+	ListUnits resultquery.ListUnits
+	GetUnit   resultquery.GetUnit
 }
 
 type Handler struct{ options Options }
 
 func New(o Options) (*Handler, error) {
-	served := o.Admit != nil || o.Get != nil || o.List != nil || o.GetReview != nil || o.GetMetric != nil
+	served := o.Admit != nil || o.Get != nil || o.List != nil || o.GetReview != nil || o.GetMetric != nil ||
+		o.ListUnits != nil || o.GetUnit != nil
 	if o.Timeout <= 0 || !served ||
 		o.Admit != nil && o.Access.Admit == nil ||
 		o.Get != nil && o.Access.GetRun == nil ||
 		o.List != nil && o.Access.ListRuns == nil ||
 		o.GetReview != nil && o.Access.GetReview == nil ||
-		o.GetMetric != nil && o.Access.GetMetric == nil {
+		o.GetMetric != nil && o.Access.GetMetric == nil ||
+		o.ListUnits != nil && o.Access.ListUnits == nil ||
+		o.GetUnit != nil && o.Access.GetUnit == nil {
 		return nil, owneradmission.ErrConfig
 	}
 
@@ -53,6 +58,8 @@ const (
 	runsSuffix     = "/analysis-runs"
 	reviewSuffix   = "/review"
 	metricsInfix   = "/metrics/"
+	unitsSuffix    = "/review-units"
+	unitsInfix     = "/review-units/"
 )
 
 // operation serves one matched request after the shared transport checks.
@@ -76,11 +83,14 @@ func (h *Handler) route(r *http.Request) (operation, string) {
 		if id, ok := segment(path, runPrefix, reviewSuffix); ok && h.options.GetReview != nil {
 			return h.review, id
 		}
-		if run, metric, ok := strings.Cut(path, metricsInfix); ok && h.options.GetMetric != nil {
-			id, named := segment(run, runPrefix, "")
-			if named && metric != "" && !strings.Contains(metric, "/") {
-				return h.metric(metric), id
-			}
+		if id, metric, ok := child(path, metricsInfix); ok && h.options.GetMetric != nil {
+			return h.metric(metric), id
+		}
+		if id, ok := segment(path, runPrefix, unitsSuffix); ok && h.options.ListUnits != nil {
+			return h.units, id
+		}
+		if id, unit, ok := child(path, unitsInfix); ok && h.options.GetUnit != nil {
+			return h.unit(unit), id
 		}
 	}
 
@@ -91,6 +101,13 @@ func segment(path, prefix, suffix string) (string, bool) {
 	tail, prefixed := strings.CutPrefix(path, prefix)
 	id, suffixed := strings.CutSuffix(tail, suffix)
 	return id, prefixed && suffixed && id != "" && !strings.Contains(id, "/")
+}
+
+// child splits the path of a resource below a Run.
+func child(path, infix string) (id, name string, ok bool) {
+	run, name, cut := strings.Cut(path, infix)
+	id, named := segment(run, runPrefix, "")
+	return id, name, cut && named && name != "" && !strings.Contains(name, "/")
 }
 
 // Matches reports whether an enabled operation serves the request.

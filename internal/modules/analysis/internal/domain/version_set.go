@@ -20,10 +20,15 @@ var (
 	sha256Text = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	metricIDs  = []string{"ENTRY_WITHIN_WINDOW_AFTER_LOSS", "INITIAL_EXPOSURE_CHANGE_AFTER_LOSS",
 		"WIN_LOSS_HOLDING_DURATION_DIFFERENCE"}
+	membershipRoles = []string{"SUBJECT", "COMPARISON", "EXCLUDED", "RELATION_CANDIDATE", "RELATED_ENTRY",
+		"PRIOR_BASELINE", "SELECTION_BOUNDARY"}
 )
 
 // MetricIDs are the Metrics every result has, in ascending order.
 func MetricIDs() []string { return slices.Clone(metricIDs) }
+
+// MembershipRoles are the roles a membership of a result can have.
+func MembershipRoles() []string { return slices.Clone(membershipRoles) }
 
 // VersionSetParams holds every value of an InternalAnalyticsVersionSet that is not fixed.
 type VersionSetParams struct {

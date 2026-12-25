@@ -21,9 +21,42 @@ type Revision struct {
 	QualitySummary json.RawMessage
 }
 
+// ReviewUnit is a published ReviewUnit without its allocations. Its texts are the stored ones; a nil value is one
+// the reconstruction did not have, which is not zero.
+type ReviewUnit struct {
+	ID                    string
+	Type                  string
+	InstrumentID          string
+	Direction             string
+	OpenedAt              *string
+	ClosedAt              *string
+	InitialQuantity       *Quantity
+	InitialNotional       *Money
+	NetTradingPnl         *Money
+	OutcomeClassification string
+	ReconstructionStatus  string
+	ReconciliationStatus  string
+	Capability            []string
+	ExclusionReasons      []string
+}
+
+// Quantity and Money keep the decimal as text, so that no digit is lost.
+type Quantity struct {
+	Value       string
+	SourceScale int64
+}
+
+type Money struct {
+	Amount      string
+	Currency    string
+	SourceScale int64
+}
+
 // Reader does not judge the access to the Book or ImportSession of a Revision; analysisaccess does.
 type Reader interface {
 	Revision(ctx context.Context, ownerID int64, revisionID string) (Revision, error)
 	// Capability reads only that fact of the Revision.
 	Capability(ctx context.Context, ownerID int64, revisionID string) ([]string, error)
+	// ReviewUnits are in the order of ids. One the Revision of the owner does not have is left out.
+	ReviewUnits(ctx context.Context, ownerID int64, revisionID string, ids []string) ([]ReviewUnit, error)
 }

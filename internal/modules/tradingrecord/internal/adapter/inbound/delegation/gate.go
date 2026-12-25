@@ -78,6 +78,8 @@ type Caller struct {
 	ListAnalysisRunsAllowed    bool
 	GetAnalysisReviewAllowed   bool
 	GetAnalysisMetricAllowed   bool
+	ListAnalysisUnitsAllowed   bool
+	GetAnalysisUnitAllowed     bool
 }
 
 type Options struct {
@@ -128,6 +130,8 @@ type credential struct {
 	analysisRunListAllowed   bool
 	analysisReviewGetAllowed bool
 	analysisMetricGetAllowed bool
+	analysisUnitListAllowed  bool
+	analysisUnitGetAllowed   bool
 }
 
 var actorPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
@@ -210,7 +214,8 @@ func New(o Options) (*Gate, error) {
 			return nil, owneradmission.ErrConfig
 		}
 		analysis := caller.AdmitAnalysisAllowed || caller.GetAnalysisRunAllowed || caller.ListAnalysisRunsAllowed ||
-			caller.GetAnalysisReviewAllowed || caller.GetAnalysisMetricAllowed
+			caller.GetAnalysisReviewAllowed || caller.GetAnalysisMetricAllowed ||
+			caller.ListAnalysisUnitsAllowed || caller.GetAnalysisUnitAllowed
 		if analysis && (!o.Analysis || caller.ID != "core-api") {
 			return nil, owneradmission.ErrConfig
 		}
@@ -242,6 +247,8 @@ func New(o Options) (*Gate, error) {
 				analysisRunListAllowed:   caller.ListAnalysisRunsAllowed,
 				analysisReviewGetAllowed: caller.GetAnalysisReviewAllowed,
 				analysisMetricGetAllowed: caller.GetAnalysisMetricAllowed,
+				analysisUnitListAllowed:  caller.ListAnalysisUnitsAllowed,
+				analysisUnitGetAllowed:   caller.GetAnalysisUnitAllowed,
 			})
 		}
 	}
@@ -392,6 +399,10 @@ func (g *Gate) runWithDecision(
 				allowed = candidate.analysisReviewGetAllowed
 			case authority.AnalysisMetricGetProfile:
 				allowed = candidate.analysisMetricGetAllowed
+			case authority.AnalysisUnitListProfile:
+				allowed = candidate.analysisUnitListAllowed
+			case authority.AnalysisUnitGetProfile:
+				allowed = candidate.analysisUnitGetAllowed
 			}
 		}
 	}

@@ -38,9 +38,72 @@ func TestAnalysisPairReadMeasurement(t *testing.T) {
 				projectionOf(metricExposure, "AVAILABLE", "ELIGIBLE", fmt.Sprintf("%d,%d,0", units, units/2), values),
 				metricExposure)
 			t.Logf("PAIRS units=%d pairs=%d valuesBytes=%d", units, units/2, len(values))
-			s.measureReads(t, run.ID)
+			s.measureReads(t, run.ID, resultReads()...)
 		})
 	}
+}
+
+// ARQ-A08 of the unit reads: a page is bounded by its size, and what may grow is the set it is taken from and the
+// allocations the Revision keeps with a unit. Every unit has the longest lists the result contract names, and a
+// membership of six Metrics and roles. It is skipped unless:
+//
+//	TRADING_REVIEW_MEASURE_ANALYSIS_UNITS=4700x2,20000x1,137x100   (units x allocations of each)
+func TestAnalysisUnitReadMeasurement(t *testing.T) {
+	text := os.Getenv("TRADING_REVIEW_MEASURE_ANALYSIS_UNITS")
+	if text == "" {
+		t.Skip("set TRADING_REVIEW_MEASURE_ANALYSIS_UNITS=4700x2,20000x1,137x100 for the local measurement of the units")
+	}
+	for _, part := range strings.Split(text, ",") {
+		first, second, _ := strings.Cut(part, "x")
+		units, unitsErr := strconv.Atoi(first)
+		allocations, allocationsErr := strconv.Atoi(second)
+		if unitsErr != nil || allocationsErr != nil || units < 100 {
+			t.Fatal("TRADING_REVIEW_MEASURE_ANALYSIS_UNITS takes <units of at least 100>x<allocations>, got", part)
+		}
+		t.Run(part, func(t *testing.T) {
+			s := newAnalysisRig(t).serve(t)
+			s.installMigrations(t, "analysis/0012_result_storage.sql")
+			run := s.mustAdmit(t, s.command("key"))
+			s.showable(t, run.ID)
+			s.manyUnits(t, run.ID, units, allocations)
+
+			last := fmt.Sprintf("?size=100&page=%d", units/100-1)
+			s.measureReads(t, run.ID, unitList("?size=100"), unitList(last), unitList("?size=100&metricId="+metricHolding),
+				unitList(last+"&membershipRole=COMPARISON"),
+				unitList("?size=100&membershipRole=COMPARISON&metricId="+metricReentry),
+				oneUnit(fmt.Sprintf("episode_%064x", 1)))
+		})
+	}
+}
+
+func (a analysisRig) manyUnits(t *testing.T, runID int64, units, allocations int) {
+	t.Helper()
+	const id = `'episode_'||lpad(to_hex(n),64,'0')`
+	a.exec(t, `INSERT INTO trading_ledger_review_units (revision_id,review_unit_id,unit_json)
+SELECT $1::uuid,`+id+`,jsonb_build_object('reviewUnitId',`+id+`,'type','FUTURES_POSITION_EPISODE',
+'instrumentId','instrument_'||repeat('a',64),'direction','SHORT','outcomeClassification','BREAKEVEN',
+'reconstructionStatus','COMPLETE','reconciliationStatus','EXACT','openedAt','2026-01-02T10:00:01.123456Z',
+'closedAt','2026-01-02T10:00:01.123456Z','initialQuantity','{"value":"1234567890.12345678","sourceScale":8}'::jsonb,
+'initialNotional','{"amount":"1234567890.12345678","currency":"USDT","sourceScale":8}'::jsonb,
+'netTradingPnl','{"amount":"-1234567890.12345678","currency":"USDT","sourceScale":8}'::jsonb,
+'capability','["CLOSED_OUTCOME","EXECUTION_ORIGIN_KNOWN","FEES","FUNDING_PAYMENTS","INITIAL_EXPOSURE",
+"MARKET_PRICE_PATH","MAX_EXPOSURE","POSITION_INCREASES","POSITION_MODE_OBSERVED_COMPATIBLE",
+"POSITION_MODE_USER_DECLARED","STABLE_EPISODE_TIME","VENUE_POSITION_SUMMARY","VENUE_REPORTED_PNL"]'::jsonb,
+'exclusionReasons','["EPISODE_LEFT_CENSORED","EPISODE_RIGHT_CENSORED","ONGOING_EPISODE"]'::jsonb,'allocations',(
+SELECT jsonb_agg(jsonb_build_object('allocationId',md5(n||':'||k)||md5(k||':'||n),'recordId',md5(k||'-'||n)||md5(n||'-'||k),
+'action','INCREASE','allocatedQuantity','{"value":"1","sourceScale":0}'::jsonb,'allocatedFee',
+'{"amount":"0.1","currency":"USDT","sourceScale":2}'::jsonb)) FROM generate_series(1,$3::int) k))
+FROM generate_series(1,$2::int) n`, a.revision, units, allocations)
+
+	// The key of an ASCII ID is each byte after a zero byte. Only its order matters here.
+	a.exec(t, `INSERT INTO trading_analysis_result_units (run_id,review_unit_id,sort_key,classified)
+SELECT $1,`+id+`,convert_to(`+id+`,'UTF8'),true FROM generate_series(1,$2::int) n`, runID, units)
+	a.exec(t, `INSERT INTO trading_analysis_result_memberships
+(run_id,membership_id,sort_key,metric_id,role,review_unit_id)
+SELECT $1,m||':'||n||':'||r,convert_to(m||':'||n||':'||r,'UTF8'),m,r,`+id+`
+FROM generate_series(1,$2::int) n,unnest($3::text[]) m,unnest(ARRAY['SUBJECT','COMPARISON']) r`,
+		runID, units, resultMetrics)
+	a.ddl(t, `ANALYZE`)
 }
 
 func pairValues(units int) string {
@@ -80,14 +143,14 @@ func (w *countingWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// measureReads is ARQ-A08: the bytes, time and heap of both operations on a published result. A time includes the
+// measureReads is ARQ-A08: the bytes, time and heap of reads of a published result. A time includes the
 // authority check over TLS and every query, and not the transfer of the response. The heap is of the whole test
 // process above what it held before the request.
-func (s analysisHTTP) measureReads(t *testing.T, runID int64) {
+func (s analysisHTTP) measureReads(t *testing.T, runID int64, reads ...resultRead) {
 	t.Helper()
 	const rounds = 5
 	id := strconv.FormatInt(runID, 10)
-	for _, read := range resultReads() {
+	for _, read := range reads {
 		var times []time.Duration
 		var bytes int
 		var allocated, peak uint64
@@ -127,7 +190,7 @@ func (s analysisHTTP) measureReads(t *testing.T, runID int64) {
 			peak = max(peak, most-min(most, before.HeapAlloc))
 		}
 		slices.Sort(times)
-		t.Logf("READ %s bytes=%d median=%v max=%v allocated=%d heapPeak=%d", read.name, bytes,
+		t.Logf("READ %s %s bytes=%d median=%v max=%v allocated=%d heapPeak=%d", read.name, read.suffix, bytes,
 			times[rounds/2].Round(100*time.Microsecond), times[rounds-1].Round(100*time.Microsecond), allocated, peak)
 	}
 }

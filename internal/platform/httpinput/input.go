@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -81,39 +82,51 @@ func WithinRequestBudget(r *http.Request) bool {
 // ListPagination applies one URL decode and defaults for omitted keys.
 // A caller that forbids a bare question mark also checks URL.ForceQuery.
 func ListPagination(raw string) (page int64, size int32, ok bool) {
+	page, size, _, ok = FilteredPagination(raw)
+	return page, size, ok
+}
+
+// FilteredPagination also accepts each named filter once. filters holds those the query has, also an empty one;
+// the caller checks their values.
+func FilteredPagination(raw string, names ...string) (page int64, size int32, filters map[string]string, ok bool) {
 	if raw != "" {
 		for _, part := range strings.Split(raw, "&") {
 			if part == "" || !strings.Contains(part, "=") {
-				return 0, 0, false
+				return 0, 0, nil, false
 			}
 		}
 	}
 	values, err := url.ParseQuery(raw)
 	if err != nil {
-		return 0, 0, false
+		return 0, 0, nil, false
 	}
 
-	size = 20
+	size, filters = 20, map[string]string{}
 	for key, entries := range values {
-		if !utf8.ValidString(key) || (key != "page" && key != "size") || len(entries) != 1 {
-			return 0, 0, false
+		filter := slices.Contains(names, key)
+		if !utf8.ValidString(key) || (key != "page" && key != "size" && !filter) || len(entries) != 1 {
+			return 0, 0, nil, false
 		}
 
 		text := entries[0]
+		if filter {
+			filters[key] = text
+			continue
+		}
 		number, err := strconv.ParseInt(text, 10, 32)
 		if err != nil || !utf8.ValidString(text) || strconv.FormatInt(number, 10) != text || number < 0 {
-			return 0, 0, false
+			return 0, 0, nil, false
 		}
 		if key == "page" {
 			page = number
 		} else {
 			if number < 1 || number > 100 {
-				return 0, 0, false
+				return 0, 0, nil, false
 			}
 			size = int32(number)
 		}
 	}
-	return page, size, true
+	return page, size, filters, true
 }
 
 // JSONObject reads a bounded application/json object within the deadline of ctx. Unregistered and

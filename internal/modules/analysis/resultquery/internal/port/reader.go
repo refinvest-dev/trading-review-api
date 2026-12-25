@@ -17,6 +17,10 @@ type Metric struct {
 	Memberships contract.Memberships
 }
 
+// UnitSet selects units of a result. An empty MetricID or Role does not narrow the memberships; both empty select
+// the units of the outcome classifications.
+type UnitSet struct{ MetricID, Role string }
+
 // Reader is bound to one query transaction.
 type Reader interface {
 	// RequireSnapshot refuses a transaction whose statements would not see one snapshot.
@@ -27,6 +31,10 @@ type Reader interface {
 	PublishedResultByRunID(ctx context.Context, runID int64) (result domain.PublishedResult, found bool, err error)
 	// MetricsByIDs are ordered by ID and leave out those that are not stored.
 	MetricsByIDs(ctx context.Context, runID int64, metricIDs []string) ([]Metric, error)
+	// UnitIDs is one page of the set in its order, and how many units the whole set has.
+	UnitIDs(ctx context.Context, runID int64, set UnitSet, offset int64, limit int32) (ids []string, total int64, err error)
+	// NamesUnit reports whether an outcome classification or a membership of the result names the unit.
+	NamesUnit(ctx context.Context, runID int64, unitID string) (bool, error)
 }
 
 // Record is what the owner of the Revision answers in the same snapshot.

@@ -23,6 +23,8 @@ const (
 	AnalysisRunListProfile
 	AnalysisReviewGetProfile
 	AnalysisMetricGetProfile
+	AnalysisUnitListProfile
+	AnalysisUnitGetProfile
 )
 
 const AccountListScope = "trading-review:owner:accounts:list"
@@ -43,6 +45,8 @@ const AnalysisRunGetScope = "trading-review:analysis:run:read"
 const AnalysisRunListScope = "trading-review:analysis:runs:list"
 const AnalysisReviewGetScope = "trading-review:analysis:review:read"
 const AnalysisMetricGetScope = "trading-review:analysis:metric:read"
+const AnalysisUnitListScope = "trading-review:analysis:review-units:list"
+const AnalysisUnitGetScope = "trading-review:analysis:review-unit:read"
 const ImportAudience = "refinvest:trading-review:import:v1"
 const AnalysisAudience = "refinvest:trading-review:analysis:v1"
 const AccountBookWriteAudience = "refinvest:trading-review:account-book:v1"
@@ -55,7 +59,8 @@ func (p Profile) Valid() bool {
 // IsAnalysis reports an ADR-102 or ADR-106 operation.
 func (p Profile) IsAnalysis() bool {
 	return p == AnalysisAdmitProfile || p == AnalysisRunGetProfile || p == AnalysisRunListProfile ||
-		p == AnalysisReviewGetProfile || p == AnalysisMetricGetProfile
+		p == AnalysisReviewGetProfile || p == AnalysisMetricGetProfile ||
+		p == AnalysisUnitListProfile || p == AnalysisUnitGetProfile
 }
 
 func (p Profile) IsWrite() bool {
@@ -121,6 +126,10 @@ func (p Profile) Scope() string {
 		return AnalysisReviewGetScope
 	case AnalysisMetricGetProfile:
 		return AnalysisMetricGetScope
+	case AnalysisUnitListProfile:
+		return AnalysisUnitListScope
+	case AnalysisUnitGetProfile:
+		return AnalysisUnitGetScope
 	default:
 		return ""
 	}
