@@ -108,6 +108,7 @@ U9도 [격리 구현](../../../engineering/ANALYSIS_COMPLETED_RUN_VERIFICATION.m
 U11도 [격리 구현](../../../engineering/ANALYSIS_PUBLICATION_VERIFICATION.md)했다(2026-12-25).
 U12는 U5의 Worker 모드에 U6~U11을 연결해 [실제 Compute로 확인](../../../engineering/ANALYSIS_PIPELINE_VERIFICATION.md)했다(2026-12-25, 모드 기본 꺼짐).
 U13도 [격리 구현](../../../engineering/ANALYSIS_RESULT_READ_VERIFICATION.md)했다(2026-12-26, 미연결).
+U14도 [격리 구현](../../../engineering/ANALYSIS_REVIEW_UNIT_READ_VERIFICATION.md)했다(2026-12-26, 미연결). 이로써 U6~U14가 모두 격리 구현됐다.
 
 | 순서 | 단위 | 선행 | 상세 |
 |---|---|---|---|

@@ -7,7 +7,7 @@ Go 안에서 구현하는 방법만 제안한다. 상태 mapping·응답 field·
 [상태·Review](../analysis-usecases/status-and-review.md)·[Metric·evidence](../analysis-usecases/metrics-and-evidence.md)·
 [조회 저장](../analysis-storage/read-models-and-evidence.md) 후보가 다르게 말한 곳은 ADR-106과 이 문서를 따른다.
 
-후속(2026-12-26): U13은 [격리 구현](../../../engineering/ANALYSIS_RESULT_READ_VERIFICATION.md)했다. U14는 미구현이다.
+후속(2026-12-26): U13은 [격리 구현](../../../engineering/ANALYSIS_RESULT_READ_VERIFICATION.md)했고 U14도 [격리 구현](../../../engineering/ANALYSIS_REVIEW_UNIT_READ_VERIFICATION.md)했다.
 
 대조한 source는 Go `e467cf0`, Context `3106d56`이다. 읽었고 실행하지 않았다.
 
@@ -77,13 +77,15 @@ ID 집합은 Analysis가, 사실은 Record가 가진다.
 
 투영은 ADR-106 표를 따른다. `outcome`은 **ReviewUnit의** 값이며 결과의 `outcomeClassifications`로 덮지 않는다. 발행 ReviewUnit에 없는
 `grossTradingPnl`·`venuePositionPnl`·`tradingFees`는 field를 생략한다(`0`이 아니다). `reviewUnitId` path는 길이·문자를 제한하고 log에 원값을 남기지 않는다.
+(후속: [U14](../../../engineering/ANALYSIS_REVIEW_UNIT_READ_VERIFICATION.md#규칙)는 ID의 형식을 따로 정하지 않고 공통 URI 한도와 `404`로 대신했다. 목록이 돌려준 어떤 ID도 단건으로 읽혀야 하기 때문이다.)
 
 ## D10-5 응답 크기
 
 `values.pairs`(노출 변화 Metric), Review의 Metric 셋과 quality `validationIssues`는 거래 수에 비례한다. ADR-106은 잘라 보내지 않고 활성화 전에
 실측하도록 했다. U13·U14에서 최대 크기 fixture로 응답 byte·heap·시간을 측정해 기록한다. Core 중계 한도를 넘으면 활성화하지 않고 Context에
 [C9](#context에서-먼저-정할-것)를 올린다.
-(후속: [U13의 측정](../../../engineering/ANALYSIS_RESULT_READ_VERIFICATION.md#arq-a08-응답-크기)에서 노출 변화 Metric이 unit 수의 제곱으로 커졌다. 2,000 unit에서 75 MB다.)
+(후속: [U13의 측정](../../../engineering/ANALYSIS_RESULT_READ_VERIFICATION.md#arq-a08-응답-크기)에서 노출 변화 Metric이 unit 수의 제곱으로 커졌다. 2,000 unit에서 75 MB다.
+[U14의 측정](../../../engineering/ANALYSIS_REVIEW_UNIT_READ_VERIFICATION.md#arq-a08-응답-크기)에서 size 100인 ReviewUnit page는 약 110 KB다.)
 
 ## D10-6 완료 Run의 상태·목록 표현
 

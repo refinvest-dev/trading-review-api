@@ -8,7 +8,7 @@
 | `getOwnerBehaviorMetric` | `GET .../{analysisRunId}/metrics/{metricId}` | `trading-review:analysis:metric:read` |
 
 **운영 활성화가 아니다.** 기본 Main은 분석 HTTP를 조립하지 않고 설정에도 선택지가 없다. Core 중계도 없다. ReviewUnit 목록·상세(U14)는 포함하지
-않는다. 공개 동작의 정본은 Context `3106d56`의
+않는다([따로 구현](ANALYSIS_REVIEW_UNIT_READ_VERIFICATION.md)했다). 공개 동작의 정본은 Context `3106d56`의
 [ADR-106](https://github.com/refinvest-dev/context/blob/3106d565351e86084a2609de497b1db5658e7e19/docs/TRADING_REVIEW_ANALYSIS_RESULT_READ_POLICY.md)이다.
 
 **[큰 응답](#arq-a08-응답-크기)은 활성화 전에 Context의 결정(C9)이 필요하다.** 같은 상품·방향의 unit이 330개쯤이면 응답이 2 MiB를 넘는다.
@@ -53,7 +53,7 @@
 | ARQ-A08 | 측정함 | [응답 크기](#arq-a08-응답-크기) |
 | ARQ-A09 | 통과 | [실행](#실행) |
 
-A01·A02·A07·A08·A09는 이 단위의 두 operation 몫이다. U14의 두 operation은 남아 있다.
+A01·A02·A07·A08·A09는 이 단위의 두 operation 몫이다. U14의 두 operation은 [따로 확인](ANALYSIS_REVIEW_UNIT_READ_VERIFICATION.md#수용-기준)했다.
 
 공개 schema 확인은 Context `core-api.yaml`의 `TradingReview`·`BehaviorMetric`을 `jsonschema`로 검사하는 opt-in이다
 (`TRADING_REVIEW_TEST_CONTEXT_CORE_API`, python에 `jsonschema`·`PyYAML` 필요). A03·A04의 성공 응답과 실제 Compute 결과가 통과했다. CI에서는 실행되지 않는다.
@@ -133,6 +133,6 @@ membership 14,100개도 조회 시간을 늘리지 않았다. 다섯 결과 모�
 
 ## 하지 않은 것
 
-- U14(ReviewUnit 목록·상세, ARQ-A05·A06), evidence 조회, `lineage`.
+- ReviewUnit 목록·상세([U14](ANALYSIS_REVIEW_UNIT_READ_VERIFICATION.md)가 더했다), evidence 조회, `lineage`.
 - Main 선택과 설정, Core 중계와 실제 권위의 scope 등록, integration 서비스 E2E.
 - 거의 100 MiB인 결과와 동시 조회의 측정. 품질 issue가 많은 Revision의 응답 측정.
