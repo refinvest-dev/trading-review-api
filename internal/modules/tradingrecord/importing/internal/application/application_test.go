@@ -208,6 +208,10 @@ func TestImportCreationStopsAtFailedStep(t *testing.T) {
 			[]string{"authorize begin lookup parent rollback"}},
 		{"preflight commit", func(r *creationRig) { r.fail["commit#1"] = errStep }, errStep,
 			[]string{preflightMiss}},
+		{"replay commit", func(r *creationRig) {
+			r.lookup = r.replayOf(request())
+			r.fail["commit#1"] = errStep
+		}, errStep, []string{"authorize begin lookup parent receipt commit"}},
 		// A failed final transaction ends the request. It never starts the recovery check.
 		{"no store in creation", func(r *creationRig) { r.noStore = 2 }, command.ErrUnavailable,
 			[]string{preflightMiss, prepared, "begin rollback"}},
