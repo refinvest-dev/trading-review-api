@@ -45,47 +45,94 @@ func New(
 }
 
 func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Result, error) {
-	if s == nil ||
-		s.withTx == nil ||
-		s.selectPins == nil ||
-		s.nextID == nil ||
-		s.now == nil ||
-		s.authorize == nil || s.probeTimeout <= 0 {
+	if !s.ready() {
 		return command.Result{}, command.ErrUnavailable
 	}
-
 	if err := ctx.Err(); err != nil {
 		return command.Result{}, err
 	}
 
-	cmd.DataPolicyVersion = copyString(cmd.DataPolicyVersion)
-	cmd.ClientRequestReference = copyString(cmd.ClientRequestReference)
-	owner, parentID, err := validate(cmd)
+	req, err := parseCreation(cmd)
 	if err != nil {
 		return command.Result{}, err
 	}
 
+	if err := s.authorizeOwner(ctx, req.owner); err != nil {
+		return command.Result{}, err
+	}
+
+	result, replayed, err := s.findReplay(ctx, req)
+	if err != nil || replayed {
+		return result, err
+	}
+
+	// A preflight miss is advisory. Approval and durable ID allocation are outside the business Tx.
+	prepared, err := s.preparePins(ctx, req)
+	if err != nil {
+		return s.replayPreparedFailure(ctx, req, err)
+	}
+
+	allocatedID, err := s.allocateID(ctx)
+	if err != nil {
+		return s.replayPreparedFailure(ctx, req, err)
+	}
+
+	return s.create(ctx, req, prepared, allocatedID, s.now())
+}
+
+func (s *Service) ready() bool {
+	return s != nil &&
+		s.withTx != nil &&
+		s.selectPins != nil &&
+		s.nextID != nil &&
+		s.now != nil &&
+		s.authorize != nil &&
+		s.probeTimeout > 0
+}
+
+// creationRequest is a command whose form was checked. It shares no pointer with the caller.
+type creationRequest struct {
+	command.Command
+	owner    ident.OwnerID
+	parentID ident.BookID
+}
+
+func parseCreation(cmd command.Command) (creationRequest, error) {
+	cmd.DataPolicyVersion = copyString(cmd.DataPolicyVersion)
+	cmd.ClientRequestReference = copyString(cmd.ClientRequestReference)
+
+	owner, parentID, err := validate(cmd)
+	if err != nil {
+		return creationRequest{}, err
+	}
+
+	return creationRequest{Command: cmd, owner: owner, parentID: parentID}, nil
+}
+
+func (s *Service) authorizeOwner(ctx context.Context, owner ident.OwnerID) error {
 	if err := s.authorize(ctx, owner); err != nil {
-		return command.Result{}, err
+		return err
 	}
 
-	if err := ctx.Err(); err != nil {
-		return command.Result{}, err
-	}
+	return ctx.Err()
+}
 
-	var result command.Result
-	var replayed bool
+// findReplay runs the preflight transaction and returns the stored Session of a key that was already used.
+func (s *Service) findReplay(
+	ctx context.Context,
+	req creationRequest,
+) (result command.Result, replayed bool, err error) {
 	err = s.withTx(ctx, func(ctx context.Context, store port.ImportCreationStore) error {
 		if store == nil {
 			return command.ErrUnavailable
 		}
 
-		claim, err := store.Lookup(ctx, owner, cmd.Key)
+		claim, err := store.Lookup(ctx, req.owner, req.Key)
 		if err != nil {
 			return err
 		}
 
-		if err := parentGuard(ctx, store, owner, parentID); err != nil {
+		if _, err := loadParent(ctx, store, req); err != nil {
 			return err
 		}
 
@@ -94,42 +141,55 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 		}
 
 		replayed = true
-		result, err = replay(ctx, store, owner, parentID, cmd, claim)
+		result, err = replay(ctx, store, req, claim)
 		return err
 	})
 	if err != nil {
-		return command.Result{}, err
+		return command.Result{}, false, err
 	}
 
-	if replayed {
-		return result, nil
-	}
+	return result, replayed, nil
+}
 
-	// A preflight miss is advisory. Approval and durable ID allocation are outside the business Tx.
-	prepared, err := s.selectPins(ctx, copyString(cmd.DataPolicyVersion))
+// preparePins selects the pins of the new Session and checks them against the requested policy.
+func (s *Service) preparePins(ctx context.Context, req creationRequest) (pinport.PreparedSelection, error) {
+	prepared, err := s.selectPins(ctx, copyString(req.DataPolicyVersion))
 	if err != nil {
-		return s.replayPreparedFailure(ctx, owner, parentID, cmd, err)
+		return pinport.PreparedSelection{}, err
 	}
+
 	pins := prepared.Pins()
 	if _, err := pinport.NewPreparedSelection(pins, prepared.Origin(), prepared.Archives()); err != nil ||
-		(cmd.DataPolicyVersion != nil && pins.Policy().DataPolicyVersion != *cmd.DataPolicyVersion) {
-		return s.replayPreparedFailure(ctx, owner, parentID, cmd, command.ErrIntegrity)
+		(req.DataPolicyVersion != nil && pins.Policy().DataPolicyVersion != *req.DataPolicyVersion) {
+		return pinport.PreparedSelection{}, command.ErrIntegrity
 	}
-	if err := ctx.Err(); err != nil {
-		return command.Result{}, err
-	}
-	id, err := s.nextID(ctx)
+
+	return prepared, ctx.Err()
+}
+
+func (s *Service) allocateID(ctx context.Context) (ident.SessionID, error) {
+	allocatedID, err := s.nextID(ctx)
 	if err != nil {
-		return s.replayPreparedFailure(ctx, owner, parentID, cmd, err)
+		return 0, err
 	}
-	if id <= 0 {
-		return s.replayPreparedFailure(ctx, owner, parentID, cmd, command.ErrIntegrity)
+	if allocatedID <= 0 {
+		return 0, command.ErrIntegrity
 	}
 
-	at := s.now()
+	return allocatedID, nil
+}
 
-	err = s.withTx(ctx, func(ctx context.Context, store port.ImportCreationStore) error {
-		created, err := createOrReplay(ctx, store, owner, parentID, cmd, id, prepared, at)
+// create runs the final transaction. A concurrent request may have used the key since the preflight.
+func (s *Service) create(
+	ctx context.Context,
+	req creationRequest,
+	prepared pinport.PreparedSelection,
+	allocatedID ident.SessionID,
+	createdAt time.Time,
+) (command.Result, error) {
+	var result command.Result
+	err := s.withTx(ctx, func(ctx context.Context, store port.ImportCreationStore) error {
+		created, err := createOrReplay(ctx, store, req, prepared, allocatedID, createdAt)
 		if err != nil {
 			return err
 		}
@@ -147,44 +207,38 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 func createOrReplay(
 	ctx context.Context,
 	store port.ImportCreationStore,
-	owner ident.OwnerID,
-	parentID ident.BookID,
-	cmd command.Command,
-	id ident.SessionID,
+	req creationRequest,
 	prepared pinport.PreparedSelection,
-	at time.Time,
+	allocatedID ident.SessionID,
+	createdAt time.Time,
 ) (command.Result, error) {
 	if store == nil {
 		return command.Result{}, command.ErrUnavailable
 	}
 
-	claim, err := store.AcquireFence(ctx, owner, cmd.Key)
+	claim, err := store.AcquireFence(ctx, req.owner, req.Key)
 	if err != nil {
 		return command.Result{}, err
 	}
 
-	parent, err := store.LoadParentByBookID(ctx, owner, parentID)
+	parent, err := loadParent(ctx, store, req)
 	if err != nil {
-		return command.Result{}, err
-	}
-
-	if err := validParent(parent, owner, parentID); err != nil {
 		return command.Result{}, err
 	}
 
 	if !claim.New {
-		return replay(ctx, store, owner, parentID, cmd, claim)
+		return replay(ctx, store, req, claim)
 	}
 
 	pins := prepared.Pins()
 	session, err := domain.New(parent, domain.NewParams{
-		ID:                   id,
-		SourceTimezone:       cmd.SourceTimezone,
-		ReviewTimezone:       cmd.ReviewTimezone,
-		DeclaredPositionMode: cmd.DeclaredPositionMode,
+		ID:                   allocatedID,
+		SourceTimezone:       req.SourceTimezone,
+		ReviewTimezone:       req.ReviewTimezone,
+		DeclaredPositionMode: req.DeclaredPositionMode,
 		Policy:               pins.Policy(),
 		Versions:             pins.Versions(),
-	}, at)
+	}, createdAt)
 	if err != nil {
 		// Caller input was validated; failures here concern supplied identity/pins/time/parent.
 		return command.Result{}, command.ErrIntegrity
@@ -199,35 +253,30 @@ func createOrReplay(
 		return command.Result{}, err
 	}
 
-	fp := fingerprint(cmd, pins.Policy().DataPolicyVersion)
-	if err := store.Complete(ctx, owner, cmd.Key, id, fp); err != nil {
+	fp := fingerprint(req.Command, pins.Policy().DataPolicyVersion)
+	if err := store.Complete(ctx, req.owner, req.Key, allocatedID, fp); err != nil {
 		return command.Result{}, err
 	}
 
-	return command.Result{SessionID: strconv.FormatInt(int64(id), 10)}, nil
+	return command.Result{SessionID: strconv.FormatInt(int64(allocatedID), 10)}, nil
 }
 
-func parentGuard(
+func loadParent(
 	ctx context.Context,
 	store port.ImportCreationStore,
-	owner ident.OwnerID,
-	id ident.BookID,
-) error {
-	parent, err := store.LoadParentByBookID(ctx, owner, id)
+	req creationRequest,
+) (domain.BookParent, error) {
+	parent, err := store.LoadParentByBookID(ctx, req.owner, req.parentID)
 	if err != nil {
-		return err
+		return domain.BookParent{}, err
 	}
 
-	return validParent(parent, owner, id)
-}
-
-func validParent(parent domain.BookParent, owner ident.OwnerID, id ident.BookID) error {
-	if parent.ID != id || parent.Owner != owner {
-		return command.ErrIntegrity
+	if parent.ID != req.parentID || parent.Owner != req.owner {
+		return domain.BookParent{}, command.ErrIntegrity
 	}
 	if parent.Status != lifecycle.Active {
-		return command.ErrDeleted
+		return domain.BookParent{}, command.ErrDeleted
 	}
 
-	return nil
+	return parent, nil
 }

@@ -12,16 +12,13 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port"
 	pinport "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/internal/port/importpins"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/ianazone"
 )
 
 func replay(
 	ctx context.Context,
 	store port.ImportCreationStore,
-	owner ident.OwnerID,
-	parent ident.BookID,
-	cmd command.Command,
+	req creationRequest,
 	claim port.ImportCreationClaim,
 ) (command.Result, error) {
 	decoded, err := hex.DecodeString(claim.Fingerprint)
@@ -32,7 +29,7 @@ func replay(
 		return command.Result{}, command.ErrIntegrity
 	}
 
-	receipt, err := store.LoadCreationReceiptByID(ctx, owner, claim.SessionID)
+	receipt, err := store.LoadCreationReceiptByID(ctx, req.owner, claim.SessionID)
 	if err != nil {
 		return command.Result{}, err
 	}
@@ -41,21 +38,21 @@ func replay(
 		return command.Result{}, err
 	}
 
-	if receipt.ID != claim.SessionID || receipt.Owner != owner {
+	if receipt.ID != claim.SessionID || receipt.Owner != req.owner {
 		return command.Result{}, command.ErrIntegrity
 	}
 
 	policy := receipt.Pins.Policy().DataPolicyVersion
-	if cmd.DataPolicyVersion != nil {
-		policy = *cmd.DataPolicyVersion
+	if req.DataPolicyVersion != nil {
+		policy = *req.DataPolicyVersion
 	}
-	if fingerprint(cmd, policy) != claim.Fingerprint {
+	if fingerprint(req.Command, policy) != claim.Fingerprint {
 		return command.Result{}, command.ErrConflict
 	}
-	if receipt.BookID != parent ||
-		receipt.SourceTimezone != cmd.SourceTimezone ||
-		receipt.ReviewTimezone != cmd.ReviewTimezone ||
-		receipt.DeclaredPositionMode != cmd.DeclaredPositionMode ||
+	if receipt.BookID != req.parentID ||
+		receipt.SourceTimezone != req.SourceTimezone ||
+		receipt.ReviewTimezone != req.ReviewTimezone ||
+		receipt.DeclaredPositionMode != req.DeclaredPositionMode ||
 		receipt.Pins.Policy().DataPolicyVersion != policy {
 		return command.Result{}, command.ErrIntegrity
 	}
