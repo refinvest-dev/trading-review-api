@@ -294,7 +294,9 @@ func TestAnalysisAdmissionJoinsTheLiveRunAndStartsAnotherAfterAFailure(t *testin
 	a.mustRefuse(t, latestOff, analysis.ErrStateConflict)
 	a.mustStore(t, 1, 2)
 
+	a.installMigrations(t, "analysis/0012_result_storage.sql")
 	a.finish(t, first.ID, "COMPLETED")
+	a.storeResultHeader(t, first.ID, 71, "PUBLISHED")
 	if got := a.mustAdmit(t, a.command("four")); got.ID != first.ID || got.Status != "COMPLETED" {
 		t.Fatalf("a completed analysis was not reused: %+v", got)
 	}

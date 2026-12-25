@@ -19,6 +19,8 @@ type Reader interface {
 	CountByBookID(ctx context.Context, ownerID, bookID int64, excluded []int64) (int64, error)
 	// ListByBookID is ordered by createdAt descending and then by Run ID ascending.
 	ListByBookID(ctx context.Context, ownerID, bookID int64, excluded []int64, offset int64, limit int32) ([]domain.Run, error)
+	// PublishedResultsByRunIDs has no entry for a Run without a published result.
+	PublishedResultsByRunIDs(ctx context.Context, runIDs []int64) (map[int64]domain.PublishedResult, error)
 }
 
 // Tx runs one query transaction with the Analysis reader and the Record access of the same snapshot.

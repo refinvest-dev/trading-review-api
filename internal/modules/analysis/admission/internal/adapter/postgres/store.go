@@ -110,6 +110,17 @@ func (s *Store) LoadLive(ctx context.Context, logicalKey string) (domain.Run, bo
 	return run, err == nil, err
 }
 
+func (s *Store) LoadPublishedResult(ctx context.Context, runID int64) (domain.PublishedResult, bool, error) {
+	_, result, err := runrow.ScanPublishedResult(func(destinations ...any) error {
+		return s.scope.Scan(ctx, s.pool, runrow.PublishedResults, []any{[]int64{runID}}, destinations...)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.PublishedResult{}, false, nil
+	}
+
+	return result, err == nil, err
+}
+
 func (s *Store) LatestFailedID(ctx context.Context, logicalKey string) (int64, error) {
 	var id int64
 	err := s.scope.Scan(ctx, s.pool, `

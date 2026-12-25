@@ -30,17 +30,20 @@ func (s *Service) Get(ctx context.Context, q query.GetQuery) (contract.Run, erro
 		return contract.Run{}, query.ErrNotFound
 	}
 
-	var run domain.Run
+	var items []contract.Run
 	err := s.withTx(ctx, func(ctx context.Context, reader port.Reader, access record.Access) error {
-		var err error
-		run, err = get(ctx, reader, access, q.OwnerID, id)
+		run, err := get(ctx, reader, access, q.OwnerID, id)
+		if err != nil {
+			return err
+		}
+		items, err = views(ctx, reader, []domain.Run{run})
 		return err
 	})
 	if err != nil {
 		return contract.Run{}, err
 	}
 
-	return view(run), nil
+	return items[0], nil
 }
 
 func get(ctx context.Context, reader port.Reader, access record.Access, ownerID, id int64) (domain.Run, error) {
@@ -121,10 +124,9 @@ func list(
 		return nil, 0, err
 	}
 
-	items := []contract.Run{}
 	offset := q.Page * int64(q.Size)
 	if offset >= total {
-		return items, total, nil
+		return []contract.Run{}, total, nil
 	}
 	runs, err := reader.ListByBookID(ctx, q.OwnerID, bookID, blocked, offset, q.Size)
 	if err != nil {
@@ -139,10 +141,42 @@ func list(
 			run.Validate() != nil {
 			return nil, 0, query.ErrIntegrity
 		}
-		items = append(items, view(run))
+	}
+	items, err := views(ctx, reader, runs)
+
+	return items, total, err
+}
+
+// views projects validated Runs. The results of the COMPLETED ones are read together, and only when there is one.
+func views(ctx context.Context, reader port.Reader, runs []domain.Run) ([]contract.Run, error) {
+	var completed []int64
+	for _, run := range runs {
+		if run.Status == domain.StatusCompleted {
+			completed = append(completed, run.ID)
+		}
+	}
+	var results map[int64]domain.PublishedResult
+	if len(completed) != 0 {
+		var err error
+		if results, err = reader.PublishedResultsByRunIDs(ctx, completed); err != nil {
+			return nil, err
+		}
 	}
 
-	return items, total, nil
+	items := make([]contract.Run, 0, len(runs))
+	for _, run := range runs {
+		if run.Status != domain.StatusCompleted {
+			items = append(items, view(run, nil))
+			continue
+		}
+		result, found := results[run.ID]
+		if !found || result.Validate() != nil {
+			return nil, query.ErrIntegrity
+		}
+		items = append(items, view(run, &result))
+	}
+
+	return items, nil
 }
 
 func accessError(err error) error {
@@ -164,7 +198,7 @@ func canonicalID(value string) (int64, bool) {
 }
 
 // view is the projection admission returns for the same Run.
-func view(run domain.Run) contract.Run {
+func view(run domain.Run, result *domain.PublishedResult) contract.Run {
 	out := contract.Run{
 		ID:                 run.ID,
 		BookID:             run.BookID,
@@ -181,6 +215,11 @@ func view(run domain.Run) contract.Run {
 	}
 	if run.Failure != nil {
 		out.Failure = &contract.Failure{Code: run.Failure.Code, Retryable: run.Failure.Retryable}
+	}
+	if result != nil {
+		out.Result = &contract.Result{
+			ID: result.ID, ResultHash: result.ResultHash, EvidenceHash: result.EvidenceHash,
+		}
 	}
 
 	return out
