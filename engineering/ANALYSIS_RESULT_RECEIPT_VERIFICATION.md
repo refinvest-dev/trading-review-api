@@ -41,7 +41,7 @@ Compute `f7f6332`의 결과 생성·전달 code(읽기만 했다).
 
 | 항목 | 구현 | 이유 |
 |---|---|---|
-| 다른 attempt·generation의 결과 | `POLL_HELD`(`STALE_RESULT`)와 운영 신호 | D14-6의 폐기 ACK(`DISCARDED_STALE`)가 U11이다. U11이 이 보류를 폐기로 바꿔야 한다 |
+| 다른 attempt·generation의 결과 | `POLL_HELD`(`STALE_RESULT`)와 운영 신호 | D14-6의 폐기 ACK(`DISCARDED_STALE`)가 U11이다. 후속: [U11](ANALYSIS_PUBLICATION_VERIFICATION.md)이 다른 attempt의 결과에 폐기 ACK를 더했다. Run은 계속 보류한다 |
 | Compute에 job·결과가 없음 | 만료 시각을 모르면 보류, 알면 만료까지 backoff | 모르면 기다림이 끝나지 않는다. C7의 "보류"를 따랐다 |
 | schema에 맞지 않는 JSON descriptor | `RESULT_SCHEMA_UNSUPPORTED` | 표에 없다. JSON이 아니면 중간 장비의 응답으로 보고 backoff한다 |
 | G9 package 이름 | `analysis/publication` | U11이 여기에 더한다 |
