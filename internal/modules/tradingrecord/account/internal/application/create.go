@@ -41,14 +41,56 @@ func New(
 }
 
 func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Result, error) {
-	if s == nil || s.withTx == nil || s.nextID == nil || s.now == nil || s.authorize == nil {
+	if !s.ready() {
 		return command.Result{}, command.ErrUnavailable
 	}
-
 	if err := ctx.Err(); err != nil {
 		return command.Result{}, err
 	}
 
+	req, err := parse(cmd)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	// The verified authority receipt is obtained before either business transaction.
+	revision, err := s.authorizeOwner(ctx, req.owner)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	result, replayed, err := s.findReplay(ctx, req, revision)
+	if err != nil || replayed {
+		return result, err
+	}
+
+	// A miss is advisory only. Allocate outside the business Tx, then re-claim under its unique fence.
+	// Losing a creation race can burn an ID; unused allocations are never reused.
+	allocatedID, err := s.allocateID(ctx)
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	newAccount, err := buildAccount(req, allocatedID, s.now())
+	if err != nil {
+		return command.Result{}, err
+	}
+
+	return s.create(ctx, req, revision, allocatedID, newAccount)
+}
+
+func (s *Service) ready() bool {
+	return s != nil && s.withTx != nil && s.nextID != nil && s.now != nil && s.authorize != nil
+}
+
+// request is a command whose form was checked.
+type request struct {
+	command.Command
+	owner       ident.OwnerID
+	fingerprint string
+}
+
+func parse(cmd command.Command) (request, error) {
 	ownerID, err := strconv.ParseInt(cmd.OwnerID, 10, 64)
 	if err != nil ||
 		ownerID <= 0 ||
@@ -56,76 +98,97 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 		cmd.Venue != "BINANCE" ||
 		!command.ValidKey(cmd.Key) ||
 		displayname.Validate(cmd.DisplayName) != nil {
-		return command.Result{}, command.ErrInvalidArgument
+		return request{}, command.ErrInvalidArgument
 	}
 
-	owner := ident.OwnerID(ownerID)
-	// The verified authority receipt is obtained before either business transaction.
+	return request{
+		Command:     cmd,
+		owner:       ident.OwnerID(ownerID),
+		fingerprint: fingerprint(cmd.Venue, cmd.DisplayName),
+	}, nil
+}
+
+// authorizeOwner returns the Member revision that both transactions lock again.
+func (s *Service) authorizeOwner(ctx context.Context, owner ident.OwnerID) (int64, error) {
 	revision, err := s.authorize(ctx, owner)
 	if err != nil {
-		return command.Result{}, err
+		return 0, err
 	}
-
 	if revision <= 0 {
-		return command.Result{}, command.ErrAuthorityUnavailable
+		return 0, command.ErrAuthorityUnavailable
 	}
 
-	if err := ctx.Err(); err != nil {
-		return command.Result{}, err
-	}
+	return revision, ctx.Err()
+}
 
-	requestFingerprint := fingerprint(cmd.Venue, cmd.DisplayName)
-	var result command.Result
-	var replayed bool
+// findReplay runs the preflight transaction and returns the stored Account of a key that was already used.
+func (s *Service) findReplay(
+	ctx context.Context,
+	req request,
+	revision int64,
+) (result command.Result, replayed bool, err error) {
 	err = s.withTx(ctx, func(ctx context.Context, store port.AccountCreationStore) error {
-		if err := store.LockOwnerAuthority(ctx, owner, revision); err != nil {
+		if err := store.LockOwnerAuthority(ctx, req.owner, revision); err != nil {
 			return err
 		}
 
-		claim, err := store.Lookup(ctx, owner, cmd.Key)
+		claim, err := store.Lookup(ctx, req.owner, req.Key)
 		if err != nil || claim.New {
 			return err
 		}
 
 		replayed = true
-		result, err = replay(ctx, store, owner, claim, requestFingerprint)
+		result, err = replay(ctx, store, req, claim)
 		return err
 	})
 	if err != nil {
-		return command.Result{}, err
+		return command.Result{}, false, err
 	}
 
-	if replayed {
-		return result, nil
-	}
+	return result, replayed, nil
+}
 
-	// A miss is advisory only. Allocate outside the business Tx, then re-claim under its unique fence.
-	// Losing a creation race can burn an ID; unused allocations are never reused.
+func (s *Service) allocateID(ctx context.Context) (ident.AccountID, error) {
 	allocatedID, err := s.nextID(ctx)
 	if err != nil {
-		return command.Result{}, err
+		return 0, err
 	}
-
 	if allocatedID <= 0 {
-		return command.Result{}, command.ErrIntegrity
+		return 0, command.ErrIntegrity
 	}
 
+	return allocatedID, nil
+}
+
+func buildAccount(req request, allocatedID ident.AccountID, createdAt time.Time) (*domain.Account, error) {
 	newAccount, err := domain.New(domain.NewParams{
 		ID:          allocatedID,
-		Owner:       owner,
-		Venue:       cmd.Venue,
-		DisplayName: cmd.DisplayName,
-	}, s.now())
+		Owner:       req.owner,
+		Venue:       req.Venue,
+		DisplayName: req.DisplayName,
+	}, createdAt)
 	if err != nil {
-		return command.Result{}, errors.Join(command.ErrIntegrity, err)
+		return nil, errors.Join(command.ErrIntegrity, err)
 	}
 
-	err = s.withTx(ctx, func(ctx context.Context, store port.AccountCreationStore) error {
-		if err := store.LockOwnerAuthority(ctx, owner, revision); err != nil {
+	return newAccount, nil
+}
+
+// create runs the final transaction. A concurrent request may have used the key since the preflight.
+func (s *Service) create(
+	ctx context.Context,
+	req request,
+	revision int64,
+	allocatedID ident.AccountID,
+	newAccount *domain.Account,
+) (command.Result, error) {
+	var result command.Result
+	err := s.withTx(ctx, func(ctx context.Context, store port.AccountCreationStore) error {
+		if err := store.LockOwnerAuthority(ctx, req.owner, revision); err != nil {
 			return err
 		}
 
-		created, err := createOrReplay(ctx, store, owner, cmd, newAccount, allocatedID, requestFingerprint)
+		created, err := createOrReplay(ctx, store, req, allocatedID, newAccount)
 		if err != nil {
 			return err
 		}
@@ -143,19 +206,17 @@ func (s *Service) Execute(ctx context.Context, cmd command.Command) (command.Res
 func createOrReplay(
 	ctx context.Context,
 	store port.AccountCreationStore,
-	owner ident.OwnerID,
-	cmd command.Command,
-	newAccount *domain.Account,
+	req request,
 	allocatedID ident.AccountID,
-	requestFingerprint string,
+	newAccount *domain.Account,
 ) (command.Result, error) {
-	claim, err := store.Claim(ctx, owner, cmd.Key, requestFingerprint)
+	claim, err := store.Claim(ctx, req.owner, req.Key, req.fingerprint)
 	if err != nil {
 		return command.Result{}, err
 	}
 
 	if !claim.New {
-		return replay(ctx, store, owner, claim, requestFingerprint)
+		return replay(ctx, store, req, claim)
 	}
 
 	storedAccount, err := store.Insert(ctx, newAccount)
@@ -163,12 +224,12 @@ func createOrReplay(
 		return command.Result{}, err
 	}
 
-	snapshot, err := validateInserted(storedAccount, allocatedID, owner, cmd)
+	snapshot, err := validateInserted(storedAccount, allocatedID, req)
 	if err != nil {
 		return command.Result{}, err
 	}
 
-	if err := store.Complete(ctx, owner, cmd.Key, snapshot.ID); err != nil {
+	if err := store.Complete(ctx, req.owner, req.Key, snapshot.ID); err != nil {
 		return command.Result{}, err
 	}
 
@@ -178,15 +239,14 @@ func createOrReplay(
 func validateInserted(
 	storedAccount *domain.Account,
 	allocatedID ident.AccountID,
-	owner ident.OwnerID,
-	cmd command.Command,
+	req request,
 ) (accountstate.Snapshot, error) {
 	snapshot, err := storedAccount.Snapshot()
 	if err != nil ||
 		snapshot.ID != allocatedID ||
-		snapshot.Owner != owner ||
-		snapshot.Venue != cmd.Venue ||
-		snapshot.DisplayName != cmd.DisplayName ||
+		snapshot.Owner != req.owner ||
+		snapshot.Venue != req.Venue ||
+		snapshot.DisplayName != req.DisplayName ||
 		snapshot.Status != lifecycle.Active ||
 		snapshot.DeletionGeneration != 0 ||
 		snapshot.Version != 0 {
@@ -199,21 +259,20 @@ func validateInserted(
 func replay(
 	ctx context.Context,
 	store port.AccountCreationStore,
-	owner ident.OwnerID,
+	req request,
 	claim port.AccountCreationClaim,
-	requestFingerprint string,
 ) (command.Result, error) {
 	if claim.AccountID <= 0 {
 		return command.Result{}, command.ErrIntegrity
 	}
 
-	existingAccount, err := store.LoadByID(ctx, owner, claim.AccountID)
+	existingAccount, err := store.LoadByID(ctx, req.owner, claim.AccountID)
 	if err != nil {
 		return command.Result{}, err
 	}
 
 	snapshot, err := existingAccount.Snapshot()
-	if err != nil || snapshot.ID != claim.AccountID || snapshot.Owner != owner {
+	if err != nil || snapshot.ID != claim.AccountID || snapshot.Owner != req.owner {
 		return command.Result{}, command.ErrIntegrity
 	}
 
@@ -224,7 +283,7 @@ func replay(
 		Status:     snapshot.Status,
 		Generation: snapshot.DeletionGeneration,
 	}
-	if err := scope.RequireRead(owner); err != nil {
+	if err := scope.RequireRead(req.owner); err != nil {
 		if errors.Is(err, lifecycle.ErrDeleted) {
 			return command.Result{}, command.ErrDeleted
 		}
@@ -232,7 +291,7 @@ func replay(
 		return command.Result{}, errors.Join(command.ErrIntegrity, err)
 	}
 	// Current Guard takes precedence over semantic replay/conflict for an existing result.
-	if claim.Fingerprint != requestFingerprint {
+	if claim.Fingerprint != req.fingerprint {
 		return command.Result{}, command.ErrConflict
 	}
 
