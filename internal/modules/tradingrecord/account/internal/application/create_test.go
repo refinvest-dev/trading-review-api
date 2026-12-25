@@ -360,3 +360,177 @@ func TestUnknownAndInvalidStoredResultsNeverBecomeSuccess(t *testing.T) {
 		t.Fatal(r, err)
 	}
 }
+
+// failingStore fails one step that fakeStore always lets through.
+type failingStore struct {
+	*fakeStore
+	lookupErr error
+	claimErr  error
+	// refuseLock is the number of the authority lock that fails; zero fails none.
+	refuseLock int
+	locks      int
+}
+
+func (f *failingStore) LockOwnerAuthority(ctx context.Context, owner ident.OwnerID, revision int64) error {
+	f.locks++
+	if err := f.fakeStore.LockOwnerAuthority(ctx, owner, revision); err != nil {
+		return err
+	}
+	if f.locks == f.refuseLock {
+		return command.ErrAuthorityUnavailable
+	}
+
+	return nil
+}
+
+func (f *failingStore) Lookup(ctx context.Context, owner ident.OwnerID, key string) (port.AccountCreationClaim, error) {
+	claim, err := f.fakeStore.Lookup(ctx, owner, key)
+	if f.lookupErr != nil {
+		return port.AccountCreationClaim{}, f.lookupErr
+	}
+
+	return claim, err
+}
+
+func (f *failingStore) Claim(
+	ctx context.Context,
+	owner ident.OwnerID,
+	key string,
+	requestFingerprint string,
+) (port.AccountCreationClaim, error) {
+	claim, err := f.fakeStore.Claim(ctx, owner, key, requestFingerprint)
+	if f.claimErr != nil {
+		return port.AccountCreationClaim{}, f.claimErr
+	}
+
+	return claim, err
+}
+
+func TestAccountCreationStopsAtFailedStep(t *testing.T) {
+	cause := errors.New("synthetic failure")
+
+	for _, test := range []struct {
+		name   string
+		change func(*Service, *failingStore, context.CancelFunc)
+		want   error
+		calls  string
+		txs    int
+	}{
+		{
+			name: "authority without revision",
+			change: func(s *Service, _ *failingStore, _ context.CancelFunc) {
+				s.authorize = func(context.Context, ident.OwnerID) (int64, error) { return 0, nil }
+			},
+			want: command.ErrAuthorityUnavailable,
+		},
+		{
+			name: "canceled during authority",
+			change: func(s *Service, _ *failingStore, cancel context.CancelFunc) {
+				s.authorize = func(context.Context, ident.OwnerID) (int64, error) {
+					cancel()
+					return 7, nil
+				}
+			},
+			want: context.Canceled,
+		},
+		{
+			name:   "authority lock before lookup",
+			change: func(_ *Service, f *failingStore, _ context.CancelFunc) { f.refuseLock = 1 },
+			want:   command.ErrAuthorityUnavailable,
+			calls:  "authority",
+			txs:    1,
+		},
+		{
+			name:   "lookup",
+			change: func(_ *Service, f *failingStore, _ context.CancelFunc) { f.lookupErr = cause },
+			want:   cause,
+			calls:  "authority,lookup",
+			txs:    1,
+		},
+		{
+			name: "ID allocation",
+			change: func(s *Service, _ *failingStore, _ context.CancelFunc) {
+				s.nextID = func(context.Context) (ident.AccountID, error) { return 0, cause }
+			},
+			want:  cause,
+			calls: "authority,lookup",
+			txs:   1,
+		},
+		{
+			name: "invalid allocated ID",
+			change: func(s *Service, _ *failingStore, _ context.CancelFunc) {
+				s.nextID = func(context.Context) (ident.AccountID, error) { return 0, nil }
+				s.now = func() time.Time { panic("clock read after an invalid ID") }
+			},
+			want:  command.ErrIntegrity,
+			calls: "authority,lookup",
+			txs:   1,
+		},
+		{
+			// The Account is checked before the final transaction opens.
+			name: "invalid Account",
+			change: func(s *Service, _ *failingStore, _ context.CancelFunc) {
+				s.now = func() time.Time { return time.Time{} }
+			},
+			want:  command.ErrIntegrity,
+			calls: "authority,lookup",
+			txs:   1,
+		},
+		{
+			name:   "authority lock before claim",
+			change: func(_ *Service, f *failingStore, _ context.CancelFunc) { f.refuseLock = 2 },
+			want:   command.ErrAuthorityUnavailable,
+			calls:  "authority,lookup,authority",
+			txs:    2,
+		},
+		{
+			name:   "claim",
+			change: func(_ *Service, f *failingStore, _ context.CancelFunc) { f.claimErr = cause },
+			want:   cause,
+			calls:  "authority,lookup,authority,claim",
+			txs:    2,
+		},
+		{
+			name: "different stored Account",
+			change: func(_ *Service, f *failingStore, _ context.CancelFunc) {
+				f.insert = func(*domain.Account) (*domain.Account, error) { return f.loaded, nil }
+			},
+			want:  command.ErrIntegrity,
+			calls: "authority,lookup,authority,claim,insert",
+			txs:   2,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			f := &failingStore{fakeStore: &fakeStore{
+				lookup: port.AccountCreationClaim{New: true},
+				claim:  port.AccountCreationClaim{New: true},
+				loaded: restored(t, lifecycle.Active, 0),
+			}}
+			txs := 0
+			s, err := New(
+				func(ctx context.Context, fn func(context.Context, port.AccountCreationStore) error) error {
+					txs++
+					return fn(ctx, f)
+				},
+				func(context.Context) (ident.AccountID, error) { return 21, nil },
+				func() time.Time { return instant },
+				func(context.Context, ident.OwnerID) (int64, error) { return 7, nil },
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			test.change(s, f, cancel)
+
+			result, err := s.Execute(ctx, input())
+			if !errors.Is(err, test.want) || result != (command.Result{}) {
+				t.Fatal(result, err)
+			}
+			if got := strings.Join(f.calls, ","); got != test.calls || txs != test.txs {
+				t.Fatal(got, txs)
+			}
+		})
+	}
+}
