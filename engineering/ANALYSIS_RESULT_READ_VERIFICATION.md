@@ -91,11 +91,12 @@ membership 14,100개도 조회 시간을 늘리지 않았다. 다섯 결과 모�
 
 - 범위는 Review와 그 Metric 조회의 값이다. 둘은 같은 `values`를 싣는다. 다른 두 Metric의 응답은 이 test에서 2.9 KB 이하다.
 - 위 한도는 Compute의 payload 한도(100 MiB)뿐이다. 이 모양이면 2,350 unit 근처에서 닿는다(byte로 계산한 값이며 실행하지 않았다).
+  (후속 정정: 이 계산은 Metric만 셌다. 실제 payload에는 손실마다의 진입 후보가 있어 900 unit에서 이미 [한도를 넘는다](../docs/design/analysis-worker/metric-response-size.md#c9로-풀리지-않는-문제-결과-자체의-크기).)
 - 다른 작업이 도는 중에 쟀다. 500 unit이 1,000 unit만큼 걸린 이유는 밝히지 않았다. byte와 할당은 반복마다 같거나 거의 같다.
 - 분석 결과의 Core 중계는 아직 없어 한도도 없다. Core의 기존 owner 조회 중계는 단건 응답을 2 MiB로 제한한다
   (`ImportSessionProjectionValidator`, Account·Book 목록). 같은 한도라면 약 330 unit부터 중계하지 못한다.
 
-**판단.** Go에서 자르거나 한도를 두지 않는다. [C9](../docs/design/analysis-worker/result-reads.md#context에서-먼저-정할-것)는 이제 실제 질문이다.
+**판단.** Go에서 자르거나 한도를 두지 않는다. [C9](../docs/design/analysis-worker/result-reads.md#context에서-먼저-정할-것)는 이제 실제 질문이다([결정 자료](../docs/design/analysis-worker/metric-response-size.md)).
 중계 한도와 `pairs`·`baselineEpisodeIds`를 싣는 방법을 Context에서 정하기 전에는 route를 켤 수 없다. 켤 때는 동시 요청 수의 상한도 필요하다.
 
 ## 실행
