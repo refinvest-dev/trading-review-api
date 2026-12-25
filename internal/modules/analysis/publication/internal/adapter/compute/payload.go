@@ -27,7 +27,8 @@ func (c *Client) Payload(ctx context.Context, download port.Download, sink io.Wr
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return port.Transfer{Outcome: refusal(response)}
+		outcome, _ := refusal(response)
+		return port.Transfer{Outcome: outcome}
 	}
 
 	if !identity(response) {

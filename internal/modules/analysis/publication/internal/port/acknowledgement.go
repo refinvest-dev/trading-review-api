@@ -51,7 +51,7 @@ const (
 	ReplyConflict
 	// ReplyMissing is Compute no longer having the job or its result.
 	ReplyMissing
-	// ReplyNoRoute is a 404 that Compute itself did not give.
+	// ReplyNoRoute is a 404 of something that does not have the operation.
 	ReplyNoRoute
 	// ReplyRefused is the credential or the operation not accepted.
 	ReplyRefused

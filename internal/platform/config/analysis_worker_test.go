@@ -21,6 +21,7 @@ func TestAnalysisWorkerModeRequiresItsSettings(t *testing.T) {
 		prefix + "GRANT_SECRET_FILE":  filepath.Join(root, "secret"),
 		prefix + "GRANT_BASE_URL":     "https://trading-review.test",
 		prefix + "COMPUTE_ORIGIN":     "https://compute.test",
+		prefix + "SNOWFLAKE_NODE":     "41",
 		"REFINVEST_INTERNAL_API_KEY":  "local-fixture-key",
 	}
 	load := func(values map[string]string) (Config, error) {
@@ -37,7 +38,8 @@ func TestAnalysisWorkerModeRequiresItsSettings(t *testing.T) {
 	got := *cfg.Analysis
 	if got.RequestTimeout != 20*time.Second || got.PrepareLease != 15*time.Minute || got.SubmitLease != time.Minute ||
 		got.Interval != 5*time.Second || got.SweepInterval != time.Hour || got.MaxInputBytes != 100<<20 ||
-		got.MaxPayloadBytes != 100<<20 || got.PrepareConcurrency != 1 || got.SubmitConcurrency != 1 {
+		got.PollLease != time.Minute || got.PollInterval != 5*time.Second || got.ResultLease != 15*time.Minute ||
+		got.TransferTimeout != 5*time.Minute || got.SnowflakeNode != 41 || got.MaxPayloadBytes != 100<<20 || got.PrepareConcurrency != 1 || got.SubmitConcurrency != 1 {
 		t.Fatalf("defaults %+v", got)
 	}
 
@@ -53,6 +55,13 @@ func TestAnalysisWorkerModeRequiresItsSettings(t *testing.T) {
 		"credential":         {"REFINVEST_INTERNAL_API_KEY", "has space"},
 		"short prepare":      {prefix + "PREPARE_LEASE", "59s"},
 		"short submit":       {prefix + "SUBMIT_LEASE", "59s"},
+		"short poll":         {prefix + "POLL_LEASE", "59s"},
+		"no poll interval":   {prefix + "POLL_INTERVAL", "0s"},
+		"short result":       {prefix + "RESULT_LEASE", "9m"},
+		"short transfer":     {prefix + "TRANSFER_TIMEOUT", "19s"},
+		"long request":       {prefix + "REQUEST_TIMEOUT", "31s"},
+		"no node":            {prefix + "SNOWFLAKE_NODE", ""},
+		"node out of range":  {prefix + "SNOWFLAKE_NODE", "1024"},
 		"no interval":        {prefix + "INTERVAL", "0s"},
 		"rare sweep":         {prefix + "SWEEP_INTERVAL", "13h"},
 		"no input limit":     {prefix + "MAX_INPUT_BYTES", "0"},
@@ -60,7 +69,7 @@ func TestAnalysisWorkerModeRequiresItsSettings(t *testing.T) {
 		"no payload limit":   {prefix + "MAX_PAYLOAD_BYTES", "-1"},
 		"no preparation":     {prefix + "PREPARE_CONCURRENCY", "0"},
 		"many submissions":   {prefix + "SUBMIT_CONCURRENCY", "17"},
-		"small pool":         {"TRADING_REVIEW_DB_MAX_CONNS", "3"},
+		"small pool":         {"TRADING_REVIEW_DB_MAX_CONNS", "8"},
 		"unknown mode":       {"TRADING_REVIEW_WORKER_MODE", "analysis-runs"},
 	} {
 		values := maps.Clone(valid)
@@ -89,7 +98,8 @@ func TestAnalysisWorkerModeRequiresItsSettings(t *testing.T) {
 	for name, value := range map[string]string{
 		"COMPUTE_CA_FILE": filepath.Join(root, "ca.pem"), "REQUEST_TIMEOUT": "3s", "PREPARE_LEASE": "2m",
 		"SUBMIT_LEASE": "30s", "INTERVAL": "40ms", "SWEEP_INTERVAL": "2h", "MAX_INPUT_BYTES": "1024",
-		"MAX_PAYLOAD_BYTES": "2048", "PREPARE_CONCURRENCY": "2", "SUBMIT_CONCURRENCY": "3",
+		"MAX_PAYLOAD_BYTES": "2048", "PREPARE_CONCURRENCY": "2", "SUBMIT_CONCURRENCY": "1", "POLL_LEASE": "10s",
+		"POLL_INTERVAL": "7s", "RESULT_LEASE": "6m", "TRANSFER_TIMEOUT": "2m", "SNOWFLAKE_NODE": "0",
 	} {
 		full[prefix+name] = value
 	}

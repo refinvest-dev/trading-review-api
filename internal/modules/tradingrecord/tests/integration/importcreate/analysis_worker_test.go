@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -66,7 +67,10 @@ func analysisWorkerValues(t *testing.T, r preparationRig, origin, caFile, grantB
 		prefix + "COMPUTE_ORIGIN":    origin,
 		prefix + "COMPUTE_CA_FILE":   caFile,
 		prefix + "REQUEST_TIMEOUT":   "5s", prefix + "PREPARE_LEASE": "1m", prefix + "SUBMIT_LEASE": "20s",
-		prefix + "INTERVAL": "20ms", prefix + "SWEEP_INTERVAL": "100ms",
+		prefix + "POLL_LEASE": "20s", prefix + "POLL_INTERVAL": "50ms",
+		prefix + "RESULT_LEASE": "1m", prefix + "TRANSFER_TIMEOUT": "20s",
+		prefix + "SNOWFLAKE_NODE": strconv.Itoa(resultNode),
+		prefix + "INTERVAL":       "20ms", prefix + "SWEEP_INTERVAL": "100ms",
 		"REFINVEST_INTERNAL_API_KEY": computeCredential,
 	}
 }
@@ -89,6 +93,7 @@ func TestAnalysisWorkerMainTakesARunToRunning(t *testing.T) {
 		preparationRig: newPreparationRig(t),
 		compute:        &fakeAnalytics{jobs: map[string]map[string]any{}},
 	}
+	r.installResultStorage(t)
 	server := httptest.NewTLSServer(r.compute)
 	t.Cleanup(server.Close)
 	caFile := writeFixture(t, "compute.pem", certificatePEM(server.Certificate().Raw))

@@ -10,9 +10,12 @@ import (
 // Cancel asks once. Compute answers a job that already ended the same way as one it stopped.
 func (c *Client) Cancel(ctx context.Context, jobID, key string) port.Outcome {
 	outcome := port.Unavailable
-	c.call(ctx, http.MethodPost, jobID, "/cancellation", key, nil, func(response *http.Response) {
+	c.call(ctx, http.MethodPost, jobID, cancellation, key, nil, func(response *http.Response) {
 		outcome = classifyCancellation(response, jobID)
 	})
+	if outcome == port.NotFound {
+		outcome = c.missing(ctx, jobID)
+	}
 
 	return outcome
 }

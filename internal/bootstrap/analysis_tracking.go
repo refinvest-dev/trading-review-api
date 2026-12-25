@@ -14,7 +14,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-// AnalysisTrackingSettings are explicit values.
+// AnalysisTrackingSettings are explicit values. The analysis Worker mode takes them from its settings.
 type AnalysisTrackingSettings struct {
 	ComputeOrigin  string
 	ComputeRootCAs *x509.CertPool
@@ -25,8 +25,8 @@ type AnalysisTrackingSettings struct {
 	PollInterval   time.Duration
 }
 
-// NewAnalysisTracking composes following confirmed jobs over a composed preparation and grant issuance. No mode
-// of Main reaches it.
+// NewAnalysisTracking composes following confirmed jobs over a composed preparation and grant issuance. Main reaches
+// it only through the analysis Worker mode.
 func NewAnalysisTracking(
 	pool *pgxpool.Pool,
 	runner *database.Runner,

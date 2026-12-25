@@ -48,6 +48,7 @@ type computeResult struct {
 
 // computeResults serves the two result operations and the acknowledgement.
 type computeResults struct {
+	computeRoutes
 	mu      sync.Mutex
 	acks    ackLog
 	results map[string]computeResult // by job ID
@@ -58,6 +59,9 @@ type computeResults struct {
 }
 
 func (f *computeResults) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if f.refuses(w, r) {
+		return
+	}
 	if r.Method == http.MethodPost {
 		f.acknowledge(w, r)
 		return
@@ -140,25 +144,7 @@ func newReceiptRig(t *testing.T) receiptRig {
 
 func receiptOn(t *testing.T, tr trackingRig) receiptRig {
 	t.Helper()
-	var present bool
-	if err := tr.pool.QueryRow(tr.ctx, `SELECT to_regclass('trading_analysis_results') IS NOT NULL`).
-		Scan(&present); err != nil {
-		t.Fatal(err)
-	}
-	if !present {
-		tr.installMigrations(t, "analysis/0012_result_storage.sql")
-	}
-	if err := tr.pool.QueryRow(tr.ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.columns
-WHERE table_schema=current_schema() AND table_name='trading_books' AND column_name='latest_analysis_run_id')`).
-		Scan(&present); err != nil {
-		t.Fatal(err)
-	}
-	if !present {
-		tr.installMigrations(t, "tradingrecord/"+pointerMigration)
-	}
-	tr.installMigrations(t, "analysis/0014_result_receipt.sql")
-	tr.ddl(t, `CREATE TABLE trading_review_snowflake_nodes(node_id bigint PRIMARY KEY,last_millisecond bigint NOT NULL,
-sequence bigint NOT NULL); INSERT INTO trading_review_snowflake_nodes VALUES (41,-1,0)`)
+	tr.installResultStorage(t)
 
 	r := receiptRig{trackingRig: tr, results: &computeResults{results: map[string]computeResult{}}}
 	r.resultServer = httptest.NewTLSServer(r.results)
@@ -166,6 +152,30 @@ sequence bigint NOT NULL); INSERT INTO trading_review_snowflake_nodes VALUES (41
 	r.publication = r.receiver(t, r.pool, r.runner)
 
 	return r
+}
+
+// installResultStorage adds what a result is stored in and the node that allocates its ID.
+func (a analysisRig) installResultStorage(t *testing.T) {
+	t.Helper()
+	var present bool
+	if err := a.pool.QueryRow(a.ctx, `SELECT to_regclass('trading_analysis_results') IS NOT NULL`).
+		Scan(&present); err != nil {
+		t.Fatal(err)
+	}
+	if !present {
+		a.installMigrations(t, "analysis/0012_result_storage.sql")
+	}
+	if err := a.pool.QueryRow(a.ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.columns
+WHERE table_schema=current_schema() AND table_name='trading_books' AND column_name='latest_analysis_run_id')`).
+		Scan(&present); err != nil {
+		t.Fatal(err)
+	}
+	if !present {
+		a.installMigrations(t, "tradingrecord/"+pointerMigration)
+	}
+	a.installMigrations(t, "analysis/0014_result_receipt.sql")
+	a.ddl(t, `CREATE TABLE trading_review_snowflake_nodes(node_id bigint PRIMARY KEY,last_millisecond bigint NOT NULL,
+sequence bigint NOT NULL); INSERT INTO trading_review_snowflake_nodes VALUES (41,-1,0)`)
 }
 
 // receiver is one Worker over the same database, disk and Compute.

@@ -47,6 +47,7 @@ type analyticsCall struct {
 
 // fakeAnalytics keeps one job per Idempotency-Key, the way the contract describes.
 type fakeAnalytics struct {
+	computeRoutes
 	mu    sync.Mutex
 	calls []analyticsCall
 	jobs  map[string]map[string]any
@@ -69,6 +70,9 @@ type fakeAnalytics struct {
 }
 
 func (f *fakeAnalytics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if f.refuses(w, r) {
+		return
+	}
 	if r.Method == http.MethodPut {
 		f.serveDeletion(w, r)
 		return

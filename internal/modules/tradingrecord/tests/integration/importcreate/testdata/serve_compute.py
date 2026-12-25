@@ -1,6 +1,6 @@
 """Runs one process of a Compute checkout for analysis_compute_test.go. It writes nothing into the checkout.
 
-Usage (with python -B): serve_compute.py SRC api PORT CERT KEY | SRC worker | SRC worker-dies-after-download
+Usage (with python -B): serve_compute.py SRC api HOST PORT CERT KEY | SRC worker | SRC worker-dies-after-download
 """
 
 import os
@@ -19,10 +19,10 @@ if role == "api":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     uvicorn.run(
         "refinvest.app.main:app",
-        host="127.0.0.1",
-        port=int(sys.argv[3]),
-        ssl_certfile=sys.argv[4],
-        ssl_keyfile=sys.argv[5],
+        host=sys.argv[3],
+        port=int(sys.argv[4]),
+        ssl_certfile=sys.argv[5],
+        ssl_keyfile=sys.argv[6],
         log_level="warning",
         loop="none",
     )

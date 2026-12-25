@@ -13,15 +13,20 @@ const analysisWorkerPrefix = "TRADING_REVIEW_ANALYSIS_WORKER_"
 
 const (
 	// maxAnalysisInputBytes is Compute's default input limit. A larger file could never be sent.
-	maxAnalysisInputBytes  = 512 << 20
-	maxAnalysisPayload     = 512 << 20
-	maxAnalysisPrepare     = 16
-	maxAnalysisSubmit      = 16
-	spareAnalysisConns     = 2
+	maxAnalysisInputBytes = 512 << 20
+	maxAnalysisPayload    = 512 << 20
+	maxAnalysisPrepare    = 16
+	maxAnalysisSubmit     = 16
+	maxSnowflakeNode      = 1023
+	// maxAnalysisRequest is half of the fixed one-minute lease of an acknowledgement.
+	maxAnalysisRequest = 30 * time.Second
+	// Following a job, cancelling one, receiving, publishing and acknowledging a result have one loop each. Upkeep
+	// and the readiness probe take one connection more each.
+	spareAnalysisConns     = 7
 	maxAnalysisSweepPeriod = 12 * time.Hour
 )
 
-// AnalysisWorker configures the mode that takes admitted analysis Runs to a confirmed Compute job. The input
+// AnalysisWorker configures the mode that takes admitted analysis Runs to a published result. The input
 // root, key and grant secret must match the API process that serves the input grants, the input root also
 // matches the deletion Workers' ANALYSIS_INPUT_ROOT, and WorkspaceRoot is the lock and deletion marker root
 // that Book deletion uses.
@@ -31,7 +36,13 @@ type AnalysisWorker struct {
 	GrantSecretFile, GrantBaseURL            string
 	ComputeOrigin, ComputeCAFile, ComputeKey string
 	RequestTimeout, PrepareLease             time.Duration
-	SubmitLease                              time.Duration
+	SubmitLease, PollLease                   time.Duration
+	// ResultLease is of receiving one result, TransferTimeout of downloading its payload.
+	ResultLease, TransferTimeout time.Duration
+	// PollInterval is the wait between two polls of one Compute job.
+	PollInterval time.Duration
+	// SnowflakeNode is the provisioned node that allocates result IDs.
+	SnowflakeNode int64
 	// Interval is the idle wait of each stage; SweepInterval is the wait between two rounds of upkeep.
 	Interval, SweepInterval time.Duration
 	// MaxInputBytes limits each input file and MaxPayloadBytes the result a create asks for.
@@ -59,6 +70,10 @@ func loadAnalysisWorker(get func(key, fallback string) string) (*AnalysisWorker,
 		{"REQUEST_TIMEOUT", "20s", &c.RequestTimeout},
 		{"PREPARE_LEASE", "15m", &c.PrepareLease},
 		{"SUBMIT_LEASE", "1m", &c.SubmitLease},
+		{"POLL_LEASE", "1m", &c.PollLease},
+		{"POLL_INTERVAL", "5s", &c.PollInterval},
+		{"RESULT_LEASE", "15m", &c.ResultLease},
+		{"TRANSFER_TIMEOUT", "5m", &c.TransferTimeout},
 		{"INTERVAL", "5s", &c.Interval},
 		{"SWEEP_INTERVAL", "1h", &c.SweepInterval},
 	} {
@@ -95,10 +110,17 @@ func loadAnalysisWorker(get func(key, fallback string) string) (*AnalysisWorker,
 		*item.count = parsed
 	}
 
+	// A node has no default: its row is provisioned by a deployment (ADR-0006).
+	node, err := strconv.ParseInt(value("SNOWFLAKE_NODE"), 10, 64)
+	if err != nil {
+		return nil, fmt.Errorf("invalid %sSNOWFLAKE_NODE", analysisWorkerPrefix)
+	}
+	c.SnowflakeNode = node
+
 	return c, c.validate()
 }
 
-// minConns leaves one connection for each stage loop, one for upkeep and one for the readiness probe.
+// minConns leaves one connection for each loop and one for the readiness probe.
 func (c AnalysisWorker) minConns() int32 {
 	return int32(c.PrepareConcurrency + c.SubmitConcurrency + spareAnalysisConns)
 }
@@ -120,11 +142,19 @@ func (c AnalysisWorker) validate() error {
 		strings.ContainsFunc(c.ComputeKey, func(r rune) bool { return r < '!' || r > '~' }) {
 		return fmt.Errorf("invalid analysis worker Compute credential")
 	}
-	// A lease has to outlast the grant issue, one Compute call and the write that follows.
-	if c.RequestTimeout < time.Millisecond || c.RequestTimeout > 5*time.Minute ||
+	if c.SnowflakeNode < 0 || c.SnowflakeNode > maxSnowflakeNode {
+		return fmt.Errorf("invalid analysis worker snowflake node")
+	}
+	// A lease has to outlast the grant issue, one Compute call and the write that follows. That of a poll outlasts
+	// two calls, and that of a result as long again as its download, for verifying and storing it.
+	if c.RequestTimeout < time.Millisecond || c.RequestTimeout > maxAnalysisRequest ||
 		c.PrepareLease < 3*c.RequestTimeout || c.SubmitLease < 3*c.RequestTimeout ||
-		c.PrepareLease%time.Millisecond != 0 || c.SubmitLease%time.Millisecond != 0 ||
-		c.Interval < time.Millisecond {
+		c.PollLease < 3*c.RequestTimeout || c.TransferTimeout < c.RequestTimeout ||
+		c.TransferTimeout > c.ResultLease/2 || c.Interval < time.Millisecond || c.PollInterval < time.Millisecond {
+		return fmt.Errorf("invalid analysis worker timing")
+	}
+	if c.PrepareLease%time.Millisecond != 0 || c.SubmitLease%time.Millisecond != 0 ||
+		c.PollLease%time.Millisecond != 0 || c.ResultLease%time.Millisecond != 0 {
 		return fmt.Errorf("invalid analysis worker timing")
 	}
 	// A temporary input file a stopped process left has to go within 24 hours (ADR-105 C4), also when one

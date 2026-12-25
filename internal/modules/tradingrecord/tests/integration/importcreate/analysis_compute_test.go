@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -24,10 +25,10 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// AIW-A26, AIW-A27 and the deletion of sent Runs against the processes of a real Compute checkout over TLS with
-// the CA of this fixture. Compute gets a schema of its own in the test database, built from the migrations of
-// its checkout, so that no job of an earlier run is there. The test is skipped unless the Compute source and its
-// interpreter are given.
+// AIW-A26, AIW-A27, APG-A12, ARP-A11 and the deletion of completed Runs against the processes of a real Compute
+// checkout over TLS with the CA of this fixture. Compute gets a schema of its own in the test database, built from
+// the migrations of its checkout, so that no job of an earlier run is there. The test is skipped unless the
+// Compute source and its interpreter are given.
 const computePythonEnvironment = "TRADING_REVIEW_TEST_COMPUTE_PYTHON"
 
 type computeProcess struct {
@@ -109,13 +110,15 @@ func computeEnvironment(values map[string]string) []string {
 	return environment
 }
 
+const computeHost = "127.0.0.1"
+
 func freePort(t *testing.T) int {
 	t.Helper()
 	// A local Windows machine fails some listens with WSAEFAULT, so this asks again.
 	var err error
 	for range 20 {
 		var listener net.Listener
-		if listener, err = net.Listen("tcp", "127.0.0.1:0"); err == nil {
+		if listener, err = net.Listen("tcp", net.JoinHostPort(computeHost, "0")); err == nil {
 			defer listener.Close()
 			return listener.Addr().(*net.TCPAddr).Port
 		}
@@ -237,19 +240,27 @@ FROM trading_analysis_input_grants WHERE run_id=$1`, runID).Scan(&issued, &consu
 	return issued, consumed, roles
 }
 
-func TestAnalysisWorkerWithARealCompute(t *testing.T) {
-	source, python := os.Getenv(computeSourceEnvironment), os.Getenv(computePythonEnvironment)
+func computeCheckout(t *testing.T) (source, python string) {
+	t.Helper()
+	source, python = os.Getenv(computeSourceEnvironment), os.Getenv(computePythonEnvironment)
 	if source == "" || python == "" {
 		t.Skip("set " + computeSourceEnvironment + " and " + computePythonEnvironment + " to run against a real Compute")
 	}
 
-	r := submissionRig{preparationRig: preparationOn(t, newAnalysisDeletionRig(t))}
-	// The crashed attempt is taken again only after its 60-second lease, longer than a fixture context lasts.
-	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
-	defer cancel()
-	r.ctx = ctx
-	erase := scopeDeletions()["Book"].admit(t, r.analysisRig)
+	return source, python
+}
 
+// realCompute is the API process of a Compute checkout, the API Main that redeems the grants of the rig, and the
+// settings of an analysis Worker between them.
+type realCompute struct {
+	computeInstall
+	api          computeAPI
+	certFile     string
+	workerValues map[string]string
+}
+
+func (r submissionRig) startCompute(t *testing.T, source, python string) realCompute {
+	t.Helper()
 	// The API process of this repository redeems the input grants; the Worker issues them.
 	identity := newImportHTTPIdentityAt(t, time.Now, nil)
 	api := newImportMainFixture(t, r.harness, identity)
@@ -291,22 +302,45 @@ func TestAnalysisWorkerWithARealCompute(t *testing.T) {
 		"SSL_CERT_FILE":                                     certFile,
 	})}
 
-	port := freePort(t)
-	compute := computeAPI{client: api.client, origin: "https://127.0.0.1:" + strconv.Itoa(port)}
-	install.start(t, "api", strconv.Itoa(port), certFile, keyFile)
-	within(t, 60*time.Second, "the Compute API", func() bool {
+	port := strconv.Itoa(freePort(t))
+	compute := computeAPI{client: api.client, origin: "https://" + net.JoinHostPort(computeHost, port)}
+	// A local Windows machine fails some listens, so an API that ended before it served is started again.
+	computeProcess := install.start(t, "api", computeHost, port, certFile, keyFile)
+	within(t, 120*time.Second, "the Compute API", func() bool {
+		select {
+		case <-computeProcess.done:
+			t.Log("start the Compute API again")
+			computeProcess = install.start(t, "api", computeHost, port, certFile, keyFile)
+		default:
+		}
 		status, _ := compute.get(t, "/health")
 		return status == http.StatusOK
 	})
 
-	values := analysisWorkerValues(t, r.preparationRig, compute.origin, certFile, apiBase)
+	return realCompute{computeInstall: install, api: compute, certFile: certFile,
+		workerValues: analysisWorkerValues(t, r.preparationRig, compute.origin, certFile, apiBase)}
+}
+
+func TestAnalysisWorkerWithARealCompute(t *testing.T) {
+	source, python := computeCheckout(t)
+
+	r := submissionRig{preparationRig: preparationOn(t, newAnalysisDeletionRig(t))}
+	r.installResultStorage(t)
+	// The crashed attempt is taken again only after its 60-second lease, longer than a fixture context lasts.
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
+	defer cancel()
+	r.ctx = ctx
+	erase := scopeDeletions()["Book"].admit(t, r.analysisRig)
+
+	real := r.startCompute(t, source, python)
+	compute := real.api
 	log := &capturedLog{listening: make(chan string, 1)}
 	t.Cleanup(func() {
 		if t.Failed() {
 			t.Log(log.String())
 		}
 	})
-	stopAnalysis, _ := startWorkerMain(t, values, log)
+	stopAnalysis, _ := startWorkerMain(t, real.workerValues, log)
 
 	jobOf := func(runID int64) string {
 		t.Helper()
@@ -320,7 +354,7 @@ func TestAnalysisWorkerWithARealCompute(t *testing.T) {
 	}
 
 	// AIW-A26: admission, preparation, create, one download of each file, PENDING and then the worker's turn.
-	first := r.run(t, 0)
+	first := r.tradedRun(t, 0)
 	firstJob := jobOf(first)
 	if got := compute.job(t, firstJob); got["status"] != "PENDING" || got["coreAnalysisRunId"] != strconv.FormatInt(first, 10) {
 		t.Fatal("before a worker", got)
@@ -328,24 +362,16 @@ func TestAnalysisWorkerWithARealCompute(t *testing.T) {
 	if issued, consumed, _ := r.grantsOf(t, first); issued != 2 || consumed != 0 {
 		t.Fatal("grants before a worker", issued, consumed)
 	}
-	worker := install.start(t, "worker")
-	within(t, 90*time.Second, "the first job to finish", func() bool {
-		status := compute.job(t, firstJob)["status"]
-		return status != "PENDING" && status != "RUNNING"
-	})
-	finished := compute.job(t, firstJob)
-	issued, consumed, roles := r.grantsOf(t, first)
-	t.Logf("A26 job=%v attempt=%v grants issued=%d consumed=%d roles=%d",
-		finished["status"], finished["attempt"], issued, consumed, roles)
-	if finished["status"] != "COMPLETED" || issued != 2 || consumed != 2 || roles != 2 {
-		t.Fatal("A26", finished)
-	}
+	mustTellAMissingJob(t, compute, firstJob)
+	worker := real.start(t, "worker")
+	// ARP-A11: from there the Go Worker follows the job, publishes its result and acknowledges it.
+	r.mustPublish(t, compute, first, firstJob, 1)
 	worker.stop()
 
 	// AIW-A27: the worker dies after it consumed both grants; a new worker takes the job after its lease.
-	second := r.run(t, 1)
+	second := r.tradedRun(t, 1)
 	secondJob := jobOf(second)
-	dying := install.start(t, "worker-dies-after-download")
+	dying := real.start(t, "worker-dies-after-download")
 	select {
 	case <-dying.done:
 	case <-time.After(90 * time.Second):
@@ -356,31 +382,24 @@ func TestAnalysisWorkerWithARealCompute(t *testing.T) {
 	}
 	died := time.Now()
 	left := compute.job(t, secondJob)
-	_, consumed, _ = r.grantsOf(t, second)
+	_, consumed, _ := r.grantsOf(t, second)
 	t.Logf("A27 after the crash job=%v attempt=%v consumed=%d", left["status"], left["attempt"], consumed)
 	if left["status"] != "RUNNING" || consumed != 2 {
 		t.Fatal("after the crash", left)
 	}
-	worker = install.start(t, "worker")
-	within(t, 150*time.Second, "the reclaimed job", func() bool {
-		return compute.job(t, secondJob)["status"] != "RUNNING"
-	})
-	reclaimed := compute.job(t, secondJob)
-	encoded, err := json.Marshal(reclaimed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Logf("A27 %s after the crash: %s", time.Since(died).Round(time.Second), encoded)
-	if got := r.state(t, second); got.run != "RUNNING" || got.phase != "SUBMITTED" {
-		t.Fatalf("Go side of the lost attempt = %+v", got)
-	}
+	// APG-A12: the same attempt is taken again after its lease and cannot read its inputs any more. The Go Worker
+	// starts the next one with new grants.
+	worker = real.start(t, "worker")
+	r.mustPublish(t, compute, second, secondJob, 2)
+	t.Logf("A27 published %s after the crash", time.Since(died).Round(time.Second))
 
-	// The deletion Worker removes the sent Runs: Compute answers ABSENT for each and forgets the job.
+	// The deletion Worker removes the completed Runs and their results: Compute answers ABSENT for each and forgets
+	// the job.
 	runs, err := erase()
 	if err != nil || runs != 2 {
 		t.Fatal("admit deletion", runs, err)
 	}
-	stopDeletion, _ := startWorkerMain(t, deletionWorkerValues(t, r.preparationRig, compute.origin, certFile))
+	stopDeletion, _ := startWorkerMain(t, deletionWorkerValues(t, r.preparationRig, compute.origin, real.certFile))
 	within(t, 90*time.Second, "the Book deletion", func() bool {
 		var state string
 		err := r.pool.QueryRow(r.ctx, `SELECT state FROM trading_deletion_requests WHERE id=$1`, deleteRequestID).
@@ -397,9 +416,81 @@ func TestAnalysisWorkerWithARealCompute(t *testing.T) {
 	if files := r.onDisk(t); len(files) != 0 {
 		t.Fatal("input files left", len(files))
 	}
+	for _, table := range []string{"trading_analysis_runs", "trading_analysis_results",
+		"trading_analysis_result_chunks", "trading_analysis_result_acks"} {
+		if n := r.count(t, `SELECT count(*) FROM `+table); n != 0 {
+			t.Error("left in", table, n)
+		}
+	}
 	stopDeletion()
 	stopAnalysis()
 	worker.stop()
+}
+
+// absentJob has the form of a job ID.
+const absentJob = "01890000-0000-7000-8000-000000000000"
+
+// mustTellAMissingJob checks what the clients rely on to tell a missing job from a route that Compute does not have.
+func mustTellAMissingJob(t *testing.T, compute computeAPI, jobID string) {
+	t.Helper()
+	for path, want := range map[string]int{
+		"/trading-review/analytics-jobs/" + absentJob:                   http.StatusNotFound,
+		"/trading-review/analytics-jobs/" + absentJob + "/cancellation": http.StatusMethodNotAllowed,
+		"/trading-review/jobs/" + absentJob + "/acknowledgement":        http.StatusMethodNotAllowed,
+		"/trading-review/no-such-jobs/" + absentJob:                     http.StatusNotFound,
+		"/trading-review/no-such-jobs/" + absentJob + "/cancellation":   http.StatusNotFound,
+	} {
+		status, body := compute.get(t, path)
+		if status != want || (want == http.StatusNotFound) != (body["code"] == "JOB_NOT_FOUND") {
+			t.Errorf("%s = %d %v", path, status, body)
+		}
+	}
+	if got := compute.job(t, jobID); got["status"] != "PENDING" {
+		t.Error("asking for the route changed the job", got["status"])
+	}
+}
+
+// tradedRun admits a Run whose analysis period, unlike that of run, has the trades of the Revision in it.
+func (s submissionRig) tradedRun(t *testing.T, index int) int64 {
+	t.Helper()
+	day := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, index)
+
+	return s.admitted(t, fmt.Sprintf("traded-%d", index), day.Format(time.DateOnly)).ID
+}
+
+// mustPublish waits until the Worker has published and acknowledged the result of a job, and checks that Compute
+// dropped its copy of the payload.
+func (s submissionRig) mustPublish(t *testing.T, compute computeAPI, runID int64, jobID string, attempt int) {
+	t.Helper()
+	acknowledged := `SELECT count(*) FROM trading_analysis_result_acks WHERE status='ACKED' AND run_id=` +
+		strconv.FormatInt(runID, 10)
+	within(t, 150*time.Second, "the acknowledgement of "+jobID, func() bool { return s.count(t, acknowledged) == 1 })
+
+	var status, state, payloadID, failure string
+	var bytes, metrics, memberships, units int64
+	if err := s.pool.QueryRow(s.ctx, `
+SELECT r.status,COALESCE(r.failure_code,''),x.status,x.payload_id,x.byte_size,
+  (SELECT count(*) FROM trading_analysis_result_metrics m WHERE m.run_id=r.id),
+  (SELECT count(*) FROM trading_analysis_result_memberships m WHERE m.run_id=r.id),
+  (SELECT count(*) FROM trading_analysis_result_units u WHERE u.run_id=r.id)
+FROM trading_analysis_runs r JOIN trading_analysis_results x ON x.run_id=r.id WHERE r.id=$1`, runID).
+		Scan(&status, &failure, &state, &payloadID, &bytes, &metrics, &memberships, &units); err != nil {
+		t.Fatal(err)
+	}
+	job := compute.job(t, jobID)
+	issued, consumed, roles := s.grantsOf(t, runID)
+	gone, body := compute.get(t, "/trading-review/terminal-payloads/"+payloadID)
+	t.Logf("A11 run=%s job=%v attempt=%v grants issued=%d consumed=%d payload bytes=%d metrics=%d "+
+		"memberships=%d units=%d after ACK=%d %v",
+		status, job["status"], job["attempt"], issued, consumed, bytes, metrics, memberships, units, gone, body["code"])
+	if status != "COMPLETED" || failure != "" || state != "PUBLISHED" || metrics == 0 || memberships == 0 ||
+		units == 0 || job["status"] != "COMPLETED" ||
+		job["attempt"] != float64(attempt) || issued != 2*attempt || consumed != 2*attempt || roles != 2 {
+		t.Fatal("not published as expected", status, failure, state, job)
+	}
+	if gone != http.StatusNotFound {
+		t.Fatal("Compute still delivers the payload", gone)
+	}
 }
 
 // deletionWorkerValues are the settings of a Book deletion Worker that shares the input root and workspace of

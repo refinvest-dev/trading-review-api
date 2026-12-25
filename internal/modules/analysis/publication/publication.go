@@ -21,14 +21,16 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
 )
 
-// The defaults. None of them is measured.
+// ShortLease is of one publication transaction, or of one acknowledgement. A Worker gives their ticks no more time.
+const ShortLease = time.Minute
+
+// The defaults. engineering/ANALYSIS_PIPELINE_VERIFICATION.md says what was measured.
 const (
 	defaultRequestTimeout  = 20 * time.Second
 	defaultTransferTimeout = 5 * time.Minute
 	defaultLease           = 15 * time.Minute
 
-	// shortLease is of one publication transaction, or of one acknowledgement. It has to outlast its request twice.
-	shortLease    = time.Minute
+	// An acknowledgement has to outlast its request twice.
 	leaseRequests = 2
 
 	// One staging transaction writes at most 4 MiB of payload or this many index rows.
@@ -88,7 +90,7 @@ func New(o Options) (*Publication, error) {
 		o.Lease = defaultLease
 	}
 	if o.Pool == nil || o.Runner == nil || o.BindSource == nil || o.BindLatest == nil ||
-		o.Lease < leaseTransfers*o.TransferTimeout || shortLease < leaseRequests*o.RequestTimeout {
+		o.Lease < leaseTransfers*o.TransferTimeout || ShortLease < leaseRequests*o.RequestTimeout {
 		return nil, contract.ErrInvalidArgument
 	}
 
@@ -111,7 +113,7 @@ func New(o Options) (*Publication, error) {
 		Outbox: store.NewAcknowledgements(o.Pool), Spools: o.Spools, Revisions: o.Revisions,
 		NewResultID: o.NewResultID, NewNonce: identity.RandomUUID, Jitter: rand.Float64,
 	}, application.Settings{
-		Lease: o.Lease, ShortLease: shortLease, PageSize: pageSize, ChunkBatch: chunkBatch, RowBatch: rowBatch,
+		Lease: o.Lease, ShortLease: ShortLease, PageSize: pageSize, ChunkBatch: chunkBatch, RowBatch: rowBatch,
 	})
 	if err != nil {
 		compute.Close()
