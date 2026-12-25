@@ -133,6 +133,9 @@ Book 조회가 부모 Account를 같은 SQL에서 확인하고 행 타입을 함
 - 후속(2026-12-25): 완료 job의 결과 수신·검증·staging은 `analysis/publication`에 두었다. 발행과 ACK(U11)도 여기에 더했다.
   Book의 최신 분석 포인터는 `tradingrecord/analysisadmission`이 같은 Tx의 capability로 읽고 쓴다.
   내려받은 payload는 `tradingrecord/contract/revisionfiles`의 암호화 spool을 빌려 둔다. tick과 오류는 `contract/publication`이 공개한다.
+- 후속(2026-12-26): 발행한 결과의 조회는 `analysis/resultquery`에 두었다. 접근 순서는 `runquery`와 같지만 읽는 결과와 오류가 달라
+  따로 둔다. 두 조회가 함께 쓰는 Run 한 건의 읽기는 `analysis/internal`의 `runrow`로 옮겼다. 분석한 Revision의 capability와 품질 값은
+  새 `tradingrecord/analysisreview`가 공개 contract로 제공한다. 그 품질 투영은 ImportSession 조회와 함께 쓴다.
 
 ### Domain 이전
 

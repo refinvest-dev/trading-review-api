@@ -7,6 +7,8 @@ Go 안에서 구현하는 방법만 제안한다. 상태 mapping·응답 field·
 [상태·Review](../analysis-usecases/status-and-review.md)·[Metric·evidence](../analysis-usecases/metrics-and-evidence.md)·
 [조회 저장](../analysis-storage/read-models-and-evidence.md) 후보가 다르게 말한 곳은 ADR-106과 이 문서를 따른다.
 
+후속(2026-12-26): U13은 [격리 구현](../../../engineering/ANALYSIS_RESULT_READ_VERIFICATION.md)했다. U14는 미구현이다.
+
 대조한 source는 Go `e467cf0`, Context `3106d56`이다. 읽었고 실행하지 않았다.
 
 ## 범위
@@ -81,6 +83,7 @@ ID 집합은 Analysis가, 사실은 Record가 가진다.
 `values.pairs`(노출 변화 Metric), Review의 Metric 셋과 quality `validationIssues`는 거래 수에 비례한다. ADR-106은 잘라 보내지 않고 활성화 전에
 실측하도록 했다. U13·U14에서 최대 크기 fixture로 응답 byte·heap·시간을 측정해 기록한다. Core 중계 한도를 넘으면 활성화하지 않고 Context에
 [C9](#context에서-먼저-정할-것)를 올린다.
+(후속: [U13의 측정](../../../engineering/ANALYSIS_RESULT_READ_VERIFICATION.md#arq-a08-응답-크기)에서 노출 변화 Metric이 unit 수의 제곱으로 커졌다. 2,000 unit에서 75 MB다.)
 
 ## D10-6 완료 Run의 상태·목록 표현
 
@@ -96,7 +99,7 @@ ID 집합은 Analysis가, 사실은 Record가 가진다.
 
 | ID | 질문 | 정하기 전 |
 |---|---|---|
-| C9 | 실측한 Metric·Review 응답이 중계 한도를 넘으면 어떻게 하는가(한도 상향, `pairs` page 분리 등). ADR-106은 실측과 자르지 않음만 정했다 | route 비활성. 측정 결과가 한도 안이면 질문이 사라진다 |
+| C9 | 실측한 Metric·Review 응답이 중계 한도를 넘으면 어떻게 하는가(한도 상향, `pairs` page 분리 등). ADR-106은 실측과 자르지 않음만 정했다 | route 비활성. 측정 결과가 한도 안이면 질문이 사라진다. **[U13의 측정](../../../engineering/ANALYSIS_RESULT_READ_VERIFICATION.md#arq-a08-응답-크기)은 기존 중계 한도(2 MiB)를 약 330 unit에서 넘어 결정이 필요하다** |
 
 `lineage`, evidence 조회, membership 첫 page 뒤는 ADR-106이 다음 차수로 정했으므로 묻지 않는다.
 
@@ -104,8 +107,8 @@ ID 집합은 Analysis가, 사실은 Record가 가진다.
 
 | ID | 질문 |
 |---|---|
-| G12 | Record 공개 contract의 이름과 `analysisaccess`에 합칠지(`analysisreview` 후보로 분리 권장: 접근 판단과 사실 읽기의 소비자·수명이 다르다) |
-| G13 | `quality_report_json`의 `capability` 합성을 Session 조회와 공유할지 Record 안에서 다시 쓸지 |
+| G12 | Record 공개 contract의 이름과 `analysisaccess`에 합칠지(`analysisreview` 후보로 분리 권장: 접근 판단과 사실 읽기의 소비자·수명이 다르다). **결정(U13): `analysisreview`로 분리** |
+| G13 | `quality_report_json`의 `capability` 합성을 Session 조회와 공유할지 Record 안에서 다시 쓸지. **결정(U13): `revisionquality`로 공유** |
 
 ## 구현 후속 단위
 
