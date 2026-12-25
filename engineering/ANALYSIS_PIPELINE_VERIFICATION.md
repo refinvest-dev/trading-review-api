@@ -109,7 +109,7 @@ descriptor·다운로드·검증·저장을 모두 담는다. 준비 측정과 �
 |---|---|
 | `RESULT_LEASE` 15분, `TRANSFER_TIMEOUT` 5분 | 잰 수신(11.8초 이하)보다 훨씬 길다. 상한 100 MiB도 약 0.35 MB/s면 5분 안에 받는다 |
 | 발행·ACK lease 1분 | 발행 Tx는 결과 크기와 거의 무관하게 50 ms 이하다 |
-| `MAX_PAYLOAD_BYTES` 100 MiB | 잰 가장 큰 결과의 약 3배다. 넘으면 Compute가 `RESULT_PAYLOAD_TOO_LARGE`로 끝낸다 |
+| `MAX_PAYLOAD_BYTES` 100 MiB | 잰 가장 큰 결과의 약 3배다. 넘으면 Compute가 `RESULT_PAYLOAD_TOO_LARGE`로 끝낸다. (후속: 이 측정에는 손실이 거의 없었다. 손실이 잦으면 [거래 900개에서 넘는다](../docs/design/analysis-worker/metric-response-size.md#c9로-풀리지-않는-문제-결과-자체의-크기)) |
 | 수신 loop 하나 | 하나가 최대 200 MB를 쓴다. 한 process에서 준비(최대 390 MB, [A28](ANALYSIS_WORKER_VERIFICATION.md#a28-큰-revision의-준비))와 겹칠 수 있고 **겹친 peak은 재지 않았다** |
 
 상한(100 MiB)에 가까운 결과와 동시 수신은 재지 않았다.
