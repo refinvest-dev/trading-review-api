@@ -28,14 +28,40 @@ func NewLister(
 }
 
 func (s *Lister) Execute(ctx context.Context, request query.ListAccountsQuery) (query.AccountPage, error) {
-	if s == nil || s.withTx == nil || s.authorize == nil {
+	if !s.ready() {
 		return query.AccountPage{}, query.ErrUnavailable
 	}
-
 	if err := ctx.Err(); err != nil {
 		return query.AccountPage{}, err
 	}
 
+	req, err := parseList(request)
+	if err != nil {
+		return query.AccountPage{}, err
+	}
+
+	// Remote authority is mandatory and is checked outside the DB transaction.
+	// Its callback does not establish a revocation/commit linearization protocol.
+	if err := s.authorizeOwner(ctx, req.owner); err != nil {
+		return query.AccountPage{}, err
+	}
+
+	return s.readPage(ctx, req)
+}
+
+func (s *Lister) ready() bool {
+	return s != nil && s.withTx != nil && s.authorize != nil
+}
+
+// listRequest is a query whose form was checked.
+type listRequest struct {
+	owner  ident.OwnerID
+	page   int64
+	size   int32
+	offset int64
+}
+
+func parseList(request query.ListAccountsQuery) (listRequest, error) {
 	ownerID, err := strconv.ParseInt(request.OwnerID, 10, 64)
 	if err != nil ||
 		ownerID <= 0 ||
@@ -44,41 +70,47 @@ func (s *Lister) Execute(ctx context.Context, request query.ListAccountsQuery) (
 		request.Size < 1 ||
 		request.Size > 100 ||
 		request.Page > math.MaxInt64/int64(request.Size) {
-		return query.AccountPage{}, query.ErrInvalidArgument
+		return listRequest{}, query.ErrInvalidArgument
 	}
 
-	owner := ident.OwnerID(ownerID)
-	// Remote authority is mandatory and is checked outside the DB transaction.
-	// Its callback does not establish a revocation/commit linearization protocol.
+	return listRequest{
+		owner:  ident.OwnerID(ownerID),
+		page:   request.Page,
+		size:   request.Size,
+		offset: request.Page * int64(request.Size),
+	}, nil
+}
+
+func (s *Lister) authorizeOwner(ctx context.Context, owner ident.OwnerID) error {
 	if err := s.authorize(ctx, owner); err != nil {
-		return query.AccountPage{}, err
+		return err
 	}
 
-	if err := ctx.Err(); err != nil {
-		return query.AccountPage{}, err
-	}
+	return ctx.Err()
+}
 
-	offset := request.Page * int64(request.Size)
+// readPage runs the only transaction. Its page counts only after the commit succeeds.
+func (s *Lister) readPage(ctx context.Context, req listRequest) (query.AccountPage, error) {
 	var result query.AccountPage
-	err = s.withTx(ctx, func(ctx context.Context, reader port.AccountListReader) error {
+	err := s.withTx(ctx, func(ctx context.Context, reader port.AccountListReader) error {
 		if reader == nil {
 			return query.ErrUnavailable
 		}
 
-		snapshot, err := reader.ListAccounts(ctx, owner, offset, request.Size)
+		snapshot, err := reader.ListAccounts(ctx, req.owner, req.offset, req.size)
 		if err != nil {
 			return err
 		}
 
-		items, err := accountListItems(snapshot, owner, offset, request.Size)
+		items, err := accountListItems(snapshot, req.owner, req.offset, req.size)
 		if err != nil {
 			return err
 		}
 
 		result = query.AccountPage{
 			Items: items,
-			Page:  request.Page,
-			Size:  request.Size,
+			Page:  req.page,
+			Size:  req.size,
 			Total: snapshot.Total,
 		}
 		return nil
