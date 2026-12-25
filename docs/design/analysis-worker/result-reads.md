@@ -85,6 +85,7 @@ ID 집합은 Analysis가, 사실은 Record가 가진다.
 ## D10-6 완료 Run의 상태·목록 표현
 
 지금 [`toResponse`](../../../internal/modules/analysis/ownerhttp/internal/adapter/http/analysisrun/response.go)는 `COMPLETED`를 거절해 `500`이다.
+(후속: [U9](../../../engineering/ANALYSIS_COMPLETED_RUN_VERIFICATION.md)가 구현했다. 발행된 결과가 없는 `COMPLETED`만 `500`이다.)
 공개 `TradingAnalysisRun`의 완료 형태는 `resultId`·`resultHash`·`evidenceHash`·`completedAt`을 요구한다.
 
 - `runquery`·접수의 Run view가 결과 header를 함께 읽는다. 목록은 page의 Run들을 한 번에 읽는다(N+1 없음).
