@@ -289,6 +289,7 @@ func TestInvalidPreparationNeverProducesCapability(t *testing.T) {
 		"missing authority":    func(o *delegation.Options) { o.Check = nil },
 		"missing clock":        func(o *delegation.Options) { o.Now = nil },
 		"missing query":        func(o *delegation.Options) { o.Book = nil },
+		"no operation":         func(o *delegation.Options) { o.Account, o.Book = nil, nil },
 		"unbounded deadline":   func(o *delegation.Options) { o.Timeout = 0 },
 		"unbounded capacity":   func(o *delegation.Options) { o.MaxInFlight = 0 },
 	} {
