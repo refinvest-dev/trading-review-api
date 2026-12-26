@@ -1,11 +1,14 @@
 """Write one synthetic import as V1 and V2 terminal payloads with the Compute serializer.
 
 Run from a Compute checkout (measured at a1c3e52):
-    python -B <this file> <review units> <allocations per unit> <output directory>
+    python -B <this file> <review units> <allocations per unit> <output directory> [<spacing seconds> <losses>]
 
 Every review unit is one long position: allocations-1 buys of quantity 1 and one sell that closes it, so a
 unit has exactly that many allocations. The bytes written are the ones Compute would deliver. The trades are
 synthetic. The Go measurement rebinds job and artifact identifiers to its Run.
+
+The optional arguments make units of two allocations that open <spacing seconds> apart. <losses> is "alternate" for
+every other unit or "all". Their sizes and prices differ, as those of real trades do.
 """
 
 import sys
@@ -45,7 +48,29 @@ def tick():
 
 
 trades, positions, trade_id = [], [], 1000
-for _ in range(units):
+spacing, losses = (int(sys.argv[4]), sys.argv[5]) if len(sys.argv) > 4 else (0, "")
+if spacing and (allocations != 2 or spacing < 2 or losses not in ("alternate", "all")):
+    raise SystemExit("spaced units take two allocations, at least 2 seconds and alternate or all")
+
+
+def spaced(index):
+    """One buy and the sell that closes it a second later, one price unit away."""
+    global trade_id
+    opened = clock + timedelta(seconds=index * spacing)
+    at = [(opened + timedelta(seconds=leg)).strftime("%Y-%m-%d %H:%M:%S") for leg in (0, 1)]
+    size, price, digit = f"{1 + index * 31 % 9}.{10 + index * 37 % 90}", 60000 + index * 7919 % 5000, index * 7 % 10
+    lost = losses == "all" or index % 2 == 0
+    entry, leaving = f"{price}.{digit}0", f"{price - 1 if lost else price + 1}.{digit}0"
+    pnl = f"-{size}" if lost else size
+    trades.append(trade_row(str(trade_id + 1), "BUY", size, entry, "0.00", "0.01USDT", time=at[0]))
+    trades.append(trade_row(str(trade_id + 2), "SELL", size, leaving, pnl, "0.01USDT", time=at[1]))
+    trade_id += 2
+    positions.append(position_row("Long", entry, leaving, size, size, pnl, opened=at[0], closed=at[1]))
+
+
+for index in range(units if spacing else 0):
+    spaced(index)
+for _ in range(0 if spacing else units):
     buys = allocations - 1
     opened = None
     for _ in range(buys):

@@ -33,6 +33,7 @@ import (
 //	TRADING_REVIEW_MEASURE_NORMALIZATION_SIZE=1
 //	TRADING_REVIEW_COMPUTE_DIR=<Compute checkout with its .venv>     (read only, python -B)
 //	TRADING_REVIEW_MEASURE_SHAPES=1x1000,100x10                      (review units x allocations per unit)
+//	TRADING_REVIEW_MEASURE_SHAPES=1000x2@600:alternate               (units 600 seconds apart, half or "all" lose)
 //	TRADING_REVIEW_MEASURE_ROUNDS=3                                  (publication measurement only)
 //	TRADING_REVIEW_MEASURE_VERSIONS=v1                               (publication measurement only)
 //	TRADING_REVIEW_MEASURE_LEASE=10s                                 (lease measurement)
@@ -55,9 +56,20 @@ CREATE INDEX trading_normalization_staged_order_idx
 CREATE INDEX trading_ledger_revision_records_record_row_idx
     ON trading_ledger_revision_records(trading_book_id, record_id, source_evidence_snapshot_id);`
 
-type sizedShape struct{ units, allocations int }
+type sizedShape struct {
+	units, allocations int
+	// spacing is "<seconds>:<losses>" of the generator, or empty for units that follow each other and win.
+	spacing string
+}
 
-func (s sizedShape) String() string { return strconv.Itoa(s.units) + "x" + strconv.Itoa(s.allocations) }
+func (s sizedShape) String() string {
+	text := strconv.Itoa(s.units) + "x" + strconv.Itoa(s.allocations)
+	if s.spacing != "" {
+		text += "@" + s.spacing
+	}
+
+	return text
+}
 
 func sizedShapes(t *testing.T) []sizedShape {
 	t.Helper()
@@ -70,13 +82,14 @@ func sizedShapes(t *testing.T) []sizedShape {
 	}
 	var shapes []sizedShape
 	for _, part := range strings.Split(text, ",") {
-		units, allocations, ok := strings.Cut(strings.TrimSpace(part), "x")
+		counts, spacing, _ := strings.Cut(strings.TrimSpace(part), "@")
+		units, allocations, ok := strings.Cut(counts, "x")
 		u, errUnits := strconv.Atoi(units)
 		a, errAllocations := strconv.Atoi(allocations)
 		if !ok || errUnits != nil || errAllocations != nil {
 			t.Fatal("TRADING_REVIEW_MEASURE_SHAPES takes <units>x<allocations>, got", part)
 		}
-		shapes = append(shapes, sizedShape{u, a})
+		shapes = append(shapes, sizedShape{units: u, allocations: a, spacing: spacing})
 	}
 	return shapes
 }
@@ -110,7 +123,11 @@ func generateSized(t *testing.T, shape sizedShape) string {
 		t.Fatal(err)
 	}
 	out := t.TempDir()
-	command := exec.Command(python, "-B", script, strconv.Itoa(shape.units), strconv.Itoa(shape.allocations), out)
+	arguments := []string{"-B", script, strconv.Itoa(shape.units), strconv.Itoa(shape.allocations), out}
+	if seconds, losses, ok := strings.Cut(shape.spacing, ":"); ok {
+		arguments = append(arguments, seconds, losses)
+	}
+	command := exec.Command(python, arguments...)
 	command.Dir = compute
 	command.Env = append(os.Environ(), "PYTHONDONTWRITEBYTECODE=1")
 	started := time.Now()
@@ -675,7 +692,7 @@ func TestNormalizationResultSizeStagedChecks(t *testing.T) {
 	// The statements of the checks are taken from a claim over the smallest V2 result.
 	var captured []tracedQuery
 	t.Run("statements", func(t *testing.T) {
-		dir := generateSized(t, sizedShape{1, 2})
+		dir := generateSized(t, sizedShape{units: 1, allocations: 2})
 		r := newSizedRig(t, normalizationrun.ResultPinV2, readSized(t, dir, "v2"), sizedResultLease, sizedRequestTimeout)
 		r.pause(t, true)
 		if _, err := r.tick(t); err != nil {
