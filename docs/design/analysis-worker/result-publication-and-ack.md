@@ -47,6 +47,7 @@ payload는 51.7 MB다. 암호화는 발행 Revision row와 같이 DB의 at-rest 
 | `trading_analysis_result_metrics` | `(run_id, metric_id)`, 공개 투영 JSON(Run의 `resultHash` 외 값, `values` 포함) |
 | `trading_analysis_result_memberships` | `(run_id, membership_id)`, 정렬 key, `metric_id`, `role`, `review_unit_id`, `exclusion_reason` |
 | `trading_analysis_result_units` | `(run_id, review_unit_id)`, 정렬 key, `outcomeClassifications`가 가리키는지 여부 |
+| `trading_analysis_result_pairs` | 후속([`0015`](../../../migrations/analysis/0015_result_pairs.sql)). `(run_id, ordinal)`, 노출 변화 Metric의 공개 pair JSON([격리 구현](../../../engineering/ANALYSIS_PAIR_READ_VERIFICATION.md)) |
 
 - 원 `scalarInputs`·`relationIds`·`membershipIds`·`metricHash`·`observations`·`relations`는 원본 chunk에 보존하고 이 차수에서 색인하지 않는다.
 - **정렬 key**는 ID를 UTF-16BE로 encode한 `bytea`다. 계약의 정렬(UTF-16 code unit)은 PostgreSQL `C` collation(UTF-8 byte 순)과 보충 평면
