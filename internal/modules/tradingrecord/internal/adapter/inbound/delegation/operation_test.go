@@ -292,6 +292,9 @@ var operations = []operation{
 	analysisOperation("get ReviewUnit", "trading-review:analysis:review-unit:read",
 		func(c *delegation.Caller) { c.GetAnalysisUnitAllowed = true },
 		func(a owneradmission.AnalysisAccess) owneradmission.Authorize { return a.GetUnit }),
+	analysisOperation("list exposure pairs", "trading-review:analysis:metric-pairs:list",
+		func(c *delegation.Caller) { c.ListAnalysisPairsAllowed = true },
+		func(a owneradmission.AnalysisAccess) owneradmission.Authorize { return a.ListPairs }),
 }
 
 // analysisOperation always receives the revision: the Analysis module owns the use case behind it.

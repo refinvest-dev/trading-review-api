@@ -104,6 +104,8 @@ type Store interface {
 	AddMetric(ctx context.Context, runID int64, metric result.MetricProjection) error
 	AddMemberships(ctx context.Context, runID int64, memberships []result.Membership) error
 	AddUnits(ctx context.Context, runID int64, units []result.Unit) error
+	// AddPairs stores pairs that follow each other in the result. first is the place of the first one.
+	AddPairs(ctx context.Context, runID int64, first int, pairs []string) error
 	// SealStage marks the stage of the claim complete. It fails when there is no such stage.
 	SealStage(ctx context.Context, runID, claimEpoch int64) error
 	// LoadSealed returns the header of a sealed stage.

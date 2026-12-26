@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	analysis "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
+	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
 func TestVerifyChecksTheBaselineGroups(t *testing.T) {
@@ -166,4 +167,45 @@ func TestExposureProjectionKeepsEveryOtherValue(t *testing.T) {
 		return
 	}
 	t.Fatal("no exposure metric")
+}
+
+// The stored pairs are those of the payload in its order, without the name of a group that is not public.
+func TestVerifyTakesThePublicPairs(t *testing.T) {
+	d := delivered(t)
+	verified, err := d.verify(t, d.bytes(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	received := d.exposure()["pairs"].([]any)
+	if len(received) != 3 || len(verified.Pairs) != len(received) {
+		t.Fatal("pairs", len(verified.Pairs), "of", len(received))
+	}
+	for i, item := range received {
+		pair := item.(map[string]any)
+		if _, named := pair["baselineGroupId"]; !named || len(pair) != 16 {
+			t.Fatal("the vector has another pair", pair)
+		}
+		delete(pair, "baselineGroupId")
+		want, err := canonicaljson.Marshal(pair)
+		if err != nil || verified.Pairs[i] != string(want) {
+			t.Fatalf("pair %d = %s\nwant %s %v", i, verified.Pairs[i], want, err)
+		}
+	}
+}
+
+func TestVerifyRefusesUnorderedPairs(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(pairs []any)
+		want   string
+	}{
+		"another order": {func(pairs []any) { pairs[0], pairs[1] = pairs[1], pairs[0] }, CodePayloadParse},
+		"repeated pair": {func(pairs []any) { pairs[1] = pairs[0] }, CodePayloadParse},
+	} {
+		d := delivered(t)
+		c.change(d.exposure()["pairs"].([]any))
+		d.reseal(t)
+		if _, err := d.verify(t, d.bytes(t)); RejectionCode(err) != c.want {
+			t.Errorf("%s = %v", name, err)
+		}
+	}
 }

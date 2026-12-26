@@ -16,9 +16,12 @@ const (
 	analysisConfigVersion = "ANALYSIS_CONFIG_V1"
 )
 
+// ExposureMetricID is the only Metric that has pairs.
+const ExposureMetricID = "INITIAL_EXPOSURE_CHANGE_AFTER_LOSS"
+
 var (
 	sha256Text = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	metricIDs  = []string{"ENTRY_WITHIN_WINDOW_AFTER_LOSS", "INITIAL_EXPOSURE_CHANGE_AFTER_LOSS",
+	metricIDs  = []string{"ENTRY_WITHIN_WINDOW_AFTER_LOSS", ExposureMetricID,
 		"WIN_LOSS_HOLDING_DURATION_DIFFERENCE"}
 	membershipRoles = []string{"SUBJECT", "COMPARISON", "EXCLUDED", "RELATION_CANDIDATE", "RELATED_ENTRY",
 		"PRIOR_BASELINE", "SELECTION_BOUNDARY"}

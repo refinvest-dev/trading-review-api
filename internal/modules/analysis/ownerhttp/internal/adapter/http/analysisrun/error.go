@@ -42,7 +42,7 @@ func writeError(w http.ResponseWriter, r *http.Request, traceID string, err erro
 	_, _ = w.Write(data)
 }
 
-// classification is the error table of ADR-102 and ADR-106. Only a rolled back race, a result that is still to
+// classification is the error table of ADR-102, ADR-106 and ADR-107. Only a rolled back race, a result that is still to
 // come and 503·504 can be sent again.
 func classification(err error) (int, errorResponse) {
 	if errors.Is(err, contract.ErrOutcomeUnknown) {

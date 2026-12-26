@@ -27,8 +27,10 @@ const (
 	metricPath = getPath + "/metrics/" + holdingMetric
 	unitsPath  = getPath + "/review-units"
 	unitPath   = unitsPath + "/unit"
+	pairsPath  = getPath + "/metrics/" + exposureMetric + "/pairs"
 
-	holdingMetric = "WIN_LOSS_HOLDING_DURATION_DIFFERENCE"
+	holdingMetric  = "WIN_LOSS_HOLDING_DURATION_DIFFERENCE"
+	exposureMetric = "INITIAL_EXPOSURE_CHANGE_AFTER_LOSS"
 )
 
 func allow(ctx context.Context, _ owneradmission.Request, run func(context.Context, owneradmission.Member) error) error {
@@ -50,7 +52,7 @@ func options() ownerhttp.Options {
 		Timeout: time.Second,
 		Access: owneradmission.AnalysisAccess{
 			Admit: allow, GetRun: allow, ListRuns: allow, GetReview: allow, GetMetric: allow,
-			ListUnits: allow, GetUnit: allow,
+			ListUnits: allow, GetUnit: allow, ListPairs: allow,
 		},
 		Admit: func(context.Context, contract.Command) (contract.Run, error) { return run(), nil },
 		Get:   func(context.Context, query.GetQuery) (contract.Run, error) { return run(), nil },
@@ -68,6 +70,11 @@ func options() ownerhttp.Options {
 		},
 		GetUnit: func(_ context.Context, q resultquery.UnitQuery) (resultquery.Unit, error) {
 			return unit(q.UnitID), nil
+		},
+		ListPairs: func(_ context.Context, q resultquery.PairsQuery) (resultquery.PairPage, error) {
+			return resultquery.PairPage{
+				RunID: 7, Items: []resultquery.Pair{pair()}, Page: q.Page, Size: q.Size, Total: 1,
+			}, nil
 		},
 	}
 }
@@ -382,6 +389,7 @@ func TestEachOperationNeedsItsAdmission(t *testing.T) {
 		"metric":       func(o *ownerhttp.Options) { o.Access.GetMetric = nil },
 		"units":        func(o *ownerhttp.Options) { o.Access.ListUnits = nil },
 		"unit":         func(o *ownerhttp.Options) { o.Access.GetUnit = nil },
+		"pairs":        func(o *ownerhttp.Options) { o.Access.ListPairs = nil },
 		"admit":        func(o *ownerhttp.Options) { o.Access.Admit = nil },
 		"get":          func(o *ownerhttp.Options) { o.Access.GetRun = nil },
 		"list":         func(o *ownerhttp.Options) { o.Access.ListRuns = nil },

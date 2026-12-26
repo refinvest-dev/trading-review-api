@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/resultquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/resultquery"
 	recordaccess "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/analysisaccess"
@@ -129,6 +130,7 @@ func mustFitPublicSchema(t *testing.T, read resultRead, body []byte) {
 	schema := map[string]string{
 		analysisReviewScope: "TradingReview", analysisMetricScope: "BehaviorMetric",
 		analysisUnitsScope: "ReviewUnitPage", analysisUnitScope: "ReviewUnit",
+		analysisPairsScope: "ExposureChangePairPage",
 	}[read.scope]
 	python := exec.CommandContext(t.Context(), "python", "-B", "-c", publicSchemaCheck, document, schema)
 	python.Stdin = bytes.NewReader(body)
@@ -247,10 +249,12 @@ func TestAnalysisResultReadsShowThePublishedPayload(t *testing.T) {
 	sent, s, runID := publishedRig(t, 9223372036854775806)
 	s.mustShowResult(t, runID)
 	s.mustShowUnits(t, runID)
+	s.mustShowPairs(t, runID)
 
 	sent.deleteOriginal(t, sent.second)
 	s.mustShowResult(t, runID)
 	s.mustShowUnits(t, runID)
+	s.mustShowPairs(t, runID)
 }
 
 // ARQ-A07: a read sees all of a result or is told that it is gone, whichever commits first.
@@ -260,12 +264,18 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 			sent, s, runID := publishedRig(t, scope.otherAccount)
 			id := strconv.FormatInt(runID, 10)
 			var during func()
+			// The four reads below hold a connection each, which is all that the pool of the deletion has.
+			pool, err := pgxpool.NewWithConfig(s.ctx, s.pool.Config())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(pool.Close)
 			queries, err := resultquery.New(resultquery.Options{
-				Pool: s.pool, Snapshot: s.snapshotRunner(t),
+				Pool: pool, Snapshot: snapshotRunnerOf(t, pool),
 				BindAccess: func(scope *database.Scope) record.Access {
-					return &interleaved{Access: recordaccess.Bind(s.pool, scope), during: &during}
+					return &interleaved{Access: recordaccess.Bind(pool, scope), during: &during}
 				},
-				BindReview: func(scope *database.Scope) analysisreview.Reader { return recordreview.Bind(s.pool, scope) },
+				BindReview: func(scope *database.Scope) analysisreview.Reader { return recordreview.Bind(pool, scope) },
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -276,6 +286,9 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 			}
 			unit := func() (contract.Unit, error) {
 				return queries.Unit(s.ctx, contract.UnitQuery{OwnerID: owner, RunID: id, UnitID: first})
+			}
+			pairs := func() (contract.PairPage, error) {
+				return queries.Pairs(s.ctx, contract.PairsQuery{OwnerID: owner, RunID: id, MetricID: metricExposure, Size: 100})
 			}
 			read := func() (contract.Review, contract.Metric, error) {
 				review, reviewErr := queries.Review(s.ctx, contract.ReviewQuery{OwnerID: owner, RunID: id})
@@ -290,12 +303,14 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 			}
 			page, pageErr := units()
 			one, oneErr := unit()
-			if err := cmp.Or(pageErr, oneErr); err != nil || page.Total == 0 || one.ID != first {
-				t.Fatal("units before the deletion", page.Total, one.ID, err)
+			listed, pairsErr := pairs()
+			if err := cmp.Or(pageErr, oneErr, pairsErr); err != nil || page.Total == 0 || one.ID != first ||
+				len(listed.Items) != 2 {
+				t.Fatal("units and pairs before the deletion", page.Total, one.ID, len(listed.Items), err)
 			}
 
 			// The deletion is admitted and removes every row while each read is between its statements: the Review
-			// starts the list, the list starts the unit, and the unit starts the deletion.
+			// starts the list, the list starts the unit, the unit the pairs, and those start the deletion.
 			erase := func() {
 				during = nil
 				scope.admit(t, sent.runRig)
@@ -308,17 +323,21 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 			}
 			var gotUnit contract.Unit
 			var gotPage contract.UnitPage
+			var gotPairs contract.PairPage
 			during = func() {
 				during = func() {
-					during = erase
+					during = func() {
+						during = erase
+						gotPairs, pairsErr = pairs()
+					}
 					gotUnit, oneErr = unit()
 				}
 				gotPage, pageErr = units()
 			}
 			got, gone, err := read()
-			if err := cmp.Or(pageErr, oneErr); err != nil || !reflect.DeepEqual(gotPage, page) ||
-				!reflect.DeepEqual(gotUnit, one) {
-				t.Fatalf("a read of units lost what its snapshot had: %+v %+v %v", gotPage, gotUnit, err)
+			if err := cmp.Or(pageErr, oneErr, pairsErr); err != nil || !reflect.DeepEqual(gotPage, page) ||
+				!reflect.DeepEqual(gotUnit, one) || !reflect.DeepEqual(gotPairs, listed) {
+				t.Fatalf("a read lost what its snapshot had: %+v %+v %+v %v", gotPage, gotUnit, gotPairs, err)
 			}
 			if !reflect.DeepEqual(got, review) {
 				t.Fatalf("a read lost what its snapshot had: %+v", got)
@@ -329,9 +348,10 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 			}
 			_, pageErr = units()
 			_, oneErr = unit()
-			for _, err := range []error{pageErr, oneErr} {
+			_, pairsErr = pairs()
+			for _, err := range []error{pageErr, oneErr, pairsErr} {
 				if !errors.Is(err, contract.ErrNotFound) && !errors.Is(err, contract.ErrDeleted) {
-					t.Fatal("units after the deletion", err)
+					t.Fatal("units and pairs after the deletion", err)
 				}
 			}
 		})
@@ -390,14 +410,14 @@ const (
 		`"entryWithinWindowRate":{"denominator":"3","numerator":"0"},"lossWithEntryCount":0,"relatedEntryCount":0,` +
 		`"sameInstrumentRelatedEntryCount":0,"sameSymbolCount":0}`
 	exposureValues = `{"absoluteDeltaByCurrency":[],"decreasedCount":0,"equalCount":0,"increasedCount":0,` +
-		`"medianNextEntryVsLossEpisodeRatio":null,"pairCount":0,"percentageDeltaDistribution":null,` +
+		`"medianNextEntryVsLossEpisodeRatio":null,"pairCount":23,"percentageDeltaDistribution":null,` +
 		`"ratioDistribution":null}`
 	holdingValues = `{"breakevenCount":0,"lossCount":1,"lossDistribution":{"count":0,"maximum":null,"mean":null,` +
 		`"median":null,"minimum":null,"p25":null,"p75":null},"medianDifferenceMicroseconds":null,"medianRatio":null,` +
 		`"medianRatioReason":"ZERO_DENOMINATOR","unavailableCount":0,"winCount":0,"winDistribution":null}`
 )
 
-// showable stores a published result whose Metrics have each state and 20, 0 and 21 memberships.
+// showable stores a published result whose Metrics have each state, 20, 0 and 21 memberships, and 23 pairs.
 func (a analysisRig) showable(t *testing.T, runID int64) {
 	t.Helper()
 	a.finish(t, runID, "COMPLETED")
@@ -425,6 +445,7 @@ func (a analysisRig) showable(t *testing.T, runID int64) {
 		"9007199254740993,9007199254740993,0", reentryValues), twenty...)
 	a.storeMetric(t, runID, metricExposure, projectionOf(metricExposure, "MISSING_CAPABILITY",
 		"INELIGIBLE_METRIC_STATUS", "0,0,0", exposureValues))
+	a.storePairs(t, runID, 23)
 
 	for _, m := range twenty {
 		a.storeUnit(t, runID, m.unit, true)
@@ -436,7 +457,7 @@ func (a analysisRig) showable(t *testing.T, runID int64) {
 // ARQ-A04.
 func TestAnalysisResultReadsKeepEveryValue(t *testing.T) {
 	s := newAnalysisRig(t).serve(t)
-	s.installMigrations(t, "analysis/0012_result_storage.sql")
+	s.installMigrations(t, "analysis/0012_result_storage.sql", "analysis/0015_result_pairs.sql")
 	run := s.mustAdmit(t, s.command("key"))
 	s.showable(t, run.ID)
 	id := strconv.FormatInt(run.ID, 10)
@@ -482,7 +503,7 @@ func TestAnalysisResultReadsKeepEveryValue(t *testing.T) {
 // ARQ-A01 and ARQ-A02: every read of a result refuses the same things in the same order.
 func TestAnalysisResultReadsShareOneJudgement(t *testing.T) {
 	s := newAnalysisRig(t).serve(t)
-	s.installMigrations(t, "analysis/0012_result_storage.sql")
+	s.installMigrations(t, "analysis/0012_result_storage.sql", "analysis/0015_result_pairs.sql")
 	run := s.mustAdmit(t, s.command("key"))
 	id := strconv.FormatInt(run.ID, 10)
 	all := func(t *testing.T, id string, status int, code string) {
@@ -501,7 +522,7 @@ func TestAnalysisResultReadsShareOneJudgement(t *testing.T) {
 	}
 
 	scopes := []string{analysisAdmitScope, analysisGetScope, analysisListScope, analysisReviewScope, analysisMetricScope,
-		analysisUnitsScope, analysisUnitScope}
+		analysisUnitsScope, analysisUnitScope, analysisPairsScope}
 	for _, read := range everyRead() {
 		path := analysisRunPath + id + read.suffix
 		for _, scope := range scopes {
@@ -543,6 +564,7 @@ func TestAnalysisResultReadsShareOneJudgement(t *testing.T) {
 	for _, metric := range []string{"UNKNOWN", strings.ToLower(metricHolding), "%57IN_LOSS_HOLDING_DURATION_DIFFERENCE"} {
 		for _, run := range []string{id, "1"} {
 			s.readResult(t, resultRead{metric, analysisMetricScope, "/metrics/" + metric}, run, 400, "REQUEST_INVALID")
+			s.readResult(t, resultRead{metric, analysisPairsScope, "/metrics/" + metric + "/pairs"}, run, 400, "REQUEST_INVALID")
 		}
 	}
 	for _, absent := range []string{"1", "0" + id, "not-a-run"} {
@@ -560,6 +582,7 @@ func TestAnalysisResultReadsShareOneJudgement(t *testing.T) {
 	// Published Revisions refuse a change, and here two of them are damaged.
 	s.ddl(t, `ALTER TABLE trading_ledger_revisions DISABLE TRIGGER USER`)
 	unitsOnly := map[string]int{"units": 500, "unit": 500}
+	pairsOnly := map[string]int{"pairs": 500}
 	reviewOnly := func(metric string) map[string]int {
 		return map[string]int{"review": 500, metric: 500}
 	}
@@ -574,7 +597,21 @@ func TestAnalysisResultReadsShareOneJudgement(t *testing.T) {
 		{"result hash", `UPDATE trading_analysis_results SET result_hash=repeat('Z',64)`, nil},
 		{"evidence hash", `UPDATE trading_analysis_results SET evidence_hash='short'`, nil},
 		{"no metric", `DELETE FROM trading_analysis_result_metrics WHERE metric_id='` + metricExposure + `'`,
-			reviewOnly(metricExposure)},
+			map[string]int{"review": 500, metricExposure: 500, "pairs": 500}},
+		{"no pairs", `DELETE FROM trading_analysis_result_pairs`, pairsOnly},
+		{"no last pair", `DELETE FROM trading_analysis_result_pairs WHERE ordinal=22`, pairsOnly},
+		{"a pair too many", `INSERT INTO trading_analysis_result_pairs
+SELECT run_id,23,pair_json FROM trading_analysis_result_pairs WHERE ordinal=22`, pairsOnly},
+		{"a gap between pairs", `UPDATE trading_analysis_result_pairs SET ordinal=23 WHERE ordinal=7`, pairsOnly},
+		{"another pair count", `UPDATE trading_analysis_result_metrics
+SET projection_json=replace(projection_json,'"pairCount":23','"pairCount":22') WHERE metric_id='` + metricExposure + `'`,
+			pairsOnly},
+		{"no pair count", `UPDATE trading_analysis_result_metrics
+SET projection_json=replace(projection_json,'"pairCount":23,','') WHERE metric_id='` + metricExposure + `'`, pairsOnly},
+		{"pair with its group", `UPDATE trading_analysis_result_pairs
+SET pair_json=replace(pair_json,'"currency"','"baselineGroupId":null,"currency"') WHERE ordinal=0`, pairsOnly},
+		{"pair without a value", `UPDATE trading_analysis_result_pairs
+SET pair_json=(pair_json::jsonb-'baselineReason')::text WHERE ordinal=0`, pairsOnly},
 		{"metric of another definition", `UPDATE trading_analysis_result_metrics
 SET projection_json=replace(projection_json,'"id":"WIN_','"id":"LOSS_') WHERE metric_id='` + metricHolding + `'`,
 			reviewOnly(metricHolding)},
@@ -600,7 +637,7 @@ WHERE review_unit_id='unit-10'`, unitsOnly},
 SET unit_json=unit_json#-'{netTradingPnl,sourceScale}' WHERE review_unit_id='unit-10'`, unitsOnly},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			for _, table := range []string{"_metrics", "_memberships", "_units", "s"} {
+			for _, table := range []string{"_metrics", "_memberships", "_units", "_pairs", "s"} {
 				s.ddl(t, `DELETE FROM trading_analysis_result`+table)
 			}
 			s.showable(t, run.ID)
@@ -613,6 +650,7 @@ FROM trading_ledger_revisions WHERE id=$1::uuid`, s.revision).Scan(&capability, 
 				s.exec(t, `DELETE FROM trading_analysis_result_memberships`)
 				s.exec(t, `DELETE FROM trading_analysis_result_metrics`)
 				s.exec(t, `DELETE FROM trading_analysis_result_units`)
+				s.exec(t, `DELETE FROM trading_analysis_result_pairs`)
 			}
 			if c.change != "" {
 				s.ddl(t, c.change)

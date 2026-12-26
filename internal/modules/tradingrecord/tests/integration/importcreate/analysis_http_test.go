@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/bootstrap"
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/admission"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/runquery"
@@ -46,7 +47,12 @@ type analysisHTTP struct {
 
 func (a analysisRig) snapshotRunner(t *testing.T) *database.Runner {
 	t.Helper()
-	runner, err := database.NewRunner(a.pool, database.Options{
+	return snapshotRunnerOf(t, a.pool)
+}
+
+func snapshotRunnerOf(t *testing.T, pool *pgxpool.Pool) *database.Runner {
+	t.Helper()
+	runner, err := database.NewRunner(pool, database.Options{
 		Isolation: pgx.RepeatableRead, CleanupTimeout: time.Second,
 		ObserveCleanup: func(error) { t.Error("analysis query cleanup failed") },
 	})
@@ -64,7 +70,7 @@ func (a analysisRig) serve(t *testing.T) analysisHTTP {
 	caller.CreateImportAllowed = false
 	caller.AdmitAnalysisAllowed, caller.GetAnalysisRunAllowed, caller.ListAnalysisRunsAllowed = true, true, true
 	caller.GetAnalysisReviewAllowed, caller.GetAnalysisMetricAllowed = true, true
-	caller.ListAnalysisUnitsAllowed, caller.GetAnalysisUnitAllowed = true, true
+	caller.ListAnalysisUnitsAllowed, caller.GetAnalysisUnitAllowed, caller.ListAnalysisPairsAllowed = true, true, true
 
 	file := filepath.Join(t.TempDir(), "version-set.json")
 	if err := os.WriteFile(file, approvedVersionSet(t), 0600); err != nil {
@@ -323,7 +329,7 @@ func TestAnalysisHTTPAdmitsAndReadsTheSameRun(t *testing.T) {
 	}
 
 	// A code outside the public enum, and a COMPLETED Run that has no result, are not sent.
-	s.installMigrations(t, "analysis/0012_result_storage.sql")
+	s.installMigrations(t, "analysis/0012_result_storage.sql", "analysis/0015_result_pairs.sql")
 	s.exec(t, `UPDATE trading_analysis_runs SET failure_code='PRIVATE_DETAIL'`)
 	s.get(t, id, 500, "INTERNAL_ERROR")
 	s.list(t, "", 500, "INTERNAL_ERROR")

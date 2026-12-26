@@ -67,7 +67,10 @@ func TestResultReadsFollowTheErrorTable(t *testing.T) {
 		o.GetUnit = func(context.Context, resultquery.UnitQuery) (resultquery.Unit, error) {
 			return resultquery.Unit{}, c.err
 		}
-		for _, path := range []string{metricPath, unitsPath, unitPath} {
+		o.ListPairs = func(context.Context, resultquery.PairsQuery) (resultquery.PairPage, error) {
+			return resultquery.PairPage{}, c.err
+		}
+		for _, path := range []string{metricPath, unitsPath, unitPath, pairsPath} {
 			mustFail(t, o, request(http.MethodGet, path), c.status, c.code, c.retryable)
 		}
 	}
@@ -83,6 +86,7 @@ func TestResultReadsUseTheirOwnAdmission(t *testing.T) {
 		metricPath: func(a *ownerAccess) *owneradmission.Authorize { return &a.GetMetric },
 		unitsPath:  func(a *ownerAccess) *owneradmission.Authorize { return &a.ListUnits },
 		unitPath:   func(a *ownerAccess) *owneradmission.Authorize { return &a.GetUnit },
+		pairsPath:  func(a *ownerAccess) *owneradmission.Authorize { return &a.ListPairs },
 	} {
 		o := options()
 		*admission(&o.Access) = refuse
@@ -102,8 +106,12 @@ func TestResultReadsUseTheirOwnAdmission(t *testing.T) {
 			t.Error("a refused request reached its use case")
 			return resultquery.Unit{}, nil
 		}
+		o.ListPairs = func(context.Context, resultquery.PairsQuery) (resultquery.PairPage, error) {
+			t.Error("a refused request reached its use case")
+			return resultquery.PairPage{}, nil
+		}
 		// Not even a malformed query is told to a Member without access.
-		if path == unitsPath {
+		if path == unitsPath || path == pairsPath {
 			mustFail(t, o, request(http.MethodGet, path+"?size=0"), 403, "MEMBER_ACCESS_DENIED", false)
 		}
 		mustFail(t, o, request(http.MethodGet, path), 403, "MEMBER_ACCESS_DENIED", false)

@@ -1,5 +1,5 @@
-// Package ownerhttp assembles the internal HTTP handler of the ADR-102 operations and of the ADR-106 result
-// reads. It mounts no route: the caller decides whether and where to serve it (ADR-0008).
+// Package ownerhttp assembles the internal HTTP handler of the ADR-102 operations and of the result reads
+// of ADR-106 and ADR-107. It mounts no route: the caller decides whether and where to serve it (ADR-0008).
 package ownerhttp
 
 import "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/ownerhttp/internal/adapter/http/analysisrun"

@@ -1,4 +1,4 @@
-// Package resultquery assembles the queries of a published analysis result (ADR-106). It borrows the pool and
+// Package resultquery assembles the queries of a published analysis result (ADR-106, ADR-107). It borrows the pool and
 // Runner of its caller (ADR-0008) and installs no route.
 package resultquery
 
@@ -31,6 +31,7 @@ type Queries struct {
 	Metric contract.GetMetric
 	Units  contract.ListUnits
 	Unit   contract.GetUnit
+	Pairs  contract.ListPairs
 }
 
 func New(o Options) (Queries, error) {
@@ -47,6 +48,7 @@ func New(o Options) (Queries, error) {
 
 	return Queries{
 		Review: service.Review, Metric: service.Metric, Units: service.Units, Unit: service.Unit,
+		Pairs: service.Pairs,
 	}, nil
 }
 

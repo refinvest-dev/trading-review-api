@@ -15,6 +15,7 @@ import (
 var stageParts = []string{
 	"trading_analysis_result_chunks", "trading_analysis_result_metrics",
 	"trading_analysis_result_memberships", "trading_analysis_result_units",
+	"trading_analysis_result_pairs",
 }
 
 // DropStage removes the rows of a stage that was not sealed. The Dispatch lock of the caller keeps the header from
@@ -82,6 +83,15 @@ func (s *Store) AddUnits(ctx context.Context, runID int64, units []result.Unit) 
 	_, err := s.scope.Exec(ctx, s.pool, `
 INSERT INTO trading_analysis_result_units (run_id,review_unit_id,sort_key,classified)
 SELECT $1,u.* FROM unnest($2::text[],$3::bytea[],$4::boolean[]) AS u`, runID, ids, keys, classified)
+
+	return err
+}
+
+func (s *Store) AddPairs(ctx context.Context, runID int64, first int, pairs []string) error {
+	_, err := s.scope.Exec(ctx, s.pool, `
+INSERT INTO trading_analysis_result_pairs (run_id,ordinal,pair_json)
+SELECT $1,$2::integer+p.position::integer-1,p.pair
+FROM unnest($3::text[]) WITH ORDINALITY AS p(pair,position)`, runID, first, pairs)
 
 	return err
 }

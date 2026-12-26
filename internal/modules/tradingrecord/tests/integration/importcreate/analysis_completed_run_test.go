@@ -51,7 +51,7 @@ func mustNameResult(t *testing.T, body, before map[string]any, resultID int64) {
 func TestAnalysisHTTPServesCompletedRunsWithTheirResults(t *testing.T) {
 	const firstResult, secondResult int64 = 9007199254740993, 9007199254740995
 	s := newAnalysisRig(t).serve(t)
-	s.installMigrations(t, "analysis/0012_result_storage.sql")
+	s.installMigrations(t, "analysis/0012_result_storage.sql", "analysis/0015_result_pairs.sql")
 	runs := s.threeRuns(t)
 	before := map[string]map[string]any{}
 	ids := []string{}
@@ -106,7 +106,7 @@ func TestAnalysisHTTPServesCompletedRunsWithTheirResults(t *testing.T) {
 // A COMPLETED Run that cannot name a published result is a fault everywhere, and a request that met it leaves no key.
 func TestAnalysisHTTPRefusesACompletedRunWithoutItsResult(t *testing.T) {
 	s := newAnalysisRig(t).serve(t)
-	s.installMigrations(t, "analysis/0012_result_storage.sql")
+	s.installMigrations(t, "analysis/0012_result_storage.sql", "analysis/0015_result_pairs.sql")
 	run := s.mustAdmit(t, s.command("key"))
 	s.finish(t, run.ID, "COMPLETED")
 	id := strconv.FormatInt(run.ID, 10)
@@ -145,7 +145,7 @@ func TestAnalysisHTTPRefusesACompletedRunWithoutItsResult(t *testing.T) {
 // A publication that commits while the list runs is seen whole or not at all.
 func TestAnalysisListReadsRunsAndResultsFromOneSnapshot(t *testing.T) {
 	a := newAnalysisRig(t)
-	a.installMigrations(t, "analysis/0012_result_storage.sql")
+	a.installMigrations(t, "analysis/0012_result_storage.sql", "analysis/0015_result_pairs.sql")
 	run := a.mustAdmit(t, a.command("key"))
 
 	var during func()

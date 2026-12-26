@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -134,6 +135,8 @@ type receiptRig struct {
 	results      *computeResults
 	resultServer *httptest.Server
 	publication  *publication.Publication
+	// morePairs are pairs without a baseline that a result has before its two others.
+	morePairs int
 }
 
 func newReceiptRig(t *testing.T) receiptRig {
@@ -163,7 +166,7 @@ func (a analysisRig) installResultStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !present {
-		a.installMigrations(t, "analysis/0012_result_storage.sql")
+		a.installMigrations(t, "analysis/0012_result_storage.sql", "analysis/0015_result_pairs.sql")
 	}
 	if err := a.pool.QueryRow(a.ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.columns
 WHERE table_schema=current_schema() AND table_name='trading_books' AND column_name='latest_analysis_run_id')`).
@@ -237,7 +240,7 @@ func (r receiptRig) complete(t *testing.T, runID int64, padding int) {
 
 // resultOf builds a small result of the Run's Revision that keeps every rule of the contract: each review unit is
 // classified and is a subject of the holding metric, one of them is excluded from the reentry metric, and the
-// exposure metric has one pair with a prior baseline of one.
+// exposure metric has two pairs of the same units, of which only the second has a prior baseline.
 func (r receiptRig) resultOf(t *testing.T, runID int64, job map[string]any, padding int) computeResult {
 	t.Helper()
 	units, evidence := r.revisionEvidence(t, runID)
@@ -305,14 +308,23 @@ func (r receiptRig) resultOf(t *testing.T, runID int64, job map[string]any, padd
 	entry := units[len(units)-1]
 	groupID := evidence[entry].instrument + ":" + evidence[entry].direction + ":USDT"
 	one, zero := map[string]any{"numerator": "1", "denominator": "1"}, map[string]any{"numerator": "0", "denominator": "1"}
+	pairIn := func(currency string, group any, baselines int) map[string]any {
+		return map[string]any{"lossId": units[0], "entryId": entry, "currency": currency, "lossNotional": "1",
+			"entryNotional": "1", "absoluteDelta": "0", "ratio": one, "percentageDelta": zero, "sameInstrument": true,
+			"sameDirection": true, "baselineGroupId": group, "baselineEpisodeCount": count(baselines),
+			"baselineMedian": nil, "baselineRatio": nil, "baselineDelta": nil,
+			"baselineReason": "INSUFFICIENT_PRIOR_BASELINE"}
+	}
+	pairs := []any{}
+	for n := range r.morePairs {
+		pairs = append(pairs, pairIn(fmt.Sprintf("A%06d", n), nil, 0))
+	}
+	pairs = append(pairs, pairIn("BTC", nil, 0), pairIn("USDT", groupID, 1))
 	overlay(values[exposure].(map[string]any), map[string]any{
-		"pairCount": count(1), "equalCount": count(1),
+		"pairCount": count(len(pairs)), "equalCount": count(len(pairs)),
 		"baselineGroups": []any{map[string]any{"baselineGroupId": groupID, "instrumentId": evidence[entry].instrument,
 			"direction": evidence[entry].direction, "currency": "USDT", "episodeIds": []any{units[0]}}},
-		"pairs": []any{map[string]any{"lossId": units[0], "entryId": entry, "currency": "USDT", "lossNotional": "1",
-			"entryNotional": "1", "absoluteDelta": "0", "ratio": one, "percentageDelta": zero, "sameInstrument": true,
-			"sameDirection": true, "baselineGroupId": groupID, "baselineEpisodeCount": count(1), "baselineMedian": nil,
-			"baselineRatio": nil, "baselineDelta": nil, "baselineReason": "INSUFFICIENT_PRIOR_BASELINE"}},
+		"pairs": pairs,
 	})
 	metrics := []any{}
 	for _, id := range []string{reentry, exposure, holding} {
@@ -566,6 +578,10 @@ AND projection_json NOT LIKE '%baseline%' AND projection_json NOT LIKE '%"pairs"
 	}
 	if n := r.count(t, `SELECT count(*) FROM trading_analysis_result_units WHERE classified`); n != len(units) {
 		t.Fatal("units", n, "want", len(units))
+	}
+	if n := r.count(t, `SELECT count(*) FROM trading_analysis_result_pairs
+WHERE pair_json::jsonb->>'currency'=(ARRAY['BTC','USDT'])[ordinal+1] AND pair_json NOT LIKE '%baselineGroupId%'`); n != 2 {
+		t.Fatal("pairs", n)
 	}
 	r.mustKeepNothing(t)
 
@@ -845,12 +861,31 @@ lease_until=CASE WHEN lease_nonce IS NULL THEN NULL ELSE clock_timestamp() END W
 	}
 }
 
+// A transaction stores at most 2000 pairs, and the places of the next one go on where it ended.
+func TestAnalysisResultKeepsThePlacesOfManyPairs(t *testing.T) {
+	r := newReceiptRig(t)
+	r.morePairs = 4001
+	runID := r.completed(t, 0)
+	r.receive(t, nil)
+	if got := r.received(t, runID); got.stored != "SEALED" {
+		t.Fatalf("received = %+v", got)
+	}
+	if n := r.count(t, `SELECT count(*) FROM trading_analysis_result_pairs WHERE pair_json::jsonb->>'currency'=CASE ordinal
+WHEN 4001 THEN 'BTC' WHEN 4002 THEN 'USDT' ELSE 'A'||lpad(ordinal::text,6,'0') END`); n != 4003 {
+		t.Fatal("pairs in their place", n)
+	}
+	if n := r.count(t, `SELECT count(DISTINCT xmin::text) FROM trading_analysis_result_pairs`); n != 3 {
+		t.Fatal("pairs were stored in", n, "transactions")
+	}
+}
+
 func (r receiptRig) mustBeSealed(t *testing.T, runID int64) {
 	t.Helper()
 	got := r.received(t, runID)
 	units, _ := r.revisionEvidence(t, runID)
-	// One header, one chunk, three metrics, the units and their memberships with the excluded and the baseline one.
-	if got.stored != "SEALED" || got.leased || got.rows != 1+1+3+len(units)+len(units)+2 {
+	// One header, one chunk, three metrics, the units, their memberships with the excluded and the baseline one,
+	// and two pairs.
+	if got.stored != "SEALED" || got.leased || got.rows != 1+1+3+len(units)+len(units)+2+2 {
 		t.Fatalf("sealed = %+v with %d units", got, len(units))
 	}
 	var stored []byte

@@ -27,6 +27,9 @@ const (
 	fieldBaselineGroups = "baselineGroups"
 )
 
+// fieldBaselineGroupID names a group, both in the group and in the pairs that take their baseline from it.
+const fieldBaselineGroupID = "baselineGroupId"
+
 // metricCount is the number of Metrics of every result.
 const metricCount = 3
 

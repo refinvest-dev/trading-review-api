@@ -32,7 +32,7 @@ func TestAnalysisUnitReadMeasurement(t *testing.T) {
 		}
 		t.Run(part, func(t *testing.T) {
 			s := newAnalysisRig(t).serve(t)
-			s.installMigrations(t, "analysis/0012_result_storage.sql")
+			s.installMigrations(t, "analysis/0012_result_storage.sql", "analysis/0015_result_pairs.sql")
 			run := s.mustAdmit(t, s.command("key"))
 			s.showable(t, run.ID)
 			s.manyUnits(t, run.ID, units, allocations)

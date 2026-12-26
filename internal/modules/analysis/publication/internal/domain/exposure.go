@@ -56,8 +56,8 @@ func (v *verifier) baselineGroups(s *shape, value any) map[string]*baselineGroup
 	groups := make(map[string]*baselineGroup, len(items))
 	order := ordered{shape: s, unique: true}
 	for _, item := range items {
-		g := s.object(item, "baselineGroupId", "instrumentId", "direction", "currency", "episodeIds")
-		id, instrument := s.text(g["baselineGroupId"]), s.text(g["instrumentId"])
+		g := s.object(item, fieldBaselineGroupID, "instrumentId", "direction", "currency", "episodeIds")
+		id, instrument := s.text(g[fieldBaselineGroupID]), s.text(g["instrumentId"])
 		direction, currency := s.oneOf(g["direction"], "LONG", "SHORT"), s.text(g["currency"])
 		s.require(id == strings.Join([]string{instrument, direction, currency}, ":"))
 		order.next(id)
@@ -81,7 +81,7 @@ func (v *verifier) baselineGroups(s *shape, value any) map[string]*baselineGroup
 // pair checks one loss and entry pair and returns its sort key.
 func (v *verifier) pair(s *shape, value any, groups map[string]*baselineGroup) []string {
 	pair := s.object(value, "lossId", "entryId", "currency", "lossNotional", "entryNotional", "absoluteDelta",
-		"ratio", "percentageDelta", "sameInstrument", "sameDirection", "baselineGroupId", "baselineEpisodeCount",
+		"ratio", "percentageDelta", "sameInstrument", "sameDirection", fieldBaselineGroupID, "baselineEpisodeCount",
 		"baselineMedian", "baselineRatio", "baselineDelta", "baselineReason")
 	loss, entry, currency := v.unit(s, pair["lossId"]), v.unit(s, pair["entryId"]), s.text(pair["currency"])
 	for _, name := range []string{"lossNotional", "entryNotional", "absoluteDelta"} {
@@ -93,7 +93,7 @@ func (v *verifier) pair(s *shape, value any, groups map[string]*baselineGroup) [
 	s.boolean(pair["sameDirection"])
 
 	count := s.integer(pair["baselineEpisodeCount"])
-	name, named := s.nullableText(pair["baselineGroupId"])
+	name, named := s.nullableText(pair[fieldBaselineGroupID])
 	s.require(named == (count > 0))
 	if named {
 		v.referBaseline(groups[name], entry, currency, count)
@@ -135,8 +135,26 @@ func (v *verifier) priorBaselines() {
 	}
 }
 
+// publicPairs are the canonical JSON of the public pairs of the exposure Metric, in their order. The group a pair
+// takes its baseline from is not public.
+func publicPairs(value any) ([]string, error) {
+	items := value.(map[string]any)[fieldPairs].([]any)
+	pairs := make([]string, 0, len(items))
+	for _, item := range items {
+		public := maps.Clone(item.(map[string]any))
+		delete(public, fieldBaselineGroupID)
+		raw, err := marshal(public)
+		if err != nil {
+			return nil, err
+		}
+		pairs = append(pairs, string(raw))
+	}
+
+	return pairs, nil
+}
+
 // publicValues are the values of a Metric that its public response shows. The pairs are read by a query of their
-// own, and the groups are not public (ADR-107). Both stay in the stored payload.
+// own, and the groups are not public (ADR-107). Both also stay in the stored payload.
 func publicValues(value any) any {
 	values, ok := value.(map[string]any)
 	if !ok {

@@ -110,7 +110,8 @@ func workerProcessEnvironment(values map[string]string) []string {
 }
 
 const resultRelations = `(VALUES ('trading_analysis_results'),('trading_analysis_result_chunks'),
-  ('trading_analysis_result_metrics'),('trading_analysis_result_memberships'),('trading_analysis_result_units'))`
+  ('trading_analysis_result_metrics'),('trading_analysis_result_memberships'),('trading_analysis_result_units'),
+  ('trading_analysis_result_pairs'))`
 
 func (r submissionRig) number(t *testing.T, query string, args ...any) int64 {
 	t.Helper()
@@ -203,7 +204,7 @@ func (r submissionRig) measureResultDeletion(t *testing.T, real realCompute, era
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	var rows int64
 	started := time.Now()
-	for _, table := range []string{"result_acks", "result_units", "result_memberships", "result_metrics",
+	for _, table := range []string{"result_acks", "result_pairs", "result_units", "result_memberships", "result_metrics",
 		"result_chunks", "results"} {
 		tag, err := tx.Exec(r.ctx, `DELETE FROM trading_analysis_`+table)
 		if err != nil {
