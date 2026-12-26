@@ -7,8 +7,8 @@ Context [ADR-107의 pair 조회](https://github.com/refinvest-dev/context/blob/1
 |---|---|---|
 | `listOwnerExposureChangePairs` | `GET /internal/trading-review/v1/analysis-runs/{analysisRunId}/metrics/{metricId}/pairs` | `trading-review:analysis:metric-pairs:list` |
 
-**운영 활성화가 아니다.** 기본 Main은 분석 HTTP를 조립하지 않고 설정에도 선택지가 없다. Core 중계도 없다. Compute는 아직 V2 결과를 만들지 않아
-실제 Compute의 결과로는 확인하지 못했다.
+**운영 활성화가 아니다.** 기본 Main은 분석 HTTP를 조립하지 않는다. [선택 설정](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)은 기본 꺼짐이다. Core 중계는 없다.
+이 기록을 쓸 때는 Compute가 V2 결과를 만들지 않아 실제 Compute의 결과로는 확인하지 못했다. (후속 2026-12-26: [compute-api#142](https://github.com/refinvest-dev/compute-api/pull/142)·[#143](https://github.com/refinvest-dev/compute-api/pull/143) 뒤 확인했다.)
 
 ## 구현
 
@@ -20,7 +20,7 @@ Context [ADR-107의 pair 조회](https://github.com/refinvest-dev/context/blob/1
 | [Use Case](../internal/modules/analysis/resultquery/internal/application/pair.go)·[Reader](../internal/modules/analysis/resultquery/internal/adapter/postgres/pair.go) | U13의 공통 판정(`find`) 뒤에 `pairCount`, 저장한 수, page를 한 문장에서 읽는다 |
 | [HTTP](../internal/modules/analysis/ownerhttp/internal/adapter/http/analysisrun/pair.go) | route와 응답 |
 | [위임](../internal/modules/tradingrecord/internal/port/outbound/authority/profile.go) | 전용 profile·scope와 caller 허용 flag |
-| [조립](../internal/bootstrap/analysis_http.go) | `NewAnalysisHTTP`가 여덟 operation을 제공한다. Main은 부르지 않는다 |
+| [조립](../internal/bootstrap/analysis_http.go) | `NewAnalysisHTTP`가 여덟 operation을 제공한다. Main은 [설정](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)으로 켤 때 같은 route를 공용 gate 뒤에 둔다 |
 
 ## 적용 순서
 
@@ -84,5 +84,5 @@ Context checkout은 읽기만 했다. [U12](ANALYSIS_PIPELINE_VERIFICATION.md#�
 
 ## 남은 것
 
-- Compute의 V2 생산과, 실제 Compute 결과의 pair 저장·조회 확인.
+- (완료) Compute의 V2 생산과, 실제 Compute 결과의 pair 저장·조회 확인: [compute-api#142](https://github.com/refinvest-dev/compute-api/pull/142)·[#143](https://github.com/refinvest-dev/compute-api/pull/143).
 - Core 중계(2 MiB 한도)와 실제 권위의 수용. 접수를 열기 전에 다섯 결과 조회 모두 필요하다.

@@ -158,6 +158,13 @@ type OwnerListSelection struct {
 	ImportSessionsResponseBytes int // zero leaves this route unmounted
 }
 
+type (
+	// AnalysisRoutes are the routes of the Analysis module, which serves them behind the gate of this module.
+	AnalysisRoutes = composition.AnalysisRoutes
+	// MountAnalysis prepares the routes over the admission of their operations.
+	MountAnalysis = composition.MountAnalysis
+)
+
 // NewOwnerRuntimeHTTP combines the selected operations in one admission gate.
 // Only explicit creation dependencies select write paths. The pool and Runner are borrowed.
 func (m *Module) NewOwnerRuntimeHTTP(
@@ -168,7 +175,7 @@ func (m *Module) NewOwnerRuntimeHTTP(
 	importSessionGet bool, importCreation *importing.AdmissionOptions, upload importartifact.UploadSession,
 	deleteBook bookdelete.Execute, deleteAccount accountdelete.ExecuteAuthorized,
 	deleteArtifact artifactdelete.ExecuteAuthorized, validateImport importvalidate.Execute,
-	deleteSession sessiondelete.ExecuteAuthorized,
+	deleteSession sessiondelete.ExecuteAuthorized, mountAnalysis MountAnalysis,
 ) (http.Handler, func(), error) {
 	if m == nil {
 		return nil, nil, owneradmission.ErrConfig
@@ -180,6 +187,7 @@ func (m *Module) NewOwnerRuntimeHTTP(
 	admission.DeleteArtifact = deleteArtifact
 	admission.DeleteImportSession = deleteSession
 	admission.ValidateImport = validateImport
+	admission.MountAnalysis = mountAnalysis
 	if lists.ImportSessionsResponseBytes != 0 {
 		if err := m.bindImportSessionList(runner, &admission, lists.ImportSessionsResponseBytes); err != nil {
 			return nil, nil, err

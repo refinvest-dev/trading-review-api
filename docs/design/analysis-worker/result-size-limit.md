@@ -1,6 +1,6 @@
 # C10 결정 자료 — 분석 결과가 크기 한도를 넘는 문제
 
-후속(2026-12-26): [ADR-107](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_ANALYSIS_RESULT_SIZE_POLICY.md)이 채택했다. Go의 [결과 V2 검증](../../../engineering/ANALYSIS_RESULT_V2_VERIFICATION.md)과 [접수의 거래 수 한도](../../../engineering/ANALYSIS_TRADE_LIMIT_VERIFICATION.md)를 구현했고 Compute의 V2 생산은 남아 있다.
+후속(2026-12-26): [ADR-107](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_ANALYSIS_RESULT_SIZE_POLICY.md)이 채택했다. Go의 [결과 V2 검증](../../../engineering/ANALYSIS_RESULT_V2_VERIFICATION.md)과 [접수의 거래 수 한도](../../../engineering/ANALYSIS_TRADE_LIMIT_VERIFICATION.md)를 구현했고 Compute의 V2 생산도 끝났다([compute-api#142](https://github.com/refinvest-dev/compute-api/pull/142)·[#143](https://github.com/refinvest-dev/compute-api/pull/143)).
 
 상태: **Context 결정을 위한 제안**(2026-12-26). 코드·계약·설정을 바꾸지 않았다. 결정과 계약의 정본은 Context다.
 문제는 [C9 자료](metric-response-size.md#c9로-풀리지-않는-문제-결과-자체의-크기)를 만들다가 찾았다. C9는 조회 응답의 크기, C10은 Compute가 만드는 결과의 크기다.

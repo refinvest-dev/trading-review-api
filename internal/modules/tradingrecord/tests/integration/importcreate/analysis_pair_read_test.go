@@ -39,10 +39,9 @@ func (a analysisRig) storePairs(t *testing.T, runID int64, count int) {
 	}
 }
 
-// mustShowPairs compares the pages of one and of all pairs with the received payload.
-func (s analysisHTTP) mustShowPairs(t *testing.T, runID int64) {
+// receivedPairs are the pairs of the received payload as the list shows them.
+func (s analysisHTTP) receivedPairs(t *testing.T, runID int64) []any {
 	t.Helper()
-	id := strconv.FormatInt(runID, 10)
 	want := []any{}
 	for _, item := range s.payload(t, runID)["metrics"].([]any) {
 		if metric := item.(map[string]any); metric["metricId"] == metricExposure {
@@ -53,6 +52,35 @@ func (s analysisHTTP) mustShowPairs(t *testing.T, runID int64) {
 			}
 		}
 	}
+
+	return want
+}
+
+// mustListEveryPair compares all pages with the received payload, whatever the number of pairs.
+func (s analysisHTTP) mustListEveryPair(t *testing.T, runID int64) int {
+	t.Helper()
+	want := s.receivedPairs(t, runID)
+	total := json.Number(strconv.Itoa(len(want)))
+	got := []any{}
+	for page := 0; page == 0 || page*100 < len(want); page++ {
+		body := s.exact(t, pairList(fmt.Sprintf("?size=100&page=%d", page)), strconv.FormatInt(runID, 10))
+		if body["total"] != total {
+			t.Fatal("total of the pairs", body["total"], "want", total)
+		}
+		got = append(got, body["items"].([]any)...)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatal("the pages differ from the pairs of the payload", len(got), len(want))
+	}
+
+	return len(want)
+}
+
+// mustShowPairs compares the pages of one and of all pairs with the received payload.
+func (s analysisHTTP) mustShowPairs(t *testing.T, runID int64) {
+	t.Helper()
+	id := strconv.FormatInt(runID, 10)
+	want := s.receivedPairs(t, runID)
 	if len(want) != 2 {
 		t.Fatal("the result has other pairs", len(want))
 	}

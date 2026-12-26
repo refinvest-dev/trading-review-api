@@ -134,7 +134,7 @@ descriptor·다운로드·검증·저장을 모두 담는다. 준비 측정과 �
 
 ## 하지 않은 것
 
-- 결과 조회 operation(U13·U14), 접수·조회의 Main 선택, Core 중계, V2 선택 활성화.
+- 결과 조회 operation(U13·U14), 접수·조회의 Main 선택([후속](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)), Core 중계, V2 선택 활성화.
 - integration의 서비스 E2E와 그 migration 목록. integration 저장소는 수정하지 않았다.
 - `CREATE_HELD`·`POLL_HELD`·ACK `HELD`를 끝내는 운영 절차(C7, D9 G3), 경보 수집·metric.
 - 기존 DB migration, Snowflake node의 운영 등록, 운영 역할·TLS·secret.

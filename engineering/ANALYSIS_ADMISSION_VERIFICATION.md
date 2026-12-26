@@ -7,6 +7,7 @@ Worker, Compute 호출, 결과 발행은 없다. 어떤 환경에도 migration�
 선택과 배포 설정 값도 바꾸지 않았다. 같은 날 [context#118](https://github.com/refinvest-dev/context/pull/118)이 채택한
 [분석 기간 표기와 정규화](https://github.com/refinvest-dev/context/blob/29f222f/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md#분석-기간-표기와-정규화)를
 반영했다.
+(후속 2026-12-26: [API Main의 선택 설정](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)이 생겼다. 기본은 꺼짐이며 접수는 여전히 열려 있지 않다.)
 
 ## 설계
 
@@ -19,7 +20,7 @@ Worker, Compute 호출, 결과 발행은 없다. 어떤 환경에도 migration�
 | Use Case | [`Admit`](../internal/modules/analysis/admission/internal/application/admit.go). 형식 확인과 ID 발급은 Tx 밖, 나머지는 Tx 하나 |
 | Record contract | [`contract/analysisadmission`](../internal/modules/tradingrecord/contract/analysisadmission/source.go) `LockSource`와 거래 수를 세는 `CountTrades`(후속). [PostgreSQL 구현](../internal/modules/tradingrecord/analysisadmission/internal/adapter/postgres/source.go) |
 | 저장 | [`0003`](../migrations/analysis/0003_run_identities_book_deletion_inventory.sql) identity, [`0004`](../migrations/analysis/0004_run_admission.sql) Run·Dispatch·key. [Record 등록 Guard](../migrations/tradingrecord/0011_run_identity_guard.sql) |
-| 조립 | [`bootstrap.NewAnalysisAdmission`](../internal/bootstrap/analysis_admission.go). Main은 부르지 않는다 |
+| 조립 | [`bootstrap.NewAnalysisAdmission`](../internal/bootstrap/analysis_admission.go). Main은 [`analysisAdmissionEnabled`](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)일 때만 부른다 |
 | 설정 | [`LoadAnalysisAdmission`](../internal/platform/config/analysis.go). 값은 아래 |
 
 `0003`과 `tradingrecord/0011`은 `engineering/sql/book-deletion-inventory/`의 후보를 내용 그대로 옮긴 것이다. `0003`에는
@@ -162,9 +163,10 @@ Go 1.27.4 windows/amd64에서 2026-12-23에 실행했다.
 - **삭제 정리는 발송한 적 없는 Run까지다.** 후속 [삭제의 Run 정리](ANALYSIS_RUN_DELETION_VERIFICATION.md)에서 Session·Book·
   Account 삭제가 그런 Run·Dispatch를 지우고 key를 폐기한다. Worker가 진행시킨 Run은 여전히 삭제를 보류시키므로 Worker
   단위에서 정리를 넓혀야 한다.
-- Main 선택과 Core 중계.
-- Worker(입력 artifact, Compute 제출·poll, 준비 기한, 결과 발행, 최신 포인터).
-- 결과 조회 채택, ADR-104의 V2 활성화, Auth의 Member 잠금 함수.
+  (후속: 보낸 Run은 [U4](ANALYSIS_RUNTIME_DELETION_VERIFICATION.md), 결과가 있는 Run은 [U8](ANALYSIS_RESULT_STORAGE_VERIFICATION.md)이 더했다.)
+- Core 중계. Main 선택은 [후속](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)에서 더했다(기본 꺼짐).
+- (완료) Worker(입력 artifact, Compute 제출·poll, 준비 기한, 결과 발행, 최신 포인터): [U12](ANALYSIS_PIPELINE_VERIFICATION.md). 모드는 기본 꺼짐이다.
+- ADR-104의 V2 활성화, 다섯 결과 조회의 실제 수용, Auth의 Member 잠금 함수.
 
 ## 정책에 확인할 것
 

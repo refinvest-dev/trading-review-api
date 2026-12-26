@@ -60,7 +60,7 @@ Run ID·경로·Compute 응답은 없으므로 대상은 저장 상태에서 찾
 ## API의 입력 grant 경로
 
 U2에서 만든 owner runtime의 `analysisInputGrantsEnabled`·`analysisInputGrantSettings`(기본 꺼짐)를 그대로 쓴다. 접수·상태·목록
-route의 Main 선택은 D9가 U5 밖에 두었고 이번에도 추가하지 않았다. API 기본값은 health-only다.
+route의 Main 선택은 D9가 U5 밖에 두었고 이번에도 추가하지 않았다([후속](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)에서 기본 꺼짐으로 더했다). API 기본값은 health-only다.
 
 ## 수용 기준 결과
 
@@ -159,7 +159,7 @@ root의 파일 합계다. i5-1340P·RAM 15.6 GB의 노트북, 같은 기계의 P
 
 ## 확인하지 않은 것·다음 단위
 
-- 결과 poll·grant 갱신·재시도·수신·검증·발행·ACK, 결과 조회, Core 중계, 접수의 Main 선택, V2 선택 활성화.
+- 결과 poll·grant 갱신·재시도·수신·검증·발행·ACK, 결과 조회, Core 중계, 접수의 Main 선택([후속](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)), V2 선택 활성화.
 - `CREATE_HELD` 확인 절차(G3). 경보 수집·metric.
 - integration의 서비스 E2E(Core → Go API → Go Worker → Compute). integration 저장소는 수정하지 않았다.
 - 운영 TLS·secret·artifact host 배포, 여러 Worker instance의 Main 실행, 준비 중 종료(drain 예산보다 긴 준비의 취소)의 실제 Compute 확인.
