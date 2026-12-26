@@ -6,6 +6,7 @@ package analysisadmission
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 var (
@@ -37,6 +38,13 @@ type Source struct {
 // deletion writers use and reads the Revision under those locks. They are held until the
 // transaction ends. Only the original files being deleted or expired does not block it.
 type LockSource func(ctx context.Context, ownerID int64, revisionID string) (Source, error)
+
+// Period is a half open range of time.
+type Period struct{ StartInclusive, EndExclusive time.Time }
+
+// CountTrades is how many Review Units of a Revision opened or closed in the period. A unit that did both counts once.
+// The transaction has to hold the locks that LockSource takes.
+type CountTrades func(ctx context.Context, revisionID string, period Period) (int64, error)
 
 // Latest is what a Book points to. An empty RevisionID and a zero RunID are none.
 type Latest struct {

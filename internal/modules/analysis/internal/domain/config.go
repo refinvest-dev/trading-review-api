@@ -78,9 +78,14 @@ type Config struct {
 	canonical        []byte
 	hash             string
 	timezoneDatabase string
+	start, end       time.Time
 }
 
 func NewConfig(p ConfigParams) (Config, error) {
+	start, end, err := p.Period.instants()
+	if err != nil {
+		return Config{}, err
+	}
 	if err := p.validate(); err != nil {
 		return Config{}, err
 	}
@@ -91,7 +96,10 @@ func NewConfig(p ConfigParams) (Config, error) {
 	}
 	sum := sha256.Sum256(raw)
 
-	return Config{canonical: raw, hash: hex.EncodeToString(sum[:]), timezoneDatabase: p.TimezoneDatabaseVersion}, nil
+	return Config{
+		canonical: raw, hash: hex.EncodeToString(sum[:]), timezoneDatabase: p.TimezoneDatabaseVersion,
+		start: start, end: end,
+	}, nil
 }
 
 // configNames are the properties of an InternalAnalysisConfig without timezoneDatabaseVersion.
@@ -264,13 +272,20 @@ func (c Config) Hash() string { return c.hash }
 // TimezoneDatabaseVersion is the tzdb version the config is pinned to.
 func (c Config) TimezoneDatabaseVersion() string { return c.timezoneDatabase }
 
-func (p ConfigParams) validate() error {
-	start, startOK := parseInstant(p.Period.StartInclusive)
-	end, endOK := parseInstant(p.Period.EndExclusive)
+// Period is the analysis period. Its start belongs to it and its end does not.
+func (c Config) Period() (start, end time.Time) { return c.start, c.end }
+
+func (p Period) instants() (start, end time.Time, err error) {
+	start, startOK := parseInstant(p.StartInclusive)
+	end, endOK := parseInstant(p.EndExclusive)
 	if !startOK || !endOK || !start.Before(end) {
-		return ErrInvalidConfig
+		return time.Time{}, time.Time{}, ErrInvalidConfig
 	}
 
+	return start, end, nil
+}
+
+func (p ConfigParams) validate() error {
 	if !ianazone.Valid(p.ReviewTimezone) || p.TimezoneDatabaseVersion == "" {
 		return ErrInvalidConfig
 	}

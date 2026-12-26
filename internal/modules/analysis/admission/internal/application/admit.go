@@ -24,6 +24,8 @@ type Settings struct {
 	TimezoneDatabaseVersion string
 	// PreparationTimeout bounds the time until Compute confirms the job; it is pinned on the Run.
 	PreparationTimeout time.Duration
+	// MaxTrades is the most trades a new Run may have in its period (ADR-107). It has no default.
+	MaxTrades int64
 }
 
 type Dependencies struct {
@@ -38,6 +40,7 @@ type Service struct {
 	currentCanonical []byte
 	timezoneDatabase string
 	preparation      time.Duration
+	maxTrades        int64
 }
 
 var ErrSettings = errors.New("invalid analysis admission settings")
@@ -60,7 +63,8 @@ func New(deps Dependencies, settings Settings) (*Service, error) {
 
 	version := settings.TimezoneDatabaseVersion
 	if deps.WithTx == nil || deps.NextRunID == nil || deps.Now == nil || version == "" ||
-		len(version) > maxTimezoneDatabaseVersion || settings.PreparationTimeout <= 0 {
+		len(version) > maxTimezoneDatabaseVersion || settings.PreparationTimeout <= 0 ||
+		settings.MaxTrades <= 0 {
 		return nil, ErrSettings
 	}
 
@@ -70,6 +74,7 @@ func New(deps Dependencies, settings Settings) (*Service, error) {
 		currentCanonical: canonical,
 		timezoneDatabase: version,
 		preparation:      settings.PreparationTimeout,
+		maxTrades:        settings.MaxTrades,
 	}, nil
 }
 
@@ -102,8 +107,8 @@ func (s *Service) Admit(ctx context.Context, cmd contract.Command) (contract.Run
 
 	var run domain.Run
 	var result *domain.PublishedResult
-	err = s.WithTx(ctx, func(ctx context.Context, store port.Store, lockSource record.LockSource) error {
-		run, err = s.admit(ctx, store, lockSource, req, id)
+	err = s.WithTx(ctx, func(ctx context.Context, store port.Store, from port.Source) error {
+		run, err = s.admit(ctx, store, from, req, id)
 		if err != nil {
 			return err
 		}
@@ -159,12 +164,12 @@ func (s *Service) parse(cmd contract.Command) (request, error) {
 // admit follows the order of ADR-102: current authority, the owner and deletion state of the source,
 // the key, the existing Run and only then the conditions of a new one.
 func (s *Service) admit(
-	ctx context.Context, store port.Store, lockSource record.LockSource, req request, id int64,
+	ctx context.Context, store port.Store, from port.Source, req request, id int64,
 ) (domain.Run, error) {
 	if err := store.LockMember(ctx, req.ownerID, req.memberRevision); err != nil {
 		return domain.Run{}, err
 	}
-	source, err := lockSource(ctx, req.ownerID, req.revisionID)
+	source, err := from.Lock(ctx, req.ownerID, req.revisionID)
 	if err != nil {
 		return domain.Run{}, sourceError(err)
 	}
@@ -177,7 +182,7 @@ func (s *Service) admit(
 		return replay(ctx, store, req, bound)
 	}
 
-	return s.admitNewKey(ctx, store, source, req, id)
+	return s.admitNewKey(ctx, store, from, source, req, id)
 }
 
 // replay compares the request with what the Run pinned. Nothing is selected again, so an omitted value
@@ -209,7 +214,7 @@ func replay(ctx context.Context, store port.Store, req request, runID int64) (do
 }
 
 func (s *Service) admitNewKey(
-	ctx context.Context, store port.Store, source record.Source, req request, id int64,
+	ctx context.Context, store port.Store, from port.Source, source record.Source, req request, id int64,
 ) (domain.Run, error) {
 	if req.versionSet != nil && !bytes.Equal(req.versionSet, s.currentCanonical) {
 		return domain.Run{}, contract.ErrVersionUnavailable
@@ -232,6 +237,13 @@ func (s *Service) admitNewKey(
 		return join(ctx, store, existing, req)
 	}
 
+	if !source.InputAvailable {
+		return domain.Run{}, contract.ErrInputUnavailable
+	}
+	if err := s.limitTrades(ctx, from.CountTrades, source.RevisionID, req.config); err != nil {
+		return domain.Run{}, err
+	}
+
 	return s.create(ctx, store, source, req, id, logicalKey)
 }
 
@@ -247,12 +259,25 @@ func join(ctx context.Context, store port.Store, run domain.Run, req request) (d
 	return run, store.BindKey(ctx, req.ownerID, req.key, run.ID)
 }
 
+// limitTrades refuses a period whose result might not fit the size Compute may deliver. Nothing is left out to fit.
+func (s *Service) limitTrades(
+	ctx context.Context, countTrades record.CountTrades, revisionID string, config domain.Config,
+) error {
+	start, end := config.Period()
+	count, err := countTrades(ctx, revisionID, record.Period{StartInclusive: start, EndExclusive: end})
+	if err != nil {
+		return err
+	}
+	if count > s.maxTrades {
+		return contract.TooManyTrades{Count: count, Limit: s.maxTrades}
+	}
+
+	return nil
+}
+
 func (s *Service) create(
 	ctx context.Context, store port.Store, source record.Source, req request, id int64, logicalKey string,
 ) (domain.Run, error) {
-	if !source.InputAvailable {
-		return domain.Run{}, contract.ErrInputUnavailable
-	}
 	retryOf, err := store.LatestFailedID(ctx, logicalKey)
 	if err != nil {
 		return domain.Run{}, err

@@ -17,7 +17,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-// Settings is the deployment's approved VersionSet, tzdb version and preparation timeout.
+// Settings is the deployment's approved VersionSet, tzdb version, preparation timeout and trade limit.
 type Settings = application.Settings
 
 // ErrSettings is returned for a VersionSet that cannot be registered or for missing values.
@@ -28,19 +28,21 @@ type Options struct {
 	Runner *database.Runner
 	// BindSource is the Record capability that locks the Revision in the admission transaction.
 	BindSource func(*database.Scope) record.LockSource
+	// BindTrades is the Record capability that counts the trades of that Revision in the same transaction.
+	BindTrades func(*database.Scope) record.CountTrades
 	// NextRunID issues a Run ID outside a business transaction.
 	NextRunID func(context.Context) (int64, error)
 	Settings  Settings
 }
 
 func New(o Options) (contract.Admit, error) {
-	if o.Pool == nil || o.Runner == nil || o.BindSource == nil {
+	if o.Pool == nil || o.Runner == nil || o.BindSource == nil || o.BindTrades == nil {
 		return nil, contract.ErrUnavailable
 	}
 
-	withTx := func(ctx context.Context, fn func(context.Context, port.Store, record.LockSource) error) error {
+	withTx := func(ctx context.Context, fn func(context.Context, port.Store, port.Source) error) error {
 		return txError(o.Runner.Run(ctx, func(ctx context.Context, scope *database.Scope) error {
-			return fn(ctx, store.New(o.Pool, scope), o.BindSource(scope))
+			return fn(ctx, store.New(o.Pool, scope), port.Source{Lock: o.BindSource(scope), CountTrades: o.BindTrades(scope)})
 		}))
 	}
 
@@ -70,6 +72,10 @@ func txError(err error) error {
 	var server *pgconn.PgError
 	if errors.As(err, &server) && (server.Code == "40001" || server.Code == "40P01") {
 		return contract.ErrConcurrent
+	}
+	var limited contract.TooManyTrades
+	if errors.As(err, &limited) {
+		return limited
 	}
 	for _, kind := range []error{
 		context.Canceled, context.DeadlineExceeded,

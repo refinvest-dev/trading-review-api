@@ -11,7 +11,6 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/admission/internal/port"
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/admission"
-	record "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analysisadmission"
 )
 
 func approvedSet(t *testing.T) []byte {
@@ -33,7 +32,7 @@ func approvedSet(t *testing.T) []byte {
 
 func dependencies(t *testing.T) Dependencies {
 	return Dependencies{
-		WithTx: func(context.Context, func(context.Context, port.Store, record.LockSource) error) error {
+		WithTx: func(context.Context, func(context.Context, port.Store, port.Source) error) error {
 			t.Fatal("a refused request opened a transaction")
 			return nil
 		},
@@ -47,7 +46,7 @@ func dependencies(t *testing.T) Dependencies {
 
 func TestApprovedSettingsAreCheckedOnce(t *testing.T) {
 	set := approvedSet(t)
-	valid := Settings{VersionSet: set, TimezoneDatabaseVersion: "2025a", PreparationTimeout: time.Hour}
+	valid := Settings{VersionSet: set, TimezoneDatabaseVersion: "2025a", PreparationTimeout: time.Hour, MaxTrades: 1}
 	if _, err := New(dependencies(t), valid); err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +60,7 @@ func TestApprovedSettingsAreCheckedOnce(t *testing.T) {
 		"tzdb":          func(s *Settings) { s.TimezoneDatabaseVersion = "" },
 		"long tzdb":     func(s *Settings) { s.TimezoneDatabaseVersion = string(bytes.Repeat([]byte("a"), 201)) },
 		"timeout":       func(s *Settings) { s.PreparationTimeout = 0 },
+		"trade limit":   func(s *Settings) { s.MaxTrades = 0 },
 	} {
 		t.Run(name, func(t *testing.T) {
 			settings := valid
@@ -93,7 +93,7 @@ func reconfigured(old, new string) func(*contract.Command) {
 
 func TestMalformedRequestsStopBeforeTheTransaction(t *testing.T) {
 	service, err := New(dependencies(t),
-		Settings{VersionSet: approvedSet(t), TimezoneDatabaseVersion: "2025a", PreparationTimeout: time.Hour})
+		Settings{VersionSet: approvedSet(t), TimezoneDatabaseVersion: "2025a", PreparationTimeout: time.Hour, MaxTrades: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

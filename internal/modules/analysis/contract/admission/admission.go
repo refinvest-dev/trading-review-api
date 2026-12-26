@@ -5,6 +5,7 @@ package admission
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -33,6 +34,13 @@ var (
 	// ErrOutcomeUnknown is a commit whose result is not known. The same key and input recover it.
 	ErrOutcomeUnknown = errors.New("analysis admission outcome unknown")
 )
+
+// TooManyTrades refuses a new Run whose period has more trades than the deployment analyzes (ADR-107).
+type TooManyTrades struct{ Count, Limit int64 }
+
+func (e TooManyTrades) Error() string {
+	return fmt.Sprintf("the analysis period has %d trades, over the limit of %d", e.Count, e.Limit)
+}
 
 // Command is a request of a caller whose identity was verified. OwnerID is not a proof of it.
 type Command struct {

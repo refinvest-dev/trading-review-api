@@ -27,5 +27,11 @@ type Store interface {
 	Insert(ctx context.Context, run domain.Run) error
 }
 
-// Tx runs one admission transaction with the Analysis store and the Record source lock of it.
-type Tx func(context.Context, func(context.Context, Store, record.LockSource) error) error
+// Source is what Record supplies about the Revision in the same transaction.
+type Source struct {
+	Lock        record.LockSource
+	CountTrades record.CountTrades
+}
+
+// Tx runs one admission transaction with the Analysis store and the Record capabilities of it.
+type Tx func(context.Context, func(context.Context, Store, Source) error) error
