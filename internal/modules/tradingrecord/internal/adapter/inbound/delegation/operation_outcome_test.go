@@ -3,6 +3,7 @@ package delegation_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"testing"
 	"time"
@@ -120,6 +121,30 @@ func TestUnclassifiedErrorOfEachOperation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestKnownErrorIsReturnedWithoutItsDetails(t *testing.T) {
+	op := operationNamed(t, "read Account")
+	detailed := func(known error) error { return fmt.Errorf("driver secret: %w", known) }
+
+	t.Run("authority", func(t *testing.T) {
+		u := &useCase{}
+		o := operationOptions(t, u, op)
+		o.Check = func(context.Context, authority.Expected) (authority.Decision, error) {
+			return authority.Decision{}, detailed(owneradmission.ErrMemberDenied)
+		}
+		if err := op.call(context.Background(), openGate(t, o), op.request(t), u); err != owneradmission.ErrMemberDenied {
+			t.Fatalf("got %v", err)
+		}
+	})
+
+	t.Run("read", func(t *testing.T) {
+		u := &useCase{answer: func() error { return detailed(ownerquery.ErrNotFound) }}
+		gate := openGate(t, operationOptions(t, u, op))
+		if err := op.call(context.Background(), gate, op.request(t), u); err != ownerquery.ErrNotFound {
+			t.Fatalf("got %v", err)
+		}
+	})
 }
 
 func TestImportReadsKeepTheirOwnErrors(t *testing.T) {
