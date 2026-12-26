@@ -148,6 +148,7 @@ func TestUseCaseRefusalsFollowTheErrorTable(t *testing.T) {
 		{contract.ErrStateConflict, 409, "RESOURCE_STATE_CONFLICT", false},
 		{contract.ErrConcurrent, 409, "CONCURRENT_MODIFICATION", true},
 		{contract.ErrInputUnavailable, 422, "ANALYTICS_INPUT_UNAVAILABLE", false},
+		{contract.TooManyTrades{Count: 9000, Limit: 5000}, 422, "ANALYSIS_TRADE_COUNT_EXCEEDED", false},
 		{contract.ErrVersionUnavailable, 422, "VERSION_UNAVAILABLE", false},
 		{contract.ErrInvalidConfig, 422, "INVALID_ANALYSIS_CONFIG", false},
 		{contract.ErrIntegrity, 500, "INTERNAL_ERROR", false},
@@ -180,12 +181,14 @@ func TestUseCaseRefusalsFollowTheErrorTable(t *testing.T) {
 	}
 }
 
-// Two errors have their own message in ADR-102.
+// Two errors have their own message in ADR-102 and one, which states two numbers, in ADR-107.
 func TestFixedErrorMessages(t *testing.T) {
 	for want, cause := range map[string]error{
 		"이 거래 원장 버전에는 분석 입력 근거가 없습니다.":                 contract.ErrInputUnavailable,
 		"분석 접수 결과를 확인할 수 없습니다. 같은 키와 입력으로 다시 시도해 주세요.": contract.ErrOutcomeUnknown,
-		"요청을 처리할 수 없습니다.":                              contract.ErrNotFound,
+		"분석 기간의 거래가 9000건으로 한도 5000건을 넘습니다. 기간을 줄여 다시 요청하세요.": contract.TooManyTrades{
+			Count: 9000, Limit: 5000},
+		"요청을 처리할 수 없습니다.": contract.ErrNotFound,
 	} {
 		o := options()
 		o.Admit = func(context.Context, contract.Command) (contract.Run, error) { return contract.Run{}, cause }

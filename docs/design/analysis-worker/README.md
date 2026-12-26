@@ -128,7 +128,7 @@ Context에 먼저 올릴 질문: [C7](poll-grant-and-retry.md#context에서-먼�
 [C8](result-publication-and-ack.md#context에서-먼저-정할-것)(Book 응답의 `latestAnalysisRunId`),
 [C9](result-reads.md#context에서-먼저-정할-것)(실측 응답이 중계 한도를 넘을 때, [결정 자료](metric-response-size.md)).
 같은 자료가 손실이 잦은 분석의 결과가 Compute 한도를 넘는 문제를 [C10](result-size-limit.md)으로 제안한다.
-C9·C10은 [ADR-107](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_ANALYSIS_RESULT_SIZE_POLICY.md)이 정했다(2026-12-26). [결과 V2 검증](../../../engineering/ANALYSIS_RESULT_V2_VERIFICATION.md)과 [pair 저장·조회](../../../engineering/ANALYSIS_PAIR_READ_VERIFICATION.md)를 격리 구현했고, 접수의 거래 수 한도가 남아 있다.
+C9·C10은 [ADR-107](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_ANALYSIS_RESULT_SIZE_POLICY.md)이 정했다(2026-12-26). [결과 V2 검증](../../../engineering/ANALYSIS_RESULT_V2_VERIFICATION.md)과 [pair 저장·조회](../../../engineering/ANALYSIS_PAIR_READ_VERIFICATION.md), [접수의 거래 수 한도](../../../engineering/ANALYSIS_TRADE_LIMIT_VERIFICATION.md)를 격리 구현했다. Compute의 V2 생산이 남아 있다.
 
 ## 후속 저장 Port·SQL 상세화
 

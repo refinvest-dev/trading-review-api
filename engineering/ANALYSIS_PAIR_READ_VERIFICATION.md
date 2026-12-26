@@ -1,7 +1,7 @@
 # 손실·다음 진입 pair 저장과 목록 조회 격리 구현 검증
 
 Context [ADR-107의 pair 조회](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_ANALYSIS_RESULT_SIZE_POLICY.md#3-pair-조회)를 Go에 구현했다(2026-12-26). 결과를 받을 때 pair를 따로 저장하고 page로 읽는다.
-[결과 V2 검증](ANALYSIS_RESULT_V2_VERIFICATION.md)의 다음 단계다. ADR-107에서 Go에 남은 것은 접수의 거래 수 한도다.
+[결과 V2 검증](ANALYSIS_RESULT_V2_VERIFICATION.md)의 다음 단계다. (후속: [접수의 거래 수 한도](ANALYSIS_TRADE_LIMIT_VERIFICATION.md)를 구현해 ADR-107의 Go 몫이 끝났다.)
 
 | operation | 내부 route | 위임 scope(`refinvest:trading-review:analysis:v1`) |
 |---|---|---|
@@ -84,6 +84,5 @@ Context checkout은 읽기만 했다. [U12](ANALYSIS_PIPELINE_VERIFICATION.md#�
 
 ## 남은 것
 
-- 접수의 거래 수 한도와 그 값을 정할 측정.
 - Compute의 V2 생산과, 실제 Compute 결과의 pair 저장·조회 확인.
 - Core 중계(2 MiB 한도)와 실제 권위의 수용. 접수를 열기 전에 다섯 결과 조회 모두 필요하다.

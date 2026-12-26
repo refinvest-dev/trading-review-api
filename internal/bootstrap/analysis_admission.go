@@ -42,11 +42,15 @@ func NewAnalysisAdmission(
 		BindSource: func(scope *database.Scope) record.LockSource {
 			return recordadmission.Bind(pool, scope)
 		},
+		BindTrades: func(scope *database.Scope) record.CountTrades {
+			return recordadmission.BindTrades(pool, scope)
+		},
 		NextRunID: nextID,
 		Settings: admission.Settings{
 			VersionSet:              versionSet,
 			TimezoneDatabaseVersion: settings.TimezoneDatabaseVersion,
 			PreparationTimeout:      settings.PreparationTimeout,
+			MaxTrades:               settings.MaxTrades,
 		},
 	})
 }

@@ -31,6 +31,8 @@ const (
 	analysisVersionHash   = "77d20915f6440914bc08e38b86649ca3e3eef9cb197c1f1086fe8d10d714672d"
 	analysisConfigHash    = "cb99a38fd6d1506e6b6d1fc91fafee0b40b13ec946219eac8abeee06ea1ce1af"
 	analysisTimeout       = 90 * time.Minute
+	// analysisMaxTrades is far over what a test that is not about the limit has.
+	analysisMaxTrades = 100_000
 
 	migrationRoot = "../../../../../../migrations/"
 )
@@ -119,17 +121,28 @@ func approvedVersionSet(t *testing.T) []byte {
 // admission composes the capability the way bootstrap does, on the given pool and Runner.
 func (a analysisRig) admission(t *testing.T, on resultRig, runner *database.Runner) analysis.Admit {
 	t.Helper()
-	file := filepath.Join(t.TempDir(), "version-set.json")
-	if err := os.WriteFile(file, approvedVersionSet(t), 0600); err != nil {
-		t.Fatal(err)
-	}
-	admit, err := bootstrap.NewAnalysisAdmission(on.pool, runner, config.AnalysisAdmission{
-		VersionSetFile: file, TimezoneDatabaseVersion: "2025a", PreparationTimeout: analysisTimeout,
-	}, func(context.Context) (int64, error) { return a.ids.Add(1), nil })
+	return a.admissionWith(t, on, runner, analysisMaxTrades)
+}
+
+func (a analysisRig) admissionWith(t *testing.T, on resultRig, runner *database.Runner, maxTrades int64) analysis.Admit {
+	t.Helper()
+	admit, err := bootstrap.NewAnalysisAdmission(on.pool, runner, admissionSettings(t, maxTrades),
+		func(context.Context) (int64, error) { return a.ids.Add(1), nil })
 	if err != nil {
 		t.Fatal(err)
 	}
 	return admit
+}
+
+func admissionSettings(t *testing.T, maxTrades int64) config.AnalysisAdmission {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "version-set.json")
+	if err := os.WriteFile(file, approvedVersionSet(t), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return config.AnalysisAdmission{
+		VersionSetFile: file, TimezoneDatabaseVersion: "2025a", PreparationTimeout: analysisTimeout, MaxTrades: maxTrades,
+	}
 }
 
 func (a analysisRig) command(key string) analysis.Command {

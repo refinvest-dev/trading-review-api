@@ -14,6 +14,11 @@ func Bind(pool *pgxpool.Pool, scope *database.Scope) contract.LockSource {
 	return store.New(pool, scope).LockSource
 }
 
+// BindTrades supplies the trade count for an admission transaction that locked the source with Bind.
+func BindTrades(pool *pgxpool.Pool, scope *database.Scope) contract.CountTrades {
+	return store.New(pool, scope).CountTrades
+}
+
 // BindLatest supplies the latest analysis pointer for a publication transaction that locked the Book with Bind.
 func BindLatest(pool *pgxpool.Pool, scope *database.Scope) contract.LatestAnalysis {
 	return store.New(pool, scope)

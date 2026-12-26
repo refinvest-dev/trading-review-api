@@ -113,7 +113,7 @@ parser만 실행한 경계다(`TestNormalizationResultSizeParser`).
 TRADING_REVIEW_MEASURE_NORMALIZATION_SIZE=1
 TRADING_REVIEW_TEST_DATABASE_URL=<loopback refinvest_integration>
 TRADING_REVIEW_COMPUTE_DIR=<Compute checkout>
-TRADING_REVIEW_MEASURE_SHAPES=1x1000,100x10        # <ReviewUnit 수>x<unit당 allocation 수>
+TRADING_REVIEW_MEASURE_SHAPES=1x1000,100x10        # <ReviewUnit 수>x<unit당 allocation 수>, 간격·손실은 1000x2@600:alternate|all
 
 go test -count=1 -timeout=60m -v -run <test> ./internal/modules/tradingrecord/tests/integration/importcreate/
 ```

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/admission"
@@ -20,8 +21,10 @@ type errorResponse struct {
 }
 
 const (
-	genericMessage        = "요청을 처리할 수 없습니다."
-	inputMessage          = "이 거래 원장 버전에는 분석 입력 근거가 없습니다."
+	genericMessage = "요청을 처리할 수 없습니다."
+	inputMessage   = "이 거래 원장 버전에는 분석 입력 근거가 없습니다."
+	// tradesMessage takes the count and the limit, as decimals without separators.
+	tradesMessage         = "분석 기간의 거래가 %d건으로 한도 %d건을 넘습니다. 기간을 줄여 다시 요청하세요."
 	outcomeUnknownMessage = "분석 접수 결과를 확인할 수 없습니다. 같은 키와 입력으로 다시 시도해 주세요."
 )
 
@@ -50,6 +53,12 @@ func classification(err error) (int, errorResponse) {
 	}
 	if errors.Is(err, contract.ErrInputUnavailable) {
 		return 422, errorResponse{Code: "ANALYTICS_INPUT_UNAVAILABLE", Message: inputMessage}
+	}
+	var limited contract.TooManyTrades
+	if errors.As(err, &limited) {
+		return 422, errorResponse{
+			Code: "ANALYSIS_TRADE_COUNT_EXCEEDED", Message: fmt.Sprintf(tradesMessage, limited.Count, limited.Limit),
+		}
 	}
 
 	for _, mapping := range []struct {

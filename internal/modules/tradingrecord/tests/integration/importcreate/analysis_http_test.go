@@ -6,8 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
@@ -23,7 +21,6 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/runquery"
 	recordaccess "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/analysisaccess"
 	record "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/analysisaccess"
-	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -64,6 +61,11 @@ func snapshotRunnerOf(t *testing.T, pool *pgxpool.Pool) *database.Runner {
 
 func (a analysisRig) serve(t *testing.T) analysisHTTP {
 	t.Helper()
+	return a.serveWith(t, analysisMaxTrades)
+}
+
+func (a analysisRig) serveWith(t *testing.T, maxTrades int64) analysisHTTP {
+	t.Helper()
 	a.installMigrations(t, "analysis/0006_run_list_index.sql")
 	identity := newImportHTTPIdentity(t)
 	caller := &identity.options.Callers[0]
@@ -72,12 +74,8 @@ func (a analysisRig) serve(t *testing.T) analysisHTTP {
 	caller.GetAnalysisReviewAllowed, caller.GetAnalysisMetricAllowed = true, true
 	caller.ListAnalysisUnitsAllowed, caller.GetAnalysisUnitAllowed, caller.ListAnalysisPairsAllowed = true, true, true
 
-	file := filepath.Join(t.TempDir(), "version-set.json")
-	if err := os.WriteFile(file, approvedVersionSet(t), 0600); err != nil {
-		t.Fatal(err)
-	}
 	handler, closeHandler, err := bootstrap.NewAnalysisHTTP(a.pool, a.runner, a.snapshotRunner(t), identity.options,
-		config.AnalysisAdmission{VersionSetFile: file, TimezoneDatabaseVersion: "2025a", PreparationTimeout: analysisTimeout},
+		admissionSettings(t, maxTrades),
 		func(context.Context) (int64, error) { return a.ids.Add(1), nil })
 	if err != nil {
 		t.Fatal(err)

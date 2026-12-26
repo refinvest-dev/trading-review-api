@@ -43,7 +43,8 @@ caller는 `core-api`뿐이다.
 - 순서는 route → trace·요청 크기·TLS·credential → 위임 profile → 현재 권위 → 입력 해석 → Use Case다.
 - 접수 body는 16 KiB 이하의 JSON object이고 `analysisConfig`(object), `analyticsVersionSet`(object 또는 null),
   `publishAsLatest`(bool)만 받는다. config 내용의 판정은 Use Case가 하며
-  [모양 오류는 `400`, 값의 뜻 오류는 `422`](ANALYSIS_ADMISSION_VERIFICATION.md#요청-모양과-값의-뜻)다.
+  [모양 오류는 `400`, 값의 뜻 오류는 `422`](ANALYSIS_ADMISSION_VERIFICATION.md#요청-모양과-값의-뜻)다. 후속으로 기간의 거래가 많으면
+  [`422 ANALYSIS_TRADE_COUNT_EXCEEDED`](ANALYSIS_TRADE_LIMIT_VERIFICATION.md)다.
 - Run ID는 opaque다. 다른 표기의 ID는 `404`, percent encoding·query·body는 `400`이다. 목록의 Book ID가 canonical 숫자가 아니면
   `400`이다. 제공하지 않는 method·path는 body 없는 `404`다.
 - 모든 응답에 `Cache-Control: no-store`를 둔다.
