@@ -37,31 +37,7 @@ type OwnerAdmissionKey struct {
 	Public      *rsa.PublicKey
 }
 
-type OwnerAdmissionCaller struct {
-	ID                         string
-	Credentials                []string
-	ReadAllowed                bool
-	ListAccountsAllowed        bool
-	ListBooksAllowed           bool
-	CreateAccountAllowed       bool
-	CreateBookAllowed          bool
-	DeleteBookAllowed          bool
-	DeleteAccountAllowed       bool
-	DeleteArtifactAllowed      bool
-	DeleteImportSessionAllowed bool
-	CreateImportAllowed        bool
-	ValidateImportAllowed      bool
-	GetImportSessionAllowed    bool
-	ListImportSessionsAllowed  bool
-	UploadArtifactAllowed      bool
-	AdmitAnalysisAllowed       bool
-	GetAnalysisRunAllowed      bool
-	ListAnalysisRunsAllowed    bool
-	GetAnalysisReviewAllowed   bool
-	GetAnalysisMetricAllowed   bool
-	ListAnalysisUnitsAllowed   bool
-	GetAnalysisUnitAllowed     bool
-}
+type OwnerAdmissionCaller = delegation.Caller
 
 type OwnerAdmissionOptions struct {
 	Keys                           []OwnerAdmissionKey
@@ -256,30 +232,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 		options.Keys = append(options.Keys, delegation.Key{Issuer: key.Issuer, KID: key.KID, Public: key.Public})
 	}
 	for _, caller := range o.Callers {
-		options.Callers = append(options.Callers, delegation.Caller{
-			ID: caller.ID, Credentials: caller.Credentials,
-			ReadAllowed:                caller.ReadAllowed,
-			ListAccountsAllowed:        caller.ListAccountsAllowed,
-			ListBooksAllowed:           caller.ListBooksAllowed,
-			CreateAccountAllowed:       caller.CreateAccountAllowed,
-			CreateBookAllowed:          caller.CreateBookAllowed,
-			DeleteBookAllowed:          caller.DeleteBookAllowed,
-			DeleteAccountAllowed:       caller.DeleteAccountAllowed,
-			DeleteArtifactAllowed:      caller.DeleteArtifactAllowed,
-			DeleteImportSessionAllowed: caller.DeleteImportSessionAllowed,
-			CreateImportAllowed:        caller.CreateImportAllowed,
-			ValidateImportAllowed:      caller.ValidateImportAllowed,
-			GetImportSessionAllowed:    caller.GetImportSessionAllowed,
-			ListImportSessionsAllowed:  caller.ListImportSessionsAllowed,
-			UploadArtifactAllowed:      caller.UploadArtifactAllowed,
-			AdmitAnalysisAllowed:       caller.AdmitAnalysisAllowed,
-			GetAnalysisRunAllowed:      caller.GetAnalysisRunAllowed,
-			ListAnalysisRunsAllowed:    caller.ListAnalysisRunsAllowed,
-			GetAnalysisReviewAllowed:   caller.GetAnalysisReviewAllowed,
-			GetAnalysisMetricAllowed:   caller.GetAnalysisMetricAllowed,
-			ListAnalysisUnitsAllowed:   caller.ListAnalysisUnitsAllowed,
-			GetAnalysisUnitAllowed:     caller.GetAnalysisUnitAllowed,
-		})
+		options.Callers = append(options.Callers, caller)
 		forbidden = append(forbidden, caller.Credentials...)
 	}
 	client, err := coreauthority.New(coreauthority.Options{

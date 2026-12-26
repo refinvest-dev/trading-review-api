@@ -56,6 +56,7 @@ type Key struct {
 	Public      *rsa.PublicKey
 }
 
+// Caller names a service, its credentials and the operations that it may ask for.
 type Caller struct {
 	ID                         string
 	Credentials                []string
@@ -81,6 +82,9 @@ type Caller struct {
 	ListAnalysisUnitsAllowed   bool
 	GetAnalysisUnitAllowed     bool
 }
+
+func (Caller) String() string     { return "OwnerQueryCaller(redacted)" }
+func (c Caller) GoString() string { return c.String() }
 
 type Options struct {
 	Keys                []Key
@@ -109,42 +113,18 @@ type Options struct {
 }
 
 type credential struct {
-	hash                     [32]byte
-	actor                    string
-	readAllowed              bool
-	accountListAllowed       bool
-	bookListAllowed          bool
-	accountCreateAllowed     bool
-	bookCreateAllowed        bool
-	bookDeleteAllowed        bool
-	accountDeleteAllowed     bool
-	artifactDeleteAllowed    bool
-	sessionDeleteAllowed     bool
-	importCreateAllowed      bool
-	importValidateAllowed    bool
-	importSessionGetAllowed  bool
-	importSessionListAllowed bool
-	artifactUploadAllowed    bool
-	analysisAdmitAllowed     bool
-	analysisRunGetAllowed    bool
-	analysisRunListAllowed   bool
-	analysisReviewGetAllowed bool
-	analysisMetricGetAllowed bool
-	analysisUnitListAllowed  bool
-	analysisUnitGetAllowed   bool
+	hash    [32]byte
+	actor   string
+	allowed map[authority.Profile]bool
 }
 
 var actorPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 var credentialPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
 
 func New(o Options) (*Gate, error) {
-	hasOperation := o.Account != nil || o.ListAccounts != nil || o.ListBooks != nil || o.GetImportSession != nil ||
-		o.ListImportSessions != nil || o.CreateAccount != nil || o.CreateBook != nil || o.CreateImport != nil ||
-		o.UploadArtifact != nil || o.DeleteBook != nil || o.DeleteAccount != nil || o.DeleteArtifact != nil ||
-		o.ValidateImport != nil || o.DeleteImportSession != nil || o.Analysis
 	if len(o.Keys) == 0 || len(o.Keys) > 32 || len(o.Callers) == 0 || len(o.Callers) > 64 ||
 		o.Check == nil || o.Now == nil || (o.Account == nil) != (o.Book == nil) ||
-		!hasOperation || o.Timeout <= 0 || o.MaxInFlight < 1 || o.MaxInFlight > 1024 {
+		!servesOperation(o) || o.Timeout <= 0 || o.MaxInFlight < 1 || o.MaxInFlight > 1024 {
 		return nil, owneradmission.ErrConfig
 	}
 	g := &Gate{
@@ -174,50 +154,9 @@ func New(o Options) (*Gate, error) {
 		if !actorPattern.MatchString(caller.ID) || actors[caller.ID] || len(caller.Credentials) < 1 || len(caller.Credentials) > 2 {
 			return nil, owneradmission.ErrConfig
 		}
-		if caller.ListAccountsAllowed && o.ListAccounts == nil {
-			return nil, owneradmission.ErrConfig
-		}
-		if caller.ListBooksAllowed && o.ListBooks == nil {
-			return nil, owneradmission.ErrConfig
-		}
-		if caller.CreateAccountAllowed && (o.CreateAccount == nil || caller.ID != "core-api") {
-			return nil, owneradmission.ErrConfig
-		}
-		if caller.CreateBookAllowed && (o.CreateBook == nil || caller.ID != "core-api") {
-			return nil, owneradmission.ErrConfig
-		}
-		if caller.DeleteBookAllowed && (o.DeleteBook == nil || caller.ID != "core-api") {
-			return nil, owneradmission.ErrConfig
-		}
-		if caller.DeleteAccountAllowed && (o.DeleteAccount == nil || caller.ID != "core-api") {
-			return nil, owneradmission.ErrConfig
-		}
-		if caller.DeleteArtifactAllowed && (o.DeleteArtifact == nil || caller.ID != "core-api") {
-			return nil, owneradmission.ErrConfig
-		}
-		if caller.DeleteImportSessionAllowed && (o.DeleteImportSession == nil || caller.ID != "core-api") {
-			return nil, owneradmission.ErrConfig
-		}
-		if caller.CreateImportAllowed && (o.CreateImport == nil || caller.ID != "core-api") {
-			return nil, owneradmission.ErrConfig
-		}
-		if caller.ValidateImportAllowed && (o.ValidateImport == nil || caller.ID != "core-api") {
-			return nil, owneradmission.ErrConfig
-		}
-		if caller.GetImportSessionAllowed && (o.GetImportSession == nil || caller.ID != "core-api") {
-			return nil, owneradmission.ErrConfig
-		}
-		if caller.ListImportSessionsAllowed && (o.ListImportSessions == nil || caller.ID != "core-api") {
-			return nil, owneradmission.ErrConfig
-		}
-		if caller.UploadArtifactAllowed && (o.UploadArtifact == nil || caller.ID != "core-api") {
-			return nil, owneradmission.ErrConfig
-		}
-		analysis := caller.AdmitAnalysisAllowed || caller.GetAnalysisRunAllowed || caller.ListAnalysisRunsAllowed ||
-			caller.GetAnalysisReviewAllowed || caller.GetAnalysisMetricAllowed ||
-			caller.ListAnalysisUnitsAllowed || caller.GetAnalysisUnitAllowed
-		if analysis && (!o.Analysis || caller.ID != "core-api") {
-			return nil, owneradmission.ErrConfig
+		allowed, err := allowedOperations(caller, o)
+		if err != nil {
+			return nil, err
 		}
 		actors[caller.ID] = true
 		for _, raw := range caller.Credentials {
@@ -226,30 +165,7 @@ func New(o Options) (*Gate, error) {
 				return nil, owneradmission.ErrConfig
 			}
 			hashes[hash] = true
-			g.callers = append(g.callers, credential{
-				hash: hash, actor: caller.ID,
-				readAllowed:              caller.ReadAllowed,
-				accountListAllowed:       caller.ListAccountsAllowed,
-				bookListAllowed:          caller.ListBooksAllowed,
-				accountCreateAllowed:     caller.CreateAccountAllowed,
-				bookCreateAllowed:        caller.CreateBookAllowed,
-				bookDeleteAllowed:        caller.DeleteBookAllowed,
-				accountDeleteAllowed:     caller.DeleteAccountAllowed,
-				artifactDeleteAllowed:    caller.DeleteArtifactAllowed,
-				sessionDeleteAllowed:     caller.DeleteImportSessionAllowed,
-				importCreateAllowed:      caller.CreateImportAllowed,
-				importValidateAllowed:    caller.ValidateImportAllowed,
-				importSessionGetAllowed:  caller.GetImportSessionAllowed,
-				importSessionListAllowed: caller.ListImportSessionsAllowed,
-				artifactUploadAllowed:    caller.UploadArtifactAllowed,
-				analysisAdmitAllowed:     caller.AdmitAnalysisAllowed,
-				analysisRunGetAllowed:    caller.GetAnalysisRunAllowed,
-				analysisRunListAllowed:   caller.ListAnalysisRunsAllowed,
-				analysisReviewGetAllowed: caller.GetAnalysisReviewAllowed,
-				analysisMetricGetAllowed: caller.GetAnalysisMetricAllowed,
-				analysisUnitListAllowed:  caller.ListAnalysisUnitsAllowed,
-				analysisUnitGetAllowed:   caller.GetAnalysisUnitAllowed,
-			})
+			g.callers = append(g.callers, credential{hash: hash, actor: caller.ID, allowed: allowed})
 		}
 	}
 	return g, nil
@@ -361,49 +277,7 @@ func (g *Gate) runWithDecision(
 	var allowed bool
 	for _, candidate := range g.callers {
 		if subtle.ConstantTimeCompare(hash[:], candidate.hash[:]) == 1 {
-			actor, allowed = candidate.actor, candidate.readAllowed
-			switch profile {
-			case authority.AccountListProfile:
-				allowed = candidate.accountListAllowed
-			case authority.BookListProfile:
-				allowed = candidate.bookListAllowed
-			case authority.AccountCreateProfile:
-				allowed = candidate.accountCreateAllowed
-			case authority.BookCreateProfile:
-				allowed = candidate.bookCreateAllowed
-			case authority.BookDeleteProfile:
-				allowed = candidate.bookDeleteAllowed
-			case authority.AccountDeleteProfile:
-				allowed = candidate.accountDeleteAllowed
-			case authority.ImportArtifactDeleteProfile:
-				allowed = candidate.artifactDeleteAllowed
-			case authority.ImportSessionDeleteProfile:
-				allowed = candidate.sessionDeleteAllowed
-			case authority.ImportCreateProfile:
-				allowed = candidate.importCreateAllowed
-			case authority.ImportValidateProfile:
-				allowed = candidate.importValidateAllowed
-			case authority.ImportSessionGetProfile:
-				allowed = candidate.importSessionGetAllowed
-			case authority.ImportSessionListProfile:
-				allowed = candidate.importSessionListAllowed
-			case authority.ImportArtifactUploadProfile:
-				allowed = candidate.artifactUploadAllowed
-			case authority.AnalysisAdmitProfile:
-				allowed = candidate.analysisAdmitAllowed
-			case authority.AnalysisRunGetProfile:
-				allowed = candidate.analysisRunGetAllowed
-			case authority.AnalysisRunListProfile:
-				allowed = candidate.analysisRunListAllowed
-			case authority.AnalysisReviewGetProfile:
-				allowed = candidate.analysisReviewGetAllowed
-			case authority.AnalysisMetricGetProfile:
-				allowed = candidate.analysisMetricGetAllowed
-			case authority.AnalysisUnitListProfile:
-				allowed = candidate.analysisUnitListAllowed
-			case authority.AnalysisUnitGetProfile:
-				allowed = candidate.analysisUnitGetAllowed
-			}
+			actor, allowed = candidate.actor, candidate.allowed[profile]
 		}
 	}
 	if actor == "" {
