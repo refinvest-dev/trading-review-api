@@ -5,7 +5,6 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/subtle"
-	"errors"
 	"math/big"
 	"regexp"
 	"sync/atomic"
@@ -238,6 +237,8 @@ func (g *Gate) run(parent context.Context, request owneradmission.Request, profi
 	})
 }
 
+// runWithDecision admits one request and runs its operation: a free slot, the calling service, its user
+// delegation, the caller's permission and the current Member authority, in this order.
 func (g *Gate) runWithDecision(
 	parent context.Context, request owneradmission.Request, profile authority.Profile,
 	execute func(context.Context, authority.Decision) error,
@@ -248,93 +249,92 @@ func (g *Gate) runWithDecision(
 	ctx, cancel := context.WithTimeout(parent, g.budget)
 	defer cancel()
 	defer func() {
-		if ctx.Err() != nil && !errors.Is(err, accountcreate.ErrOutcomeUnknown) && !errors.Is(err, bookcreate.ErrOutcomeUnknown) &&
-			!errors.Is(err, bookdelete.ErrOutcomeUnknown) && !errors.Is(err, accountdelete.ErrOutcomeUnknown) &&
-			!errors.Is(err, artifactdelete.ErrOutcomeUnknown) && !errors.Is(err, sessiondelete.ErrOutcomeUnknown) &&
-			!errors.Is(err, importcreate.ErrOutcomeUnknown) && !errors.Is(err, importvalidate.ErrOutcomeUnknown) &&
-			!errors.Is(err, importartifact.ErrOutcomeUnknown) &&
-			!errors.Is(err, importartifact.ErrBodyDeadline) {
+		if ctx.Err() != nil && !outlivesRequest(err) {
 			err = ctx.Err()
 		}
 	}()
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	select {
-	case g.slots <- struct{}{}:
-		defer func() { <-g.slots }()
-	default:
+
+	if !g.enter() {
 		return owneradmission.ErrUnavailable
 	}
-	if g.closed.Load() {
-		return owneradmission.ErrUnavailable
-	}
-	if !credentialPattern.MatchString(request.ServiceCredential) {
-		return owneradmission.ErrService
-	}
-	hash := sha256.Sum256([]byte(request.ServiceCredential))
-	var actor string
-	var allowed bool
-	for _, candidate := range g.callers {
-		if subtle.ConstantTimeCompare(hash[:], candidate.hash[:]) == 1 {
-			actor, allowed = candidate.actor, candidate.allowed[profile]
-		}
-	}
-	if actor == "" {
-		return owneradmission.ErrService
-	}
-	expected, err := g.verify(request.Delegation, actor, g.now().Unix(), profile)
+	defer g.leave()
+
+	caller, err := g.authenticate(request.ServiceCredential)
 	if err != nil {
 		return err
 	}
-	if !allowed {
+	expected, err := g.verify(request.Delegation, caller.actor, g.now().Unix(), profile)
+	if err != nil {
+		return err
+	}
+	if !caller.allowed[profile] {
 		return owneradmission.ErrForbidden
 	}
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-
-	decision, err := g.check(ctx, expected)
+	decision, err := g.checkMember(ctx, expected)
 	if err != nil {
-		for _, kind := range []error{context.Canceled, context.DeadlineExceeded, owneradmission.ErrMemberDenied, owneradmission.ErrAuthorityUnavailable} {
-			if errors.Is(err, kind) {
-				return kind
-			}
-		}
-		return owneradmission.ErrAuthorityUnavailable
-	}
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	if decision.MemberID != expected.Subject || !positiveID(decision.PolicyRevision) {
-		return owneradmission.ErrAuthorityUnavailable
-	}
-	if !validTime(expected.IssuedAt, expected.NotBefore, expected.ExpiresAt, g.now().Unix()) {
-		return owneradmission.ErrDelegation
-	}
-
-	err = execute(ctx, decision)
-	// The Analysis module classifies its own errors.
-	if err == nil || profile.IsWrite() || profile.IsAnalysis() {
 		return err
 	}
-	if profile == authority.ImportSessionGetProfile || profile == authority.ImportSessionListProfile {
-		switch {
-		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded),
-			errors.Is(err, importsession.ErrInvalidArgument), errors.Is(err, importsession.ErrNotFound),
-			errors.Is(err, importsession.ErrDeleted), errors.Is(err, importsession.ErrUnavailable):
-			return err
-		default:
-			return importsession.ErrIntegrity
+
+	return operationError(profile, execute(ctx, decision))
+}
+
+// enter takes a slot without waiting. The caller must leave only after a successful enter.
+func (g *Gate) enter() bool {
+	select {
+	case g.slots <- struct{}{}:
+	default:
+		return false
+	}
+	if g.closed.Load() {
+		g.leave()
+		return false
+	}
+	return true
+}
+
+func (g *Gate) leave() { <-g.slots }
+
+// authenticate compares every credential, so the time does not tell which one matched.
+func (g *Gate) authenticate(serviceCredential string) (credential, error) {
+	if !credentialPattern.MatchString(serviceCredential) {
+		return credential{}, owneradmission.ErrService
+	}
+
+	hash := sha256.Sum256([]byte(serviceCredential))
+	var caller credential
+	for _, candidate := range g.callers {
+		if subtle.ConstantTimeCompare(hash[:], candidate.hash[:]) == 1 {
+			caller = candidate
 		}
 	}
-	if profile == authority.AccountListProfile && (errors.Is(err, ownerquery.ErrNotFound) || errors.Is(err, ownerquery.ErrDeleted)) {
-		return ownerquery.ErrUnavailable
+	if caller.actor == "" {
+		return credential{}, owneradmission.ErrService
 	}
-	for _, kind := range []error{context.Canceled, context.DeadlineExceeded, ownerquery.ErrInvalidArgument, ownerquery.ErrNotFound, ownerquery.ErrDeleted} {
-		if errors.Is(err, kind) {
-			return kind
-		}
+	return caller, nil
+}
+
+// checkMember asks for the current authority of the Member that the verified delegation names.
+func (g *Gate) checkMember(ctx context.Context, expected authority.Expected) (authority.Decision, error) {
+	if ctx.Err() != nil {
+		return authority.Decision{}, ctx.Err()
 	}
-	return ownerquery.ErrUnavailable
+	decision, err := g.check(ctx, expected)
+	if err != nil {
+		return authority.Decision{}, authorityError(err)
+	}
+	if ctx.Err() != nil {
+		return authority.Decision{}, ctx.Err()
+	}
+
+	if decision.MemberID != expected.Subject || !positiveID(decision.PolicyRevision) {
+		return authority.Decision{}, owneradmission.ErrAuthorityUnavailable
+	}
+	// The delegation may have expired during the authority check.
+	if !validTime(expected.IssuedAt, expected.NotBefore, expected.ExpiresAt, g.now().Unix()) {
+		return authority.Decision{}, owneradmission.ErrDelegation
+	}
+	return decision, nil
 }
