@@ -1,4 +1,4 @@
-// Package analysisrun serves the internal ADR-102 operations and ADR-106 result reads.
+// Package analysisrun serves the internal ADR-102 operations and the result reads of ADR-106 and ADR-107.
 package analysisrun
 
 import (
@@ -29,13 +29,14 @@ type Options struct {
 	GetMetric resultquery.GetMetric
 	ListUnits resultquery.ListUnits
 	GetUnit   resultquery.GetUnit
+	ListPairs resultquery.ListPairs
 }
 
 type Handler struct{ options Options }
 
 func New(o Options) (*Handler, error) {
 	served := o.Admit != nil || o.Get != nil || o.List != nil || o.GetReview != nil || o.GetMetric != nil ||
-		o.ListUnits != nil || o.GetUnit != nil
+		o.ListUnits != nil || o.GetUnit != nil || o.ListPairs != nil
 	if o.Timeout <= 0 || !served ||
 		o.Admit != nil && o.Access.Admit == nil ||
 		o.Get != nil && o.Access.GetRun == nil ||
@@ -43,7 +44,8 @@ func New(o Options) (*Handler, error) {
 		o.GetReview != nil && o.Access.GetReview == nil ||
 		o.GetMetric != nil && o.Access.GetMetric == nil ||
 		o.ListUnits != nil && o.Access.ListUnits == nil ||
-		o.GetUnit != nil && o.Access.GetUnit == nil {
+		o.GetUnit != nil && o.Access.GetUnit == nil ||
+		o.ListPairs != nil && o.Access.ListPairs == nil {
 		return nil, owneradmission.ErrConfig
 	}
 
@@ -58,6 +60,7 @@ const (
 	runsSuffix     = "/analysis-runs"
 	reviewSuffix   = "/review"
 	metricsInfix   = "/metrics/"
+	pairsSuffix    = "/pairs"
 	unitsSuffix    = "/review-units"
 	unitsInfix     = "/review-units/"
 )
@@ -85,6 +88,11 @@ func (h *Handler) route(r *http.Request) (operation, string) {
 		}
 		if id, metric, ok := child(path, metricsInfix); ok && h.options.GetMetric != nil {
 			return h.metric(metric), id
+		}
+		if parent, ok := strings.CutSuffix(path, pairsSuffix); ok && h.options.ListPairs != nil {
+			if id, metric, ok := child(parent, metricsInfix); ok {
+				return h.pairs(metric), id
+			}
 		}
 		if id, ok := segment(path, runPrefix, unitsSuffix); ok && h.options.ListUnits != nil {
 			return h.units, id

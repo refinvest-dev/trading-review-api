@@ -17,6 +17,7 @@ func TestAnalysisOperationsNeedTheirOwnScopeAndCallerFlag(t *testing.T) {
 		"trading-review:analysis:admit", "trading-review:analysis:run:read", "trading-review:analysis:runs:list",
 		"trading-review:analysis:review:read", "trading-review:analysis:metric:read",
 		"trading-review:analysis:review-units:list", "trading-review:analysis:review-unit:read",
+		"trading-review:analysis:metric-pairs:list",
 	}
 	allow := []func(*delegation.Caller){
 		func(c *delegation.Caller) { c.AdmitAnalysisAllowed = true },
@@ -26,11 +27,12 @@ func TestAnalysisOperationsNeedTheirOwnScopeAndCallerFlag(t *testing.T) {
 		func(c *delegation.Caller) { c.GetAnalysisMetricAllowed = true },
 		func(c *delegation.Caller) { c.ListAnalysisUnitsAllowed = true },
 		func(c *delegation.Caller) { c.GetAnalysisUnitAllowed = true },
+		func(c *delegation.Caller) { c.ListAnalysisPairsAllowed = true },
 	}
 	operations := func(access owneradmission.AnalysisAccess) []owneradmission.Authorize {
 		return []owneradmission.Authorize{
 			access.Admit, access.GetRun, access.ListRuns, access.GetReview, access.GetMetric,
-			access.ListUnits, access.GetUnit,
+			access.ListUnits, access.GetUnit, access.ListPairs,
 		}
 	}
 
@@ -81,6 +83,7 @@ func TestAnalysisFlagsNeedTheAnalysisOperationsAndCore(t *testing.T) {
 		func(c *delegation.Caller) { c.GetAnalysisMetricAllowed = true },
 		func(c *delegation.Caller) { c.ListAnalysisUnitsAllowed = true },
 		func(c *delegation.Caller) { c.GetAnalysisUnitAllowed = true },
+		func(c *delegation.Caller) { c.ListAnalysisPairsAllowed = true },
 	} {
 		calls := 0
 		o := options(t, &calls)

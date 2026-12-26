@@ -40,6 +40,8 @@ type Verified struct {
 	Metrics            []MetricProjection
 	Memberships        []Membership
 	Units              []Unit
+	// Pairs are the canonical JSON of the public pairs of the exposure Metric, in the order of the contract.
+	Pairs []string
 }
 
 // MetricProjection is the canonical JSON of the public values of one Metric.
@@ -246,8 +248,11 @@ func (v *verifier) metricHash(id string, value any) error {
 		return err
 	}
 	v.verified.Metrics = append(v.verified.Metrics, MetricProjection{ID: id, JSON: string(raw)})
+	if id == metricExposure {
+		v.verified.Pairs, err = publicPairs(metric["values"])
+	}
 
-	return nil
+	return err
 }
 
 func (v *verifier) unit(s *shape, value any) string {

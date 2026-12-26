@@ -21,6 +21,14 @@ type Metric struct {
 // the units of the outcome classifications.
 type UnitSet struct{ MetricID, Role string }
 
+// PairPage is one page of the pairs of a Metric in their order. Projection is that of the Metric and empty when it
+// is not stored. Total is how many pairs are stored.
+type PairPage struct {
+	Projection string
+	Total      int64
+	Pairs      []string
+}
+
 // Reader is bound to one query transaction.
 type Reader interface {
 	// RequireSnapshot refuses a transaction whose statements would not see one snapshot.
@@ -35,6 +43,7 @@ type Reader interface {
 	UnitIDs(ctx context.Context, runID int64, set UnitSet, offset int64, limit int32) (ids []string, total int64, err error)
 	// NamesUnit reports whether an outcome classification or a membership of the result names the unit.
 	NamesUnit(ctx context.Context, runID int64, unitID string) (bool, error)
+	PairPage(ctx context.Context, runID int64, metricID string, offset int64, limit int32) (PairPage, error)
 }
 
 // Record is what the owner of the Revision answers in the same snapshot.

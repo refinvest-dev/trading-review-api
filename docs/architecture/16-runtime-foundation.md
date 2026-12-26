@@ -178,7 +178,8 @@ Main 시작, 주기적 복구, 저장소 격리, 읽기 전용 DB 거절, 배치
 Raw-only를 뺀 세 모드는 Go 분석 입력 root(`{prefix}ANALYSIS_INPUT_ROOT`)와 분석 migration이 더 필요하다
 ([U4 설정과 적용 순서](../../engineering/ANALYSIS_RUNTIME_DELETION_VERIFICATION.md#설정과-적용-순서)). 같은 세 모드는
 `migrations/analysis/0012`와 `migrations/tradingrecord/0012`도 필요하다
-([U8 적용 순서](../../engineering/ANALYSIS_RESULT_STORAGE_VERIFICATION.md#설정과-적용-순서)).
+([U8 적용 순서](../../engineering/ANALYSIS_RESULT_STORAGE_VERIFICATION.md#설정과-적용-순서)). pair를 저장하는 release부터는
+`migrations/analysis/0015`도 먼저 적용한다([적용 순서](../../engineering/ANALYSIS_PAIR_READ_VERIFICATION.md#적용-순서)).
 
 ### Normalization Worker
 
@@ -191,7 +192,7 @@ scheduler가 같은 DB에서 돌고 있으면 켜지 않는다. Core는 `REFINVE
 
 `TRADING_REVIEW_WORKER_MODE=analysis`는 접수한 분석 Run의 입력 준비·job create·poll·취소·결과 수신·발행·ACK를 각각의 loop로 실행하고,
 crash가 남긴 임시 입력 파일을 주기적으로 지운다. job loop와 종료 순서는 Normalization Worker와 같은 code다. 사람이 확인해야
-하는 상태는 `analysis_operator_required` Error log로 남긴다. `migrations/analysis/0011`~`0014`,
+하는 상태는 `analysis_operator_required` Error log로 남긴다. `migrations/analysis/0011`~`0015`,
 `migrations/tradingrecord/0012`와 결과 ID를 발급할 Snowflake node row가 필요하다. 전체 단계와 추가 설정은
 [U12 검증 기록](../../engineering/ANALYSIS_PIPELINE_VERIFICATION.md), 준비·제출의 설정과 API의 입력 grant 경로는
 [U5 검증 기록](../../engineering/ANALYSIS_WORKER_VERIFICATION.md)에 있다.

@@ -43,6 +43,7 @@ var permissions = []permission{
 	{authority.AnalysisMetricGetProfile, coreOnly, func(c Caller) bool { return c.GetAnalysisMetricAllowed }, servesAnalysis},
 	{authority.AnalysisUnitListProfile, coreOnly, func(c Caller) bool { return c.ListAnalysisUnitsAllowed }, servesAnalysis},
 	{authority.AnalysisUnitGetProfile, coreOnly, func(c Caller) bool { return c.GetAnalysisUnitAllowed }, servesAnalysis},
+	{authority.AnalysisPairListProfile, coreOnly, func(c Caller) bool { return c.ListAnalysisPairsAllowed }, servesAnalysis},
 }
 
 func servesAnalysis(o Options) bool { return o.Analysis }

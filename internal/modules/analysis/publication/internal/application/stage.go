@@ -62,6 +62,15 @@ func (s *Service) stage(ctx context.Context, r *receipt, spool revisionfiles.Spo
 			return err
 		}
 	}
+	first := 0
+	for rows := range slices.Chunk(verified.Pairs, s.settings.RowBatch) {
+		if err := s.write(ctx, r, func(ctx context.Context, h *held) error {
+			return h.store.AddPairs(ctx, r.run.ID, first, rows)
+		}); err != nil {
+			return err
+		}
+		first += len(rows)
+	}
 	if err := s.stageChunks(ctx, r, spool); err != nil {
 		return err
 	}

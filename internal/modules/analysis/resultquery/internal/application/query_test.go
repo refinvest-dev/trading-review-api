@@ -55,6 +55,11 @@ func TestParentAnswersOfAStoredRun(t *testing.T) {
 		if !errors.Is(err, c.want) {
 			t.Fatal(name, "unit", err)
 		}
+		_, err = service.Pairs(context.Background(), contract.PairsQuery{
+			OwnerID: 1, RunID: "7", MetricID: domain.ExposureMetricID, Size: 20})
+		if !errors.Is(err, c.want) {
+			t.Fatal(name, "pairs", err)
+		}
 	}
 }
 
@@ -78,6 +83,17 @@ func TestUnknownInputOpensNoTransaction(t *testing.T) {
 		{OwnerID: 1, RunID: "7", Size: 20, MetricID: "UNKNOWN"}, {OwnerID: 1, RunID: "7", Size: 20, Role: "subject"},
 	} {
 		if _, err := service.Units(context.Background(), q); !errors.Is(err, contract.ErrInvalidArgument) {
+			t.Fatal(q, err)
+		}
+	}
+	exposure := domain.ExposureMetricID
+	for _, q := range []contract.PairsQuery{
+		{RunID: "7", MetricID: exposure, Size: 20}, {OwnerID: 1, RunID: "7", MetricID: exposure},
+		{OwnerID: 1, RunID: "7", MetricID: exposure, Size: 101}, {OwnerID: 1, RunID: "7", MetricID: exposure, Size: 1, Page: -1},
+		{OwnerID: 1, RunID: "7", MetricID: exposure, Size: 1, Page: 1 << 31}, {OwnerID: 1, RunID: "7", Size: 20},
+		{OwnerID: 1, RunID: "7", MetricID: domain.MetricIDs()[0], Size: 20},
+	} {
+		if _, err := service.Pairs(context.Background(), q); !errors.Is(err, contract.ErrInvalidArgument) {
 			t.Fatal(q, err)
 		}
 	}

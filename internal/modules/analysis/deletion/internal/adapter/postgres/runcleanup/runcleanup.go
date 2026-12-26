@@ -98,6 +98,7 @@ var resultTables = []string{
 	"trading_analysis_result_metrics",
 	"trading_analysis_result_memberships",
 	"trading_analysis_result_units",
+	"trading_analysis_result_pairs",
 	"trading_analysis_results",
 	"trading_analysis_result_acks",
 }

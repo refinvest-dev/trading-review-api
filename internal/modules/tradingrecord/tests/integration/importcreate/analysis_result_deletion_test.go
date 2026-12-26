@@ -20,6 +20,7 @@ const resultRows = `SELECT
 +(SELECT count(*) FROM trading_analysis_result_metrics WHERE run_id=$1)
 +(SELECT count(*) FROM trading_analysis_result_memberships WHERE run_id=$1)
 +(SELECT count(*) FROM trading_analysis_result_units WHERE run_id=$1)
++(SELECT count(*) FROM trading_analysis_result_pairs WHERE run_id=$1)
 +(SELECT count(*) FROM trading_analysis_result_acks WHERE run_id=$1)`
 
 // admitMore admits another Run on the Revision of the named one. The period start makes its logical key.
@@ -72,6 +73,7 @@ SELECT $1,n,'\x7b7d'::bytea FROM generate_series(0,1) n`, id)
 VALUES ($1,'metric:unit:EXCLUDED:REASON','\x01','metric','EXCLUDED','unit','REASON')`, id)
 	r.exec(t, `INSERT INTO trading_analysis_result_units (run_id,review_unit_id,sort_key,classified)
 VALUES ($1,'unit','\x01',TRUE)`, id)
+	r.exec(t, `INSERT INTO trading_analysis_result_pairs (run_id,ordinal,pair_json) VALUES ($1,0,'{}')`, id)
 }
 
 // storeAck writes one acknowledgement. A discarded result has one and no result rows.

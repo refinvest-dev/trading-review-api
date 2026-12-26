@@ -1,5 +1,5 @@
-// Package resultquery is the in-process contract of the four result reads of ADR-106: getTradingReview,
-// getBehaviorMetric, listReviewUnits and getReviewUnit. It is not an HTTP contract or proof of authentication.
+// Package resultquery is the in-process contract of the result reads of ADR-106 and ADR-107:
+// getTradingReview, getBehaviorMetric, listReviewUnits, getReviewUnit and listExposureChangePairs. It is not an HTTP contract or proof of authentication.
 package resultquery
 
 import (
@@ -25,10 +25,10 @@ var (
 // MembershipPreview is how many memberships a Metric shows. Its total counts all of them.
 const MembershipPreview = 20
 
-// The bounds of a page of ReviewUnits.
+// The bounds of a page of ReviewUnits or pairs.
 const (
-	MaxUnitPage     = 1<<31 - 1
-	MaxUnitPageSize = 100
+	MaxPage     = 1<<31 - 1
+	MaxPageSize = 100
 )
 
 // ReviewQuery is a request of a caller whose identity was verified. OwnerID is not a proof of it.
@@ -160,9 +160,38 @@ type Money struct {
 	SourceScale int64
 }
 
+// PairsQuery lists the pairs of the exposure Metric. No other Metric has any.
+type PairsQuery struct {
+	OwnerID  int64
+	RunID    string
+	MetricID string
+	Page     int64
+	Size     int32
+}
+
+// PairPage is ordered by loss ID, entry ID and currency, in UTF-16 code unit order, and not by time. Total is the
+// pairCount of the Metric.
+type PairPage struct {
+	RunID int64
+	Items []Pair
+	Page  int64
+	Size  int32
+	Total int64
+}
+
+// Pair is a loss and the entry after it with the bytes Compute calculated. No number of it is read here. How many
+// earlier trades it was compared with is in it, and which ones is not.
+type Pair struct {
+	LossID   string
+	EntryID  string
+	Currency string
+	JSON     json.RawMessage
+}
+
 type (
 	GetReview func(context.Context, ReviewQuery) (Review, error)
 	GetMetric func(context.Context, MetricQuery) (Metric, error)
 	ListUnits func(context.Context, UnitsQuery) (UnitPage, error)
 	GetUnit   func(context.Context, UnitQuery) (Unit, error)
+	ListPairs func(context.Context, PairsQuery) (PairPage, error)
 )

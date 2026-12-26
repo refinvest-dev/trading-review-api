@@ -34,7 +34,7 @@ func oneUnit(id string) resultRead {
 
 // everyRead is each operation that reads a result, on what showable stores.
 func everyRead() []resultRead {
-	return append(resultReads(), unitList(""), oneUnit("unit-10"))
+	return append(resultReads(), unitList(""), oneUnit("unit-10"), pairList(""))
 }
 
 // storeUnit writes a unit to the analysed Revision, with members the public schema does not have, and to the result.
@@ -184,7 +184,7 @@ func numbered(first, last int) []string {
 // ARQ-A05 and ARQ-A06.
 func TestAnalysisUnitReadsSelectAndOrder(t *testing.T) {
 	s := newAnalysisRig(t).serve(t)
-	s.installMigrations(t, "analysis/0012_result_storage.sql")
+	s.installMigrations(t, "analysis/0012_result_storage.sql", "analysis/0015_result_pairs.sql")
 	run := s.mustAdmit(t, s.command("key"))
 	s.showable(t, run.ID)
 	id := strconv.FormatInt(run.ID, 10)

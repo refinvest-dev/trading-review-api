@@ -80,6 +80,7 @@ type Caller struct {
 	GetAnalysisMetricAllowed   bool
 	ListAnalysisUnitsAllowed   bool
 	GetAnalysisUnitAllowed     bool
+	ListAnalysisPairsAllowed   bool
 }
 
 func (Caller) String() string     { return "OwnerQueryCaller(redacted)" }
@@ -105,7 +106,7 @@ type Options struct {
 	GetImportSession    importsession.Get
 	ListImportSessions  importsession.List
 	UploadArtifact      importartifact.UploadSession
-	// Analysis serves the Authorize capabilities of the ADR-102 and ADR-106 operations, which hold no use case here.
+	// Analysis serves the Authorize capabilities of the ADR-102, ADR-106 and ADR-107 operations, which hold no use case here.
 	Analysis    bool
 	Timeout     time.Duration
 	MaxInFlight int

@@ -8,7 +8,7 @@ import (
 
 const (
 	metricReentry  = "ENTRY_WITHIN_WINDOW_AFTER_LOSS"
-	metricExposure = "INITIAL_EXPOSURE_CHANGE_AFTER_LOSS"
+	metricExposure = analysis.ExposureMetricID
 	metricHolding  = "WIN_LOSS_HOLDING_DURATION_DIFFERENCE"
 
 	statusAvailable = "AVAILABLE"

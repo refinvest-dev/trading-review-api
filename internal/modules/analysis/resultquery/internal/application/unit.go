@@ -13,8 +13,8 @@ import (
 )
 
 func (s *Service) Units(ctx context.Context, q contract.UnitsQuery) (contract.UnitPage, error) {
-	if q.OwnerID <= 0 || q.Page < 0 || q.Page > contract.MaxUnitPage ||
-		q.Size < 1 || q.Size > contract.MaxUnitPageSize ||
+	if q.OwnerID <= 0 || q.Page < 0 || q.Page > contract.MaxPage ||
+		q.Size < 1 || q.Size > contract.MaxPageSize ||
 		q.MetricID != "" && !slices.Contains(domain.MetricIDs(), q.MetricID) ||
 		q.Role != "" && !slices.Contains(domain.MembershipRoles(), q.Role) {
 		return contract.UnitPage{}, contract.ErrInvalidArgument

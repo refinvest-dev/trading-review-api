@@ -12,7 +12,8 @@
 [ADR-106](https://github.com/refinvest-dev/context/blob/3106d565351e86084a2609de497b1db5658e7e19/docs/TRADING_REVIEW_ANALYSIS_RESULT_READ_POLICY.md)이다.
 
 **[큰 응답](#arq-a08-응답-크기)은 활성화 전에 Context의 결정(C9)이 필요하다.** 같은 상품·방향의 unit이 330개쯤이면 응답이 2 MiB를 넘는다.
-(후속: ADR-107이 결정했다. [결과 V2](ANALYSIS_RESULT_V2_VERIFICATION.md)부터 `pairs`를 이 응답에 싣지 않는다. 아래 pair 측정은 V1의 기록이며 그 test는 지웠다.)
+(후속: ADR-107이 결정했다. [결과 V2](ANALYSIS_RESULT_V2_VERIFICATION.md)부터 `pairs`를 이 응답에 싣지 않는다. 아래 pair 측정은 V1의 기록이다.
+pair는 [목록 조회](ANALYSIS_PAIR_READ_VERIFICATION.md)로 읽는다.)
 
 ## 구현
 

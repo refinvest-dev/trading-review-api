@@ -14,8 +14,8 @@ type Member struct {
 // its error is returned as it is.
 type Authorize func(ctx context.Context, request Request, run func(context.Context, Member) error) error
 
-// AnalysisAccess is the admission of the ADR-102 and ADR-106 operations. Each has its own scope and
+// AnalysisAccess is the admission of the ADR-102, ADR-106 and ADR-107 operations. Each has its own scope and
 // caller allowlist entry under the Analysis audience.
 type AnalysisAccess struct {
-	Admit, GetRun, ListRuns, GetReview, GetMetric, ListUnits, GetUnit Authorize
+	Admit, GetRun, ListRuns, GetReview, GetMetric, ListUnits, GetUnit, ListPairs Authorize
 }
