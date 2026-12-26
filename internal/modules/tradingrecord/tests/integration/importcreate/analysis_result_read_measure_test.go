@@ -13,36 +13,6 @@ import (
 	"time"
 )
 
-// ARQ-A08: the exposure Metric names every earlier unit of the same instrument and direction for every pair, so it
-// grows with the square of the units, and the generated Revisions of the other measurement hold hardly any pair.
-// This stores such a Metric as SQL, half of the units a loss and half its next entry. It is skipped unless:
-//
-//	TRADING_REVIEW_MEASURE_ANALYSIS_PAIRS=500,1000,2000   (units of one instrument and direction)
-func TestAnalysisPairReadMeasurement(t *testing.T) {
-	text := os.Getenv("TRADING_REVIEW_MEASURE_ANALYSIS_PAIRS")
-	if text == "" {
-		t.Skip("set TRADING_REVIEW_MEASURE_ANALYSIS_PAIRS=500,1000,2000 for the local measurement of the pairs")
-	}
-	for _, part := range strings.Split(text, ",") {
-		units, err := strconv.Atoi(part)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Run(part, func(t *testing.T) {
-			s := newAnalysisRig(t).serve(t)
-			s.installMigrations(t, "analysis/0012_result_storage.sql")
-			run := s.mustAdmit(t, s.command("key"))
-			s.showable(t, run.ID)
-			values := pairValues(units)
-			s.exec(t, `UPDATE trading_analysis_result_metrics SET projection_json=$1 WHERE metric_id=$2`,
-				projectionOf(metricExposure, "AVAILABLE", "ELIGIBLE", fmt.Sprintf("%d,%d,0", units, units/2), values),
-				metricExposure)
-			t.Logf("PAIRS units=%d pairs=%d valuesBytes=%d", units, units/2, len(values))
-			s.measureReads(t, run.ID, resultReads()...)
-		})
-	}
-}
-
 // ARQ-A08 of the unit reads: a page is bounded by its size, and what may grow is the set it is taken from and the
 // allocations the Revision keeps with a unit. Every unit has the longest lists the result contract names, and a
 // membership of six Metrics and roles. It is skipped unless:
@@ -104,30 +74,6 @@ SELECT $1,m||':'||n||':'||r,convert_to(m||':'||n||':'||r,'UTF8'),m,r,`+id+`
 FROM generate_series(1,$2::int) n,unnest($3::text[]) m,unnest(ARRAY['SUBJECT','COMPARISON']) r`,
 		runID, units, resultMetrics)
 	a.ddl(t, `ANALYZE`)
-}
-
-func pairValues(units int) string {
-	id := func(i int) string { return fmt.Sprintf(`"episode_%064x"`, i) }
-	var earlier, pairs strings.Builder
-	for i := 0; i+1 < units; i += 2 {
-		if i > 0 {
-			pairs.WriteByte(',')
-		}
-		pairs.WriteString(`{"absoluteDelta":"1","baselineDelta":null,"baselineEpisodeIds":[` + earlier.String() +
-			`],"baselineMedian":null,"baselineRatio":null,"baselineReason":"INSUFFICIENT_PRIOR_BASELINE",` +
-			`"currency":"USDT","entryId":` + id(i+1) + `,"entryNotional":"101","lossId":` + id(i) +
-			`,"lossNotional":"100","percentageDelta":{"denominator":"100","numerator":"1"},` +
-			`"ratio":{"denominator":"100","numerator":"101"},"sameDirection":true,"sameInstrument":true}`)
-		if i > 0 {
-			earlier.WriteByte(',')
-		}
-		earlier.WriteString(id(i) + "," + id(i+1))
-	}
-	count := strconv.Itoa(units / 2)
-
-	return `{"absoluteDeltaByCurrency":[],"decreasedCount":0,"equalCount":0,"increasedCount":` + count +
-		`,"medianNextEntryVsLossEpisodeRatio":null,"pairCount":` + count + `,"pairs":[` + pairs.String() +
-		`],"percentageDeltaDistribution":null,"ratioDistribution":null}`
 }
 
 // countingWriter takes a response without keeping it, so that only what the handler holds is measured.

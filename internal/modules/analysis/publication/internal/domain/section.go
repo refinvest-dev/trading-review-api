@@ -21,7 +21,13 @@ const (
 	fieldRelations    = "relations"
 )
 
-// metricCount is the number of Metrics of every V1 result.
+// The arrays of the exposure Metric that its public values leave out.
+const (
+	fieldPairs          = "pairs"
+	fieldBaselineGroups = "baselineGroups"
+)
+
+// metricCount is the number of Metrics of every result.
 const metricCount = 3
 
 // sectionKind is one public section of the payload.

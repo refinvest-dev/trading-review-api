@@ -174,6 +174,11 @@ FROM trading_analysis_runs a JOIN trading_ledger_revisions r ON r.id=a.ledger_re
 		for _, private := range []string{"metricId", "scalarInputs", "relationIds", "membershipIds", "metricHash"} {
 			delete(metric, private)
 		}
+		// The two lists of the exposure metric are in the payload and not in its public values.
+		values := maps(metric["values"].(map[string]any))
+		delete(values, "pairs")
+		delete(values, "baselineGroups")
+		metric["values"] = values
 		slices.SortFunc(shown[metricID], func(a, b map[string]any) int {
 			return slices.Compare(utf16.Encode([]rune(a["membershipId"].(string))),
 				utf16.Encode([]rune(b["membershipId"].(string))))
@@ -385,7 +390,7 @@ const (
 		`"entryWithinWindowRate":{"denominator":"3","numerator":"0"},"lossWithEntryCount":0,"relatedEntryCount":0,` +
 		`"sameInstrumentRelatedEntryCount":0,"sameSymbolCount":0}`
 	exposureValues = `{"absoluteDeltaByCurrency":[],"decreasedCount":0,"equalCount":0,"increasedCount":0,` +
-		`"medianNextEntryVsLossEpisodeRatio":null,"pairCount":0,"pairs":[],"percentageDeltaDistribution":null,` +
+		`"medianNextEntryVsLossEpisodeRatio":null,"pairCount":0,"percentageDeltaDistribution":null,` +
 		`"ratioDistribution":null}`
 	holdingValues = `{"breakevenCount":0,"lossCount":1,"lossDistribution":{"count":0,"maximum":null,"mean":null,` +
 		`"median":null,"minimum":null,"p25":null,"p75":null},"medianDifferenceMicroseconds":null,"medianRatio":null,` +

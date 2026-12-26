@@ -532,8 +532,8 @@ FROM trading_analysis_runs r JOIN trading_analysis_input_bindings b ON b.run_id=
 		string(sentIdentity) != string(pinnedIdentity) || body["deletionGeneration"] != float64(0) ||
 		body["attemptToken"] != token || token == "" ||
 		body["inputHashSpecificationVersion"] != "TRADING_ANALYTICS_INPUT_HASH_V1" ||
-		body["resultSchemaVersion"] != "TRADING_ANALYTICS_RESULT_SCHEMA_V1" ||
-		body["resultHashSpecificationVersion"] != "TRADING_ANALYTICS_RESULT_HASH_V1" ||
+		body["resultSchemaVersion"] != "TRADING_ANALYTICS_RESULT_SCHEMA_V2" ||
+		body["resultHashSpecificationVersion"] != "TRADING_ANALYTICS_RESULT_HASH_V2" ||
 		body["retryPolicyVersion"] != "ANALYTICS_RETRY_V1" ||
 		string(delivery) != `{"maxPayloadBytes":104857600,"policyVersion":"ANALYTICS_RESULT_DELIVERY_V1","transportMode":"SINGLE_RESOURCE"}` {
 		t.Fatalf("create %v", body)

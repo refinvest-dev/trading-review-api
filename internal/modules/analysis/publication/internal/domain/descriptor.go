@@ -76,10 +76,9 @@ func (e Expected) Judge(d Descriptor) Judgement {
 	case d.PayloadID != e.PayloadID || d.ResultHash != e.ResultHash:
 		return Judgement{Code: CodeInternal}
 	case d.ResultSchemaVersion != analysis.ResultSchemaVersion ||
-		d.ResultHashSpecification != analysis.ResultHashSpecification:
-		return Judgement{Code: CodeVersionPin}
-	case d.DeliveryPolicyVersion != analysis.ResultDeliveryPolicy || d.TransportMode != analysis.ResultTransportMode ||
-		d.MediaType != analysis.ResultMediaType:
+		d.ResultHashSpecification != analysis.ResultHashSpecification ||
+		d.DeliveryPolicyVersion != analysis.ResultDeliveryPolicy ||
+		d.TransportMode != analysis.ResultTransportMode || d.MediaType != analysis.ResultMediaType:
 		return Judgement{Code: CodeSchema}
 	case d.ContentEncoding != analysis.ResultContentEncoding:
 		return Judgement{Code: CodeEncoding}

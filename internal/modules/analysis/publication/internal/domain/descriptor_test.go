@@ -38,8 +38,15 @@ func TestJudgeComparesEveryPinnedValueInOrder(t *testing.T) {
 		{"result hash", func(d *Descriptor) { d.ResultHash = "x" }, Judgement{Code: CodeInternal}},
 		// An older attempt has another payload; that is no defect.
 		{"attempt and payload", func(d *Descriptor) { d.AttemptToken, d.PayloadID = "x", "x" }, stale},
-		{"result schema", func(d *Descriptor) { d.ResultSchemaVersion = "x" }, Judgement{Code: CodeVersionPin}},
-		{"hash specification", func(d *Descriptor) { d.ResultHashSpecification = "x" }, Judgement{Code: CodeVersionPin}},
+		{"result schema", func(d *Descriptor) { d.ResultSchemaVersion = "x" }, Judgement{Code: CodeSchema}},
+		{"result V1", func(d *Descriptor) {
+			d.ResultSchemaVersion = "TRADING_ANALYTICS_RESULT_SCHEMA_V1"
+			d.ResultHashSpecification = "TRADING_ANALYTICS_RESULT_HASH_V1"
+		}, Judgement{Code: CodeSchema}},
+		{"mixed pair", func(d *Descriptor) {
+			d.ResultHashSpecification = "TRADING_ANALYTICS_RESULT_HASH_V1"
+		}, Judgement{Code: CodeSchema}},
+		{"hash specification", func(d *Descriptor) { d.ResultHashSpecification = "x" }, Judgement{Code: CodeSchema}},
 		{"policy", func(d *Descriptor) { d.DeliveryPolicyVersion = "x" }, Judgement{Code: CodeSchema}},
 		{"transport", func(d *Descriptor) { d.TransportMode = "x" }, Judgement{Code: CodeSchema}},
 		{"media type", func(d *Descriptor) { d.MediaType = "x" }, Judgement{Code: CodeSchema}},

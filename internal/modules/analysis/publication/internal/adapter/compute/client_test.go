@@ -29,8 +29,8 @@ func document200() map[string]any {
 		"mediaType": "application/vnd.refinvest.trading-analytics+json", "contentEncoding": "identity",
 		"byteSize": 10, "payloadSha256": hash, "attemptToken": "attempt", "deletionGeneration": 0, "inputHash": hash,
 		"inputHashSpecificationVersion": "TRADING_ANALYTICS_INPUT_HASH_V1", "analysisConfigHash": hash,
-		"targetVersionSet": map[string]any{}, "resultSchemaVersion": "TRADING_ANALYTICS_RESULT_SCHEMA_V1",
-		"resultHashSpecificationVersion": "TRADING_ANALYTICS_RESULT_HASH_V1",
+		"targetVersionSet": map[string]any{}, "resultSchemaVersion": "TRADING_ANALYTICS_RESULT_SCHEMA_V2",
+		"resultHashSpecificationVersion": "TRADING_ANALYTICS_RESULT_HASH_V2",
 		"counts":                         map[string]any{"metricCount": 3}, "sectionDigests": []any{}, "evidenceHash": hash,
 		"resultHash": hash, "createdAt": "2026-12-25T00:00:00Z", "expiresAt": "2026-12-26T00:00:00Z",
 	}
