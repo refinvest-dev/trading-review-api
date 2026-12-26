@@ -154,7 +154,12 @@ func TestBrowserAbortCancelsCoreRPCAndJoinsBeforeQuery(t *testing.T) {
 	go func() {
 		response, err := server.Client().Do(r)
 		if response != nil {
+			// The Handler may end before the closing client's socket does. It must have written nothing then.
+			body, _ := io.ReadAll(response.Body)
 			response.Body.Close()
+			if len(body) != 0 {
+				err = errors.New("the aborted request was answered")
+			}
 		}
 		done <- err
 	}()
@@ -164,8 +169,8 @@ func TestBrowserAbortCancelsCoreRPCAndJoinsBeforeQuery(t *testing.T) {
 		t.Fatal("Core callback not reached")
 	}
 	cancel()
-	if err := <-done; !errors.Is(err, context.Canceled) {
-		t.Fatal("browser abort did not cancel HTTP")
+	if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+		t.Fatal("browser abort did not cancel HTTP", err)
 	}
 	select {
 	case <-joined:
