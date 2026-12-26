@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -72,184 +73,214 @@ func open(startup context.Context, cfg config.Config, logger *slog.Logger) (*run
 }
 
 func openWithSettings(startup context.Context, cfg config.Config, logger *slog.Logger, settings config.Settings) (*runtime, error) {
+	if err := checkOpen(startup, cfg, logger); err != nil {
+		return nil, err
+	}
+	owner, err := readOwnerInputs(startup, cfg, settings)
+	if err != nil {
+		return nil, err
+	}
+
+	r, err := openDatabase(startup, cfg, logger)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.prepare(startup, owner); err != nil {
+		r.closeResources()
+		return nil, err
+	}
+
+	return r, nil
+}
+
+func checkOpen(startup context.Context, cfg config.Config, logger *slog.Logger) error {
 	if startup == nil || logger == nil {
-		return nil, fmt.Errorf("startup context and logger required")
+		return fmt.Errorf("startup context and logger required")
 	}
 	if err := cfg.Validate(); err != nil {
-		return nil, err
+		return err
 	}
 	if err := startup.Err(); err != nil {
-		return nil, err
+		return err
 	}
 	if _, bounded := startup.Deadline(); !bounded {
-		return nil, fmt.Errorf("startup deadline required")
+		return fmt.Errorf("startup deadline required")
 	}
 
-	var owner ownerRuntime
-	var pins config.ImportPins
-	var analysis analysisRuntime
-	if cfg.APIMode == config.OwnerQuery {
-		var err error
-		owner, err = readOwnerRuntime(startup, cfg.OwnerQueryFile, cfg.WriteTimeout)
+	return nil
+}
+
+// ownerInputs is what the owner API reads before the database opens. It stays empty in every other mode.
+type ownerInputs struct {
+	ownerRuntime
+	pins     config.ImportPins
+	analysis analysisRuntime
+}
+
+func readOwnerInputs(startup context.Context, cfg config.Config, settings config.Settings) (ownerInputs, error) {
+	if cfg.APIMode != config.OwnerQuery {
+		return ownerInputs{}, nil
+	}
+
+	selection, err := readOwnerRuntime(startup, cfg.OwnerQueryFile, cfg.WriteTimeout)
+	if err != nil {
+		return ownerInputs{}, err
+	}
+	owner := ownerInputs{ownerRuntime: selection}
+	if owner.importCreateEnabled {
+		owner.pins, err = settings.ImportPins()
 		if err != nil {
-			return nil, err
+			return ownerInputs{}, errOwnerRuntime
 		}
-		if owner.importCreateEnabled {
-			pins, err = settings.ImportPins()
-			if err != nil {
-				return nil, errOwnerRuntime
-			}
-		}
-		if owner.analysisAdmitEnabled {
-			analysis.admission, err = settings.AnalysisAdmission()
-			if err != nil {
-				return nil, errOwnerRuntime
-			}
+	}
+	if owner.analysisAdmitEnabled {
+		owner.analysis.admission, err = settings.AnalysisAdmission()
+		if err != nil {
+			return ownerInputs{}, errOwnerRuntime
 		}
 	}
 
+	return owner, nil
+}
+
+func openDatabase(startup context.Context, cfg config.Config, logger *slog.Logger) (*runtime, error) {
 	pool, err := database.Open(startup, cfg.DatabaseURL, "trading-review-"+cfg.Role, cfg.MaxConns)
 	if err != nil {
 		return nil, err
 	}
-	transactions := database.Options{CleanupTimeout: cfg.CleanupTimeout, ObserveCleanup: func(err error) {
-		code := "rollback_cleanup_failed"
-		if errors.Is(err, context.DeadlineExceeded) {
-			code = "rollback_cleanup_deadline"
-		}
-		logger.Error("database_cleanup", "code", code)
-	}}
-	runner, err := database.NewRunner(pool, transactions)
+	runner, err := newRunner(pool, cfg, logger, pgx.ReadCommitted)
 	if err != nil {
 		pool.Close()
 		return nil, err
 	}
 
-	r := &runtime{cfg: cfg, logger: logger, pool: pool, runner: runner}
-	if cfg.RawRecovery != nil {
-		recovery, err := prepareRawRecoveryWorker(startup, pool, runner, *cfg.RawRecovery)
-		if err != nil {
-			r.closeResources()
-			return nil, err
-		}
-		r.rawRecovery = recovery
-	}
-	if cfg.BookDeletion != nil {
-		loop, err := prepareBookDeletionLoop(startup, pool, runner, *cfg.BookDeletion)
-		if err != nil {
-			r.closeResources()
-			return nil, err
-		}
-		r.deletion = loop
-	}
-	if cfg.AccountDeletion != nil {
-		loop, err := prepareAccountDeletionLoop(startup, pool, runner, *cfg.AccountDeletion)
-		if err != nil {
-			r.closeResources()
-			return nil, err
-		}
-		r.deletion = loop
-	}
-	if cfg.SessionDeletion != nil {
-		loop, err := prepareSessionDeletionLoop(startup, pool, runner, *cfg.SessionDeletion)
-		if err != nil {
-			r.closeResources()
-			return nil, err
-		}
-		r.deletion = loop
-	}
-	if cfg.RawArtifactDelete != nil {
-		loop, err := prepareRawArtifactDeletionLoop(startup, pool, runner, *cfg.RawArtifactDelete)
-		if err != nil {
-			r.closeResources()
-			return nil, err
-		}
-		r.deletion = loop
-	}
-	if cfg.Normalization != nil {
-		worker, err := prepareNormalizationWorker(startup, pool, runner, *cfg.Normalization, cfg.DrainTimeout)
-		if err != nil {
-			r.closeResources()
-			return nil, err
-		}
-		r.jobs = worker
-	}
-	if cfg.Analysis != nil {
-		worker, err := prepareAnalysisWorker(startup, pool, runner, *cfg.Analysis, cfg.DrainTimeout, logger)
-		if err != nil {
-			r.closeResources()
-			return nil, err
-		}
-		r.jobs = worker
+	return &runtime{cfg: cfg, logger: logger, pool: pool, runner: runner}, nil
+}
+
+func newRunner(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger, isolation pgx.TxIsoLevel) (*database.Runner, error) {
+	return database.NewRunner(pool, database.Options{
+		CleanupTimeout: cfg.CleanupTimeout,
+		Isolation:      isolation,
+		ObserveCleanup: func(err error) {
+			code := "rollback_cleanup_failed"
+			if errors.Is(err, context.DeadlineExceeded) {
+				code = "rollback_cleanup_deadline"
+			}
+			logger.Error("database_cleanup", "code", code)
+		},
+	})
+}
+
+// prepare registers in r whatever it opens. After an error the caller closes r.
+func (r *runtime) prepare(startup context.Context, owner ownerInputs) error {
+	if err := r.prepareWorker(startup); err != nil {
+		return err
 	}
 	r.handler = r.healthHandler()
-	if cfg.APIMode == config.OwnerQuery {
-		if owner.analysisReadEnabled {
-			transactions.Isolation = pgx.RepeatableRead
-			analysis.snapshot, err = database.NewRunner(pool, transactions)
-			if err != nil {
-				r.closeResources()
-				return nil, err
-			}
+	if r.cfg.APIMode == config.OwnerQuery {
+		if err := r.prepareOwnerAPI(startup, owner); err != nil {
+			return err
 		}
-		handler, close, err := newOwnerRuntimeHTTP(startup, pool, runner, owner, pins, analysis, logger)
-		if err != nil {
-			pool.Close()
-			if cause := startup.Err(); cause != nil {
-				return nil, cause
-			}
-			return nil, errOwnerRuntime
-		}
-		r.ownerClose = close
-		if owner.artifactGrantsEnabled {
-			var closeGrants func() error
-			handler, closeGrants, err = prepareArtifactGrantRoute(startup, pool, runner, owner.artifactGrants, handler)
-			if err != nil {
-				r.closeResources()
-				if cause := startup.Err(); cause != nil {
-					return nil, cause
-				}
-				return nil, errOwnerRuntime
-			}
-			r.ownerClose = func() {
-				_ = closeGrants()
-				close()
-			}
-		}
-		if owner.analysisGrantsEnabled {
-			var closeInputGrants func()
-			handler, closeInputGrants, err = prepareAnalysisInputGrantRoute(startup, pool, runner, owner.analysisGrants,
-				handler)
-			if err != nil {
-				r.closeResources()
-				if cause := startup.Err(); cause != nil {
-					return nil, cause
-				}
-				return nil, errOwnerRuntime
-			}
-			closeOwner := r.ownerClose
-			r.ownerClose = func() {
-				closeInputGrants()
-				closeOwner()
-			}
-		}
-		r.tlsConfig = owner.tls
-		r.maxConnections = owner.maxConnections
-		health := r.handler
-		r.handler = http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-			if (request.Method == http.MethodGet || request.Method == http.MethodHead) &&
-				(request.URL.Path == "/livez" || request.URL.Path == "/readyz") && request.URL.RawPath == "" {
-				health.ServeHTTP(w, request)
-				return
-			}
-			handler.ServeHTTP(w, request)
-		})
 	}
-	if err := startup.Err(); err != nil {
-		r.closeResources()
+
+	return startup.Err()
+}
+
+// prepareWorker prepares the selected Worker mode. Config.Validate admits one at most.
+func (r *runtime) prepareWorker(startup context.Context) (err error) {
+	cfg := r.cfg
+	switch {
+	case cfg.RawRecovery != nil:
+		r.rawRecovery, err = prepareRawRecoveryWorker(startup, r.pool, r.runner, *cfg.RawRecovery)
+	case cfg.BookDeletion != nil:
+		r.deletion, err = prepareBookDeletionLoop(startup, r.pool, r.runner, *cfg.BookDeletion)
+	case cfg.AccountDeletion != nil:
+		r.deletion, err = prepareAccountDeletionLoop(startup, r.pool, r.runner, *cfg.AccountDeletion)
+	case cfg.SessionDeletion != nil:
+		r.deletion, err = prepareSessionDeletionLoop(startup, r.pool, r.runner, *cfg.SessionDeletion)
+	case cfg.RawArtifactDelete != nil:
+		r.deletion, err = prepareRawArtifactDeletionLoop(startup, r.pool, r.runner, *cfg.RawArtifactDelete)
+	case cfg.Normalization != nil:
+		r.jobs, err = prepareNormalizationWorker(startup, r.pool, r.runner, *cfg.Normalization, cfg.DrainTimeout)
+	case cfg.Analysis != nil:
+		r.jobs, err = prepareAnalysisWorker(startup, r.pool, r.runner, *cfg.Analysis, cfg.DrainTimeout, r.logger)
+	}
+
+	return err
+}
+
+func (r *runtime) prepareOwnerAPI(startup context.Context, owner ownerInputs) error {
+	if owner.analysisReadEnabled {
+		snapshot, err := newRunner(r.pool, r.cfg, r.logger, pgx.RepeatableRead)
+		if err != nil {
+			return err
+		}
+		owner.analysis.snapshot = snapshot
+	}
+
+	routes, err := r.openOwnerRoutes(startup, owner)
+	if err != nil {
+		if cause := startup.Err(); cause != nil {
+			return cause
+		}
+		return errOwnerRuntime
+	}
+	r.handler = probesBefore(r.handler, routes)
+	r.tlsConfig = owner.tls
+	r.maxConnections = owner.maxConnections
+
+	return nil
+}
+
+// openOwnerRoutes puts each selected grant route in front of the handler opened before it.
+func (r *runtime) openOwnerRoutes(startup context.Context, owner ownerInputs) (http.Handler, error) {
+	handler, closeOwner, err := newOwnerRuntimeHTTP(startup, r.pool, r.runner, owner.ownerRuntime, owner.pins,
+		owner.analysis, r.logger)
+	if err != nil {
 		return nil, err
 	}
-	return r, nil
+	r.ownerClose = closeOwner
+
+	if owner.artifactGrantsEnabled {
+		var closeGrants func() error
+		handler, closeGrants, err = prepareArtifactGrantRoute(startup, r.pool, r.runner, owner.artifactGrants, handler)
+		if err != nil {
+			return nil, err
+		}
+		r.closeBeforeOwner(func() { _ = closeGrants() })
+	}
+	if owner.analysisGrantsEnabled {
+		var closeInputGrants func()
+		handler, closeInputGrants, err = prepareAnalysisInputGrantRoute(startup, r.pool, r.runner, owner.analysisGrants,
+			handler)
+		if err != nil {
+			return nil, err
+		}
+		r.closeBeforeOwner(closeInputGrants)
+	}
+
+	return handler, nil
+}
+
+// closeBeforeOwner makes ownerClose release what was opened last first.
+func (r *runtime) closeBeforeOwner(closeLast func()) {
+	closeEarlier := r.ownerClose
+	r.ownerClose = func() {
+		closeLast()
+		closeEarlier()
+	}
+}
+
+// probesBefore keeps the probes free of the owner API's admission.
+func probesBefore(health, routes http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		if (request.Method == http.MethodGet || request.Method == http.MethodHead) &&
+			(request.URL.Path == "/livez" || request.URL.Path == "/readyz") && request.URL.RawPath == "" {
+			health.ServeHTTP(w, request)
+			return
+		}
+		routes.ServeHTTP(w, request)
+	})
 }
 
 // No handler has started, so these owned resources can be closed immediately.
