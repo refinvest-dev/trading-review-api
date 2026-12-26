@@ -48,6 +48,27 @@ func (i *Issuer) Execute(ctx context.Context, command artifactgrant.IssueCommand
 		return none, artifactgrant.ErrInvalidArgument
 	}
 
+	source, err := i.findSource(ctx, binding, command.Artifact)
+	if err != nil {
+		return none, err
+	}
+	hash, accessURI, err := i.tokens.Issue()
+	if err != nil {
+		return none, artifactgrant.ErrUnavailable
+	}
+	record := newGrantRecord(binding, source, hash, i.now())
+	if err := i.save(ctx, record); err != nil {
+		return none, err
+	}
+
+	return artifactgrant.Grant{Artifact: command.Artifact, AccessURI: accessURI, ExpiresAt: record.ExpiresAt}, nil
+}
+
+// findSource returns the stored artifact of the binding. Expiry is reported before another identity.
+func (i *Issuer) findSource(ctx context.Context, binding port.ArtifactGrantBinding, pinned artifactgrant.Artifact) (
+	port.ArtifactGrantSource, error,
+) {
+	var none port.ArtifactGrantSource
 	source, found, err := i.sources.LoadGrantSource(ctx, binding)
 	if err != nil {
 		return none, unavailable(ctx)
@@ -58,11 +79,11 @@ func (i *Issuer) Execute(ctx context.Context, command artifactgrant.IssueCommand
 	if !i.now().Before(source.RawExpiresAt) {
 		return none, artifactgrant.ErrSourceExpired
 	}
-	pinned := command.Artifact
 	if source.Role != pinned.Role || source.SHA256 != pinned.SHA256 || source.ByteSize != pinned.ByteSize ||
 		source.ContentType != pinned.ContentType {
 		return none, artifactgrant.ErrIdentityConflict
 	}
+
 	exists, err := i.objects.Exists(ctx, source.ObjectKey)
 	if err != nil {
 		return none, unavailable(ctx)
@@ -71,27 +92,35 @@ func (i *Issuer) Execute(ctx context.Context, command artifactgrant.IssueCommand
 		return none, artifactgrant.ErrSourceMissing
 	}
 
-	hash, accessURI, err := i.tokens.Issue()
-	if err != nil {
-		return none, artifactgrant.ErrUnavailable
-	}
-	created := i.now()
+	return source, nil
+}
+
+// newGrantRecord ends the grant with the raw artifact if that expires first.
+func newGrantRecord(binding port.ArtifactGrantBinding, source port.ArtifactGrantSource, tokenHash string,
+	created time.Time,
+) port.ArtifactGrantRecord {
 	expires := created.Add(grantLifetime)
 	if source.RawExpiresAt.Before(expires) {
 		expires = source.RawExpiresAt
 	}
-	record := port.ArtifactGrantRecord{Binding: binding, Source: source, TokenHash: hash, CreatedAt: created, ExpiresAt: expires}
 
-	if err := i.record(ctx, func(ctx context.Context, store port.ArtifactGrantStore) error {
+	return port.ArtifactGrantRecord{
+		Binding: binding, Source: source, TokenHash: tokenHash, CreatedAt: created, ExpiresAt: expires,
+	}
+}
+
+func (i *Issuer) save(ctx context.Context, record port.ArtifactGrantRecord) error {
+	err := i.record(ctx, func(ctx context.Context, store port.ArtifactGrantStore) error {
 		return recordGrant(ctx, store, record)
-	}); err != nil {
-		if errors.Is(err, artifactgrant.ErrNotIssuable) {
-			return none, artifactgrant.ErrNotIssuable
-		}
-		return none, unavailable(ctx)
+	})
+	switch {
+	case errors.Is(err, artifactgrant.ErrNotIssuable):
+		return artifactgrant.ErrNotIssuable
+	case err != nil:
+		return unavailable(ctx)
 	}
 
-	return artifactgrant.Grant{Artifact: pinned, AccessURI: accessURI, ExpiresAt: expires}, nil
+	return nil
 }
 
 func recordGrant(ctx context.Context, store port.ArtifactGrantStore, record port.ArtifactGrantRecord) error {
