@@ -20,7 +20,7 @@ func (r validateRig) serve(t *testing.T, identity *importHTTPIdentity) *httptest
 	identity.options.Callers[0].CreateImportAllowed = false
 	identity.options.Callers[0].ValidateImportAllowed = true
 	handler, close, err := module.NewOwnerRuntimeHTTP(r.runner, identity.options, nil, nil, tradingrecord.OwnerListSelection{},
-		nil, nil, false, nil, nil, nil, nil, nil, r.validate, nil)
+		nil, nil, false, nil, nil, nil, nil, nil, r.validate, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func (r validateRig) serveWithoutPermission(t *testing.T, identity *importHTTPId
 	identity.options.Callers[0].CreateImportAllowed = false
 	identity.options.Callers[0].ReadAllowed = true
 	handler, close, err := module.NewOwnerRuntimeHTTP(r.runner, identity.options, nil, nil, tradingrecord.OwnerListSelection{},
-		nil, nil, false, nil, nil, nil, nil, nil, r.validate, nil)
+		nil, nil, false, nil, nil, nil, nil, nil, r.validate, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -67,7 +67,17 @@ type OwnerAdmissionOptions struct {
 	UploadArtifact                 importartifact.UploadSession
 	ImportSessionListResponseBytes int
 	Analysis                       bool
+	MountAnalysis                  MountAnalysis
 }
+
+// AnalysisRoutes are the routes of the Analysis module, which serves them behind this gate.
+type AnalysisRoutes interface {
+	http.Handler
+	Matches(*http.Request) bool
+}
+
+// MountAnalysis prepares the routes over the admission of their operations.
+type MountAnalysis func(owneradmission.AnalysisAccess) (AnalysisRoutes, error)
 
 func NewOwnerAdmission(o OwnerAdmissionOptions) (owneradmission.Queries, func(), error) {
 	gate, close, err := prepareOwnerAdmission(o)
@@ -168,6 +178,18 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 		}
 	}
 
+	var analysis AnalysisRoutes
+	if o.MountAnalysis != nil {
+		analysis, err = o.MountAnalysis(gate.Analysis())
+		if err != nil {
+			close()
+			return nil, nil, err
+		}
+		if fallback == nil {
+			fallback = analysis
+		}
+	}
+
 	inputs := ownerread.HTTPOptions{Timeout: o.RequestTimeout}
 	if o.Account != nil {
 		inputs.Account, inputs.Book = gate.AccountInput, gate.BookInput
@@ -206,6 +228,8 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 			deleteSession.ServeHTTP(w, r)
 		case imports != nil && imports.Matches(r):
 			imports.ServeHTTP(w, r)
+		case analysis != nil && analysis.Matches(r):
+			analysis.ServeHTTP(w, r)
 		default:
 			fallback.ServeHTTP(w, r)
 		}
@@ -225,7 +249,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 		DeleteAccount:       o.DeleteAccount,
 		DeleteArtifact:      o.DeleteArtifact,
 		DeleteImportSession: o.DeleteImportSession,
-		Analysis:            o.Analysis,
+		Analysis:            o.Analysis || o.MountAnalysis != nil,
 	}
 	var forbidden []string
 	for _, key := range o.Keys {

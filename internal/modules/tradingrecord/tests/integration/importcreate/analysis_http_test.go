@@ -39,7 +39,9 @@ const (
 type analysisHTTP struct {
 	analysisRig
 	identity *importHTTPIdentity
-	server   *httptest.Server
+	server   *httptest.Server // nil when Main serves
+	base     string
+	client   *http.Client
 }
 
 func (a analysisRig) snapshotRunner(t *testing.T) *database.Runner {
@@ -82,7 +84,7 @@ func (a analysisRig) serveWith(t *testing.T, maxTrades int64) analysisHTTP {
 	}
 	server := httptest.NewTLSServer(handler)
 	t.Cleanup(func() { server.Close(); closeHandler() })
-	return analysisHTTP{analysisRig: a, identity: identity, server: server}
+	return analysisHTTP{analysisRig: a, identity: identity, server: server, base: server.URL, client: server.Client()}
 }
 
 func (s analysisHTTP) token(scope string) string { return s.identity.sign(analysisAudience, scope) }
@@ -97,7 +99,7 @@ func (s analysisHTTP) request(t *testing.T, method, path, token, body string) *h
 	if body != "" {
 		reader = strings.NewReader(body)
 	}
-	r, err := http.NewRequest(method, s.server.URL+path, reader)
+	r, err := http.NewRequest(method, s.base+path, reader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +114,7 @@ func (s analysisHTTP) request(t *testing.T, method, path, token, body string) *h
 // its Run, so the caller checks that.
 func (s analysisHTTP) send(t *testing.T, r *http.Request, status int, code string) map[string]any {
 	t.Helper()
-	response, err := s.server.Client().Do(r)
+	response, err := s.client.Do(r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +306,7 @@ func TestAnalysisHTTPAdmitsAndReadsTheSameRun(t *testing.T) {
 		s.request(t, http.MethodPost, s.listPath(""), s.token(analysisListScope), ""),
 		s.request(t, http.MethodGet, analysisRunPath+id+"/result", s.token(analysisGetScope), ""),
 	} {
-		response, err := s.server.Client().Do(r)
+		response, err := s.client.Do(r)
 		if err != nil {
 			t.Fatal(err)
 		}

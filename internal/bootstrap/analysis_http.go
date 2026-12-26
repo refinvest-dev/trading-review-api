@@ -3,8 +3,10 @@ package bootstrap
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/admission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/ownerhttp"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/resultquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/runquery"
@@ -19,8 +21,8 @@ import (
 )
 
 // NewAnalysisHTTP prepares the standalone handler of the three ADR-102 operations and of the five result reads
-// of ADR-106 and ADR-107. Main does not call it: the operations stay closed to users until the activation conditions of
-// both hold and Core relays them.
+// of ADR-106 and ADR-107, with an authority client of its own. Main serves the same routes behind the gate it
+// shares with the other owner operations.
 //
 // runner is the READ COMMITTED Runner of admission and snapshot a REPEATABLE READ one for the queries.
 // The pool and both Runners are borrowed. The caller drains requests before close.
@@ -35,10 +37,28 @@ func NewAnalysisHTTP(
 	if err != nil {
 		return nil, nil, err
 	}
+
+	access, closeAccess, err := tradingrecord.NewAnalysisAccess(options)
+	if err != nil {
+		return nil, nil, err
+	}
+	handler, err := newAnalysisRoutes(pool, snapshot, options.RequestTimeout, admit, access)
+	if err != nil {
+		closeAccess()
+		return nil, nil, err
+	}
+
+	return handler, closeAccess, nil
+}
+
+// newAnalysisRoutes prepares the seven reads, and the admission of a Run when admit is given.
+func newAnalysisRoutes(
+	pool *pgxpool.Pool, snapshot *database.Runner, timeout time.Duration, admit admission.Admit, access owneradmission.AnalysisAccess,
+) (*ownerhttp.Handler, error) {
 	bindAccess := func(scope *database.Scope) record.Access { return recordaccess.Bind(pool, scope) }
 	queries, err := runquery.New(runquery.Options{Pool: pool, Snapshot: snapshot, BindAccess: bindAccess})
 	if err != nil {
-		return nil, nil, owneradmission.ErrConfig
+		return nil, owneradmission.ErrConfig
 	}
 	results, err := resultquery.New(resultquery.Options{
 		Pool:       pool,
@@ -47,15 +67,11 @@ func NewAnalysisHTTP(
 		BindReview: func(scope *database.Scope) analysisreview.Reader { return recordreview.Bind(pool, scope) },
 	})
 	if err != nil {
-		return nil, nil, owneradmission.ErrConfig
+		return nil, owneradmission.ErrConfig
 	}
 
-	access, closeAccess, err := tradingrecord.NewAnalysisAccess(options)
-	if err != nil {
-		return nil, nil, err
-	}
-	handler, err := ownerhttp.New(ownerhttp.Options{
-		Timeout:   options.RequestTimeout,
+	return ownerhttp.New(ownerhttp.Options{
+		Timeout:   timeout,
 		Access:    access,
 		Admit:     admit,
 		Get:       queries.Get,
@@ -66,10 +82,4 @@ func NewAnalysisHTTP(
 		GetUnit:   results.Unit,
 		ListPairs: results.Pairs,
 	})
-	if err != nil {
-		closeAccess()
-		return nil, nil, err
-	}
-
-	return handler, closeAccess, nil
 }

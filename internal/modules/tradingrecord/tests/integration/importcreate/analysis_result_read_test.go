@@ -72,7 +72,7 @@ func (s analysisHTTP) exact(t *testing.T, read resultRead, id string) map[string
 // shown is the body of a successful response. exactObject keeps every number of it as it was written.
 func (s analysisHTTP) shown(t *testing.T, read resultRead, id string) []byte {
 	t.Helper()
-	response, err := s.server.Client().Do(
+	response, err := s.client.Do(
 		s.request(t, http.MethodGet, analysisRunPath+id+read.suffix, s.token(read.scope), ""))
 	if err != nil {
 		t.Fatal(err)

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	analysisadmission "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/admission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
@@ -41,9 +42,16 @@ func NewOwnerQueryHTTP(pool *pgxpool.Pool, runner *database.Runner, options trad
 	return tradingrecord.NewOwnerQueryHTTP(options, queries.Account, queries.Book)
 }
 
+// analysisRuntime is what the selected analysis operations need besides the trust file.
+type analysisRuntime struct {
+	admission config.AnalysisAdmission // for analysisAdmissionEnabled
+	snapshot  *database.Runner         // REPEATABLE READ, for analysisReadEnabled
+}
+
 // newOwnerRuntimeHTTP uses one Gate, authority client and in-flight window for the selected operations.
 func newOwnerRuntimeHTTP(
-	startup context.Context, pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime, pins config.ImportPins, logger *slog.Logger,
+	startup context.Context, pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime, pins config.ImportPins,
+	analysis analysisRuntime, logger *slog.Logger,
 ) (http.Handler, func(), error) {
 	if !selection.hasRoute() {
 		return nil, nil, owneradmission.ErrConfig
@@ -71,6 +79,7 @@ func newOwnerRuntimeHTTP(
 	var validateImport importvalidate.Execute
 	var importAdmission *importing.AdmissionOptions
 	var upload importartifact.UploadCapabilities
+	var admitAnalysis analysisadmission.Admit
 	if selection.importValidateEnabled {
 		validateImport, err = prepareImportValidateRuntime(startup, pool, runner, selection, pins)
 		if err != nil {
@@ -118,6 +127,12 @@ func newOwnerRuntimeHTTP(
 				return nil, nil, err
 			}
 		}
+		if selection.analysisAdmitEnabled {
+			admitAnalysis, err = NewAnalysisAdmission(pool, runner, analysis.admission, allocator.Next)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
 		if selection.importUploadEnabled {
 			upload, err = prepareImportUploadRuntime(startup, pool, runner, selection.importUpload, selection.admission.MaxInFlight, allocator.Next, func(error) {
 				logger.Error("import_upload_cleanup", "code", "upload_cleanup_failed")
@@ -127,11 +142,17 @@ func newOwnerRuntimeHTTP(
 			}
 		}
 	}
+	var mountAnalysis tradingrecord.MountAnalysis
+	if selection.analysisReadEnabled {
+		mountAnalysis = func(access owneradmission.AnalysisAccess) (tradingrecord.AnalysisRoutes, error) {
+			return newAnalysisRoutes(pool, analysis.snapshot, selection.admission.RequestTimeout, admitAnalysis, access)
+		}
+	}
 	handler, closeAdmission, err := records.NewOwnerRuntimeHTTP(runner, selection.admission, account, book, tradingrecord.OwnerListSelection{
 		Accounts:                    selection.accountListEnabled,
 		Books:                       selection.bookListEnabled,
 		ImportSessionsResponseBytes: selection.importSessionListBytes,
-	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission, upload.UploadSession, deleteBook, deleteAccount, deleteArtifact, validateImport, deleteSession)
+	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission, upload.UploadSession, deleteBook, deleteAccount, deleteArtifact, validateImport, deleteSession, mountAnalysis)
 	closeUpload := func() {
 		if upload.Close != nil {
 			if err := upload.Close(); err != nil {

@@ -41,6 +41,8 @@ type ownerRuntime struct {
 	artifactGrants          artifactGrantRuntime
 	analysisGrantsEnabled   bool
 	analysisGrants          AnalysisInputGrantSettings
+	analysisReadEnabled     bool
+	analysisAdmitEnabled    bool
 	importCreate            importCreateRuntime
 	importValidate          importValidateRuntime
 	importUpload            importUploadRuntime
@@ -55,12 +57,12 @@ func (s ownerRuntime) hasRoute() bool {
 	return s.metadataEnabled || s.accountListEnabled || s.bookListEnabled ||
 		s.accountCreateEnabled || s.bookCreateEnabled || s.bookDeleteEnabled || s.accountDeleteEnabled || s.importCreateEnabled || s.importSessionGetEnabled ||
 		s.importValidateEnabled || s.importUploadEnabled || s.artifactDeleteEnabled || s.sessionDeleteEnabled ||
-		s.importSessionListBytes > 0
+		s.importSessionListBytes > 0 || s.analysisReadEnabled
 }
 
 func (s ownerRuntime) allocatesID() bool {
 	return s.accountCreateEnabled || s.bookCreateEnabled || s.bookDeleteEnabled || s.accountDeleteEnabled || s.importCreateEnabled || s.importUploadEnabled ||
-		s.artifactDeleteEnabled || s.sessionDeleteEnabled
+		s.artifactDeleteEnabled || s.sessionDeleteEnabled || s.analysisAdmitEnabled
 }
 
 func readOwnerRuntime(ctx context.Context, path string, writeTimeout time.Duration) (ownerRuntime, error) {
@@ -138,6 +140,7 @@ func ownerRuntimeFields(raw []byte) (map[string]json.RawMessage, error) {
 		"importValidateEnabled", "importValidateSettings",
 		"normalizationArtifactGrantsEnabled", "normalizationArtifactGrantSettings",
 		"analysisInputGrantsEnabled", "analysisInputGrantSettings",
+		"analysisReadEnabled", "analysisAdmissionEnabled",
 	}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
 		"authorityEndpoint", "authorityRootCAs", "authorityCredential", "requestTimeout", "authorityTimeout",
 		"maxInFlight", "authorityConnections", "maxConnections")
@@ -162,6 +165,8 @@ func decodeOwnerOperations(fields map[string]json.RawMessage, result *ownerRunti
 		"importSessionDeleteEnabled":         &result.sessionDeleteEnabled,
 		"normalizationArtifactGrantsEnabled": &result.artifactGrantsEnabled,
 		"analysisInputGrantsEnabled":         &result.analysisGrantsEnabled,
+		"analysisReadEnabled":                &result.analysisReadEnabled,
+		"analysisAdmissionEnabled":           &result.analysisAdmitEnabled,
 	} {
 		if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
 			return errOwnerRuntime
@@ -177,6 +182,10 @@ func decodeOwnerOperations(fields map[string]json.RawMessage, result *ownerRunti
 		return errOwnerRuntime
 	}
 
+	// ADR-106 does not open admission while its Runs and results cannot be read.
+	if result.analysisAdmitEnabled && !result.analysisReadEnabled {
+		return errOwnerRuntime
+	}
 	if !result.hasRoute() {
 		return errOwnerRuntime
 	}
@@ -349,6 +358,13 @@ var ownerCorePermissions = []struct {
 	{func(c tradingrecord.OwnerQueryCaller) bool { return c.ValidateImportAllowed }, func(r ownerRuntime) bool { return r.importValidateEnabled }},
 	{func(c tradingrecord.OwnerQueryCaller) bool { return c.GetImportSessionAllowed }, func(r ownerRuntime) bool { return r.importSessionGetEnabled }},
 	{func(c tradingrecord.OwnerQueryCaller) bool { return c.ListImportSessionsAllowed }, func(r ownerRuntime) bool { return r.importSessionListBytes > 0 }},
+	{func(c tradingrecord.OwnerQueryCaller) bool { return c.AdmitAnalysisAllowed }, func(r ownerRuntime) bool { return r.analysisAdmitEnabled }},
+	{readsAnalysis, func(r ownerRuntime) bool { return r.analysisReadEnabled }},
+}
+
+func readsAnalysis(c tradingrecord.OwnerQueryCaller) bool {
+	return c.GetAnalysisRunAllowed || c.ListAnalysisRunsAllowed || c.GetAnalysisReviewAllowed || c.GetAnalysisMetricAllowed ||
+		c.ListAnalysisUnitsAllowed || c.GetAnalysisUnitAllowed || c.ListAnalysisPairsAllowed
 }
 
 func checkOwnerPermissions(result ownerRuntime) error {
@@ -461,6 +477,8 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			"listAccountsAllowed", "listBooksAllowed", "createAccountAllowed", "createBookAllowed",
 			"deleteBookAllowed", "deleteAccountAllowed", "deleteArtifactAllowed", "deleteImportSessionAllowed",
 			"validateImportAllowed", "createImportAllowed", "getImportSessionAllowed", "listImportSessionsAllowed", "uploadArtifactAllowed",
+			"admitAnalysisAllowed", "getAnalysisRunAllowed", "listAnalysisRunsAllowed", "getAnalysisReviewAllowed",
+			"getAnalysisMetricAllowed", "listAnalysisUnitsAllowed", "getAnalysisUnitAllowed", "listAnalysisPairsAllowed",
 		}, "id", "credentials", "readAllowed")
 		if err != nil {
 			return nil, err
@@ -484,6 +502,14 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			"getImportSessionAllowed":    &caller.GetImportSessionAllowed,
 			"listImportSessionsAllowed":  &caller.ListImportSessionsAllowed,
 			"uploadArtifactAllowed":      &caller.UploadArtifactAllowed,
+			"admitAnalysisAllowed":       &caller.AdmitAnalysisAllowed,
+			"getAnalysisRunAllowed":      &caller.GetAnalysisRunAllowed,
+			"listAnalysisRunsAllowed":    &caller.ListAnalysisRunsAllowed,
+			"getAnalysisReviewAllowed":   &caller.GetAnalysisReviewAllowed,
+			"getAnalysisMetricAllowed":   &caller.GetAnalysisMetricAllowed,
+			"listAnalysisUnitsAllowed":   &caller.ListAnalysisUnitsAllowed,
+			"getAnalysisUnitAllowed":     &caller.GetAnalysisUnitAllowed,
+			"listAnalysisPairsAllowed":   &caller.ListAnalysisPairsAllowed,
 		} {
 			if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
 				return nil, errOwnerRuntime

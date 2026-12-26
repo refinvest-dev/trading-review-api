@@ -20,8 +20,8 @@ const maxVersionSetBytes = 64 << 10
 
 var errAnalysisVersionSet = errors.New("analysis version set file is unavailable")
 
-// NewAnalysisAdmission composes the in-process capability. Main does not call it: Account, Book and
-// ImportSession deletion do not yet purge Analysis Runs, which ADR-102 requires before admission opens.
+// NewAnalysisAdmission composes the in-process capability. Main calls it only for analysisAdmissionEnabled, which
+// stays off until the activation conditions of ADR-102, ADR-106 and ADR-107 hold.
 func NewAnalysisAdmission(
 	pool *pgxpool.Pool,
 	runner *database.Runner,

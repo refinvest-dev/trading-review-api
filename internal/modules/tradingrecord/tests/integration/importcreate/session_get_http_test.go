@@ -88,7 +88,7 @@ func TestImportSessionGETUsesCurrentAuthorityAndSharedProjection(t *testing.T) {
 	creation := importing.AdmissionOptions{
 		NextID: options.NextID, Now: options.Now, ResolvePins: options.ResolvePins, ReplayProbeTimeout: options.ReplayProbeTimeout,
 	}
-	handler, close, err := module.NewOwnerRuntimeHTTP(runner, identity.options, nil, nil, tradingrecord.OwnerListSelection{}, nil, nil, true, &creation, nil, nil, nil, nil, nil, nil)
+	handler, close, err := module.NewOwnerRuntimeHTTP(runner, identity.options, nil, nil, tradingrecord.OwnerListSelection{}, nil, nil, true, &creation, nil, nil, nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestImportSessionGETDistinguishesAuthorityAndRequestDeadlines(t *testing.T)
 			options.Callers[0].GetImportSessionAllowed = true
 			options.RequestTimeout = tc.timeout
 			options.AuthorityTimeout = 150 * time.Millisecond
-			handler, close, err := module.NewOwnerRuntimeHTTP(h.runner, options, nil, nil, tradingrecord.OwnerListSelection{}, nil, nil, true, nil, nil, nil, nil, nil, nil, nil)
+			handler, close, err := module.NewOwnerRuntimeHTTP(h.runner, options, nil, nil, tradingrecord.OwnerListSelection{}, nil, nil, true, nil, nil, nil, nil, nil, nil, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"syscall"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -86,6 +87,7 @@ func openWithSettings(startup context.Context, cfg config.Config, logger *slog.L
 
 	var owner ownerRuntime
 	var pins config.ImportPins
+	var analysis analysisRuntime
 	if cfg.APIMode == config.OwnerQuery {
 		var err error
 		owner, err = readOwnerRuntime(startup, cfg.OwnerQueryFile, cfg.WriteTimeout)
@@ -98,19 +100,26 @@ func openWithSettings(startup context.Context, cfg config.Config, logger *slog.L
 				return nil, errOwnerRuntime
 			}
 		}
+		if owner.analysisAdmitEnabled {
+			analysis.admission, err = settings.AnalysisAdmission()
+			if err != nil {
+				return nil, errOwnerRuntime
+			}
+		}
 	}
 
 	pool, err := database.Open(startup, cfg.DatabaseURL, "trading-review-"+cfg.Role, cfg.MaxConns)
 	if err != nil {
 		return nil, err
 	}
-	runner, err := database.NewRunner(pool, database.Options{CleanupTimeout: cfg.CleanupTimeout, ObserveCleanup: func(err error) {
+	transactions := database.Options{CleanupTimeout: cfg.CleanupTimeout, ObserveCleanup: func(err error) {
 		code := "rollback_cleanup_failed"
 		if errors.Is(err, context.DeadlineExceeded) {
 			code = "rollback_cleanup_deadline"
 		}
 		logger.Error("database_cleanup", "code", code)
-	}})
+	}}
+	runner, err := database.NewRunner(pool, transactions)
 	if err != nil {
 		pool.Close()
 		return nil, err
@@ -175,7 +184,15 @@ func openWithSettings(startup context.Context, cfg config.Config, logger *slog.L
 	}
 	r.handler = r.healthHandler()
 	if cfg.APIMode == config.OwnerQuery {
-		handler, close, err := newOwnerRuntimeHTTP(startup, pool, runner, owner, pins, logger)
+		if owner.analysisReadEnabled {
+			transactions.Isolation = pgx.RepeatableRead
+			analysis.snapshot, err = database.NewRunner(pool, transactions)
+			if err != nil {
+				r.closeResources()
+				return nil, err
+			}
+		}
+		handler, close, err := newOwnerRuntimeHTTP(startup, pool, runner, owner, pins, analysis, logger)
 		if err != nil {
 			pool.Close()
 			if cause := startup.Err(); cause != nil {
