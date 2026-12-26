@@ -127,7 +127,7 @@ U14도 [격리 구현](../../../engineering/ANALYSIS_REVIEW_UNIT_READ_VERIFICATI
 Context에 먼저 올릴 질문: [C7](poll-grant-and-retry.md#context에서-먼저-정할-것)(생성 확인 뒤 끝낼 수 없는 Run의 종료),
 [C8](result-publication-and-ack.md#context에서-먼저-정할-것)(Book 응답의 `latestAnalysisRunId`),
 [C9](result-reads.md#context에서-먼저-정할-것)(실측 응답이 중계 한도를 넘을 때, [결정 자료](metric-response-size.md)).
-같은 자료가 손실이 잦은 분석의 결과가 Compute 한도를 넘는 문제를 [C10](metric-response-size.md#c9로-풀리지-않는-문제-결과-자체의-크기)으로 제안한다.
+같은 자료가 손실이 잦은 분석의 결과가 Compute 한도를 넘는 문제를 [C10](result-size-limit.md)으로 제안한다.
 
 ## 후속 저장 Port·SQL 상세화
 
