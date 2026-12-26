@@ -155,71 +155,64 @@ func (c Config) Validate() error {
 	if err := c.validateAPIMode(); err != nil {
 		return err
 	}
-	if c.RawRecovery != nil {
-		if c.Role != Worker {
-			return fmt.Errorf("raw upload recovery requires the Worker role")
-		}
-		if err := c.RawRecovery.validate(); err != nil {
-			return err
-		}
+	if err := c.validateWorkerMode(); err != nil {
+		return err
 	}
-	if c.BookDeletion != nil {
-		if c.Role != Worker || c.RawRecovery != nil || c.AccountDeletion != nil || c.RawArtifactDelete != nil {
-			return fmt.Errorf("book deletion requires a dedicated Worker mode")
+
+	return c.validateRuntime()
+}
+
+// validateWorkerMode allows one mode at most, and only for the Worker. A Worker without one is in standby.
+func (c Config) validateWorkerMode() error {
+	var validate func() error
+	for _, mode := range []struct {
+		enabled  bool
+		validate func() error
+	}{
+		{c.RawRecovery != nil, func() error { return c.RawRecovery.validate() }},
+		{c.BookDeletion != nil, func() error { return c.BookDeletion.validate() }},
+		{c.AccountDeletion != nil, func() error { return c.AccountDeletion.validate() }},
+		{c.RawArtifactDelete != nil, func() error { return c.RawArtifactDelete.validateRawArtifact() }},
+		{c.SessionDeletion != nil, func() error { return c.SessionDeletion.validate() }},
+		{c.Normalization != nil, c.validateNormalization},
+		{c.Analysis != nil, c.validateAnalysis},
+	} {
+		if !mode.enabled {
+			continue
 		}
-		if err := c.BookDeletion.validate(); err != nil {
-			return err
+		if c.Role != Worker || validate != nil {
+			return fmt.Errorf("a Worker mode requires the Worker role and no other mode")
 		}
+		validate = mode.validate
 	}
-	if c.AccountDeletion != nil {
-		if c.Role != Worker || c.RawRecovery != nil || c.RawArtifactDelete != nil {
-			return fmt.Errorf("account deletion requires a dedicated Worker mode")
-		}
-		if err := c.AccountDeletion.validate(); err != nil {
-			return err
-		}
+	if validate == nil {
+		return nil
 	}
-	if c.RawArtifactDelete != nil {
-		if c.Role != Worker || c.RawRecovery != nil {
-			return fmt.Errorf("raw artifact deletion requires a dedicated Worker mode")
-		}
-		if err := c.RawArtifactDelete.validateRawArtifact(); err != nil {
-			return err
-		}
+
+	return validate()
+}
+
+func (c Config) validateNormalization() error {
+	if c.MaxConns < minNormalizationConns {
+		return fmt.Errorf("normalization requires at least %d database connections", minNormalizationConns)
 	}
-	if c.SessionDeletion != nil {
-		if c.Role != Worker || c.RawRecovery != nil || c.BookDeletion != nil || c.AccountDeletion != nil ||
-			c.RawArtifactDelete != nil {
-			return fmt.Errorf("import session deletion requires a dedicated Worker mode")
-		}
-		if err := c.SessionDeletion.validate(); err != nil {
-			return err
-		}
+
+	return c.Normalization.validate()
+}
+
+func (c Config) validateAnalysis() error {
+	if err := c.Analysis.validate(); err != nil {
+		return err
 	}
-	if c.Normalization != nil {
-		if c.Role != Worker || c.RawRecovery != nil || c.BookDeletion != nil || c.AccountDeletion != nil ||
-			c.RawArtifactDelete != nil || c.SessionDeletion != nil {
-			return fmt.Errorf("normalization requires a dedicated Worker mode")
-		}
-		if c.MaxConns < minNormalizationConns {
-			return fmt.Errorf("normalization requires at least %d database connections", minNormalizationConns)
-		}
-		if err := c.Normalization.validate(); err != nil {
-			return err
-		}
+	if c.MaxConns < c.Analysis.minConns() {
+		return fmt.Errorf("analysis requires at least %d database connections", c.Analysis.minConns())
 	}
-	if c.Analysis != nil {
-		if c.Role != Worker || c.RawRecovery != nil || c.BookDeletion != nil || c.AccountDeletion != nil ||
-			c.RawArtifactDelete != nil || c.SessionDeletion != nil || c.Normalization != nil {
-			return fmt.Errorf("analysis requires a dedicated Worker mode")
-		}
-		if err := c.Analysis.validate(); err != nil {
-			return err
-		}
-		if c.MaxConns < c.Analysis.minConns() {
-			return fmt.Errorf("analysis requires at least %d database connections", c.Analysis.minConns())
-		}
-	}
+
+	return nil
+}
+
+// validateRuntime checks the settings that every role and mode uses.
+func (c Config) validateRuntime() error {
 	if c.DatabaseURL == "" {
 		return fmt.Errorf("missing TRADING_REVIEW_DATABASE_URL")
 	}
