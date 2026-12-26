@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
@@ -102,7 +103,32 @@ func readOwnerRuntime(ctx context.Context, path string, writeTimeout time.Durati
 
 func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, error) {
 	var result ownerRuntime
-	fields, err := optionalOwnerObject(raw, []string{
+	fields, err := ownerRuntimeFields(raw)
+	if err != nil {
+		return result, err
+	}
+
+	if err := decodeOwnerOperations(fields, &result); err != nil {
+		return result, err
+	}
+	if result.tls, err = decodeOwnerTLS(fields); err != nil {
+		return result, err
+	}
+	if err := decodeOwnerTimeouts(fields, writeTimeout, &result); err != nil {
+		return result, err
+	}
+	if err := decodeOwnerFeatures(fields, &result); err != nil {
+		return result, err
+	}
+	if err := decodeOwnerTrust(fields, &result); err != nil {
+		return result, err
+	}
+
+	return result, checkOwnerPermissions(result)
+}
+
+func ownerRuntimeFields(raw []byte) (map[string]json.RawMessage, error) {
+	return optionalOwnerObject(raw, []string{
 		"metadataEnabled", "accountListEnabled", "bookListEnabled", "importSessionGetEnabled",
 		"importSessionListEnabled", "importSessionListResponseBytes",
 		"accountCreateEnabled", "bookCreateEnabled", "bookDeleteEnabled", "accountDeleteEnabled", "importCreateEnabled",
@@ -115,9 +141,9 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 	}, "tlsCertificate", "tlsPrivateKey", "keys", "callers",
 		"authorityEndpoint", "authorityRootCAs", "authorityCredential", "requestTimeout", "authorityTimeout",
 		"maxInFlight", "authorityConnections", "maxConnections")
-	if err != nil {
-		return result, err
-	}
+}
+
+func decodeOwnerOperations(fields map[string]json.RawMessage, result *ownerRuntime) error {
 	result.metadataEnabled = true // Preserve the original two-GET file when selectors are absent.
 	var importSessionListEnabled bool
 	for name, target := range map[string]*bool{
@@ -138,182 +164,222 @@ func decodeOwnerRuntime(raw []byte, writeTimeout time.Duration) (ownerRuntime, e
 		"analysisInputGrantsEnabled":         &result.analysisGrantsEnabled,
 	} {
 		if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
-			return result, errOwnerRuntime
+			return errOwnerRuntime
 		}
 	}
+
 	listBytes, hasListBudget := fields["importSessionListResponseBytes"]
 	if hasListBudget != importSessionListEnabled {
-		return result, errOwnerRuntime
+		return errOwnerRuntime
 	}
 	if importSessionListEnabled && (json.Unmarshal(listBytes, &result.importSessionListBytes) != nil ||
 		result.importSessionListBytes < 1 || result.importSessionListBytes > importing.MaxSessionListResponseBytes) {
-		return result, errOwnerRuntime
+		return errOwnerRuntime
 	}
 
 	if !result.hasRoute() {
-		return result, errOwnerRuntime
+		return errOwnerRuntime
+	}
+	return nil
+}
+
+func decodeOwnerTLS(fields map[string]json.RawMessage) (*tls.Config, error) {
+	chain, err := ownerText(fields, "tlsCertificate")
+	if err != nil {
+		return nil, err
+	}
+	key, err := ownerText(fields, "tlsPrivateKey")
+	if err != nil {
+		return nil, err
 	}
 
-	_, hasNode := fields["snowflakeNode"]
-	_, hasIDTimeout := fields["snowflakeTimeout"]
-	createsEnabled := result.allocatesID()
-	if hasNode != createsEnabled || hasIDTimeout != createsEnabled {
-		return result, errOwnerRuntime
-	}
-
-	text := make(map[string]string)
-	for _, name := range []string{"tlsCertificate", "tlsPrivateKey", "authorityEndpoint", "authorityRootCAs",
-		"authorityCredential", "requestTimeout", "authorityTimeout"} {
-		var value string
-		if json.Unmarshal(fields[name], &value) != nil || value == "" {
-			return result, errOwnerRuntime
-		}
-		text[name] = value
-	}
-	certificate, err := tls.X509KeyPair([]byte(text["tlsCertificate"]), []byte(text["tlsPrivateKey"]))
+	certificate, err := tls.X509KeyPair([]byte(chain), []byte(key))
 	if err != nil || len(certificate.Certificate) == 0 {
-		return result, errOwnerRuntime
+		return nil, errOwnerRuntime
 	}
 	leaf, err := x509.ParseCertificate(certificate.Certificate[0])
 	if err != nil || time.Now().Before(leaf.NotBefore) || !time.Now().Before(leaf.NotAfter) {
-		return result, errOwnerRuntime
+		return nil, errOwnerRuntime
 	}
-	result.tls = &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{"http/1.1"}, Certificates: []tls.Certificate{certificate}}
-	result.admission.Now = time.Now
-	result.admission.AuthorityEndpoint = text["authorityEndpoint"]
-	result.admission.AuthorityRootCAs, err = ownerRootCAs(text["authorityRootCAs"])
+
+	return &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{"http/1.1"}, Certificates: []tls.Certificate{certificate}}, nil
+}
+
+// decodeOwnerTimeouts also reads the Snowflake node, which is set exactly when an operation creates an ID.
+func decodeOwnerTimeouts(fields map[string]json.RawMessage, writeTimeout time.Duration, result *ownerRuntime) error {
+	request, err := ownerDuration(fields, "requestTimeout")
+	if err != nil || request >= writeTimeout {
+		return errOwnerRuntime
+	}
+	authority, err := ownerDuration(fields, "authorityTimeout")
+	if err != nil || authority > request {
+		return errOwnerRuntime
+	}
+	result.admission.RequestTimeout, result.admission.AuthorityTimeout = request, authority
+
+	node, hasNode := fields["snowflakeNode"]
+	_, hasIDTimeout := fields["snowflakeTimeout"]
+	if hasNode != result.allocatesID() || hasIDTimeout != result.allocatesID() {
+		return errOwnerRuntime
+	}
+	if !result.allocatesID() {
+		return nil
+	}
+	if json.Unmarshal(node, &result.snowflakeNode) != nil || result.snowflakeNode < 0 || result.snowflakeNode > 1023 {
+		return errOwnerRuntime
+	}
+	result.snowflakeTimeout, err = ownerDuration(fields, "snowflakeTimeout")
+	if err != nil || result.snowflakeTimeout > request {
+		return errOwnerRuntime
+	}
+	return nil
+}
+
+func decodeOwnerFeatures(fields map[string]json.RawMessage, result *ownerRuntime) error {
+	var err error
+	result.importCreate, err = decodeOwnerFeature(fields, "importCreateSettings", result.importCreateEnabled,
+		func(raw []byte) (importCreateRuntime, error) {
+			return decodeImportCreateRuntime(raw, result.admission.RequestTimeout)
+		})
 	if err != nil {
-		return result, err
+		return err
 	}
-	result.admission.RequestTimeout, err = time.ParseDuration(text["requestTimeout"])
-	if err != nil || result.admission.RequestTimeout <= 0 || result.admission.RequestTimeout >= writeTimeout {
-		return result, errOwnerRuntime
+	result.importValidate, err = decodeOwnerFeature(fields, "importValidateSettings", result.importValidateEnabled,
+		decodeImportValidateRuntime)
+	if err != nil {
+		return err
 	}
-	result.admission.AuthorityTimeout, err = time.ParseDuration(text["authorityTimeout"])
-	if err != nil || result.admission.AuthorityTimeout <= 0 || result.admission.AuthorityTimeout > result.admission.RequestTimeout {
-		return result, errOwnerRuntime
+	result.importUpload, err = decodeOwnerFeature(fields, "importArtifactUploadSettings", result.importUploadEnabled,
+		func(raw []byte) (importUploadRuntime, error) {
+			return decodeImportUploadRuntime(raw, result.admission.RequestTimeout)
+		})
+	if err != nil {
+		return err
 	}
-	if createsEnabled {
-		var duration string
-		if json.Unmarshal(fields["snowflakeNode"], &result.snowflakeNode) != nil ||
-			result.snowflakeNode < 0 || result.snowflakeNode > 1023 ||
-			json.Unmarshal(fields["snowflakeTimeout"], &duration) != nil {
-			return result, errOwnerRuntime
-		}
-		result.snowflakeTimeout, err = time.ParseDuration(duration)
-		if err != nil || result.snowflakeTimeout <= 0 || result.snowflakeTimeout > result.admission.RequestTimeout {
-			return result, errOwnerRuntime
-		}
+	result.artifactGrants, err = decodeOwnerFeature(fields, "normalizationArtifactGrantSettings", result.artifactGrantsEnabled,
+		decodeArtifactGrantRuntime)
+	if err != nil {
+		return err
 	}
-	importSettings, hasImportSettings := fields["importCreateSettings"]
-	if hasImportSettings != result.importCreateEnabled {
-		return result, errOwnerRuntime
+	result.analysisGrants, err = decodeOwnerFeature(fields, "analysisInputGrantSettings", result.analysisGrantsEnabled,
+		decodeAnalysisInputGrantRuntime)
+	return err
+}
+
+// decodeOwnerFeature reads the settings of one feature, which are present exactly when it is enabled.
+func decodeOwnerFeature[T any](
+	fields map[string]json.RawMessage, name string, enabled bool, decode func([]byte) (T, error),
+) (T, error) {
+	var none T
+	raw, present := fields[name]
+	if present != enabled {
+		return none, errOwnerRuntime
 	}
-	if result.importCreateEnabled {
-		result.importCreate, err = decodeImportCreateRuntime(importSettings, result.admission.RequestTimeout)
-		if err != nil {
-			return result, err
-		}
+	if !enabled {
+		return none, nil
 	}
-	validateSettings, hasValidateSettings := fields["importValidateSettings"]
-	if hasValidateSettings != result.importValidateEnabled {
-		return result, errOwnerRuntime
-	}
-	if hasValidateSettings {
-		result.importValidate, err = decodeImportValidateRuntime(validateSettings)
-		if err != nil {
-			return result, err
-		}
-	}
-	uploadSettings, hasUploadSettings := fields["importArtifactUploadSettings"]
-	if hasUploadSettings != result.importUploadEnabled {
-		return result, errOwnerRuntime
-	}
-	if hasUploadSettings {
-		result.importUpload, err = decodeImportUploadRuntime(uploadSettings, result.admission.RequestTimeout)
-		if err != nil {
-			return result, err
-		}
-	}
-	grantSettings, hasGrantSettings := fields["normalizationArtifactGrantSettings"]
-	if hasGrantSettings != result.artifactGrantsEnabled {
-		return result, errOwnerRuntime
-	}
-	if hasGrantSettings {
-		result.artifactGrants, err = decodeArtifactGrantRuntime(grantSettings)
-		if err != nil {
-			return result, err
-		}
-	}
-	analysisSettings, hasAnalysisSettings := fields["analysisInputGrantSettings"]
-	if hasAnalysisSettings != result.analysisGrantsEnabled {
-		return result, errOwnerRuntime
-	}
-	if hasAnalysisSettings {
-		result.analysisGrants, err = decodeAnalysisInputGrantRuntime(analysisSettings)
-		if err != nil {
-			return result, err
-		}
-	}
-	for name, target := range map[string]*int{"maxInFlight": &result.admission.MaxInFlight,
-		"authorityConnections": &result.admission.AuthorityConnections, "maxConnections": &result.maxConnections} {
+	return decode(raw)
+}
+
+func decodeOwnerTrust(fields map[string]json.RawMessage, result *ownerRuntime) error {
+	admission := &result.admission
+	admission.Now = time.Now
+	for name, target := range map[string]*int{"maxInFlight": &admission.MaxInFlight,
+		"authorityConnections": &admission.AuthorityConnections, "maxConnections": &result.maxConnections} {
 		if json.Unmarshal(fields[name], target) != nil || *target < 1 || *target > 1024 {
-			return result, errOwnerRuntime
+			return errOwnerRuntime
 		}
 	}
-	result.admission.Keys, err = ownerKeys(fields["keys"])
+
+	var err error
+	if admission.AuthorityEndpoint, err = ownerText(fields, "authorityEndpoint"); err != nil {
+		return err
+	}
+	roots, err := ownerText(fields, "authorityRootCAs")
 	if err != nil {
-		return result, err
+		return err
 	}
-	result.admission.Callers, err = ownerCallers(fields["callers"])
-	if err != nil {
-		return result, err
+	if admission.AuthorityRootCAs, err = ownerRootCAs(roots); err != nil {
+		return err
 	}
-	credential := text["authorityCredential"]
-	if !validOwnerCredential(credential) {
-		return result, errOwnerRuntime
+	if admission.Keys, err = ownerKeys(fields["keys"]); err != nil {
+		return err
 	}
-	for _, caller := range result.admission.Callers {
-		if caller.DeleteAccountAllowed && (!result.accountDeleteEnabled || caller.ID != "core-api") {
-			return result, errOwnerRuntime
-		}
-		if caller.DeleteBookAllowed && (!result.bookDeleteEnabled || caller.ID != "core-api") {
-			return result, errOwnerRuntime
-		}
-		if caller.DeleteArtifactAllowed && (!result.artifactDeleteEnabled || caller.ID != "core-api") {
-			return result, errOwnerRuntime
-		}
-		if caller.DeleteImportSessionAllowed && (!result.sessionDeleteEnabled || caller.ID != "core-api") {
-			return result, errOwnerRuntime
-		}
-		if caller.UploadArtifactAllowed && (!result.importUploadEnabled || caller.ID != "core-api") {
-			return result, errOwnerRuntime
-		}
-		if caller.CreateImportAllowed && (!result.importCreateEnabled || caller.ID != "core-api") {
-			return result, errOwnerRuntime
-		}
-		if caller.ValidateImportAllowed && (!result.importValidateEnabled || caller.ID != "core-api") {
-			return result, errOwnerRuntime
-		}
-		if caller.GetImportSessionAllowed && (!result.importSessionGetEnabled || caller.ID != "core-api") {
-			return result, errOwnerRuntime
-		}
-		if caller.ListImportSessionsAllowed && (!importSessionListEnabled || caller.ID != "core-api") {
-			return result, errOwnerRuntime
-		}
-		for _, inbound := range caller.Credentials {
-			if credential == inbound {
-				return result, errOwnerRuntime
-			}
+	if admission.Callers, err = ownerCallers(fields["callers"]); err != nil {
+		return err
+	}
+	admission.AuthorityCredential, err = ownerAuthorityCredential(fields, admission.Callers)
+	return err
+}
+
+// ownerAuthorityCredential refuses a credential that a caller also uses.
+func ownerAuthorityCredential(
+	fields map[string]json.RawMessage, callers []tradingrecord.OwnerQueryCaller,
+) (func(context.Context) (string, error), error) {
+	credential, err := ownerText(fields, "authorityCredential")
+	if err != nil || !validOwnerCredential(credential) {
+		return nil, errOwnerRuntime
+	}
+	for _, caller := range callers {
+		if slices.Contains(caller.Credentials, credential) {
+			return nil, errOwnerRuntime
 		}
 	}
-	result.admission.AuthorityCredential = func(ctx context.Context) (string, error) {
+
+	return func(ctx context.Context) (string, error) {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
 		return credential, nil
+	}, nil
+}
+
+// ownerCorePermissions are held only by core-api and only while their operation is enabled.
+// The other permissions are checked only when the Gate is built.
+var ownerCorePermissions = []struct {
+	granted func(tradingrecord.OwnerQueryCaller) bool
+	enabled func(ownerRuntime) bool
+}{
+	{func(c tradingrecord.OwnerQueryCaller) bool { return c.DeleteAccountAllowed }, func(r ownerRuntime) bool { return r.accountDeleteEnabled }},
+	{func(c tradingrecord.OwnerQueryCaller) bool { return c.DeleteBookAllowed }, func(r ownerRuntime) bool { return r.bookDeleteEnabled }},
+	{func(c tradingrecord.OwnerQueryCaller) bool { return c.DeleteArtifactAllowed }, func(r ownerRuntime) bool { return r.artifactDeleteEnabled }},
+	{func(c tradingrecord.OwnerQueryCaller) bool { return c.DeleteImportSessionAllowed }, func(r ownerRuntime) bool { return r.sessionDeleteEnabled }},
+	{func(c tradingrecord.OwnerQueryCaller) bool { return c.UploadArtifactAllowed }, func(r ownerRuntime) bool { return r.importUploadEnabled }},
+	{func(c tradingrecord.OwnerQueryCaller) bool { return c.CreateImportAllowed }, func(r ownerRuntime) bool { return r.importCreateEnabled }},
+	{func(c tradingrecord.OwnerQueryCaller) bool { return c.ValidateImportAllowed }, func(r ownerRuntime) bool { return r.importValidateEnabled }},
+	{func(c tradingrecord.OwnerQueryCaller) bool { return c.GetImportSessionAllowed }, func(r ownerRuntime) bool { return r.importSessionGetEnabled }},
+	{func(c tradingrecord.OwnerQueryCaller) bool { return c.ListImportSessionsAllowed }, func(r ownerRuntime) bool { return r.importSessionListBytes > 0 }},
+}
+
+func checkOwnerPermissions(result ownerRuntime) error {
+	for _, caller := range result.admission.Callers {
+		for _, permission := range ownerCorePermissions {
+			if permission.granted(caller) && (!permission.enabled(result) || caller.ID != "core-api") {
+				return errOwnerRuntime
+			}
+		}
 	}
-	return result, nil
+	return nil
+}
+
+func ownerText(fields map[string]json.RawMessage, name string) (string, error) {
+	var value string
+	if json.Unmarshal(fields[name], &value) != nil || value == "" {
+		return "", errOwnerRuntime
+	}
+	return value, nil
+}
+
+func ownerDuration(fields map[string]json.RawMessage, name string) (time.Duration, error) {
+	text, err := ownerText(fields, name)
+	if err != nil {
+		return 0, err
+	}
+	value, err := time.ParseDuration(text)
+	if err != nil || value <= 0 {
+		return 0, errOwnerRuntime
+	}
+	return value, nil
 }
 
 // Optional selectors are still closed, typed, duplicate-free and non-null.
