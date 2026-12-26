@@ -52,7 +52,9 @@ func (s *Service) references(ctx context.Context, run domain.Run) (result.Refere
 }
 
 // manifestReferences reads the review units and their allocations of a manifest whose hash is the published one.
-func manifestReferences(header analyticsrevision.Revision) (map[string]bool, map[result.Allocation]bool, error) {
+func manifestReferences(
+	header analyticsrevision.Revision,
+) (map[string]result.UnitFacts, map[result.Allocation]bool, error) {
 	decoded, err := canonicaljson.Decode(string(header.ManifestJSON))
 	if err != nil {
 		return nil, nil, errRevision
@@ -65,14 +67,16 @@ func manifestReferences(header analyticsrevision.Revision) (map[string]bool, map
 	}
 
 	items, _ := manifest["reviewUnits"].([]any)
-	units, allocations := make(map[string]bool, len(items)), map[result.Allocation]bool{}
+	units, allocations := make(map[string]result.UnitFacts, len(items)), map[result.Allocation]bool{}
 	for _, item := range items {
 		unit, _ := item.(map[string]any)
 		id, _ := unit["reviewUnitId"].(string)
-		if id == "" || units[id] {
+		instrument, _ := unit["instrumentId"].(string)
+		direction, _ := unit["direction"].(string)
+		if _, repeated := units[id]; repeated || id == "" || instrument == "" || direction == "" {
 			return nil, nil, errRevision
 		}
-		units[id] = true
+		units[id] = result.UnitFacts{InstrumentID: instrument, Direction: direction}
 
 		rows, _ := unit["allocations"].([]any)
 		for _, row := range rows {

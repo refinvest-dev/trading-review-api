@@ -15,6 +15,7 @@ const (
 
 	roleExcluded = "EXCLUDED"
 	roleBoundary = "SELECTION_BOUNDARY"
+	roleBaseline = "PRIOR_BASELINE"
 
 	reasonZeroDenominator = "ZERO_DENOMINATOR"
 	reasonFewBaselines    = "INSUFFICIENT_PRIOR_BASELINE"
@@ -92,53 +93,6 @@ func (v *verifier) reentry(s *shape, available bool, value any) {
 	}
 	s.rationalWhen(available, values["entryWithinWindowRate"])
 	s.distributionWhen(available, values["elapsedTimeDistribution"])
-}
-
-func (v *verifier) exposure(s *shape, available bool, value any) {
-	values := s.object(value, "pairCount", "increasedCount", "equalCount", "decreasedCount",
-		"medianNextEntryVsLossEpisodeRatio", "ratioDistribution", "percentageDeltaDistribution",
-		"absoluteDeltaByCurrency", "pairs")
-	for _, name := range []string{"pairCount", "increasedCount", "equalCount", "decreasedCount"} {
-		s.integer(values[name])
-	}
-	s.rationalWhen(available, values["medianNextEntryVsLossEpisodeRatio"])
-	s.distributionWhen(available, values["ratioDistribution"])
-	s.distributionWhen(available, values["percentageDeltaDistribution"])
-
-	currencies := ordered{shape: s, unique: true}
-	deltas := s.array(values["absoluteDeltaByCurrency"])
-	s.require(available || len(deltas) == 0)
-	for _, item := range deltas {
-		delta := s.object(item, "currency", "distribution")
-		currencies.next(s.text(delta["currency"]))
-		s.distribution(delta["distribution"])
-	}
-
-	pairs := ordered{shape: s, unique: true}
-	for _, item := range s.array(values["pairs"]) {
-		pair := s.object(item, "lossId", "entryId", "currency", "lossNotional", "entryNotional", "absoluteDelta",
-			"ratio", "percentageDelta", "sameInstrument", "sameDirection", "baselineEpisodeIds", "baselineMedian",
-			"baselineRatio", "baselineDelta", "baselineReason")
-		loss, entry := v.unit(s, pair["lossId"]), v.unit(s, pair["entryId"])
-		pairs.next(loss, entry, s.text(pair["currency"]))
-		for _, name := range []string{"lossNotional", "entryNotional", "absoluteDelta"} {
-			s.decimal(pair[name])
-		}
-		s.rational(pair["ratio"])
-		s.rational(pair["percentageDelta"])
-		s.boolean(pair["sameInstrument"])
-		s.boolean(pair["sameDirection"])
-		for _, baseline := range s.identifiers(pair["baselineEpisodeIds"]) {
-			v.referUnit(baseline)
-		}
-
-		reason, lacking := s.nullableText(pair["baselineReason"])
-		s.require(!lacking || reason == reasonFewBaselines || reason == reasonZeroDenominator)
-		s.require(lacking || pair["baselineMedian"] != nil)
-		s.rationalWhen(pair["baselineMedian"] != nil, pair["baselineMedian"])
-		s.rationalWhen(!lacking, pair["baselineRatio"])
-		s.rationalWhen(!lacking, pair["baselineDelta"])
-	}
 }
 
 func (v *verifier) holding(s *shape, available bool, value any) {
@@ -230,7 +184,7 @@ func (v *verifier) relation(s *shape, value any) string {
 	for _, item := range s.array(r["candidates"]) {
 		candidate := s.object(item, "entryId", "role", "openedAt", "membershipId")
 		entry := v.unit(s, candidate["entryId"])
-		role := s.oneOf(candidate["role"], "REVERSAL_SEPARATE", "SAME_TIMESTAMP", "AFTER_WINDOW",
+		role := s.oneOf(candidate["role"], "REVERSAL_SEPARATE", "SAME_TIMESTAMP",
 			"MISSING_STABLE_EPISODE_TIME", "SELECTED_EARLIEST", "LATER_NOT_LINKED")
 		// A candidate without a time comes last. The time is compared as text, as every sort key is.
 		missing, opened := "1", ""

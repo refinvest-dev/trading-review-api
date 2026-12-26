@@ -11,6 +11,7 @@
 spool을 공개 contract로 빌리는 것으로 정했다. U10은 stale 결과를 보류만 했다.
 [U11](../../../engineering/ANALYSIS_PUBLICATION_VERIFICATION.md)도 격리 구현했다. 응답표에 없던 경우의 처리는 그 기록에 있다.
 [U12](../../../engineering/ANALYSIS_PIPELINE_VERIFICATION.md)가 Worker에 연결하고 실제 Compute와 큰 결과로 확인했다.
+[ADR-107](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_ANALYSIS_RESULT_SIZE_POLICY.md)에 따라 검증 대상을 [결과 V2](../../../engineering/ANALYSIS_RESULT_V2_VERIFICATION.md)로 바꿨다(2026-12-26). 지원하지 않는 version 쌍은 `RESULT_SCHEMA_UNSUPPORTED`다.
 
 대조한 source는 D13과 같다(Go `e467cf0`, Context `3106d56`, Compute `f7f6332`). 읽었고 실행하지 않았다.
 
@@ -116,7 +117,7 @@ payload는 51.7 MB다. 암호화는 발행 Revision row와 같이 DB의 at-rest 
   Metric 하나는 `metricHash`를 위해 통째로 필요하므로 가장 큰 Metric의 메모리를 측정한다.
 - 참조 확인의 ID 집합은 F1이 쓰는 Record 공개 contract [`analyticsrevision`](../../../internal/modules/tradingrecord/contract/analyticsrevision/revision.go)을
   page로 읽어 만든다. allocation ID는 그 manifest에서 얻는다. 읽는 중 삭제·비활성이면 stale 처리다.
-- 고정 vector(`fixtures/trading-analytics/result-integrity-v1.json`)를 testdata로 가져와 production code가 모든 digest를 재현해야 한다.
+- 고정 vector(`fixtures/trading-analytics/result-integrity-v2.json`)를 testdata로 가져와 production code가 모든 digest를 재현해야 한다.
   canonical JSON은 `platform`의 기존 함수를 쓴다.
 
 ## D14-5 발행 Tx

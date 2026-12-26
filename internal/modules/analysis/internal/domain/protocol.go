@@ -7,10 +7,10 @@ const (
 	ResultTransportMode    = "SINGLE_RESOURCE"
 )
 
-// The values of a delivered Analytics result that this service can receive.
+// The values of a delivered Analytics result that this service can receive. V1 is not supported (ADR-107).
 const (
-	ResultSchemaVersion     = "TRADING_ANALYTICS_RESULT_SCHEMA_V1"
-	ResultHashSpecification = "TRADING_ANALYTICS_RESULT_HASH_V1"
+	ResultSchemaVersion     = "TRADING_ANALYTICS_RESULT_SCHEMA_V2"
+	ResultHashSpecification = "TRADING_ANALYTICS_RESULT_HASH_V2"
 	ResultMediaType         = "application/vnd.refinvest.trading-analytics+json"
 	ResultContentEncoding   = "identity"
 )

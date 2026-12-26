@@ -14,8 +14,11 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/canonicaljson"
 )
 
-// vectorResultHash is the hash the contract fixes for the vector.
-const vectorResultHash = "29fc9f6665cfe683c8d1a17be8292ab756a3057306738a06e3f6c752ecc4ff5d"
+// The hashes the contract fixes for the vectors. The one of V1 is the record of a form that is no longer supported.
+const (
+	vectorResultHash   = "8ef0b0b6b18a4e8b49ab4b49307c895b6fc599c000a0727fcd26dec17e35ef7c"
+	vectorResultHashV1 = "29fc9f6665cfe683c8d1a17be8292ab756a3057306738a06e3f6c752ecc4ff5d"
+)
 
 // delivery is a payload around the sections of the contract's vector, with the values it has to agree with.
 type delivery struct {
@@ -27,7 +30,13 @@ type delivery struct {
 
 func delivered(t *testing.T) *delivery {
 	t.Helper()
-	raw, err := os.ReadFile("testdata/result-integrity-v1.json")
+
+	return deliveredVector(t, "testdata/result-integrity-v2.json", vectorResultHash)
+}
+
+func deliveredVector(t *testing.T, path, resultHash string) *delivery {
+	t.Helper()
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +54,7 @@ func delivered(t *testing.T) *delivery {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if vector["expectedResultHash"] != vectorResultHash {
+	if vector["expectedResultHash"] != resultHash {
 		t.Fatal("the copied vector is not the one of the contract")
 	}
 
@@ -56,14 +65,14 @@ func delivered(t *testing.T) *delivery {
 			"deletionGeneration": json.Number("0"), "status": "COMPLETED",
 			"targetVersionSet": manifest["targetVersionSet"], "analysisConfigHash": configHash, "inputHash": inputHash,
 			"inputHashSpecificationVersion":  analysis.InputHashSpecification,
-			"resultSchemaVersion":            analysis.ResultSchemaVersion,
-			"resultHashSpecificationVersion": analysis.ResultHashSpecification,
+			"resultSchemaVersion":            manifest["resultSchemaVersion"],
+			"resultHashSpecificationVersion": manifest["resultHashSpecificationVersion"],
 			"counts":                         vector["counts"], "sectionDigests": vector["sectionDigests"],
-			"resultDigestManifest": manifest, "evidenceHash": vector["evidenceHash"], "resultHash": vectorResultHash,
+			"resultDigestManifest": manifest, "evidenceHash": vector["evidenceHash"], "resultHash": resultHash,
 			"createdAt": "2026-07-01T00:00:00Z", "terminalAt": "2026-07-01T00:00:01.5Z",
 		},
 		expected: Expected{RunID: 71, JobID: "job-1", InputHash: inputHash, ConfigHash: configHash,
-			VersionSet: versions, AttemptToken: "attempt-1", PayloadID: "payload-1", ResultHash: vectorResultHash,
+			VersionSet: versions, AttemptToken: "attempt-1", PayloadID: "payload-1", ResultHash: resultHash,
 			MaxPayloadBytes: 1 << 20},
 	}
 	sections := vector["sections"].(map[string]any)
@@ -79,7 +88,12 @@ func delivered(t *testing.T) *delivery {
 		}
 		return ids
 	}
-	d.references = References{Units: set("reviewUnitIds"), Records: set("recordIds"),
+	// The catalog does not say what a unit traded. Every entry of the vector with a baseline is of this kind.
+	units := map[string]UnitFacts{}
+	for id := range set("reviewUnitIds") {
+		units[id] = UnitFacts{InstrumentID: "instrument-a", Direction: "LONG"}
+	}
+	d.references = References{Units: units, Records: set("recordIds"),
 		Snapshots: set("sourceEvidenceSnapshotIds"), Allocations: map[Allocation]bool{}}
 	for _, item := range catalog["allocations"].([]any) {
 		allocation := item.(map[string]any)
@@ -166,7 +180,7 @@ func TestVerifyReproducesEveryDigestOfTheContractVector(t *testing.T) {
 		verified.CountsJSON != string(counts) || verified.SectionDigestsJSON != string(digests) {
 		t.Fatalf("digests differ: %+v", verified)
 	}
-	if len(verified.Metrics) != 3 || len(verified.Memberships) != 13 {
+	if len(verified.Metrics) != 3 || len(verified.Memberships) != 50 {
 		t.Fatalf("%d metrics and %d memberships", len(verified.Metrics), len(verified.Memberships))
 	}
 	for i, membership := range verified.Memberships {
@@ -185,11 +199,12 @@ func TestVerifyReproducesEveryDigestOfTheContractVector(t *testing.T) {
 			classified++
 		}
 	}
-	if classified != 5 || len(verified.Units) < classified {
+	if classified != 10 || len(verified.Units) != 10 {
 		t.Fatalf("units: %+v", verified.Units)
 	}
 	for _, metric := range verified.Metrics {
-		for _, private := range []string{"scalarInputs", "relationIds", "membershipIds", "metricHash"} {
+		for _, private := range []string{"scalarInputs", "relationIds", "membershipIds", "metricHash", "pairs",
+			"baselineGroups"} {
 			if strings.Contains(metric.JSON, `"`+private+`"`) {
 				t.Fatalf("%s is in the projection of %s", private, metric.ID)
 			}
@@ -215,7 +230,7 @@ func TestVerifyNamesTheFirstFailedStep(t *testing.T) {
 		{"wrong type", func(d *delivery) { d.item(fieldMetrics, 0)["populationCount"] = "5" }, true, CodeSchema},
 		{"NUL in a text", func(d *delivery) { d.item(fieldMetrics, 0)["status"] = "A\x00" }, false, CodeSchema},
 		{"other metric version", func(d *delivery) { d.item(fieldMetrics, 0)["definitionVersion"] = "2" }, true, CodeVersionPin},
-		{"other result schema", func(d *delivery) { d.root["resultSchemaVersion"] = "V2" }, false, CodeVersionPin},
+		{"other result schema", func(d *delivery) { d.root["resultSchemaVersion"] = "V3" }, false, CodeSchema},
 		{"other version set", func(d *delivery) {
 			set := map[string]any{}
 			for name, value := range d.root["targetVersionSet"].(map[string]any) {
@@ -309,13 +324,20 @@ func TestVerifyNamesTheFirstFailedStep(t *testing.T) {
 }
 
 // pair is the first loss and entry pair of the vector.
-func (d *delivery) pair() map[string]any {
+func (d *delivery) pair() map[string]any { return d.exposure()["pairs"].([]any)[0].(map[string]any) }
+
+// group is the only baseline group of the vector: five episodes, of which its two pairs take three and five.
+func (d *delivery) group() map[string]any {
+	return d.exposure()["baselineGroups"].([]any)[0].(map[string]any)
+}
+
+func (d *delivery) exposure() map[string]any {
 	for i := range d.items(fieldMetrics) {
 		if values := d.item(fieldMetrics, i)["values"].(map[string]any); values["pairs"] != nil {
-			return values["pairs"].([]any)[0].(map[string]any)
+			return values
 		}
 	}
-	panic("the vector has no pair")
+	panic("the vector has no pairs")
 }
 
 func (d *delivery) unit() string { return d.item(fieldOutcomes, 0)["reviewUnitId"].(string) }

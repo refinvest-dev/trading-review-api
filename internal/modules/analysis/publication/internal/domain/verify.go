@@ -17,11 +17,14 @@ import (
 
 // References are the IDs of the pinned Revision that a result may name.
 type References struct {
-	Units       map[string]bool
+	Units       map[string]UnitFacts
 	Allocations map[Allocation]bool
 	Records     map[string]bool
 	Snapshots   map[string]bool
 }
+
+// UnitFacts are what the baseline group of a review unit has to agree with.
+type UnitFacts struct{ InstrumentID, Direction string }
 
 // Allocation is one allocation of a review unit.
 type Allocation struct{ UnitID, ID string }
@@ -108,6 +111,8 @@ type verifier struct {
 	memberships map[string]bool
 	relations   map[string]bool
 	classified  []classification
+	// baselines are the review units that the baseline groups hold.
+	baselines map[string]bool
 
 	failedAt step
 	code     string
@@ -120,7 +125,8 @@ type verifier struct {
 func Verify(ctx context.Context, payload io.Reader, e Expected, d Descriptor, references References) (Verified, error) {
 	source := &source{ctx: ctx, from: payload}
 	v := &verifier{expected: e, descriptor: d, references: references, definitions: e.VersionSet.Definitions(),
-		sections: map[string]*section{}, memberships: map[string]bool{}, relations: map[string]bool{}}
+		sections: map[string]*section{}, memberships: map[string]bool{}, relations: map[string]bool{},
+		baselines: map[string]bool{}}
 	for _, kind := range sectionKinds {
 		v.sections[kind.field] = newSection(kind)
 	}
@@ -172,7 +178,7 @@ func (v *verifier) reject(at step, code string) {
 // a later item can still have a fault of an earlier step.
 func (v *verifier) item(field string, value any) error {
 	if field == fieldFindings {
-		// The rule set of V1 has none, whatever the counts say.
+		// The V1 rule set, which is still the only one, has none, whatever the counts say.
 		v.reject(stepCounts, CodeCount)
 		return nil
 	}
@@ -232,9 +238,10 @@ func (v *verifier) metricHash(id string, value any) error {
 
 	projection := map[string]any{"id": id}
 	for _, name := range []string{"definitionId", "definitionVersion", "status", "findingEligibility",
-		"requiredCapabilities", "populationCount", "eligibleCount", "excludedCount", "excludedReasonCounts", "values"} {
+		"requiredCapabilities", "populationCount", "eligibleCount", "excludedCount", "excludedReasonCounts"} {
 		projection[name] = metric[name]
 	}
+	projection["values"] = publicValues(metric["values"])
 	if raw, err = marshal(projection); err != nil {
 		return err
 	}
@@ -250,7 +257,11 @@ func (v *verifier) unit(s *shape, value any) string {
 	return id
 }
 
-func (v *verifier) referUnit(id string) { v.evidence(v.references.Units, id) }
+func (v *verifier) referUnit(id string) {
+	if _, known := v.references.Units[id]; !known {
+		v.reject(stepReferences, CodeEvidenceReference)
+	}
+}
 
 func (v *verifier) evidence(known map[string]bool, id string) {
 	if !known[id] {
@@ -298,6 +309,8 @@ func (v *verifier) root(s *shape, root map[string]any) {
 		fieldObservations, fieldMetrics, fieldRelations, fieldMemberships, fieldFindings, "evidenceHash", "resultHash",
 		"createdAt", "terminalAt")
 	s.oneOf(root["status"], "COMPLETED")
+	s.oneOf(root["resultSchemaVersion"], analysis.ResultSchemaVersion)
+	s.oneOf(root["resultHashSpecificationVersion"], analysis.ResultHashSpecification)
 	s.moment(root["createdAt"])
 	s.moment(root["terminalAt"])
 	generation := s.integer(root["deletionGeneration"])
@@ -311,8 +324,7 @@ func (v *verifier) root(s *shape, root map[string]any) {
 	}
 
 	pin, err := marshal(root["targetVersionSet"])
-	if err != nil || !v.expected.pinned(pin) || root["resultSchemaVersion"] != d.ResultSchemaVersion ||
-		root["resultHashSpecificationVersion"] != d.ResultHashSpecification {
+	if err != nil || !v.expected.pinned(pin) {
 		s.fail(CodeVersionPin)
 		return
 	}
@@ -362,6 +374,8 @@ func (v *verifier) resolve() {
 			}
 		}
 	}
+
+	v.priorBaselines()
 
 	units := make(map[string]bool, len(v.classified))
 	unitOf := make(map[string]string, len(v.verified.Memberships))

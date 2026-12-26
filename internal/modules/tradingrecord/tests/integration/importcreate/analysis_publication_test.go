@@ -236,7 +236,8 @@ func (r receiptRig) complete(t *testing.T, runID int64, padding int) {
 }
 
 // resultOf builds a small result of the Run's Revision that keeps every rule of the contract: each review unit is
-// classified and is a subject of the holding metric, and one of them is excluded from the reentry metric.
+// classified and is a subject of the holding metric, one of them is excluded from the reentry metric, and the
+// exposure metric has one pair with a prior baseline of one.
 func (r receiptRig) resultOf(t *testing.T, runID int64, job map[string]any, padding int) computeResult {
 	t.Helper()
 	units, evidence := r.revisionEvidence(t, runID)
@@ -275,7 +276,8 @@ func (r receiptRig) resultOf(t *testing.T, runID int64, job map[string]any, padd
 	}
 	memberships, outcomes, observations := []any{}, []any{}, []any{}
 	excluded := membership(reentry, units[0], "EXCLUDED", "ONGOING_EPISODE")
-	memberships = append(memberships, excluded)
+	baseline := membership(exposure, units[0], "PRIOR_BASELINE", nil)
+	memberships = append(memberships, excluded, baseline)
 	holders := []any{}
 	for _, unit := range units {
 		subject := membership(holding, unit, "SUBJECT", nil)
@@ -300,7 +302,18 @@ func (r receiptRig) resultOf(t *testing.T, runID int64, job map[string]any, padd
 			"medianRatioReason"), "winCount", "lossCount", "breakevenCount", "unavailableCount"),
 	}
 	values[exposure].(map[string]any)["absoluteDeltaByCurrency"] = []any{}
-	values[exposure].(map[string]any)["pairs"] = []any{}
+	entry := units[len(units)-1]
+	groupID := evidence[entry].instrument + ":" + evidence[entry].direction + ":USDT"
+	one, zero := map[string]any{"numerator": "1", "denominator": "1"}, map[string]any{"numerator": "0", "denominator": "1"}
+	overlay(values[exposure].(map[string]any), map[string]any{
+		"pairCount": count(1), "equalCount": count(1),
+		"baselineGroups": []any{map[string]any{"baselineGroupId": groupID, "instrumentId": evidence[entry].instrument,
+			"direction": evidence[entry].direction, "currency": "USDT", "episodeIds": []any{units[0]}}},
+		"pairs": []any{map[string]any{"lossId": units[0], "entryId": entry, "currency": "USDT", "lossNotional": "1",
+			"entryNotional": "1", "absoluteDelta": "0", "ratio": one, "percentageDelta": zero, "sameInstrument": true,
+			"sameDirection": true, "baselineGroupId": groupID, "baselineEpisodeCount": count(1), "baselineMedian": nil,
+			"baselineRatio": nil, "baselineDelta": nil, "baselineReason": "INSUFFICIENT_PRIOR_BASELINE"}},
+	})
 	metrics := []any{}
 	for _, id := range []string{reentry, exposure, holding} {
 		metric := map[string]any{"metricId": id, "definitionId": id, "definitionVersion": "1",
@@ -313,6 +326,9 @@ func (r receiptRig) resultOf(t *testing.T, runID int64, job map[string]any, padd
 			metric["populationCount"], metric["excludedCount"] = count(1), count(1)
 			metric["excludedReasonCounts"] = map[string]any{"ONGOING_EPISODE": count(1)}
 			metric["membershipIds"] = []any{excluded["membershipId"]}
+		case exposure:
+			metric["populationCount"], metric["eligibleCount"] = count(1), count(1)
+			metric["membershipIds"] = []any{baseline["membershipId"]}
 		case holding:
 			metric["populationCount"], metric["eligibleCount"] = count(len(units)), count(len(units))
 			metric["membershipIds"] = holders
@@ -332,14 +348,14 @@ func (r receiptRig) resultOf(t *testing.T, runID int64, job map[string]any, padd
 	} {
 		counts[section.count] = count(len(section.items))
 		digests = append(digests, map[string]any{"sectionType": section.name, "itemCount": count(len(section.items)),
-			"hashSpecificationVersion": "TRADING_ANALYTICS_RESULT_HASH_V1", "sectionHash": hashOf(section.items)})
+			"hashSpecificationVersion": "TRADING_ANALYTICS_RESULT_HASH_V2", "sectionHash": hashOf(section.items)})
 	}
 	shared := map[string]any{
 		"analysisConfigHash": job["analysisConfigHash"], "inputHash": job["expectedInputHash"],
 		"inputHashSpecificationVersion":  job["inputHashSpecificationVersion"],
 		"targetVersionSet":               job["targetVersionSet"],
-		"resultSchemaVersion":            "TRADING_ANALYTICS_RESULT_SCHEMA_V1",
-		"resultHashSpecificationVersion": "TRADING_ANALYTICS_RESULT_HASH_V1",
+		"resultSchemaVersion":            "TRADING_ANALYTICS_RESULT_SCHEMA_V2",
+		"resultHashSpecificationVersion": "TRADING_ANALYTICS_RESULT_HASH_V2",
 		"counts":                         counts, "sectionDigests": digests,
 	}
 	resultHash := hashOf(shared)
@@ -376,7 +392,10 @@ func (r receiptRig) resultOf(t *testing.T, runID int64, job map[string]any, padd
 	return computeResult{runID: runID, payloadID: payloadID, payload: payload, descriptor: descriptor}
 }
 
-type unitEvidence struct{ allocations, records, snapshots []any }
+type unitEvidence struct {
+	instrument, direction           string
+	allocations, records, snapshots []any
+}
 
 // revisionEvidence are the review units of the Run's Revision, sorted, and what each may refer to.
 func (r receiptRig) revisionEvidence(t *testing.T, runID int64) ([]string, map[string]unitEvidence) {
@@ -405,6 +424,8 @@ WHERE id=$1`, runID).Scan(&request.OwnerID, &request.RevisionID); err != nil {
 	var manifest struct {
 		ReviewUnits []struct {
 			ID          string `json:"reviewUnitId"`
+			Instrument  string `json:"instrumentId"`
+			Direction   string `json:"direction"`
 			Allocations []struct {
 				ID string `json:"allocationId"`
 			} `json:"allocations"`
@@ -421,7 +442,7 @@ WHERE id=$1`, runID).Scan(&request.OwnerID, &request.RevisionID); err != nil {
 			allocations = append(allocations, allocation.ID)
 		}
 		slices.Sort(allocations)
-		item := unitEvidence{allocations: []any{}, records: []any{rows[0].RecordID}, snapshots: []any{rows[0].SnapshotID}}
+		item := unitEvidence{instrument: unit.Instrument, direction: unit.Direction, allocations: []any{}, records: []any{rows[0].RecordID}, snapshots: []any{rows[0].SnapshotID}}
 		for _, id := range allocations {
 			item.allocations = append(item.allocations, id)
 		}
@@ -533,13 +554,14 @@ FROM trading_analysis_results s WHERE s.run_id=$1`, runID).Scan(&resultID, &epoc
 
 	units, _ := r.revisionEvidence(t, runID)
 	if n := r.count(t, `SELECT count(*) FROM trading_analysis_result_metrics
-WHERE projection_json::jsonb->>'id'=metric_id AND projection_json NOT LIKE '%metricHash%'`); n != 3 {
+WHERE projection_json::jsonb->>'id'=metric_id AND projection_json NOT LIKE '%metricHash%'
+AND projection_json NOT LIKE '%baseline%' AND projection_json NOT LIKE '%"pairs"%'`); n != 3 {
 		t.Fatal("metrics", n)
 	}
 	// The IDs are ASCII here, so their UTF-16BE is every byte behind a zero.
 	if n := r.count(t, `SELECT count(*) FROM trading_analysis_result_memberships WHERE (role='EXCLUDED')=
 (exclusion_reason IS NOT NULL) AND encode(sort_key,'hex')=regexp_replace(encode(convert_to(membership_id,'UTF8'),'hex'),
-'(..)','00\1','g')`); n != len(units)+1 {
+'(..)','00\1','g')`); n != len(units)+2 {
 		t.Fatal("memberships", n, "units", len(units))
 	}
 	if n := r.count(t, `SELECT count(*) FROM trading_analysis_result_units WHERE classified`); n != len(units) {
@@ -612,6 +634,8 @@ func TestAnalysisResultThatMustNotBePublishedFailsItsRun(t *testing.T) {
 		{"foreign job", describing("jobId", "job-other"), nil, 1, "INTERNAL_ERROR", contract.ErrDefect},
 		{"other payload", describing("payloadId", "payload-other"), nil, 1, "INTERNAL_ERROR", contract.ErrDefect},
 		{"version set", describing("targetVersionSet", map[string]any{}), nil, 1, "RESULT_VERSION_PIN_MISMATCH", nil},
+		{"result V1", describing("resultSchemaVersion", "TRADING_ANALYTICS_RESULT_SCHEMA_V1"), nil, 1,
+			"RESULT_SCHEMA_UNSUPPORTED", nil},
 		{"unknown property", describing("extra", true), nil, 1, "RESULT_SCHEMA_UNSUPPORTED", nil},
 		{"encoding", describing("contentEncoding", "gzip"), nil, 1, "RESULT_CONTENT_ENCODING_UNSUPPORTED", nil},
 		{"over the limit", describing("byteSize", int64(1)<<50), nil, 1, "RESULT_PAYLOAD_LIMIT_EXCEEDED", nil},
@@ -825,8 +849,8 @@ func (r receiptRig) mustBeSealed(t *testing.T, runID int64) {
 	t.Helper()
 	got := r.received(t, runID)
 	units, _ := r.revisionEvidence(t, runID)
-	// One header, one chunk, three metrics, the units and their memberships with the excluded one.
-	if got.stored != "SEALED" || got.leased || got.rows != 1+1+3+len(units)+len(units)+1 {
+	// One header, one chunk, three metrics, the units and their memberships with the excluded and the baseline one.
+	if got.stored != "SEALED" || got.leased || got.rows != 1+1+3+len(units)+len(units)+2 {
 		t.Fatalf("sealed = %+v with %d units", got, len(units))
 	}
 	var stored []byte

@@ -62,7 +62,7 @@ func (r sentRig) storeResult(t *testing.T, id int64, status string) {
 payload_sha256,result_hash,evidence_hash,counts_json,section_digests_json,result_schema_version,
 result_hash_specification_version,created_at,published_at)
 VALUES ($1,$1,$2::text,1,'payload',4,repeat('b',64),repeat('a',64),repeat('c',64),'{}','[]',
-'TRADING_ANALYTICS_RESULT_SCHEMA_V1','TRADING_ANALYTICS_RESULT_HASH_V1',clock_timestamp(),
+'TRADING_ANALYTICS_RESULT_SCHEMA_V2','TRADING_ANALYTICS_RESULT_HASH_V2',clock_timestamp(),
 CASE WHEN $2::text='PUBLISHED' THEN clock_timestamp() END)`, id, status)
 	r.exec(t, `INSERT INTO trading_analysis_result_chunks (run_id,ordinal,content)
 SELECT $1,n,'\x7b7d'::bytea FROM generate_series(0,1) n`, id)

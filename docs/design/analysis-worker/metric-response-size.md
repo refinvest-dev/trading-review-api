@@ -1,5 +1,7 @@
 # C9 결정 자료 — 노출 변화 Metric의 응답 크기
 
+후속(2026-12-26): [ADR-107](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_ANALYSIS_RESULT_SIZE_POLICY.md)이 안 4를 채택했다. [공개 `values`에서 pair를 빼는 것](../../../engineering/ANALYSIS_RESULT_V2_VERIFICATION.md)까지 구현했고 pair 조회는 남아 있다.
+
 상태: **Context 결정을 위한 제안**(2026-12-26). 코드·계약·설정을 바꾸지 않았다. 결정과 공개 계약의 정본은 Context다.
 질문은 [D10의 C9](result-reads.md#context에서-먼저-정할-것), 처음 잰 값은 [U13의 측정](../../../engineering/ANALYSIS_RESULT_READ_VERIFICATION.md#arq-a08-응답-크기)이다.
 

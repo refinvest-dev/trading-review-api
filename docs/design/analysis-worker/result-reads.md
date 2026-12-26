@@ -101,7 +101,7 @@ ID 집합은 Analysis가, 사실은 Record가 가진다.
 
 | ID | 질문 | 정하기 전 |
 |---|---|---|
-| C9 | 실측한 Metric·Review 응답이 중계 한도를 넘으면 어떻게 하는가(한도 상향, `pairs` page 분리 등). ADR-106은 실측과 자르지 않음만 정했다 | route 비활성. 측정 결과가 한도 안이면 질문이 사라진다. **[U13의 측정](../../../engineering/ANALYSIS_RESULT_READ_VERIFICATION.md#arq-a08-응답-크기)은 기존 중계 한도(2 MiB)를 약 330 unit에서 넘어 결정이 필요하다.** [결정 자료](metric-response-size.md)(2026-12-26, 제안) |
+| C9 | 실측한 Metric·Review 응답이 중계 한도를 넘으면 어떻게 하는가(한도 상향, `pairs` page 분리 등). ADR-106은 실측과 자르지 않음만 정했다 | route 비활성. 측정 결과가 한도 안이면 질문이 사라진다. **[U13의 측정](../../../engineering/ANALYSIS_RESULT_READ_VERIFICATION.md#arq-a08-응답-크기)은 기존 중계 한도(2 MiB)를 약 330 unit에서 넘어 결정이 필요하다.** [결정 자료](metric-response-size.md). **결정(2026-12-26): [ADR-107](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_ANALYSIS_RESULT_SIZE_POLICY.md)이 pair를 별도 조회로 나눴다** |
 
 `lineage`, evidence 조회, membership 첫 page 뒤는 ADR-106이 다음 차수로 정했으므로 묻지 않는다.
 

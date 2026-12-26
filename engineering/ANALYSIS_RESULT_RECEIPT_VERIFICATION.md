@@ -7,6 +7,8 @@
 tick을 돌리는 Worker는 없고 Main이 조립하지 않는다. `migrations/analysis/0014`는 테스트 schema에만 적용했다.
 **분석 접수는 활성화하지 않는다.**
 
+후속(2026-12-26): 이 기록의 결과 형식은 V1이다. 지금은 [결과 V2](ANALYSIS_RESULT_V2_VERIFICATION.md)만 받는다.
+
 대조한 source: Context `3106d56`의
 [Result Delivery](https://github.com/refinvest-dev/context/blob/3106d56/docs/TRADING_ANALYTICS_RESULT_DELIVERY.md)·
 [Result Integrity](https://github.com/refinvest-dev/context/blob/3106d56/docs/TRADING_ANALYTICS_RESULT_INTEGRITY.md)·`openapi/compute-api.yaml`,

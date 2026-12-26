@@ -23,8 +23,8 @@ func (a analysisRig) storeResultHeader(t *testing.T, runID, resultID int64, stat
 	a.exec(t, `INSERT INTO trading_analysis_results (run_id,result_id,status,claim_epoch,payload_id,byte_size,
 payload_sha256,result_hash,evidence_hash,counts_json,section_digests_json,result_schema_version,
 result_hash_specification_version,created_at,published_at)
-VALUES ($1,$2,$3::text,1,'payload',4,repeat('b',64),$4,$5,'{}','[]','TRADING_ANALYTICS_RESULT_SCHEMA_V1',
-'TRADING_ANALYTICS_RESULT_HASH_V1',clock_timestamp(),CASE WHEN $3::text='PUBLISHED' THEN clock_timestamp() END)`,
+VALUES ($1,$2,$3::text,1,'payload',4,repeat('b',64),$4,$5,'{}','[]','TRADING_ANALYTICS_RESULT_SCHEMA_V2',
+'TRADING_ANALYTICS_RESULT_HASH_V2',clock_timestamp(),CASE WHEN $3::text='PUBLISHED' THEN clock_timestamp() END)`,
 		runID, resultID, status, resultHashOf("a", resultID), resultHashOf("c", resultID))
 }
 
