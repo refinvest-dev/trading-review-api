@@ -92,104 +92,141 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	var createAccount, createBook, fallback http.Handler
-	var deleteBook, deleteAccount, deleteArtifact, deleteSession http.Handler
-	var imports *importing.HTTPHandler
-	if o.CreateAccount != nil {
-		createAccount = account.NewCreateHTTP(gate.CreateAccountInput, o.RequestTimeout)
-		fallback = createAccount
-	}
-	if o.CreateBook != nil {
-		createBook = book.NewCreateHTTP(gate.CreateBookInput, o.RequestTimeout)
-		if fallback == nil {
-			fallback = createBook
-		}
-	}
-	if o.DeleteBook != nil {
-		deleteBook, err = deletion.NewBookHTTP(gate.DeleteBookInput, o.RequestTimeout)
-		if err != nil {
-			close()
-			return nil, nil, err
-		}
-		if fallback == nil {
-			fallback = deleteBook
-		}
+	handler, err := openOwnerRoutes(gate, o)
+	if err != nil {
+		close()
+		return nil, nil, err
 	}
 
-	if o.DeleteAccount != nil {
-		deleteAccount, err = deletion.NewAccountHTTP(gate.DeleteAccountInput, o.RequestTimeout)
+	return handler, close, nil
+}
+
+// ownerRoute is what serves the requests of one feature. No request matches two of them.
+type ownerRoute struct {
+	matches func(*http.Request) bool
+	handler http.Handler
+}
+
+func openOwnerRoutes(gate *delegation.Gate, o OwnerAdmissionOptions) (http.Handler, error) {
+	var routes []ownerRoute
+	for _, open := range []func(*delegation.Gate, OwnerAdmissionOptions) ([]ownerRoute, error){
+		openWriteRoutes, openImportRoute, openAnalysisRoute,
+	} {
+		opened, err := open(gate, o)
 		if err != nil {
-			close()
-			return nil, nil, err
+			return nil, err
 		}
-		if fallback == nil {
-			fallback = deleteAccount
-		}
+		routes = append(routes, opened...)
 	}
 
-	if o.DeleteArtifact != nil {
-		deleteArtifact, err = deletion.NewRawArtifactHTTP(gate.DeleteArtifactInput, o.RequestTimeout)
-		if err != nil {
-			close()
-			return nil, nil, err
+	// The reads also answer every request that no route matches.
+	fallback, err := openReads(gate, o)
+	if err != nil {
+		return nil, err
+	}
+	if fallback == nil {
+		if len(routes) == 0 {
+			return nil, owneradmission.ErrConfig
 		}
-		if fallback == nil {
-			fallback = deleteArtifact
-		}
+		fallback = http.HandlerFunc(serveUnmatched)
 	}
 
-	if o.DeleteImportSession != nil {
-		deleteSession, err = deletion.NewSessionHTTP(gate.DeleteImportSessionInput, o.RequestTimeout)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, route := range routes {
+			if route.matches(r) {
+				route.handler.ServeHTTP(w, r)
+				return
+			}
+		}
+		fallback.ServeHTTP(w, r)
+	}), nil
+}
+
+// openWriteRoutes opens the selected creations and deletions, which serve one operation each.
+func openWriteRoutes(gate *delegation.Gate, o OwnerAdmissionOptions) ([]ownerRoute, error) {
+	var routes []ownerRoute
+	for _, operation := range []struct {
+		selected bool
+		matches  func(*http.Request) bool
+		open     func() (http.Handler, error)
+	}{
+		{o.CreateAccount != nil, account.MatchesCreate, func() (http.Handler, error) {
+			return account.NewCreateHTTP(gate.CreateAccountInput, o.RequestTimeout), nil
+		}},
+		{o.CreateBook != nil, book.MatchesCreate, func() (http.Handler, error) {
+			return book.NewCreateHTTP(gate.CreateBookInput, o.RequestTimeout), nil
+		}},
+		{o.DeleteBook != nil, deletion.MatchesBook, func() (http.Handler, error) {
+			return deletion.NewBookHTTP(gate.DeleteBookInput, o.RequestTimeout)
+		}},
+		{o.DeleteAccount != nil, deletion.MatchesAccount, func() (http.Handler, error) {
+			return deletion.NewAccountHTTP(gate.DeleteAccountInput, o.RequestTimeout)
+		}},
+		{o.DeleteArtifact != nil, deletion.MatchesRawArtifact, func() (http.Handler, error) {
+			return deletion.NewRawArtifactHTTP(gate.DeleteArtifactInput, o.RequestTimeout)
+		}},
+		{o.DeleteImportSession != nil, deletion.MatchesSession, func() (http.Handler, error) {
+			return deletion.NewSessionHTTP(gate.DeleteImportSessionInput, o.RequestTimeout)
+		}},
+	} {
+		if !operation.selected {
+			continue
+		}
+		handler, err := operation.open()
 		if err != nil {
-			close()
-			return nil, nil, err
+			return nil, err
 		}
-		if fallback == nil {
-			fallback = deleteSession
-		}
+		routes = append(routes, ownerRoute{matches: operation.matches, handler: handler})
 	}
 
-	importInputs := importing.HTTPOptions{
+	return routes, nil
+}
+
+// openImportRoute opens one handler for all selected Import operations.
+func openImportRoute(gate *delegation.Gate, o OwnerAdmissionOptions) ([]ownerRoute, error) {
+	inputs := importing.HTTPOptions{
 		Timeout: o.RequestTimeout, ListMaxInFlight: o.MaxInFlight, ListMaxResponseBytes: o.ImportSessionListResponseBytes,
 	}
 	if o.CreateImport != nil {
-		importInputs.Create = gate.CreateImportInput
+		inputs.Create = gate.CreateImportInput
 	}
 	if o.ValidateImport != nil {
-		importInputs.Validate = gate.ValidateImportInput
+		inputs.Validate = gate.ValidateImportInput
 	}
 	if o.GetImportSession != nil {
-		importInputs.Get = gate.GetImportSessionInput
+		inputs.Get = gate.GetImportSessionInput
 	}
 	if o.ListImportSessions != nil {
-		importInputs.List = gate.ListImportSessionsInput
+		inputs.List = gate.ListImportSessionsInput
 	}
 	if o.UploadArtifact != nil {
-		importInputs.Upload = gate.UploadImportArtifactInput
+		inputs.Upload = gate.UploadImportArtifactInput
 	}
-	if !importInputs.Empty() {
-		imports, err = importing.NewHTTP(importInputs)
-		if err != nil {
-			close()
-			return nil, nil, err
-		}
-		if fallback == nil {
-			fallback = imports
-		}
+	if inputs.Empty() {
+		return nil, nil
 	}
 
-	var analysis AnalysisRoutes
-	if o.MountAnalysis != nil {
-		analysis, err = o.MountAnalysis(gate.Analysis())
-		if err != nil {
-			close()
-			return nil, nil, err
-		}
-		if fallback == nil {
-			fallback = analysis
-		}
+	imports, err := importing.NewHTTP(inputs)
+	if err != nil {
+		return nil, err
+	}
+	return []ownerRoute{{matches: imports.Matches, handler: imports}}, nil
+}
+
+func openAnalysisRoute(gate *delegation.Gate, o OwnerAdmissionOptions) ([]ownerRoute, error) {
+	if o.MountAnalysis == nil {
+		return nil, nil
+	}
+	analysis, err := o.MountAnalysis(gate.Analysis())
+	if err != nil || analysis == nil {
+		return nil, err
 	}
 
+	return []ownerRoute{{matches: analysis.Matches, handler: analysis}}, nil
+}
+
+// openReads returns no handler when no read is selected.
+func openReads(gate *delegation.Gate, o OwnerAdmissionOptions) (http.Handler, error) {
 	inputs := ownerread.HTTPOptions{Timeout: o.RequestTimeout}
 	if o.Account != nil {
 		inputs.Account, inputs.Book = gate.AccountInput, gate.BookInput
@@ -200,40 +237,19 @@ func NewOwnerHTTP(o OwnerAdmissionOptions) (http.Handler, func(), error) {
 	if o.ListBooks != nil {
 		inputs.ListBooks = gate.ListBooksInput
 	}
-	if inputs.Account != nil || inputs.ListAccounts != nil || inputs.ListBooks != nil {
-		fallback, err = ownerread.NewHTTP(inputs)
-		if err != nil {
-			close()
-			return nil, nil, err
-		}
-	}
-	if fallback == nil {
-		close()
-		return nil, nil, owneradmission.ErrConfig
+	if inputs.Account == nil && inputs.ListAccounts == nil && inputs.ListBooks == nil {
+		return nil, nil
 	}
 
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case createAccount != nil && account.MatchesCreate(r):
-			createAccount.ServeHTTP(w, r)
-		case createBook != nil && book.MatchesCreate(r):
-			createBook.ServeHTTP(w, r)
-		case deleteBook != nil && deletion.MatchesBook(r):
-			deleteBook.ServeHTTP(w, r)
-		case deleteAccount != nil && deletion.MatchesAccount(r):
-			deleteAccount.ServeHTTP(w, r)
-		case deleteArtifact != nil && deletion.MatchesRawArtifact(r):
-			deleteArtifact.ServeHTTP(w, r)
-		case deleteSession != nil && deletion.MatchesSession(r):
-			deleteSession.ServeHTTP(w, r)
-		case imports != nil && imports.Matches(r):
-			imports.ServeHTTP(w, r)
-		case analysis != nil && analysis.Matches(r):
-			analysis.ServeHTTP(w, r)
-		default:
-			fallback.ServeHTTP(w, r)
-		}
-	}), close, nil
+	return ownerread.NewHTTP(inputs)
+}
+
+// serveUnmatched answers as each route does for a request that is not its own.
+func serveUnmatched(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusNotFound)
 }
 
 func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), error) {
