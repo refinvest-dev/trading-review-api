@@ -17,7 +17,7 @@ Worker, Compute 호출, 결과 발행은 없다. 어떤 환경에도 migration�
 | Result | 현재 Run(ID, Book, Revision, 상태·단계, 고정한 VersionSet·config·hash, quality, 시각, 실패). `retryOf`는 저장만 한다 |
 | Domain | [`analysis/internal/domain`](../internal/modules/analysis/internal/domain/run.go) `Run`, `analysisLogicalKey` |
 | Use Case | [`Admit`](../internal/modules/analysis/admission/internal/application/admit.go). 형식 확인과 ID 발급은 Tx 밖, 나머지는 Tx 하나 |
-| Record contract | [`contract/analysisadmission`](../internal/modules/tradingrecord/contract/analysisadmission/source.go) `LockSource`. [PostgreSQL 구현](../internal/modules/tradingrecord/analysisadmission/internal/adapter/postgres/source.go) |
+| Record contract | [`contract/analysisadmission`](../internal/modules/tradingrecord/contract/analysisadmission/source.go) `LockSource`와 거래 수를 세는 `CountTrades`(후속). [PostgreSQL 구현](../internal/modules/tradingrecord/analysisadmission/internal/adapter/postgres/source.go) |
 | 저장 | [`0003`](../migrations/analysis/0003_run_identities_book_deletion_inventory.sql) identity, [`0004`](../migrations/analysis/0004_run_admission.sql) Run·Dispatch·key. [Record 등록 Guard](../migrations/tradingrecord/0011_run_identity_guard.sql) |
 | 조립 | [`bootstrap.NewAnalysisAdmission`](../internal/bootstrap/analysis_admission.go). Main은 부르지 않는다 |
 | 설정 | [`LoadAnalysisAdmission`](../internal/platform/config/analysis.go). 값은 아래 |
@@ -36,7 +36,7 @@ Run이 참조할 `UNIQUE (id, owner_member_id, trading_book_id)`만 더했다. �
 3. `(owner, key)` 행을 삽입하거나 잠근다. 결속된 key면 요청을 Run에 고정한 값과 비교해 반환하고 끝난다. 생략한 VersionSet과
    tzdb version은 고정 값으로 읽는다.
 4. `FAILED`가 아닌 같은 logical key의 Run이 있으면 key를 결속한다. `publishAsLatest`가 다르면 rollback한다.
-5. 없으면 승인 VersionSet, tzdb version, V2 보충 입력을 확인하고 identity → Run → Dispatch → key를 저장한다. 실패 Run이
+5. 없으면 승인 VersionSet, tzdb version, V2 보충 입력과 [기간의 거래 수](ANALYSIS_TRADE_LIMIT_VERIFICATION.md)를 확인하고 identity → Run → Dispatch → key를 저장한다. 실패 Run이
    있으면 가장 늦은 것을 `retry_of_run_id`에 둔다.
 
 `analytics_version_set`과 config는 JCS 문서를 `text`로 저장한다. logical key는 `FAILED`가 아닌 행에만 유일하다.
@@ -73,7 +73,7 @@ HTTP 오류 표도 바꾸지 않았다. 위 `ErrInvalidArgument`는 기존대로
 
 ### 오류
 
-`ErrInvalidArgument`, `ErrInvalidKey`, `ErrInvalidConfig`, `ErrVersionUnavailable`, `ErrInputUnavailable`, `ErrNotFound`,
+`ErrInvalidArgument`, `ErrInvalidKey`, `ErrInvalidConfig`, `ErrVersionUnavailable`, `ErrInputUnavailable`, `TooManyTrades`(거래 수와 한도), `ErrNotFound`,
 `ErrDeleted`, `ErrPayloadConflict`, `ErrStateConflict`, `ErrConcurrent`(40001·40P01), `ErrAuthorityDenied`,
 `ErrAuthorityUnavailable`, `ErrIntegrity`, `ErrUnavailable`, `ErrOutcomeUnknown`. HTTP 상태·코드는
 [HTTP 단위](ANALYSIS_HTTP_VERIFICATION.md#http)가 ADR-102 오류 표로 옮긴다. commit 결과를 모르면 `ErrOutcomeUnknown`이며 같은 key와 입력으로 다시 부른다.
@@ -85,6 +85,7 @@ HTTP 오류 표도 바꾸지 않았다. 위 `ErrInvalidArgument`는 기존대로
 | `TRADING_REVIEW_ANALYSIS_VERSION_SET_FILE` | 승인한 `analyticsVersionSet` 하나(64 KiB 이하). 선언한 hash가 계산값과 다르면 조립을 거절한다 |
 | `TRADING_REVIEW_ANALYSIS_TIMEZONE_DATABASE_VERSION` | 새 Run에 고정하고 명시 값과 비교하는 version |
 | `TRADING_REVIEW_ANALYSIS_PREPARATION_TIMEOUT` | 접수부터 Compute job 확인까지의 기한. 생략하면 `1h` |
+| `TRADING_REVIEW_ANALYSIS_MAX_TRADES` | 새 Run의 분석 기간에 허용하는 거래 수(양의 정수). 기본값이 없고 없으면 조립을 거절한다. [값의 근거](ANALYSIS_TRADE_LIMIT_VERIFICATION.md#권장-값) |
 
 `implementationDigest`가 Compute 배포와 같은지는 운영이 맞춘다. Go는 대조하지 않는다.
 

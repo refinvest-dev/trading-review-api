@@ -5,7 +5,7 @@ Context [ADR-107](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967c
 hash와 규칙의 정본은 [결과 무결성 문서의 V2 절](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_ANALYTICS_RESULT_INTEGRITY.md#result-v2-adr-107)이다.
 
 **하지 않은 것:** pair 목록 조회(`listOwnerExposureChangePairs`)와 그 저장, 접수의 거래 수 한도. 새 migration은 없다. 분석 접수와 조회는 계속 꺼져 있다.
-(후속: [pair 저장과 목록 조회](ANALYSIS_PAIR_READ_VERIFICATION.md)를 구현했다. 거래 수 한도는 남아 있다.)
+(후속: [pair 저장과 목록 조회](ANALYSIS_PAIR_READ_VERIFICATION.md)와 [접수의 거래 수 한도](ANALYSIS_TRADE_LIMIT_VERIFICATION.md)를 구현했다.)
 
 **지금의 Compute와는 함께 동작하지 않는다.** job create가 V2 쌍을 보내는데 Compute `1b36314`의 create schema는 V1만 받는다. 그 schema로 직접 확인했고
 두 version 필드에서 거절됐다. Compute가 V2를 만들기 전에는 [실제 Compute test](ANALYSIS_PIPELINE_VERIFICATION.md)(opt-in)도 통과할 수 없다.
@@ -69,5 +69,4 @@ Compute·Context checkout은 읽기만 했다. [U12](ANALYSIS_PIPELINE_VERIFICAT
 ## 남은 것
 
 - Compute의 V2 생산과 실제 Compute 결과의 수신. Compute가 V2를 배포하기 전에는 `analysis` Worker 모드를 켤 수 없다.
-- 접수의 거래 수 한도와 그 값을 정할 측정.
-- 큰 V2 결과의 검증 시간과 메모리는 재지 않았다. V1의 [측정](ANALYSIS_PIPELINE_VERIFICATION.md#arp-a12-큰-결과)은 V2의 근거가 아니다.
+- 접수의 거래 수 한도는 [후속](ANALYSIS_TRADE_LIMIT_VERIFICATION.md)에서 구현했고, 큰 V2 결과의 검증도 거기서 쟀다. V1의 [측정](ANALYSIS_PIPELINE_VERIFICATION.md#arp-a12-큰-결과)은 V2의 근거가 아니다.
