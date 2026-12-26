@@ -39,14 +39,42 @@ type target struct {
 // still allow them. Earlier grants stay usable.
 func (i *Issuer) Execute(ctx context.Context, command inputgrant.IssueCommand) (inputgrant.Grants, error) {
 	var none inputgrant.Grants
-	if command.RunID <= 0 || command.DeletionGeneration < 0 || command.AttemptToken == "" ||
-		len(command.AttemptToken) > maxAttemptTokenBytes || !utf8.ValidString(command.AttemptToken) {
-		return none, inputgrant.ErrInvalidArgument
-	}
-	if command.DeletionGeneration != liveDeletionGeneration {
-		return none, inputgrant.ErrNotIssuable
+	if err := checkCommand(command); err != nil {
+		return none, err
 	}
 
+	found, err := i.findTarget(ctx, command)
+	if err != nil {
+		return none, issueFailure(ctx, err)
+	}
+	if err := i.checkFiles(ctx, found); err != nil {
+		return none, err
+	}
+	hashes, uris, err := i.newTokens()
+	if err != nil {
+		return none, err
+	}
+	expires, err := i.record(ctx, command, found, hashes)
+	if err != nil {
+		return none, issueFailure(ctx, err)
+	}
+
+	return newGrants(found, uris, expires), nil
+}
+
+func checkCommand(command inputgrant.IssueCommand) error {
+	if command.RunID <= 0 || command.DeletionGeneration < 0 || command.AttemptToken == "" ||
+		len(command.AttemptToken) > maxAttemptTokenBytes || !utf8.ValidString(command.AttemptToken) {
+		return inputgrant.ErrInvalidArgument
+	}
+	if command.DeletionGeneration != liveDeletionGeneration {
+		return inputgrant.ErrNotIssuable
+	}
+
+	return nil
+}
+
+func (i *Issuer) findTarget(ctx context.Context, command inputgrant.IssueCommand) (target, error) {
 	var found target
 	err := i.withTx(ctx, func(ctx context.Context, store port.GrantStore, lock record.LockSource) error {
 		var err error
@@ -54,32 +82,37 @@ func (i *Issuer) Execute(ctx context.Context, command inputgrant.IssueCommand) (
 
 		return err
 	})
-	if err != nil {
-		return none, issueFailure(ctx, err)
-	}
 
+	return found, err
+}
+
+func (i *Issuer) checkFiles(ctx context.Context, found target) error {
 	for _, role := range roles {
 		present, err := i.files.Present(ctx, found.files[role])
 		if err != nil {
-			return none, grantUnavailable(ctx)
+			return grantUnavailable(ctx)
 		}
 		if !present {
-			return none, inputgrant.ErrInputMissing
+			return inputgrant.ErrInputMissing
 		}
 	}
 
-	hashes, uris := map[string]string{}, map[string]string{}
+	return nil
+}
+
+// newTokens returns the hash to store and the access URI to hand out for each role.
+func (i *Issuer) newTokens() (hashes, uris map[string]string, err error) {
+	hashes, uris = map[string]string{}, map[string]string{}
 	for _, role := range roles {
 		if hashes[role], uris[role], err = i.tokens.Issue(); err != nil {
-			return none, inputgrant.ErrUnavailable
+			return nil, nil, inputgrant.ErrUnavailable
 		}
 	}
 
-	expires, err := i.record(ctx, command, found, hashes)
-	if err != nil {
-		return none, issueFailure(ctx, err)
-	}
+	return hashes, uris, nil
+}
 
+func newGrants(found target, uris map[string]string, expires time.Time) inputgrant.Grants {
 	grant := func(role, reference string) inputgrant.Grant {
 		file := found.files[role]
 		return inputgrant.Grant{
@@ -92,7 +125,7 @@ func (i *Issuer) Execute(ctx context.Context, command inputgrant.IssueCommand) (
 		LedgerRevisionContent:  grant(port.LedgerRole, found.binding.LedgerReferenceID),
 		ReconciliationManifest: grant(port.ManifestRole, found.binding.ManifestReferenceID),
 		ExpiresAt:              expires,
-	}, nil
+	}
 }
 
 // record stores both grants in one transaction that checks everything again under the parent locks.
