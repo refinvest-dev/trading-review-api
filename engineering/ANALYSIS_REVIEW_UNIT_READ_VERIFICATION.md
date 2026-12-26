@@ -8,7 +8,7 @@ operation을 구현했다. [U13의 두 조회](ANALYSIS_RESULT_READ_VERIFICATION
 | `listOwnerReviewUnits` | `GET /internal/trading-review/v1/analysis-runs/{analysisRunId}/review-units` | `trading-review:analysis:review-units:list` |
 | `getOwnerReviewUnit` | `GET .../{analysisRunId}/review-units/{reviewUnitId}` | `trading-review:analysis:review-unit:read` |
 
-**운영 활성화가 아니다.** 기본 Main은 분석 HTTP를 조립하지 않고 설정에도 선택지가 없다. Core 중계도 없다. 공개 동작의 정본은 Context `3106d56`의
+**운영 활성화가 아니다.** 기본 Main은 분석 HTTP를 조립하지 않는다. 후속으로 더한 [선택 설정](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)은 기본 꺼짐이다. Core 중계는 없다. 공개 동작의 정본은 Context `3106d56`의
 [ADR-106](https://github.com/refinvest-dev/context/blob/3106d565351e86084a2609de497b1db5658e7e19/docs/TRADING_REVIEW_ANALYSIS_RESULT_READ_POLICY.md)이다.
 
 ## 구현
@@ -20,7 +20,7 @@ operation을 구현했다. [U13의 두 조회](ANALYSIS_RESULT_READ_VERIFICATION
 | [결과 Reader](../internal/modules/analysis/resultquery/internal/adapter/postgres/unit.go) | 집합·`total`·page를 한 문장에서 읽는다 |
 | [Record 구현](../internal/modules/tradingrecord/analysisreview/internal/adapter/postgres/unit.go) | 요청한 순서의 발행 ReviewUnit. allocation은 읽지 않는다 |
 | [HTTP](../internal/modules/analysis/ownerhttp/internal/adapter/http/analysisrun/unit.go) | 두 route와 응답 |
-| [조립](../internal/bootstrap/analysis_http.go) | `NewAnalysisHTTP`가 일곱 operation을 제공한다. Main은 부르지 않는다 |
+| [조립](../internal/bootstrap/analysis_http.go) | `NewAnalysisHTTP`가 일곱 operation을 제공한다. Main은 [설정](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)으로 켤 때 같은 route를 공용 gate 뒤에 둔다 |
 
 새 migration은 없다. `analysis/0012`가 필요하다.
 
@@ -100,5 +100,5 @@ test listener의 주소를 `::1`로 바꿨다.
 ## 하지 않은 것
 
 - evidence 조회, `lineage`, membership의 첫 20개 뒤를 읽는 방법(ADR-106의 다음 차수).
-- Main 선택과 설정, Core 중계와 실제 권위의 scope 등록, integration 서비스 E2E.
+- Main 선택과 설정([후속](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)), Core 중계와 실제 권위의 scope 등록, integration 서비스 E2E.
 - 거의 100 MiB인 실제 결과와 동시 조회의 측정.

@@ -100,6 +100,7 @@ bind/후속 취소 실패는 소유 pool·listener를 정리하고 Serve를 시�
 caller의 `readAllowed`·optional `listAccountsAllowed`(기본 false)는 서비스 권한이다.
 목록 전용은 metadataEnabled=false/accountListEnabled=true와 별도 목록 권한을 모두 명시한다.
 세 선택 조합이 하나의 Gate/authority client/소유 close를 공유하며 기본 API health-only·Worker standby는 유지한다.
+분석 접수·조회의 두 선택(기본 꺼짐)과 권한은 [설정 설명](../design/owner-query-runtime.md#분석-접수조회-선택)을 따른다.
 
 ## Import pin의 명시 설정·준비
 

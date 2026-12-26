@@ -110,3 +110,24 @@ RetryPolicy(`retryPolicyVersion`, `maxAttempts`, `maxElapsedSeconds`, `initialDe
 `snowflakeNode`는 받지 않는다. 이 permission은 다른 operation을 열지 않고 다른 permission이 이 operation을 열지도 않는다.
 기본값은 비활성이며 Auth의 Member 잠금 함수가 확정되기 전에는 운영 활성화를 하지 않는다.
 [Go 검증 기록](../../engineering/IMPORT_VALIDATE_HTTP_VERIFICATION.md)
+
+## 분석 접수·조회 선택
+
+ADR-102·106·107의 여덟 operation은 같은 listener와 admission gate를 쓴다. 두 선택 모두 기본값은 비활성이다.
+
+| 선택 | 여는 operation | `callers[]`의 권한(`core-api`만) |
+|---|---|---|
+| `analysisReadEnabled` | Run 상태·목록 | `getAnalysisRunAllowed`, `listAnalysisRunsAllowed` |
+| | Review, Metric, pair 목록 | `getAnalysisReviewAllowed`, `getAnalysisMetricAllowed`, `listAnalysisPairsAllowed` |
+| | ReviewUnit 목록·상세 | `listAnalysisUnitsAllowed`, `getAnalysisUnitAllowed` |
+| `analysisAdmissionEnabled` | 분석 접수 | `admitAnalysisAllowed` |
+
+- 접수는 `analysisReadEnabled`도 `true`여야 켤 수 있다. 완료한 분석을 볼 수 없는 상태로 접수를 열지 않기 위해서다. 반대로 조회만 켤 수 있어,
+  접수를 닫은 뒤에도 이미 만든 결과를 보여 줄 수 있다.
+- 접수는 Run ID를 발급하므로 `snowflakeNode`와 `snowflakeTimeout`이 필요하다. 조회만 켜면 받지 않는다.
+- 접수는 process 환경의 [접수 설정](../../engineering/ANALYSIS_ADMISSION_VERIFICATION.md#설정)도 필요하다. 승인한 version set, 시간대 version, 거래 수 한도가
+  하나라도 없거나 잘못되면 시작하지 않는다.
+- permission은 하나의 operation만 열고, 그 operation의 선택이 꺼져 있으면 시작하지 않는다.
+- `maxInFlight`와 `authorityConnections`는 다른 내부 요청과 공유한다.
+
+설정은 운영 활성화가 아니다. 켜기 전의 조건은 [검증 기록](../../engineering/ANALYSIS_OWNER_RUNTIME_VERIFICATION.md#켜기-전에-남은-것)에 있다.

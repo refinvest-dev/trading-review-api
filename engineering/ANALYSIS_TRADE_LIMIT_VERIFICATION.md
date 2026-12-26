@@ -3,9 +3,10 @@
 Context [ADR-107의 거래 수 한도](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_ANALYSIS_RESULT_SIZE_POLICY.md)를 Go 접수에 구현하고 값을 정할 근거를 쟀다(2026-12-26).
 분석 기간의 거래가 한도보다 많으면 Run을 만들지 않고 기간을 줄이라고 바로 알린다. ADR-107의 Go 몫은 이것으로 끝난다.
 
-**운영 활성화가 아니다.** 기본 Main은 접수를 조립하지 않는다. 새 migration은 없다. Compute와 Core는 고치지 않았다.
+**운영 활성화가 아니다.** 기본 Main은 접수를 조립하지 않는다(후속: [API Main의 선택 설정](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)이 생겼고 기본은 꺼짐이다). 새 migration은 없다. Compute와 Core는 고치지 않았다.
 
 **활성화 전에 Compute에서 고쳐야 할 것을 찾았다.** 손실 뒤 재진입이 많으면 결과 크기와 상관없이 [분석이 실패한다](#compute의-자릿수-제한).
+(후속 2026-12-26: Compute `main` `61d7dd5`가 고쳤다. [compute-api#142](https://github.com/refinvest-dev/compute-api/pull/142)·[#143](https://github.com/refinvest-dev/compute-api/pull/143). 아래 측정과 재현은 고치기 전 기록이다.)
 
 ## 규칙
 
@@ -31,7 +32,7 @@ Context [ADR-107의 거래 수 한도](https://github.com/refinvest-dev/context/
 
 ## 권장 값
 
-**2,000건을 권장한다. 단, 아래 자릿수 제한을 Compute에서 먼저 고쳐야 한다.** 고치지 않고 접수를 연다면 700건 이하여야 한다.
+**2,000건을 권장한다.** [자릿수 제한](#compute의-자릿수-제한)을 고친 Compute(`61d7dd5` 이후)를 함께 배포할 때의 값이다. 그 전 Compute로 접수를 연다면 700건 이하여야 한다.
 이 값은 개발용 PC에서 잰 권장 값이며 코드에는 넣지 않았다. 확정은 ADR-107대로 운영과 비슷한 환경의 측정으로 한다.
 
 2,000건을 고른 까닭은 다음과 같다.
@@ -43,7 +44,7 @@ Context [ADR-107의 거래 수 한도](https://github.com/refinvest-dev/context/
 
 ### 계산과 결과의 크기
 
-Compute `main`은 아직 V2 결과를 만들지 않는다. 그래서 `1b36314`를 저장소 밖에 복사해 V2를 만들게 고친 것으로 쟀다. 입력은 합성이며 거래마다 체결 2개, 한 상품이다.
+측정할 때의 Compute `main`은 V2 결과를 만들지 않았다. 그래서 `1b36314`를 저장소 밖에 복사해 V2를 만들게 고친 것으로 쟀다. 입력은 합성이며 거래마다 체결 2개, 한 상품이다.
 "절반"은 손실과 이익이 번갈아, "모두"는 전부 손실이다. 3~6개를 함께 돌렸고 각 한 번이다.
 
 | 거래 수 | 손실 | 거래 간격 | 결과 | pair | 계산 process 최대 메모리 | 시간 |
@@ -117,6 +118,6 @@ Compute는 노출 변화 비율의 평균을 정확한 분수로 적는다. pair
 
 ## 남은 것
 
-- Compute의 V2 생산과 자릿수 제한 수정.
+- (완료) Compute의 V2 생산과 자릿수 제한 수정: [compute-api#142](https://github.com/refinvest-dev/compute-api/pull/142)·[#143](https://github.com/refinvest-dev/compute-api/pull/143).
 - 운영과 비슷한 환경에서 다시 재고 한도 값을 확정하는 일. 실제 사용자의 거래 수와 손실 비율은 모른다.
 - Core가 새 오류 code를 중계하는 일.

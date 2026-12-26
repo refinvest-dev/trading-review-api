@@ -3,7 +3,7 @@
 Context [ADR-102 접수 정책](https://github.com/refinvest-dev/context/blob/29f222f/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md)의
 조회 `pollTradingAnalysisStatus`·`listTradingAnalysisRuns`와, [접수](ANALYSIS_ADMISSION_VERIFICATION.md)를 포함한 세
 operation의 owner HTTP를 격리 구현했다(2026-12-23). 공개 schema는 context `openapi/drafts/trading-review-analysis-run.yaml`을
-따른다. **기본 Main은 이 route를 켜지 않고 owner runtime 설정에도 선택지가 없다.** Worker, Compute, 결과 조회, Core 중계는
+따른다. **기본 Main은 이 route를 켜지 않는다.** owner runtime의 [선택 설정](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)은 후속으로 더했고 기본 꺼짐이다. 이 단위에 Worker, Compute, 결과 조회, Core 중계는
 없다. 어떤 환경에도 migration을 적용하지 않았다.
 
 ## 설계
@@ -26,7 +26,7 @@ caller는 `core-api`뿐이다.
 | 위임·권위 | 기존 gate를 그대로 쓰고 [`owneradmission.Authorize`](../internal/modules/tradingrecord/contract/owneradmission/analysis.go)로 Analysis에 연다 |
 | 공유 | `Run`은 [`analysis/internal/domain`](../internal/modules/analysis/internal/domain/run.go)으로, 행 읽기는 [`runrow`](../internal/modules/analysis/internal/adapter/postgres/runrow/runrow.go)로 옮겼다. owner HTTP의 header·page·body 해석은 [`platform/httpinput`](../internal/platform/httpinput/input.go)으로 옮겨 `tradingrecord`와 함께 쓴다 |
 | 저장 | [`0006`](../migrations/analysis/0006_run_list_index.sql) 목록 index |
-| 조립 | [`bootstrap.NewAnalysisHTTP`](../internal/bootstrap/analysis_http.go). Main은 부르지 않는다 |
+| 조립 | [`bootstrap.NewAnalysisHTTP`](../internal/bootstrap/analysis_http.go). Main은 [설정](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)으로 켤 때 같은 route를 공용 gate 뒤에 둔다 |
 
 ### 조회
 
@@ -97,9 +97,10 @@ Go 1.27.4 windows/amd64에서 2026-12-23에 실행했다. 기준은 접수 branc
 
 ## 열기 전에 남은 것
 
-- [삭제의 Run 정리](ANALYSIS_RUN_DELETION_VERIFICATION.md)는 발송한 적 없는 Run까지다. Worker가 진행시킨 Run은 삭제를 보류시킨다.
+- (완료) [삭제의 Run 정리](ANALYSIS_RUN_DELETION_VERIFICATION.md)는 발송한 적 없는 Run까지였다. 보낸 Run은 [U4](ANALYSIS_RUNTIME_DELETION_VERIFICATION.md), 결과가 있는 Run은 [U8](ANALYSIS_RESULT_STORAGE_VERIFICATION.md)이 더했다.
 - 결과 조회 구현([U13](ANALYSIS_RESULT_READ_VERIFICATION.md)이 Review·Metric을, [U14](ANALYSIS_REVIEW_UNIT_READ_VERIFICATION.md)가 ReviewUnit을 더했다)과 결과 발행(U11). `COMPLETED`의 표현은 [U9](ANALYSIS_COMPLETED_RUN_VERIFICATION.md)가 더했다.
-- Main mode·runtime 설정 선택, Core 중계, 실제 Core 위임 발급과 권위 서버, Auth의 Member 잠금 함수.
+- (완료) [Main의 runtime 설정 선택](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md).
+- Core 중계, 실제 Core 위임 발급과 권위 서버, Auth의 Member 잠금 함수.
 - Worker, `startedAt`, 100건 목록 응답의 크기·지연 측정.
 
 ## 정책에 확인할 것

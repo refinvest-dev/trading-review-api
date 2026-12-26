@@ -7,7 +7,7 @@
 | `getOwnerTradingReview` | `GET /internal/trading-review/v1/analysis-runs/{analysisRunId}/review` | `trading-review:analysis:review:read` |
 | `getOwnerBehaviorMetric` | `GET .../{analysisRunId}/metrics/{metricId}` | `trading-review:analysis:metric:read` |
 
-**운영 활성화가 아니다.** 기본 Main은 분석 HTTP를 조립하지 않고 설정에도 선택지가 없다. Core 중계도 없다. ReviewUnit 목록·상세(U14)는 포함하지
+**운영 활성화가 아니다.** 기본 Main은 분석 HTTP를 조립하지 않는다. 후속으로 더한 [선택 설정](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)은 기본 꺼짐이다. Core 중계는 없다. ReviewUnit 목록·상세(U14)는 포함하지
 않는다([따로 구현](ANALYSIS_REVIEW_UNIT_READ_VERIFICATION.md)했다). 공개 동작의 정본은 Context `3106d56`의
 [ADR-106](https://github.com/refinvest-dev/context/blob/3106d565351e86084a2609de497b1db5658e7e19/docs/TRADING_REVIEW_ANALYSIS_RESULT_READ_POLICY.md)이다.
 
@@ -26,7 +26,7 @@ pair는 [목록 조회](ANALYSIS_PAIR_READ_VERIFICATION.md)로 읽는다.)
 | [Record contract](../internal/modules/tradingrecord/contract/analysisreview/analysisreview.go)·[구현](../internal/modules/tradingrecord/analysisreview/internal/adapter/postgres/reader.go) | 분석한 Revision의 capability와 품질 요약(G12: `analysisaccess`와 분리) |
 | [품질 투영](../internal/modules/tradingrecord/internal/adapter/outbound/postgres/revisionquality/quality.go) | ImportSession 조회와 함께 쓴다(G13). Session 조회의 1 MiB 한도는 그대로다 |
 | [HTTP](../internal/modules/analysis/ownerhttp/internal/adapter/http/analysisrun/result.go) | 두 route와 응답. 저장에 없는 상태는 보내지 않고 `500` |
-| [조립](../internal/bootstrap/analysis_http.go) | `NewAnalysisHTTP`가 다섯 operation을 제공한다. Main은 부르지 않는다 |
+| [조립](../internal/bootstrap/analysis_http.go) | `NewAnalysisHTTP`가 다섯 operation을 제공한다. Main은 [설정](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)으로 켤 때 같은 route를 공용 gate 뒤에 둔다 |
 
 새 migration은 없다. `analysis/0012`가 필요하다.
 
@@ -137,5 +137,5 @@ membership 14,100개도 조회 시간을 늘리지 않았다. 다섯 결과 모�
 ## 하지 않은 것
 
 - ReviewUnit 목록·상세([U14](ANALYSIS_REVIEW_UNIT_READ_VERIFICATION.md)가 더했다), evidence 조회, `lineage`.
-- Main 선택과 설정, Core 중계와 실제 권위의 scope 등록, integration 서비스 E2E.
+- Main 선택과 설정([후속](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)), Core 중계와 실제 권위의 scope 등록, integration 서비스 E2E.
 - 거의 100 MiB인 결과와 동시 조회의 측정. 품질 issue가 많은 Revision의 응답 측정.
