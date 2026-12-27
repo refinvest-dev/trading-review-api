@@ -3,6 +3,7 @@
 API Main이 분석 접수와 조회를 제공할지 고르는 설정을 owner runtime에 더했다(2026-12-26). 전에는 여덟 operation의 HTTP가 있어도 Main에서 켤 방법이 없었다.
 
 **운영 활성화가 아니다.** 두 선택은 모두 기본 꺼짐이고 켠 환경은 없다. 새 migration은 없다. Core는 고치지 않았고 분석을 중계하지 않는다.
+(후속 2026-12-27: Core 중계를 [core-api#219](https://github.com/refinvest-dev/core-api/pull/219)가 기본 꺼짐으로 더했고, 이 설정으로 켠 Main의 [서비스 E2E](https://github.com/refinvest-dev/integration/blob/cc995ce4514d4057724a9f87f357d707eca8312a/docs/analysis-main-e2e.md)가 통과했다.)
 
 ## 설정
 
@@ -64,7 +65,7 @@ API Main이 분석 접수와 조회를 제공할지 고르는 설정을 owner ru
 정본은 Context의 활성화 조건([ADR-102](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_ANALYSIS_ADMISSION_POLICY.md#계약-반영과-활성화-조건),
 [ADR-107](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_ANALYSIS_RESULT_SIZE_POLICY.md#활성화-조건))이다. 이 설정을 넣은 것으로 충족되는 조건은 없다.
 
-- Core의 여덟 operation 중계와 실제 Core 권위, Core→Go→Compute 경로의 수용.
+- (격리 환경에서 완료) Core의 여덟 operation 중계와 실제 Core 권위, Core→Go→Compute 경로의 수용. [서비스 E2E](https://github.com/refinvest-dev/integration/blob/cc995ce4514d4057724a9f87f357d707eca8312a/docs/analysis-main-e2e.md)가 확인한 범위와 확인하지 않은 범위를 따른다. 운영 환경의 수용은 남아 있다.
 - 정규화 결과 V2의 활성화. V2 Revision이 없으면 접수가 성공하지 않는다.
 - 운영과 비슷한 환경에서 다시 잰 [거래 수 한도](ANALYSIS_TRADE_LIMIT_VERIFICATION.md#권장-값)와 승인한 version set.
 - `migrations/analysis`의 적용. **Main은 시작할 때 table이 있는지 확인하지 않는다.** 없으면 시작은 되고 요청이 실패한다.

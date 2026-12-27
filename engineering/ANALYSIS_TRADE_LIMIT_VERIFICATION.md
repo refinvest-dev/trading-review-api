@@ -33,6 +33,7 @@ Context [ADR-107의 거래 수 한도](https://github.com/refinvest-dev/context/
 ## 권장 값
 
 **2,000건을 권장한다.** [자릿수 제한](#compute의-자릿수-제한)을 고친 Compute(`61d7dd5` 이후)를 함께 배포할 때의 값이다. 그 전 Compute로 접수를 연다면 700건 이하여야 한다.
+(정정 2026-12-27: 접수를 여는 Compute는 재진입 거래를 빠뜨리는 결함을 고친 `eb34100`([compute-api#144](https://github.com/refinvest-dev/compute-api/pull/144)) 이후여야 한다. 한도는 그 뒤에 다시 재지 않았다.)
 이 값은 개발용 PC에서 잰 권장 값이며 코드에는 넣지 않았다. 확정은 ADR-107대로 운영과 비슷한 환경의 측정으로 한다.
 
 2,000건을 고른 까닭은 다음과 같다.
