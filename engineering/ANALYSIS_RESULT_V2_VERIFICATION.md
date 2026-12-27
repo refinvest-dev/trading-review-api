@@ -69,5 +69,5 @@ Compute·Context checkout은 읽기만 했다. [U12](ANALYSIS_PIPELINE_VERIFICAT
 
 ## 남은 것
 
-- (완료) Compute의 V2 생산과 실제 Compute 결과의 수신. `analysis` Worker 모드는 V2를 만드는 Compute(`61d7dd5` 이후)를 배포한 뒤에만 켠다.
+- (완료) Compute의 V2 생산과 실제 Compute 결과의 수신. `analysis` Worker 모드는 V2를 만드는 Compute를 배포한 뒤에만 켠다. (정정 2026-12-27: `61d7dd5`는 V2를 만들지만 재진입 거래를 빠뜨린다. [compute-api#144](https://github.com/refinvest-dev/compute-api/pull/144)를 넣은 `eb34100` 이후여야 한다.)
 - 접수의 거래 수 한도는 [후속](ANALYSIS_TRADE_LIMIT_VERIFICATION.md)에서 구현했고, 큰 V2 결과의 검증도 거기서 쟀다. V1의 [측정](ANALYSIS_PIPELINE_VERIFICATION.md#arp-a12-큰-결과)은 V2의 근거가 아니다.
