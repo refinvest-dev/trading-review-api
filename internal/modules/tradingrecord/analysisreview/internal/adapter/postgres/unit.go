@@ -93,13 +93,10 @@ func decodeUnit(id string, stored []byte) (contract.ReviewUnit, error) {
 		Capability:            row.Capability,
 		ExclusionReasons:      row.ExclusionReasons,
 	}
-	if quantity := row.InitialQuantity; quantity != nil {
-		if quantity.Value == "" || !validScale(quantity.SourceScale) {
-			return contract.ReviewUnit{}, contract.ErrIntegrity
-		}
-		unit.InitialQuantity = &contract.Quantity{Value: quantity.Value, SourceScale: *quantity.SourceScale}
-	}
 	var err error
+	if unit.InitialQuantity, err = quantity(row.InitialQuantity); err != nil {
+		return contract.ReviewUnit{}, err
+	}
 	if unit.InitialNotional, err = money(row.InitialNotional); err != nil {
 		return contract.ReviewUnit{}, err
 	}
@@ -108,6 +105,17 @@ func decodeUnit(id string, stored []byte) (contract.ReviewUnit, error) {
 	}
 
 	return unit, nil
+}
+
+func quantity(row *quantityRow) (*contract.Quantity, error) {
+	if row == nil {
+		return nil, nil
+	}
+	if row.Value == "" || !validScale(row.SourceScale) {
+		return nil, contract.ErrIntegrity
+	}
+
+	return &contract.Quantity{Value: row.Value, SourceScale: *row.SourceScale}, nil
 }
 
 func money(row *moneyRow) (*contract.Money, error) {

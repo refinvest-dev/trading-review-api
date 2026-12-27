@@ -74,7 +74,7 @@ func TestUnitReadTakesAnyIDOfAList(t *testing.T) {
 	for _, path := range []string{unitPath + "?", unitPath + "?page=0"} {
 		mustFail(t, options(), request(http.MethodGet, path), 400, "REQUEST_INVALID", false)
 	}
-	for _, path := range []string{unitsPath + "/", unitPath + "/", unitPath + "/evidence", getPath + "/a/review-units",
+	for _, path := range []string{unitsPath + "/", unitPath + "/", unitPath + "/other", getPath + "/a/review-units",
 		getPath + "/a/review-units/unit"} {
 		if status, body := serve(t, options(), request(http.MethodGet, path)); status != 404 || body != nil {
 			t.Fatal(path, status, body)

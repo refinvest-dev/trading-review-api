@@ -20,8 +20,8 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
-// NewAnalysisHTTP prepares the standalone handler of the three ADR-102 operations and of the five result reads
-// of ADR-106 and ADR-107, with an authority client of its own. Main serves the same routes behind the gate it
+// NewAnalysisHTTP prepares the standalone handler of the three ADR-102 operations and of the six result reads
+// of ADR-106 to ADR-108, with an authority client of its own. Main serves the same routes behind the gate it
 // shares with the other owner operations.
 //
 // runner is the READ COMMITTED Runner of admission and snapshot a REPEATABLE READ one for the queries.
@@ -51,7 +51,7 @@ func NewAnalysisHTTP(
 	return handler, closeAccess, nil
 }
 
-// newAnalysisRoutes prepares the seven reads, and the admission of a Run when admit is given.
+// newAnalysisRoutes prepares the eight reads, and the admission of a Run when admit is given.
 func newAnalysisRoutes(
 	pool *pgxpool.Pool, snapshot *database.Runner, timeout time.Duration, admit admission.Admit, access owneradmission.AnalysisAccess,
 ) (*ownerhttp.Handler, error) {
@@ -81,5 +81,7 @@ func newAnalysisRoutes(
 		ListUnits: results.Units,
 		GetUnit:   results.Unit,
 		ListPairs: results.Pairs,
+
+		GetUnitEvidence: results.Evidence,
 	})
 }

@@ -1,5 +1,6 @@
-// Package resultquery is the in-process contract of the result reads of ADR-106 and ADR-107:
-// getTradingReview, getBehaviorMetric, listReviewUnits, getReviewUnit and listExposureChangePairs. It is not an HTTP contract or proof of authentication.
+// Package resultquery is the in-process contract of the result reads of ADR-106, ADR-107
+// and ADR-108: getTradingReview, getBehaviorMetric, listReviewUnits, getReviewUnit, listExposureChangePairs and
+// getReviewUnitEvidence. It is not an HTTP contract or proof of authentication.
 package resultquery
 
 import (
@@ -25,7 +26,7 @@ var (
 // MembershipPreview is how many memberships a Metric shows. Its total counts all of them.
 const MembershipPreview = 20
 
-// The bounds of a page of ReviewUnits or pairs.
+// The bounds of a page of ReviewUnits, pairs or allocations.
 const (
 	MaxPage     = 1<<31 - 1
 	MaxPageSize = 100
@@ -188,10 +189,96 @@ type Pair struct {
 	JSON     json.RawMessage
 }
 
+// EvidenceQuery reads a page of the allocations of a unit the result names.
+type EvidenceQuery struct {
+	OwnerID int64
+	RunID   string
+	UnitID  string
+	Page    int64
+	Size    int32
+}
+
+// EvidencePage is what a unit was made from, down to the rows of the original files. Only Items depends on the page.
+type EvidencePage struct {
+	RunID      int64
+	UnitID     string
+	RevisionID string
+	// SchemaVersion is the evidence version the Revision was reconstructed with.
+	SchemaVersion string
+	// Memberships are all of the unit by membership ID, in UTF-16 code unit order.
+	Memberships []UnitMembership
+	// Direct is the evidence outside the allocations: a position summary, or nil.
+	Direct *DirectEvidence
+	// Items are allocations by ID, in UTF-16 code unit order, which is not the order of the executions.
+	Items []AllocationEvidence
+	Page  int64
+	Size  int32
+	// Total counts allocations.
+	Total int64
+}
+
+// UnitMembership is what the unit is to one Metric.
+type UnitMembership struct {
+	MetricID        string
+	Role            string
+	ExclusionReason *string
+}
+
+// AllocationEvidence is one allocation with all of its evidence. An amount that was not published is nil.
+type AllocationEvidence struct {
+	ID          string
+	ExecutionID string
+	Action      string
+	Quantity    Quantity
+	Fee         *Money
+	ReportedPnl *Money
+	// Records are the execution, its fee and its venue reported PnL, in this order.
+	Records []EvidenceRecord
+	// Rows are the source rows of the records, each once, by ID in UTF-16 code unit order.
+	Rows []SourceRow
+}
+
+type DirectEvidence struct {
+	Record EvidenceRecord
+	Row    SourceRow
+}
+
+// EvidenceRecord is a canonical record. A nil value is one its type does not have.
+type EvidenceRecord struct {
+	ID         string
+	Type       string
+	OccurredAt *string
+	OpenedAt   *string
+	ClosedAt   *string
+	Price      *Quantity
+	RowID      string
+}
+
+// SourceRow is the retained and masked snapshot of a row of an original file.
+type SourceRow struct {
+	ID                   string
+	ArtifactID           string
+	ArtifactRole         string
+	Number               int64
+	Hash                 string
+	Dialect              string
+	MaskingPolicyVersion string
+	MaskedTradeID        *string
+	MaskedOrderID        *string
+	Fields               []SourceField
+	CapturedAt           string
+	RawDeleted           bool
+	RawReparseAvailable  bool
+}
+
+type SourceField struct{ Name, Value string }
+
 type (
 	GetReview func(context.Context, ReviewQuery) (Review, error)
 	GetMetric func(context.Context, MetricQuery) (Metric, error)
 	ListUnits func(context.Context, UnitsQuery) (UnitPage, error)
 	GetUnit   func(context.Context, UnitQuery) (Unit, error)
 	ListPairs func(context.Context, PairsQuery) (PairPage, error)
+	// GetUnitEvidence shows all of the evidence of an allocation or fails.
+	GetUnitEvidence func(context.Context, EvidenceQuery) (EvidencePage, error)
 )

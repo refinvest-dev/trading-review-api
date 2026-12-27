@@ -34,7 +34,7 @@ func oneUnit(id string) resultRead {
 
 // everyRead is each operation that reads a result, on what showable stores.
 func everyRead() []resultRead {
-	return append(resultReads(), unitList(""), oneUnit("unit-10"), pairList(""))
+	return append(resultReads(), unitList(""), oneUnit("unit-10"), pairList(""), evidenceOf("unit-10", ""))
 }
 
 // storeUnit writes a unit to the analysed Revision, with members the public schema does not have, and to the result.

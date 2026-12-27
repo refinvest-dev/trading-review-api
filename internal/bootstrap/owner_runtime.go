@@ -364,7 +364,8 @@ var ownerCorePermissions = []struct {
 
 func readsAnalysis(c tradingrecord.OwnerQueryCaller) bool {
 	return c.GetAnalysisRunAllowed || c.ListAnalysisRunsAllowed || c.GetAnalysisReviewAllowed || c.GetAnalysisMetricAllowed ||
-		c.ListAnalysisUnitsAllowed || c.GetAnalysisUnitAllowed || c.ListAnalysisPairsAllowed
+		c.ListAnalysisUnitsAllowed || c.GetAnalysisUnitAllowed || c.ListAnalysisPairsAllowed ||
+		c.GetAnalysisUnitEvidenceAllowed
 }
 
 func checkOwnerPermissions(result ownerRuntime) error {
@@ -479,6 +480,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			"validateImportAllowed", "createImportAllowed", "getImportSessionAllowed", "listImportSessionsAllowed", "uploadArtifactAllowed",
 			"admitAnalysisAllowed", "getAnalysisRunAllowed", "listAnalysisRunsAllowed", "getAnalysisReviewAllowed",
 			"getAnalysisMetricAllowed", "listAnalysisUnitsAllowed", "getAnalysisUnitAllowed", "listAnalysisPairsAllowed",
+			"getAnalysisUnitEvidenceAllowed",
 		}, "id", "credentials", "readAllowed")
 		if err != nil {
 			return nil, err
@@ -510,6 +512,8 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			"listAnalysisUnitsAllowed":   &caller.ListAnalysisUnitsAllowed,
 			"getAnalysisUnitAllowed":     &caller.GetAnalysisUnitAllowed,
 			"listAnalysisPairsAllowed":   &caller.ListAnalysisPairsAllowed,
+
+			"getAnalysisUnitEvidenceAllowed": &caller.GetAnalysisUnitEvidenceAllowed,
 		} {
 			if value, present := fields[name]; present && json.Unmarshal(value, target) != nil {
 				return nil, errOwnerRuntime

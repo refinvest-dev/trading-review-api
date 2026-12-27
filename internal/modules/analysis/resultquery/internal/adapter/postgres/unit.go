@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
 	contract "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/contract/resultquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/analysis/resultquery/internal/port"
 )
@@ -50,4 +51,22 @@ func (r *Reader) NamesUnit(ctx context.Context, runID int64, unitID string) (boo
 SELECT 1 FROM trading_analysis_result_units WHERE run_id=$1 AND review_unit_id=$2)`, []any{runID, unitID}, &named)
 
 	return named, err
+}
+
+func (r *Reader) UnitMemberships(ctx context.Context, runID int64, unitID string) ([]contract.UnitMembership, error) {
+	memberships := []contract.UnitMembership{}
+	err := r.scope.ReadRows(ctx, r.pool, `SELECT metric_id,role,exclusion_reason
+FROM trading_analysis_result_memberships WHERE run_id=$1 AND review_unit_id=$2 ORDER BY sort_key`,
+		[]any{runID, unitID}, func(rows pgx.Rows) error {
+			for rows.Next() {
+				var membership contract.UnitMembership
+				if err := rows.Scan(&membership.MetricID, &membership.Role, &membership.ExclusionReason); err != nil {
+					return err
+				}
+				memberships = append(memberships, membership)
+			}
+			return nil
+		})
+
+	return memberships, err
 }

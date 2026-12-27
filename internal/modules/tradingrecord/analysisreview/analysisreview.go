@@ -1,5 +1,5 @@
-// Package analysisreview assembles the Record facts of the Analysis result queries (ADR-106). It borrows the
-// pool and scope of its caller (ADR-0008).
+// Package analysisreview assembles the Record facts of the Analysis result queries (ADR-106, ADR-108). It
+// borrows the pool and scope of its caller (ADR-0008).
 package analysisreview
 
 import (

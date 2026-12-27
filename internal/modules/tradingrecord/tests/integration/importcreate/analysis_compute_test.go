@@ -369,6 +369,7 @@ func TestAnalysisWorkerWithARealCompute(t *testing.T) {
 	reads := r.serve(t)
 	reads.mustShowResult(t, first)
 	reads.mustShowUnits(t, first)
+	reads.mustShowEvidence(t, first, "AVAILABLE")
 	worker.stop()
 
 	// AIW-A27: the worker dies after it consumed both grants; a new worker takes the job after its lease.

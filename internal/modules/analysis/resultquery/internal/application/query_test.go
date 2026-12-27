@@ -60,6 +60,10 @@ func TestParentAnswersOfAStoredRun(t *testing.T) {
 		if !errors.Is(err, c.want) {
 			t.Fatal(name, "pairs", err)
 		}
+		_, err = service.Evidence(context.Background(), contract.EvidenceQuery{OwnerID: 1, RunID: "7", UnitID: "unit", Size: 20})
+		if !errors.Is(err, c.want) {
+			t.Fatal(name, "evidence", err)
+		}
 	}
 }
 
@@ -94,6 +98,15 @@ func TestUnknownInputOpensNoTransaction(t *testing.T) {
 		{OwnerID: 1, RunID: "7", MetricID: domain.MetricIDs()[0], Size: 20},
 	} {
 		if _, err := service.Pairs(context.Background(), q); !errors.Is(err, contract.ErrInvalidArgument) {
+			t.Fatal(q, err)
+		}
+	}
+	for _, q := range []contract.EvidenceQuery{
+		{RunID: "7", UnitID: "unit", Size: 20}, {OwnerID: 1, RunID: "7", UnitID: "unit"},
+		{OwnerID: 1, RunID: "7", UnitID: "unit", Size: 101}, {OwnerID: 1, RunID: "7", UnitID: "unit", Size: 1, Page: -1},
+		{OwnerID: 1, RunID: "7", UnitID: "unit", Size: 1, Page: 1 << 31},
+	} {
+		if _, err := service.Evidence(context.Background(), q); !errors.Is(err, contract.ErrInvalidArgument) {
 			t.Fatal(q, err)
 		}
 	}
