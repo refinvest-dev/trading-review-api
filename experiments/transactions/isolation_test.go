@@ -19,13 +19,15 @@ func TestExperimentsStayIsolated(t *testing.T) {
 	}
 
 	root := filepath.Clean(filepath.Join(filepath.Dir(file), "../.."))
+	// Local agent tools check out other branches of this repository here.
+	worktrees := filepath.Join(root, ".claude", "worktrees")
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 
 		if entry.IsDir() {
-			if entry.Name() == ".git" || entry.Name() == "vendor" {
+			if entry.Name() == ".git" || entry.Name() == "vendor" || path == worktrees {
 				return filepath.SkipDir
 			}
 
