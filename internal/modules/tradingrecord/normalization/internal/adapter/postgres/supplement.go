@@ -130,6 +130,19 @@ WHERE s.unit_id IS NULL OR u.unit_id IS NULL
   SELECT item_identity FROM trading_normalization_staged_items
   WHERE run_id=$1::uuid AND section_type='` + domain.CanonicalRecords + `'
     AND item_json->>'recordType'='VENUE_POSITION_SUMMARY') summaries`},
+	// What no allocation names of the unit's evidence is a position summary (ADR-108). How many there are is a rule
+	// of the row.
+	{domain.EvidenceInvalid, `SELECT 1 FROM (
+  SELECT record_id FROM (
+    SELECT s.unit_id,evidence.id AS record_id FROM ` + supplementRows + `
+    CROSS JOIN LATERAL jsonb_array_elements_text(s.row->'evidenceRecordIds') evidence(id)
+    EXCEPT
+    SELECT e.unit_id,evidence.id FROM ` + extraAllocations + `
+    CROSS JOIN LATERAL jsonb_array_elements_text(e.extra->'evidenceRecordIds') evidence(id)) unallocated
+  EXCEPT
+  SELECT item_identity FROM trading_normalization_staged_items
+  WHERE run_id=$1::uuid AND section_type='` + domain.CanonicalRecords + `'
+    AND item_json->>'recordType'='VENUE_POSITION_SUMMARY') other_records`},
 	// Supplement and public allocations are one to one inside their unit, and a public amount is the same one.
 	{domain.EvidenceInvalid, `SELECT 1 FROM ` + extraAllocations + ` FULL JOIN ` + publicAllocations + `
   ON p.unit_id=e.unit_id AND p.public->>'allocationId'=e.extra->>'allocationId'

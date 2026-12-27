@@ -1,4 +1,4 @@
-// Package analysisrun serves the internal ADR-102 operations and the result reads of ADR-106 and ADR-107.
+// Package analysisrun serves the internal ADR-102 operations and the result reads of ADR-106 to ADR-108.
 package analysisrun
 
 import (
@@ -30,13 +30,15 @@ type Options struct {
 	ListUnits resultquery.ListUnits
 	GetUnit   resultquery.GetUnit
 	ListPairs resultquery.ListPairs
+	// GetUnitEvidence is a resource below the unit and has a permission of its own.
+	GetUnitEvidence resultquery.GetUnitEvidence
 }
 
 type Handler struct{ options Options }
 
 func New(o Options) (*Handler, error) {
 	served := o.Admit != nil || o.Get != nil || o.List != nil || o.GetReview != nil || o.GetMetric != nil ||
-		o.ListUnits != nil || o.GetUnit != nil || o.ListPairs != nil
+		o.ListUnits != nil || o.GetUnit != nil || o.ListPairs != nil || o.GetUnitEvidence != nil
 	if o.Timeout <= 0 || !served ||
 		o.Admit != nil && o.Access.Admit == nil ||
 		o.Get != nil && o.Access.GetRun == nil ||
@@ -45,7 +47,8 @@ func New(o Options) (*Handler, error) {
 		o.GetMetric != nil && o.Access.GetMetric == nil ||
 		o.ListUnits != nil && o.Access.ListUnits == nil ||
 		o.GetUnit != nil && o.Access.GetUnit == nil ||
-		o.ListPairs != nil && o.Access.ListPairs == nil {
+		o.ListPairs != nil && o.Access.ListPairs == nil ||
+		o.GetUnitEvidence != nil && o.Access.GetUnitEvidence == nil {
 		return nil, owneradmission.ErrConfig
 	}
 
@@ -63,6 +66,7 @@ const (
 	pairsSuffix    = "/pairs"
 	unitsSuffix    = "/review-units"
 	unitsInfix     = "/review-units/"
+	evidenceSuffix = "/evidence"
 )
 
 // operation serves one matched request after the shared transport checks.
@@ -99,6 +103,11 @@ func (h *Handler) route(r *http.Request) (operation, string) {
 		}
 		if id, unit, ok := child(path, unitsInfix); ok && h.options.GetUnit != nil {
 			return h.unit(unit), id
+		}
+		if parent, ok := strings.CutSuffix(path, evidenceSuffix); ok && h.options.GetUnitEvidence != nil {
+			if id, unit, ok := child(parent, unitsInfix); ok {
+				return h.evidence(unit), id
+			}
 		}
 	}
 

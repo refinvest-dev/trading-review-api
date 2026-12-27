@@ -56,9 +56,11 @@ func TestAnalysisResultSizeMeasurement(t *testing.T) {
 			runID := r.number(t, `SELECT max(id) FROM trading_analysis_runs`)
 			reads.mustShowResult(t, runID)
 			reads.mustShowUnits(t, runID)
+			reads.mustShowEvidence(t, runID, "AVAILABLE")
 			t.Log("pairs read", reads.mustListEveryPair(t, runID))
 			reads.measureReads(t, runID, append(resultReads(), unitList("?size=100"),
-				unitList("?size=100&membershipRole=SUBJECT"), oneUnit(reads.unitsOf(t, runID)[0]))...)
+				unitList("?size=100&membershipRole=SUBJECT"), oneUnit(reads.unitsOf(t, runID)[0]),
+				evidenceOf(reads.unitsOf(t, runID)[0], "?size=100"))...)
 			r.measureResultDeletion(t, real, erase)
 		})
 	}

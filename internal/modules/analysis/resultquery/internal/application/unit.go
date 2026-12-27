@@ -57,16 +57,8 @@ func (s *Service) Unit(ctx context.Context, q contract.UnitQuery) (contract.Unit
 		if err != nil {
 			return err
 		}
-		// A text the database cannot hold names no unit.
-		if !utf8.ValidString(q.UnitID) || strings.ContainsRune(q.UnitID, 0) {
-			return contract.ErrNotFound
-		}
-		named, err := reader.NamesUnit(ctx, run.ID, q.UnitID)
-		if err != nil {
+		if err := requireUnit(ctx, reader, run, q.UnitID); err != nil {
 			return err
-		}
-		if !named {
-			return contract.ErrNotFound
 		}
 		units, err := unitsOf(ctx, record.Review, run, []string{q.UnitID})
 		if err != nil {
@@ -81,6 +73,20 @@ func (s *Service) Unit(ctx context.Context, q contract.UnitQuery) (contract.Unit
 	}
 
 	return unit, nil
+}
+
+// requireUnit finds only a unit the result names.
+func requireUnit(ctx context.Context, reader port.Reader, run domain.Run, unitID string) error {
+	// A text the database cannot hold names no unit.
+	if !utf8.ValidString(unitID) || strings.ContainsRune(unitID, 0) {
+		return contract.ErrNotFound
+	}
+	named, err := reader.NamesUnit(ctx, run.ID, unitID)
+	if err == nil && !named {
+		err = contract.ErrNotFound
+	}
+
+	return err
 }
 
 // unitsOf reads the units a result names, in the order of ids. The Revision it was made from has all of them.

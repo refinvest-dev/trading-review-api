@@ -137,6 +137,8 @@ type receiptRig struct {
 	publication  *publication.Publication
 	// morePairs are pairs without a baseline that a result has before its two others.
 	morePairs int
+	// alter changes a membership before the result is hashed.
+	alter func(membership map[string]any)
 }
 
 func newReceiptRig(t *testing.T) receiptRig {
@@ -273,9 +275,13 @@ func (r receiptRig) resultOf(t *testing.T, runID int64, job map[string]any, padd
 		if text, ok := reason.(string); ok {
 			id, reasons = id+text, []any{text}
 		}
-		return map[string]any{"membershipId": id, "metricId": metric, "reviewUnitId": unit, "role": role,
+		out := map[string]any{"membershipId": id, "metricId": metric, "reviewUnitId": unit, "role": role,
 			"exclusionReason": reason, "reasons": reasons, "allocationRecordIds": evidence[unit].allocations,
 			"canonicalRecordIds": evidence[unit].records, "sourceEvidenceSnapshotIds": evidence[unit].snapshots}
+		if r.alter != nil {
+			r.alter(out)
+		}
+		return out
 	}
 	memberships, outcomes, observations := []any{}, []any{}, []any{}
 	excluded := membership(reentry, units[0], "EXCLUDED", "ONGOING_EPISODE")
@@ -409,7 +415,7 @@ type unitEvidence struct {
 	allocations, records, snapshots []any
 }
 
-// revisionEvidence are the review units of the Run's Revision, sorted, and what each may refer to.
+// revisionEvidence are the review units of the Run's Revision, sorted, and what each was made from.
 func (r receiptRig) revisionEvidence(t *testing.T, runID int64) ([]string, map[string]unitEvidence) {
 	t.Helper()
 	var request analyticsrevision.Request
@@ -429,9 +435,28 @@ WHERE id=$1`, runID).Scan(&request.OwnerID, &request.RevisionID); err != nil {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, err := reader.SourceReferences(r.ctx, analyticsrevision.PageRequest{Request: request, Size: 1000})
-	if err != nil || len(rows) == 0 {
+	page := analyticsrevision.PageRequest{Request: request, Size: 1000}
+	rows, err := reader.SourceReferences(r.ctx, page)
+	if err != nil || int64(len(rows)) != header.CanonicalRecordCount {
 		t.Fatal("source references", len(rows), err)
+	}
+	snapshotOf := map[string]string{}
+	for _, row := range rows {
+		snapshotOf[row.RecordID] = row.SnapshotID
+	}
+	inputs, err := reader.EngineInputs(r.ctx, page)
+	if err != nil || int64(len(inputs)) != header.ReviewUnitCount {
+		t.Fatal("engine inputs", len(inputs), err)
+	}
+	recordsOf := map[string][]string{}
+	for _, input := range inputs {
+		var row struct {
+			Records []string `json:"evidenceRecordIds"`
+		}
+		if err := json.Unmarshal(input.JSON, &row); err != nil || len(row.Records) == 0 {
+			t.Fatal("engine input", err)
+		}
+		recordsOf[input.ReviewUnitID] = row.Records
 	}
 	var manifest struct {
 		ReviewUnits []struct {
@@ -453,16 +478,30 @@ WHERE id=$1`, runID).Scan(&request.OwnerID, &request.RevisionID); err != nil {
 		for _, allocation := range unit.Allocations {
 			allocations = append(allocations, allocation.ID)
 		}
-		slices.Sort(allocations)
-		item := unitEvidence{instrument: unit.Instrument, direction: unit.Direction, allocations: []any{}, records: []any{rows[0].RecordID}, snapshots: []any{rows[0].SnapshotID}}
-		for _, id := range allocations {
-			item.allocations = append(item.allocations, id)
+		var snapshots []string
+		for _, id := range recordsOf[unit.ID] {
+			snapshots = append(snapshots, snapshotOf[id])
 		}
-		units, evidence[unit.ID] = append(units, unit.ID), item
+		units = append(units, unit.ID)
+		evidence[unit.ID] = unitEvidence{
+			instrument: unit.Instrument, direction: unit.Direction, allocations: idSet(allocations),
+			records: idSet(recordsOf[unit.ID]), snapshots: idSet(snapshots),
+		}
 	}
 	slices.Sort(units)
 
 	return units, evidence
+}
+
+// idSet is a list of IDs as a result has it.
+func idSet(ids []string) []any {
+	slices.SortFunc(ids, compareUTF16)
+	set := []any{}
+	for _, id := range slices.Compact(ids) {
+		set = append(set, id)
+	}
+
+	return set
 }
 
 func (r receiptRig) receive(t *testing.T, want error) {
@@ -684,6 +723,42 @@ func TestAnalysisResultThatMustNotBePublishedFailsItsRun(t *testing.T) {
 			r.nothingToReceive(t)
 		})
 	}
+}
+
+// ADR-108: every membership lists all of its unit's evidence and nothing else, so that the evidence of a unit is the
+// same whatever the Metric and role. A result that says otherwise is hashed correctly and still not published. The
+// Revision has one unit here; what a result adds of another unit is refused by the unit tests of the feature.
+func TestAnalysisResultWithOtherEvidenceThanItsUnitFailsItsRun(t *testing.T) {
+	r := newReceiptRig(t)
+	const allocations, records, snapshots = "allocationRecordIds", "canonicalRecordIds", "sourceEvidenceSnapshotIds"
+	for index, list := range []string{allocations, records, snapshots} {
+		t.Run(list, func(t *testing.T) {
+			altered := false
+			changed := r
+			// One membership is enough.
+			changed.alter = func(membership map[string]any) {
+				if listed := membership[list].([]any); !altered && len(listed) > 1 {
+					membership[list], altered = listed[1:], true
+				}
+			}
+			runID := changed.completed(t, index)
+			if !altered {
+				t.Fatal("no membership lists two")
+			}
+			r.receive(t, nil)
+			if got := r.received(t, runID); !got.failedWith("EVIDENCE_REFERENCE_INVALID") {
+				t.Fatalf("%+v", got)
+			}
+			if n := r.count(t, `SELECT count(*) FROM trading_analysis_result_acks`); n != 0 {
+				t.Fatal("acknowledgements", n)
+			}
+			r.mustKeepNothing(t)
+		})
+	}
+
+	runID := r.completed(t, 3)
+	r.receive(t, nil)
+	r.mustBeSealed(t, runID)
 }
 
 // ARP-A05: a wrong length or hash is read once more, across claims, before it closes the Run. A payload whose

@@ -17,6 +17,8 @@ var analysisReadPermissions = map[string]string{
 	"listAnalysisUnitsAllowed": "ListAnalysisUnitsAllowed",
 	"getAnalysisUnitAllowed":   "GetAnalysisUnitAllowed",
 	"listAnalysisPairsAllowed": "ListAnalysisPairsAllowed",
+
+	"getAnalysisUnitEvidenceAllowed": "GetAnalysisUnitEvidenceAllowed",
 }
 
 // analysisSettings turns on only the analysis operations.

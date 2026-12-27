@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strings"
 
 	analysis "github.com/refinvest-dev/trading-review-api/internal/modules/analysis/internal/domain"
@@ -220,7 +221,7 @@ func (v *verifier) outcome(s *shape, value any) string {
 			record := s.text(amount["recordId"])
 			order.next(record, s.text(amount["currency"]))
 			s.decimal(amount["amount"])
-			v.evidence(v.references.Records, record)
+			v.record(record)
 		}
 	}
 	v.classified = append(v.classified, classification{unit: unit, membership: s.text(o["membershipId"])})
@@ -249,16 +250,14 @@ func (v *verifier) membership(s *shape, value any) string {
 		s.require(len(reasons) == 0)
 	}
 
-	for _, allocation := range s.identifiers(m["allocationRecordIds"]) {
-		if !v.references.Allocations[Allocation{UnitID: unit, ID: allocation}] {
+	whole := v.references.Evidence[unit]
+	for name, ids := range map[string][]string{
+		"allocationRecordIds": whole.Allocations, "canonicalRecordIds": whole.Records,
+		"sourceEvidenceSnapshotIds": whole.Snapshots,
+	} {
+		if !slices.Equal(s.identifiers(m[name]), ids) {
 			v.reject(stepReferences, CodeEvidenceReference)
 		}
-	}
-	for _, record := range s.identifiers(m["canonicalRecordIds"]) {
-		v.evidence(v.references.Records, record)
-	}
-	for _, snapshot := range s.identifiers(m["sourceEvidenceSnapshotIds"]) {
-		v.evidence(v.references.Snapshots, snapshot)
 	}
 
 	if s.code == "" {

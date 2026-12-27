@@ -4,6 +4,7 @@ API Main이 분석 접수와 조회를 제공할지 고르는 설정을 owner ru
 
 **운영 활성화가 아니다.** 두 선택은 모두 기본 꺼짐이고 켠 환경은 없다. 새 migration은 없다. Core는 고치지 않았고 분석을 중계하지 않는다.
 (후속 2026-12-27: Core 중계를 [core-api#219](https://github.com/refinvest-dev/core-api/pull/219)가 기본 꺼짐으로 더했고, 이 설정으로 켠 Main의 [서비스 E2E](https://github.com/refinvest-dev/integration/blob/cc995ce4514d4057724a9f87f357d707eca8312a/docs/analysis-main-e2e.md)가 통과했다.)
+(후속 2026-12-28: `analysisReadEnabled`가 [거래의 근거 조회](ANALYSIS_UNIT_EVIDENCE_READ_VERIFICATION.md)도 연다. 권한은 `getAnalysisUnitEvidenceAllowed`를 따로 준다. 아래의 "여덟"과 "다섯"은 그 전의 수다.)
 
 ## 설정
 

@@ -75,6 +75,7 @@ func (a analysisRig) serveWith(t *testing.T, maxTrades int64) analysisHTTP {
 	caller.AdmitAnalysisAllowed, caller.GetAnalysisRunAllowed, caller.ListAnalysisRunsAllowed = true, true, true
 	caller.GetAnalysisReviewAllowed, caller.GetAnalysisMetricAllowed = true, true
 	caller.ListAnalysisUnitsAllowed, caller.GetAnalysisUnitAllowed, caller.ListAnalysisPairsAllowed = true, true, true
+	caller.GetAnalysisUnitEvidenceAllowed = true
 
 	handler, closeHandler, err := bootstrap.NewAnalysisHTTP(a.pool, a.runner, a.snapshotRunner(t), identity.options,
 		admissionSettings(t, maxTrades),

@@ -110,7 +110,8 @@ def convert(node):
         return node
     out = {name: convert(value) for name, value in node.items() if name != "nullable"}
     return {"anyOf": [{"type": "null"}, out]} if node.get("nullable") is True else out
-document = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
+loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+document = yaml.load(open(sys.argv[1], encoding="utf-8"), loader)
 schema = {"$ref": "#/components/schemas/" + sys.argv[2], "components": convert(document["components"])}
 errors = list(Draft202012Validator(schema).iter_errors(json.load(sys.stdin.buffer)))
 for error in errors[:5]:
@@ -130,7 +131,7 @@ func mustFitPublicSchema(t *testing.T, read resultRead, body []byte) {
 	schema := map[string]string{
 		analysisReviewScope: "TradingReview", analysisMetricScope: "BehaviorMetric",
 		analysisUnitsScope: "ReviewUnitPage", analysisUnitScope: "ReviewUnit",
-		analysisPairsScope: "ExposureChangePairPage",
+		analysisPairsScope: "ExposureChangePairPage", analysisEvidenceScope: "ReviewUnitEvidencePage",
 	}[read.scope]
 	python := exec.CommandContext(t.Context(), "python", "-B", "-c", publicSchemaCheck, document, schema)
 	python.Stdin = bytes.NewReader(body)
@@ -244,17 +245,20 @@ func publishedRig(t *testing.T, otherAccount int64) (sentRig, analysisHTTP, int6
 	return sent, r.serve(t), runID
 }
 
-// ARQ-A03, and the last part of ARQ-A07: deleting only the original files changes nothing a result shows.
+// ARQ-A03, and the last part of ARQ-A07: deleting only the original files changes nothing a result shows but whether
+// the files are still there.
 func TestAnalysisResultReadsShowThePublishedPayload(t *testing.T) {
 	sent, s, runID := publishedRig(t, 9223372036854775806)
 	s.mustShowResult(t, runID)
 	s.mustShowUnits(t, runID)
 	s.mustShowPairs(t, runID)
+	s.mustShowEvidence(t, runID, "AVAILABLE")
 
 	sent.deleteOriginal(t, sent.second)
 	s.mustShowResult(t, runID)
 	s.mustShowUnits(t, runID)
 	s.mustShowPairs(t, runID)
+	s.mustShowEvidence(t, runID, "DELETED")
 }
 
 // ARQ-A07: a read sees all of a result or is told that it is gone, whichever commits first.
@@ -264,8 +268,10 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 			sent, s, runID := publishedRig(t, scope.otherAccount)
 			id := strconv.FormatInt(runID, 10)
 			var during func()
-			// The four reads below hold a connection each, which is all that the pool of the deletion has.
-			pool, err := pgxpool.NewWithConfig(s.ctx, s.pool.Config())
+			// The five reads below hold a connection each, besides those of the deletion.
+			config := s.pool.Config()
+			config.MaxConns = 5
+			pool, err := pgxpool.NewWithConfig(s.ctx, config)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -290,6 +296,9 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 			pairs := func() (contract.PairPage, error) {
 				return queries.Pairs(s.ctx, contract.PairsQuery{OwnerID: owner, RunID: id, MetricID: metricExposure, Size: 100})
 			}
+			evidence := func() (contract.EvidencePage, error) {
+				return queries.Evidence(s.ctx, contract.EvidenceQuery{OwnerID: owner, RunID: id, UnitID: first, Size: 100})
+			}
 			read := func() (contract.Review, contract.Metric, error) {
 				review, reviewErr := queries.Review(s.ctx, contract.ReviewQuery{OwnerID: owner, RunID: id})
 				during = nil
@@ -304,13 +313,15 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 			page, pageErr := units()
 			one, oneErr := unit()
 			listed, pairsErr := pairs()
-			if err := cmp.Or(pageErr, oneErr, pairsErr); err != nil || page.Total == 0 || one.ID != first ||
-				len(listed.Items) != 2 {
-				t.Fatal("units and pairs before the deletion", page.Total, one.ID, len(listed.Items), err)
+			whole, evidenceErr := evidence()
+			if err := cmp.Or(pageErr, oneErr, pairsErr, evidenceErr); err != nil || page.Total == 0 || one.ID != first ||
+				len(listed.Items) != 2 || len(whole.Items) == 0 {
+				t.Fatal("units, pairs and evidence before the deletion", page.Total, one.ID, len(listed.Items),
+					len(whole.Items), err)
 			}
 
 			// The deletion is admitted and removes every row while each read is between its statements: the Review
-			// starts the list, the list starts the unit, the unit the pairs, and those start the deletion.
+			// starts the list, the list starts the unit, the unit the pairs, those the evidence, and that the deletion.
 			erase := func() {
 				during = nil
 				scope.admit(t, sent.runRig)
@@ -324,10 +335,14 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 			var gotUnit contract.Unit
 			var gotPage contract.UnitPage
 			var gotPairs contract.PairPage
+			var gotEvidence contract.EvidencePage
 			during = func() {
 				during = func() {
 					during = func() {
-						during = erase
+						during = func() {
+							during = erase
+							gotEvidence, evidenceErr = evidence()
+						}
 						gotPairs, pairsErr = pairs()
 					}
 					gotUnit, oneErr = unit()
@@ -335,9 +350,10 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 				gotPage, pageErr = units()
 			}
 			got, gone, err := read()
-			if err := cmp.Or(pageErr, oneErr, pairsErr); err != nil || !reflect.DeepEqual(gotPage, page) ||
-				!reflect.DeepEqual(gotUnit, one) || !reflect.DeepEqual(gotPairs, listed) {
-				t.Fatalf("a read lost what its snapshot had: %+v %+v %+v %v", gotPage, gotUnit, gotPairs, err)
+			if err := cmp.Or(pageErr, oneErr, pairsErr, evidenceErr); err != nil || !reflect.DeepEqual(gotPage, page) ||
+				!reflect.DeepEqual(gotUnit, one) || !reflect.DeepEqual(gotPairs, listed) ||
+				!reflect.DeepEqual(gotEvidence, whole) {
+				t.Fatalf("a read lost what its snapshot had: %+v %+v %+v %+v %v", gotPage, gotUnit, gotPairs, gotEvidence, err)
 			}
 			if !reflect.DeepEqual(got, review) {
 				t.Fatalf("a read lost what its snapshot had: %+v", got)
@@ -349,9 +365,10 @@ func TestAnalysisResultReadsAndDeletionAreOrdered(t *testing.T) {
 			_, pageErr = units()
 			_, oneErr = unit()
 			_, pairsErr = pairs()
-			for _, err := range []error{pageErr, oneErr, pairsErr} {
+			_, evidenceErr = evidence()
+			for _, err := range []error{pageErr, oneErr, pairsErr, evidenceErr} {
 				if !errors.Is(err, contract.ErrNotFound) && !errors.Is(err, contract.ErrDeleted) {
-					t.Fatal("units and pairs after the deletion", err)
+					t.Fatal("units, pairs and evidence after the deletion", err)
 				}
 			}
 		})
@@ -452,6 +469,7 @@ func (a analysisRig) showable(t *testing.T, runID int64) {
 	}
 	a.storeUnit(t, runID, "unit-\uff5e", false)
 	a.storeUnit(t, runID, "unit-\U0001f600", false)
+	a.storeEvidence(t, "unit-10", 23)
 }
 
 // ARQ-A04.
@@ -522,7 +540,7 @@ func TestAnalysisResultReadsShareOneJudgement(t *testing.T) {
 	}
 
 	scopes := []string{analysisAdmitScope, analysisGetScope, analysisListScope, analysisReviewScope, analysisMetricScope,
-		analysisUnitsScope, analysisUnitScope, analysisPairsScope}
+		analysisUnitsScope, analysisUnitScope, analysisPairsScope, analysisEvidenceScope}
 	for _, read := range everyRead() {
 		path := analysisRunPath + id + read.suffix
 		for _, scope := range scopes {
@@ -582,6 +600,7 @@ func TestAnalysisResultReadsShareOneJudgement(t *testing.T) {
 	// Published Revisions refuse a change, and here two of them are damaged.
 	s.ddl(t, `ALTER TABLE trading_ledger_revisions DISABLE TRIGGER USER`)
 	unitsOnly := map[string]int{"units": 500, "unit": 500}
+	evidenceOnly := map[string]int{"evidence": 500}
 	pairsOnly := map[string]int{"pairs": 500}
 	reviewOnly := func(metric string) map[string]int {
 		return map[string]int{"review": 500, metric: 500}
@@ -628,13 +647,23 @@ SET projection_json=replace(projection_json,'"status"','"metricHash":"a","status
 			map[string]int{"review": 500}},
 		{"capability", `UPDATE trading_ledger_revisions SET capability_json='{}'`,
 			map[string]int{"review": 500, metricReentry: 500, metricExposure: 500, metricHolding: 500}},
-		{"no unit in the Revision", `DELETE FROM trading_ledger_review_units WHERE review_unit_id='unit-10'`, unitsOnly},
+		{"no unit in the Revision", `DELETE FROM trading_ledger_analytics_supplement WHERE review_unit_id='unit-10';
+DELETE FROM trading_ledger_review_units WHERE review_unit_id='unit-10'`,
+			map[string]int{"units": 500, "unit": 500, "evidence": 500}},
 		{"unit under another ID", `UPDATE trading_ledger_review_units
 SET unit_json=jsonb_set(unit_json,'{reviewUnitId}','"unit-11"') WHERE review_unit_id='unit-10'`, unitsOnly},
 		{"unit without a direction", `UPDATE trading_ledger_review_units SET unit_json=unit_json-'direction'
 WHERE review_unit_id='unit-10'`, unitsOnly},
 		{"unit with a broken amount", `UPDATE trading_ledger_review_units
 SET unit_json=unit_json#-'{netTradingPnl,sourceScale}' WHERE review_unit_id='unit-10'`, unitsOnly},
+		{"unit without its supplement", `DELETE FROM trading_ledger_analytics_supplement WHERE review_unit_id='unit-10'`,
+			evidenceOnly},
+		{"unit without its allocations", `UPDATE trading_ledger_review_units SET unit_json=unit_json-'allocations'
+WHERE review_unit_id='unit-10'`, evidenceOnly},
+		{"unit with an allocation less", `UPDATE trading_ledger_review_units SET unit_json=unit_json#-'{allocations,22}'
+WHERE review_unit_id='unit-10'`, evidenceOnly},
+		{"unit without a membership", `DELETE FROM trading_analysis_result_memberships WHERE review_unit_id='unit-10'`,
+			evidenceOnly},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			for _, table := range []string{"_metrics", "_memberships", "_units", "_pairs", "s"} {

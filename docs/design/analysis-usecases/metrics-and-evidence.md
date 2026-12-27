@@ -58,6 +58,8 @@ openedAt/closedAt nullable·capability/quality·근거 원값을 유지하고 cu
 
 ## AUC-08 — GetReviewUnitEvidence
 
+(후속: [ADR-108](https://github.com/refinvest-dev/context/blob/6b0a1c7659a7ab0805b34089afa4467bc27e6e99/docs/TRADING_REVIEW_UNIT_EVIDENCE_POLICY.md)이 응답과 page 단위를 정했고 [격리 구현](../../../engineering/ANALYSIS_UNIT_EVIDENCE_READ_VERIFICATION.md)했다. 아래는 그 전의 검토다.)
+
 | 항목 | 상세 |
 |---|---|
 | Query | GetReviewUnitEvidenceQuery: owner scope, AnalysisRunID, ReviewUnitID, page/size. 현재 요청에는 metric/selection 없음 |

@@ -1,6 +1,7 @@
 # C11 결정 자료 — 거래의 근거 조회
 
-상태: **Context 결정을 위한 제안**(2026-12-27). 코드·계약·설정을 바꾸지 않았다. 결정과 공개 계약의 정본은 Context다.
+상태: **[ADR-108](https://github.com/refinvest-dev/context/blob/6b0a1c7659a7ab0805b34089afa4467bc27e6e99/docs/TRADING_REVIEW_UNIT_EVIDENCE_POLICY.md)이 안 4를 채택했다**(2026-12-27). 정본은 그 정책이고 이 문서는 결정에 쓴 비교 자료다. Go 구현은
+[검증 기록](../../../engineering/ANALYSIS_UNIT_EVIDENCE_READ_VERIFICATION.md)에 있다. 아래는 제안할 때의 내용이라 "미채택", "구현하지 않았다"는 말은 그때의 상태다.
 [ADR-106](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_ANALYSIS_RESULT_READ_POLICY.md#다음-차수)이 다음 차수로 미룬 `getReviewUnitEvidence`를 다룬다.
 후보는 [LP05](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_LEDGER_EVIDENCE_DRAFT.md)와
 [ADR-078의 조회 초안](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/openapi/drafts/trading-review-analysis-read.yaml)이며 둘 다 채택되지 않았다.

@@ -1,6 +1,9 @@
 package postgres
 
-import "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/revisionquality"
+import (
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/rawretention"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/postgres/revisionquality"
+)
 
 // All Scope, Session, Artifact, and Publication fields share one READ COMMITTED statement snapshot.
 // Create holds the Member lock and supplies its Book. An independent read resolves the Book by Session ID.
@@ -61,8 +64,7 @@ const sessionProjectionSQL = `jsonb_build_object(
         'ID', d.id::text,'ImportSessionID',d.import_session_id::text,'Role',d.artifact_role,'Filename',d.filename,
         'ContentType',d.content_type,'ByteSize',d.byte_size,'SHA256',d.content_sha256,'DialectCandidate',d.dialect_candidate,
         'RetentionStatus',d.retention_status,'RawExpiresAt',d.raw_expires_at,'UploadedAt',d.uploaded_at,'DeletedAt',d.deleted_at,
-        'RawReparseAvailable',d.retention_status='ACTIVE' AND d.raw_expires_at>$4::timestamptz
-            AND d.object_key IS NOT NULL AND d.wrapped_dek IS NOT NULL AND d.key_version IS NOT NULL) ORDER BY d.id)
+        'RawReparseAvailable',` + rawretention.ReparseableAfter + `$4::timestamptz) ORDER BY d.id)
         FROM (SELECT * FROM trading_source_artifacts WHERE import_session_id=s.id ORDER BY id LIMIT 3) d), '[]'::jsonb)
     )`
 

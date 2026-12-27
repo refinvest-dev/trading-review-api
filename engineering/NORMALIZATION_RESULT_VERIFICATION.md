@@ -143,6 +143,8 @@ Receiver와 adapter를 조립하되 **선점 결과의 쌍만 V2로 바꾸고**,
   그 test는 따로 실행해 통과했다.
 - 전체가 한 번에 통과한 로컬 실행은 없으며 `-race`는 실행하지 않았다.
 
+(후속 2026-12-28: 할당에 속하지 않는 근거가 Position 요약 하나뿐인지도 [검사한다](ANALYSIS_UNIT_EVIDENCE_READ_VERIFICATION.md#발행-전-검사).)
+
 ## 확인하지 않은 것
 
 - 실제 Compute와의 요청·응답. 요청 형식과 응답 field는 Compute·Core source를 읽어 대조했다.

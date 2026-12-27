@@ -135,9 +135,11 @@ WHERE section_type=$1 LIMIT 1`, sectionSourceEvidenceSnapshots).Scan(&artifact);
 		t.Fatal(err)
 	}
 	artifacts := []normalizationrun.ArtifactInput{{Role: "TRADE_HISTORY", ID: artifactID}}
-	// A record that the unit names and no allocation does, so that only the unit's evidence reads it.
-	r.exec(t, addRecord("record-extra", "record-synthetic-1", `{"sourceExecutionKey":"execution-extra"}`))
+	// An explained summary, which the unit names and no allocation does, so that only the unit's evidence reads it.
+	r.exec(t, addRecord("record-extra", "record-synthetic-1",
+		`{"sourceExecutionKey":"execution-extra","recordType":"VENUE_POSITION_SUMMARY"}`))
 	r.exec(t, listInUnitEvidence("record-extra"))
+	r.exec(t, addMatch("match-extra", naming("record-extra", "unit-synthetic-1")))
 	r.exec(t, `CREATE TABLE staged_fixture AS SELECT * FROM trading_normalization_staged_items`)
 
 	const invalid = codeEvidenceInvalid
@@ -174,6 +176,16 @@ WHERE section_type=$1 LIMIT 1`, sectionSourceEvidenceSnapshots).Scan(&artifact);
 		"unit without an instrument": {changes: []string{changeUnit(dropField("instrumentId"))},
 			supplement: invalid},
 
+		// What no allocation names is a position summary.
+		"execution of no allocation": {changes: []string{changeRecord("record-extra",
+			setField("recordType", `"EXECUTION"`))}, supplement: invalid},
+		"fee of no allocation": {changes: []string{changeRecord("record-extra",
+			setField("recordType", `"FEE"`))}, supplement: invalid},
+		"record of no type and no allocation": {changes: []string{changeRecord("record-extra",
+			dropField("recordType"))}, supplement: invalid},
+		"record of the allocation of another unit": {changes: secondUnit("record-fee-1"),
+			supplement: invalid},
+
 		// The three records are the allocation's execution, its fee and its PnL.
 		"allocation of an unknown record": {changes: []string{changeUnit(setField("allocations,0,recordId", `"none"`))},
 			supplement: invalid, evidence: true},
@@ -182,7 +194,7 @@ WHERE section_type=$1 LIMIT 1`, sectionSourceEvidenceSnapshots).Scan(&artifact);
 		"allocation of a fee": {changes: []string{changeUnit(setField("allocations,0,recordId", `"record-fee-1"`))},
 			supplement: invalid},
 		"execution outside the evidence": {changes: []string{changeUnit(setField("allocations,0,recordId",
-			`"record-extra"`))}, supplement: invalid},
+			`"record-execution-2"`))}, supplement: invalid},
 		"execution without a type": {changes: []string{changeRecord("record-synthetic-1", dropField("recordType"))},
 			supplement: invalid},
 		"empty execution key": {changes: onRecords(setField("sourceExecutionKey", `""`), allKeys...),

@@ -17,17 +17,18 @@ import (
 
 // References are the IDs of the pinned Revision that a result may name.
 type References struct {
-	Units       map[string]UnitFacts
-	Allocations map[Allocation]bool
-	Records     map[string]bool
-	Snapshots   map[string]bool
+	Units map[string]UnitFacts
+	// Evidence is by unit ID.
+	Evidence map[string]UnitEvidence
+	Records  map[string]bool
 }
 
 // UnitFacts are what the baseline group of a review unit has to agree with.
 type UnitFacts struct{ InstrumentID, Direction string }
 
-// Allocation is one allocation of a review unit.
-type Allocation struct{ UnitID, ID string }
+// UnitEvidence is the whole evidence of a review unit, which each of its memberships lists (ADR-108). The IDs are
+// distinct and in UTF-16 code unit order.
+type UnitEvidence struct{ Allocations, Records, Snapshots []string }
 
 // Verified is what a verified payload is read by later. Nothing in it is computed anew but hashes and counts
 // that equal the received ones.
@@ -268,8 +269,8 @@ func (v *verifier) referUnit(id string) {
 	}
 }
 
-func (v *verifier) evidence(known map[string]bool, id string) {
-	if !known[id] {
+func (v *verifier) record(id string) {
+	if !v.references.Records[id] {
 		v.reject(stepReferences, CodeEvidenceReference)
 	}
 }

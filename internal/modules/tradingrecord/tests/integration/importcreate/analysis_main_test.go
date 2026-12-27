@@ -19,6 +19,7 @@ import (
 var analysisReadPermissions = []string{
 	"getAnalysisRunAllowed", "listAnalysisRunsAllowed", "getAnalysisReviewAllowed", "getAnalysisMetricAllowed",
 	"listAnalysisUnitsAllowed", "getAnalysisUnitAllowed", "listAnalysisPairsAllowed",
+	"getAnalysisUnitEvidenceAllowed",
 }
 
 // analysisMain is the settings of a Main that serves nothing but the metadata reads yet.
@@ -176,7 +177,10 @@ func TestAnalysisMainServesOnlyWhatItsSettingsSelect(t *testing.T) {
 		// Without the metadata reads another handler answers what no operation matches.
 		m.settings["metadataEnabled"], m.caller["readAllowed"] = false, false
 		s := m.start(t)
+		s.mustReadResults(t, id)
 
+		// A new Run needs the engine inputs that the Revision was published with, and the evidence read added one.
+		a.exec(t, `DELETE FROM trading_ledger_analytics_supplement WHERE review_unit_id='unit-10'`)
 		created := s.post(t, "main", body, 202, "")
 		number, err := strconv.ParseInt(created["id"].(string), 10, 64)
 		if err != nil || (number>>12)&1023 != 37 {
@@ -187,7 +191,6 @@ func TestAnalysisMainServesOnlyWhatItsSettingsSelect(t *testing.T) {
 		}
 		a.mustStore(t, 2, 2)
 		s.get(t, created["id"].(string), 200, "")
-		s.mustReadResults(t, id)
 		response, err := s.client.Do(s.request(t, http.MethodGet, "/internal/trading-review/v1/accounts/1",
 			s.token(analysisGetScope), ""))
 		if err != nil {

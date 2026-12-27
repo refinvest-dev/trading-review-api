@@ -43,6 +43,8 @@ type Reader interface {
 	UnitIDs(ctx context.Context, runID int64, set UnitSet, offset int64, limit int32) (ids []string, total int64, err error)
 	// NamesUnit reports whether an outcome classification or a membership of the result names the unit.
 	NamesUnit(ctx context.Context, runID int64, unitID string) (bool, error)
+	// UnitMemberships are all of the unit in the order of their IDs.
+	UnitMemberships(ctx context.Context, runID int64, unitID string) ([]contract.UnitMembership, error)
 	PairPage(ctx context.Context, runID int64, metricID string, offset int64, limit int32) (PairPage, error)
 }
 
