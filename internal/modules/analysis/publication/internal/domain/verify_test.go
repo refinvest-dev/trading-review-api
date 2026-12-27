@@ -93,12 +93,23 @@ func deliveredVector(t *testing.T, path, resultHash string) *delivery {
 	for id := range set("reviewUnitIds") {
 		units[id] = UnitFacts{InstrumentID: "instrument-a", Direction: "LONG"}
 	}
-	d.references = References{Units: units, Records: set("recordIds"),
-		Snapshots: set("sourceEvidenceSnapshotIds"), Allocations: map[Allocation]bool{}}
+	d.references = References{Units: units, Evidence: map[string]UnitEvidence{}, Records: set("recordIds")}
 	for _, item := range catalog["allocations"].([]any) {
 		allocation := item.(map[string]any)
-		d.references.Allocations[Allocation{UnitID: allocation["reviewUnitId"].(string),
-			ID: allocation["allocationId"].(string)}] = true
+		id := allocation["reviewUnitId"].(string)
+		// The catalog is ordered, gives a unit one record per allocation, and names the evidence after the record.
+		evidence, record := d.references.Evidence[id], allocation["recordId"].(string)
+		evidence.Allocations = append(evidence.Allocations, allocation["allocationId"].(string))
+		evidence.Records = append(evidence.Records, record)
+		evidence.Snapshots = append(evidence.Snapshots, "snapshot"+strings.TrimPrefix(record, "record"))
+		d.references.Evidence[id] = evidence
+	}
+	for id, evidence := range d.references.Evidence {
+		for _, snapshot := range evidence.Snapshots {
+			if !set("sourceEvidenceSnapshotIds")[snapshot] {
+				t.Fatal("the catalog has no evidence", snapshot, "of", id)
+			}
+		}
 	}
 	d.describe()
 
@@ -273,9 +284,8 @@ func TestVerifyNamesTheFirstFailedStep(t *testing.T) {
 		{"population", func(d *delivery) { d.item(fieldMetrics, 0)["populationCount"] = json.Number("999") }, true, CodeCount},
 
 		{"unknown review unit", func(d *delivery) { delete(d.references.Units, d.unit()) }, false, CodeEvidenceReference},
-		{"unknown allocation", func(d *delivery) { clear(d.references.Allocations) }, false, CodeEvidenceReference},
+		{"unknown evidence", func(d *delivery) { clear(d.references.Evidence) }, false, CodeEvidenceReference},
 		{"unknown record", func(d *delivery) { clear(d.references.Records) }, false, CodeEvidenceReference},
-		{"unknown snapshot", func(d *delivery) { clear(d.references.Snapshots) }, false, CodeEvidenceReference},
 		{"dangling membership", func(d *delivery) {
 			d.root[fieldMemberships] = d.items(fieldMemberships)[1:]
 		}, true, CodeEvidenceReference},
@@ -320,6 +330,46 @@ func TestVerifyNamesTheFirstFailedStep(t *testing.T) {
 				t.Fatalf("%v, want %s", err, tc.want)
 			}
 		})
+	}
+}
+
+// Every membership lists the whole evidence of its unit (ADR-108). Each case changes one list of the last one, so
+// the memberships before it, whatever unit they are of, do not speak for it.
+func TestVerifyRequiresTheWholeEvidenceOfAUnit(t *testing.T) {
+	for _, list := range []string{"allocationRecordIds", "canonicalRecordIds", "sourceEvidenceSnapshotIds"} {
+		for name, change := range map[string]func(ids, others []any) []any{
+			"unchanged":            func(ids, _ []any) []any { return ids },
+			"one left out":         func(ids, _ []any) []any { return ids[1:] },
+			"none":                 func([]any, []any) []any { return []any{} },
+			"one more of another":  func(ids, others []any) []any { return append(others[:1:1], ids...) },
+			"those of another":     func(_, others []any) []any { return others },
+			"one replaced by that": func(ids, others []any) []any { return append(others[:1:1], ids[1:]...) },
+		} {
+			t.Run(list+" "+name, func(t *testing.T) {
+				d := delivered(t)
+				count := len(d.items(fieldMemberships))
+				// baseline-1 sorts before the unit of the last membership.
+				last, first := d.item(fieldMemberships, count-1), map[string]any{}
+				for i := range count {
+					if d.item(fieldMemberships, i)["reviewUnitId"] == "baseline-1" {
+						first = d.item(fieldMemberships, i)
+					}
+				}
+				if last["reviewUnitId"] == "baseline-1" || first["reviewUnitId"] == nil {
+					t.Fatal("the vector has other memberships")
+				}
+				last[list] = change(last[list].([]any), first[list].([]any))
+				d.reseal(t)
+
+				want := CodeEvidenceReference
+				if name == "unchanged" {
+					want = ""
+				}
+				if _, err := d.verify(t, d.bytes(t)); RejectionCode(err) != want {
+					t.Fatalf("%v, want %q", err, want)
+				}
+			})
+		}
 	}
 }
 
