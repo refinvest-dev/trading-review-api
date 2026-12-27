@@ -218,11 +218,13 @@ func TestTheContextV2OracleVerifiesFromStagedRows(t *testing.T) {
 	}
 }
 
-// The invalid cases change a value without recomputing hashes. Two break a rule of one row; the other three
-// compare rows of different sections and are left to the reference checks of the stage.
+// The invalid cases change a value without recomputing hashes. Three break a rule of one row, one of them by
+// the records that it leaves without an allocation; the other two compare rows of different sections and are left to
+// the reference checks of the stage.
 func TestTheContextInvalidCases(t *testing.T) {
 	v := loadOracleV2(t)
-	rowLocal := map[string]bool{"UNKNOWN_ALLOCATION_EVIDENCE_RECORD": true, "NULL_REAL_ZERO_FEE": true}
+	rowLocal := map[string]bool{"UNKNOWN_ALLOCATION_EVIDENCE_RECORD": true, "MISSING_ALLOCATION_ROW": true,
+		"NULL_REAL_ZERO_FEE": true}
 	for _, invalid := range v.Invalid {
 		document := v.document(t)
 		path := strings.Split(strings.TrimPrefix(invalid.Mutation.Path, "/terminalPayload/"), "/")
@@ -323,6 +325,16 @@ func TestSupplementRowRules(t *testing.T) {
 	records := func(ids ...any) any {
 		return change(func(_, allocation, _ map[string]any) { allocation["evidenceRecordIds"] = ids })
 	}
+	outside := func(ids ...any) any {
+		return change(func(row, _, _ map[string]any) {
+			row["evidenceRecordIds"] = append(row["evidenceRecordIds"].([]any), ids...)
+		})
+	}
+	unallocated := func(ids ...any) any {
+		return change(func(row, _, _ map[string]any) {
+			row["evidenceRecordIds"], row["allocationEvidence"] = ids, []any{}
+		})
+	}
 	cases := map[string]struct {
 		row  any
 		want string
@@ -330,7 +342,7 @@ func TestSupplementRowRules(t *testing.T) {
 		"oracle row":            {change(func(_, _, _ map[string]any) {}), ""},
 		"real zero":             {money("0", "0"), ""},
 		"negative":              {money("-0.05", "2"), ""},
-		"no allocation":         {change(func(row, _, _ map[string]any) { row["allocationEvidence"] = []any{} }), ""},
+		"no allocation":         {unallocated("record-summary-1"), ""},
 		"negative zero":         {money("-0", "2"), SchemaUnsupported},
 		"trailing zero":         {money("1.50", "2"), SchemaUnsupported},
 		"exponent":              {money("1e1", "2"), SchemaUnsupported},
@@ -356,6 +368,9 @@ func TestSupplementRowRules(t *testing.T) {
 		}), SchemaUnsupported},
 		"repeated allocation": {change(func(row, a, _ map[string]any) { row["allocationEvidence"] = []any{a, a} }),
 			ItemConflict},
+		"one record outside the allocations":  {outside("record-zzz-1"), ""},
+		"two records outside the allocations": {outside("record-zzz-1", "record-zzz-2"), EvidenceInvalid},
+		"no allocation and two records":       {unallocated("record-summary-1", "record-summary-2"), EvidenceInvalid},
 	}
 	for name, test := range cases {
 		wantCode(t, name, checkSupplementRow(test.row), test.want)

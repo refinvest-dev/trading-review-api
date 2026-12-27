@@ -103,9 +103,10 @@ func checkSupplementRow(value any) error {
 	if err != nil {
 		return err
 	}
-	owned := make(map[string]bool, len(evidence))
+	// allocated has every record of the unit, and tells whether an allocation names it.
+	allocated := make(map[string]bool, len(evidence))
 	for _, id := range evidence {
-		owned[id] = true
+		allocated[id] = false
 	}
 
 	previous := ""
@@ -128,15 +129,28 @@ func checkSupplementRow(value any) error {
 			return resultError(EvidenceInvalid)
 		}
 		for _, record := range records {
-			if !owned[record] {
+			if _, owned := allocated[record]; !owned {
 				return resultError(EvidenceInvalid)
 			}
+			allocated[record] = true
 		}
 		for _, field := range []string{"allocatedFee", "allocatedReportedPnl"} {
 			if err := checkMoney(allocation[field]); err != nil {
 				return err
 			}
 		}
+	}
+
+	// The evidence read shows one record outside the allocations (ADR-108). The checks against the other rows
+	// require it to be a position summary.
+	outside := 0
+	for _, named := range allocated {
+		if !named {
+			outside++
+		}
+	}
+	if outside > 1 {
+		return resultError(EvidenceInvalid)
 	}
 	return nil
 }
