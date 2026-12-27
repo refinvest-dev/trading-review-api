@@ -46,6 +46,16 @@ func (r accountRow) scope() accountstate.Scope {
 	}
 }
 
+func (r accountRow) view() query.Account {
+	return query.Account{
+		ID:          strconv.FormatInt(r.ID, 10),
+		Venue:       r.Venue,
+		DisplayName: r.DisplayName,
+		Status:      string(r.Status),
+		CreatedAt:   r.CreatedAt,
+	}
+}
+
 type bookRow struct {
 	accountRow
 	AccountID       int64  `json:"account_id"`
@@ -53,6 +63,40 @@ type bookRow struct {
 	PositionMode    string `json:"position_mode"`
 	SettlementAsset string `json:"settlement_asset"`
 	ReviewTimezone  string `json:"review_timezone"`
+}
+
+func (r bookRow) scope() domain.BookScope {
+	return domain.BookScope{
+		ID:              ident.BookID(r.ID),
+		AccountID:       ident.AccountID(r.AccountID),
+		Owner:           ident.OwnerID(r.Owner),
+		Venue:           r.Venue,
+		Status:          r.Status,
+		Generation:      r.Generation,
+		ProductFamily:   r.ProductFamily,
+		PositionMode:    r.PositionMode,
+		SettlementAsset: r.SettlementAsset,
+	}
+}
+
+func (r bookRow) view() query.Book {
+	return query.Book{
+		ID:              strconv.FormatInt(r.ID, 10),
+		AccountID:       strconv.FormatInt(r.AccountID, 10),
+		Venue:           r.Venue,
+		DisplayName:     r.DisplayName,
+		ProductFamily:   r.ProductFamily,
+		PositionMode:    r.PositionMode,
+		SettlementAsset: r.SettlementAsset,
+		ReviewTimezone:  r.ReviewTimezone,
+		Status:          string(r.Status),
+		CreatedAt:       r.CreatedAt,
+	}
+}
+
+// hasRow reports whether row_to_json had a row to write.
+func hasRow(data []byte) bool {
+	return len(data) != 0 && string(data) != "null"
 }
 
 func failure(err error) error {
@@ -85,7 +129,7 @@ func (r *Reader) Account(ctx context.Context, owner ident.OwnerID, id ident.Acco
 	}
 
 	result := port.AccountSnapshot{Deleted: deleted}
-	if len(data) == 0 || string(data) == "null" {
+	if !hasRow(data) {
 		return result, nil
 	}
 
@@ -96,13 +140,7 @@ func (r *Reader) Account(ctx context.Context, owner ident.OwnerID, id ident.Acco
 
 	result.Found = true
 	result.Scope = row.scope()
-	result.View = query.Account{
-		ID:          strconv.FormatInt(row.ID, 10),
-		Venue:       row.Venue,
-		DisplayName: row.DisplayName,
-		Status:      string(row.Status),
-		CreatedAt:   row.CreatedAt,
-	}
+	result.View = row.view()
 	return result, nil
 }
 
@@ -139,7 +177,7 @@ func (r *Reader) Book(ctx context.Context, owner ident.OwnerID, id ident.BookID)
 	}
 
 	result := port.BookSnapshot{Deleted: deleted, ParentDeleted: parentDeleted}
-	if len(data) == 0 || string(data) == "null" {
+	if !hasRow(data) {
 		return result, nil
 	}
 
@@ -149,18 +187,8 @@ func (r *Reader) Book(ctx context.Context, owner ident.OwnerID, id ident.BookID)
 	}
 
 	result.Found = true
-	result.Scope = domain.BookScope{
-		ID:              ident.BookID(row.ID),
-		AccountID:       ident.AccountID(row.AccountID),
-		Owner:           ident.OwnerID(row.Owner),
-		Venue:           row.Venue,
-		Status:          row.Status,
-		Generation:      row.Generation,
-		ProductFamily:   row.ProductFamily,
-		PositionMode:    row.PositionMode,
-		SettlementAsset: row.SettlementAsset,
-	}
-	if len(parentData) > 0 && string(parentData) != "null" {
+	result.Scope = row.scope()
+	if hasRow(parentData) {
 		var parent accountRow
 		if err := json.Unmarshal(parentData, &parent); err != nil {
 			return port.BookSnapshot{}, query.ErrUnavailable
@@ -174,17 +202,6 @@ func (r *Reader) Book(ctx context.Context, owner ident.OwnerID, id ident.BookID)
 		return port.BookSnapshot{}, query.ErrUnavailable
 	}
 
-	result.View = query.Book{
-		ID:              strconv.FormatInt(row.ID, 10),
-		AccountID:       strconv.FormatInt(row.AccountID, 10),
-		Venue:           row.Venue,
-		DisplayName:     row.DisplayName,
-		ProductFamily:   row.ProductFamily,
-		PositionMode:    row.PositionMode,
-		SettlementAsset: row.SettlementAsset,
-		ReviewTimezone:  row.ReviewTimezone,
-		Status:          string(row.Status),
-		CreatedAt:       row.CreatedAt,
-	}
+	result.View = row.view()
 	return result, nil
 }
