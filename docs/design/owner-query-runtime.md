@@ -113,13 +113,14 @@ RetryPolicy(`retryPolicyVersion`, `maxAttempts`, `maxElapsedSeconds`, `initialDe
 
 ## 분석 접수·조회 선택
 
-ADR-102·106·107의 여덟 operation은 같은 listener와 admission gate를 쓴다. 두 선택 모두 기본값은 비활성이다.
+ADR-102·106·107·108의 아홉 operation은 같은 listener와 admission gate를 쓴다. 두 선택 모두 기본값은 비활성이다.
 
 | 선택 | 여는 operation | `callers[]`의 권한(`core-api`만) |
 |---|---|---|
 | `analysisReadEnabled` | Run 상태·목록 | `getAnalysisRunAllowed`, `listAnalysisRunsAllowed` |
 | | Review, Metric, pair 목록 | `getAnalysisReviewAllowed`, `getAnalysisMetricAllowed`, `listAnalysisPairsAllowed` |
 | | ReviewUnit 목록·상세 | `listAnalysisUnitsAllowed`, `getAnalysisUnitAllowed` |
+| | ReviewUnit의 근거 | `getAnalysisUnitEvidenceAllowed` |
 | `analysisAdmissionEnabled` | 분석 접수 | `admitAnalysisAllowed` |
 
 - 접수는 `analysisReadEnabled`도 `true`여야 켤 수 있다. 완료한 분석을 볼 수 없는 상태로 접수를 열지 않기 위해서다. 반대로 조회만 켤 수 있어,

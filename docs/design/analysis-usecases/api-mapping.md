@@ -24,6 +24,7 @@ Cookie/CSRF·PublicIdempotencyKey는 브라우저→Core 계약이며 내부 Go 
 metricId path는 세 definition enum, Unit list의 metricId/membershipRole은 둘 다 optional이다.
 page default=0·size default=20/max=100, PageMetadata는 page/size/total 필수다.
 Evidence 요청에는 metric selector가 없고 Get Unit도 metric 문맥을 받지 않는다.
+(후속: 08의 응답은 [ADR-108](https://github.com/refinvest-dev/context/blob/6b0a1c7659a7ab0805b34089afa4467bc27e6e99/docs/TRADING_REVIEW_UNIT_EVIDENCE_POLICY.md)이 교체했고 [구현](../../../engineering/ANALYSIS_UNIT_EVIDENCE_READ_VERIFICATION.md)은 그것을 따른다.)
 
 ## 계층별 변환
 
