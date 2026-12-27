@@ -265,3 +265,47 @@ func TestAccountListDoesNotLockWriters(t *testing.T) {
 		t.Fatal("read waited for writer or saw uncommitted value", result, err)
 	}
 }
+
+// The IDs run against the creation time, so pages cut by ID hold other Accounts.
+func TestAccountListPagesFollowCreationTime(t *testing.T) {
+	h := setup(t)
+	h.add(t, 9007199254740995, "ACTIVE", storedTime.Add(2*time.Hour))
+	h.add(t, 9007199254740996, "ACTIVE", storedTime.Add(time.Hour))
+	execute := h.module(t, allowFixtureOwner)
+
+	for page, want := range []string{"9007199254740995", "9007199254740996", "9223372036854775806"} {
+		result, err := execute(h.ctx, request(int64(page), 1))
+		if err != nil || result.Total != 3 || !reflect.DeepEqual(ids(result), []string{want}) {
+			t.Fatal(page, result, err)
+		}
+	}
+}
+
+func TestAccountListReaderFailureReturnsNoSnapshot(t *testing.T) {
+	h := setup(t)
+	// The damaged row is the last one, after a row that could be read.
+	h.add(t, 9007199254740995, "ACTIVE", storedTime)
+	h.exec(t, "UPDATE trading_accounts SET created_at='-infinity' WHERE id=9007199254740995")
+
+	err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
+		snapshot, err := testsupport.NewReader(h.pool, scope).ListAccounts(ctx, ident.OwnerID(owner), 0, 20)
+		if !errors.Is(err, query.ErrUnavailable) || !reflect.ValueOf(snapshot).IsZero() {
+			t.Error("damaged time returned a snapshot", snapshot, err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	canceled, cancel := context.WithCancel(h.ctx)
+	cancel()
+
+	_, err = testsupport.NewReader(h.pool, nil).ListAccounts(canceled, ident.OwnerID(owner), 0, 20)
+	for _, want := range []error{query.ErrUnavailable, context.Canceled, database.ErrNoTx} {
+		if !errors.Is(err, want) {
+			t.Fatal("the cause was lost", want, err)
+		}
+	}
+}

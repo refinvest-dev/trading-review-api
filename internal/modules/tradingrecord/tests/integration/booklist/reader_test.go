@@ -246,3 +246,109 @@ func TestBookListDoesNotWaitForRowWriter(t *testing.T) {
 		t.Fatal(result, err)
 	}
 }
+
+// The IDs run against the creation time, so pages cut by ID hold other Books.
+func TestBookListPagesFollowCreationTime(t *testing.T) {
+	h := setup(t)
+	h.addBook(t, 9007199254741001, parentID, "ACTIVE", metadata.Add(2*time.Hour))
+	h.addBook(t, 9007199254741002, parentID, "ACTIVE", metadata.Add(time.Hour))
+
+	for page, want := range []string{"9007199254741001", "9007199254741002", "9223372036854775807"} {
+		result, err := h.lister(t)(h.ctx, request(int64(page), 1))
+		if err != nil || result.Total != 3 || !reflect.DeepEqual(ids(result), []string{want}) {
+			t.Fatal(page, result, err)
+		}
+	}
+}
+
+func TestBookListIgnoresUnrelatedParentTombstones(t *testing.T) {
+	h := setup(t)
+	h.exec(t, `INSERT INTO trading_deleted_resources VALUES
+        ($1,'TRADING_ACCOUNT',$3,1),
+        ($2,'TRADING_BOOK',$3,2)`, owner+1, owner, parentID)
+
+	result, err := h.lister(t)(h.ctx, request(0, 20))
+	if err != nil || result.Total != 1 || len(result.Items) != 1 {
+		t.Fatal(result, err)
+	}
+}
+
+func TestBookListReaderHidesBooksOfUnreadableParent(t *testing.T) {
+	h := setup(t)
+	h.exec(t, "UPDATE trading_accounts SET status='DELETION_PENDING',deletion_generation=1 WHERE id=$1", parentID)
+
+	for _, tc := range []struct {
+		name   string
+		parent int64
+		found  bool
+	}{
+		{"deleting", parentID, true},
+		{"foreign", 202, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
+				snapshot, err := testsupport.NewReader(h.pool, scope).ListBooks(ctx, ident.OwnerID(owner), ident.AccountID(tc.parent), 0, 20)
+				if err != nil || snapshot.ParentFound != tc.found || snapshot.Total != 0 || len(snapshot.Items) != 0 {
+					t.Error(snapshot, err)
+				}
+
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestBookListReaderFailureReturnsNoSnapshot(t *testing.T) {
+	h := setup(t)
+	// The damaged row is the last one, after a row that could be read.
+	h.addBook(t, 9007199254741001, parentID, "ACTIVE", metadata)
+	h.exec(t, "UPDATE trading_books SET created_at='-infinity' WHERE id=9007199254741001")
+
+	err := h.runner.Run(h.ctx, func(ctx context.Context, scope *database.Scope) error {
+		snapshot, err := testsupport.NewReader(h.pool, scope).ListBooks(ctx, ident.OwnerID(owner), ident.AccountID(parentID), 0, 20)
+		if !errors.Is(err, query.ErrUnavailable) || !reflect.ValueOf(snapshot).IsZero() {
+			t.Error("damaged time returned a snapshot", snapshot, err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	canceled, cancel := context.WithCancel(h.ctx)
+	cancel()
+
+	_, err = testsupport.NewReader(h.pool, nil).ListBooks(canceled, ident.OwnerID(owner), ident.AccountID(parentID), 0, 20)
+	for _, want := range []error{query.ErrUnavailable, context.Canceled, database.ErrNoTx} {
+		if !errors.Is(err, want) {
+			t.Fatal("the cause was lost", want, err)
+		}
+	}
+}
+
+func TestBookListReaderRejectsInvalidArguments(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		owner  ident.OwnerID
+		parent ident.AccountID
+		offset int64
+		size   int32
+	}{
+		{"owner", 0, ident.AccountID(parentID), 0, 20},
+		{"parent", ident.OwnerID(owner), 0, 0, 20},
+		{"offset", ident.OwnerID(owner), ident.AccountID(parentID), -1, 20},
+		{"no size", ident.OwnerID(owner), ident.AccountID(parentID), 0, 0},
+		{"large size", ident.OwnerID(owner), ident.AccountID(parentID), 0, 101},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := testsupport.NewReader(nil, nil).ListBooks(context.Background(), tc.owner, tc.parent, tc.offset, tc.size)
+			if !errors.Is(err, query.ErrInvalidArgument) {
+				t.Fatal(err)
+			}
+		})
+	}
+}
