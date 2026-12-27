@@ -3,14 +3,11 @@ package postgres
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"strconv"
 
 	"github.com/jackc/pgx/v5"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/domain"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
 )
 
@@ -70,108 +67,114 @@ func (r *Reader) ListBooks(
 		return port.BookListSnapshot{}, query.ErrInvalidArgument
 	}
 
-	result := port.BookListSnapshot{
-		Items: make([]port.BookListItem, 0, int(size)),
-	}
-
+	page := bookListPage{size: int(size), items: make([]port.BookListItem, 0, int(size))}
 	args := []any{int64(owner), int64(parentID), offset, size}
 	err := r.scope.ReadRows(ctx, r.pool, listBooksSQL, args, func(rows pgx.Rows) error {
-		seen, sentinel := false, false
+		return readListRows(rows, page.readRow)
+	})
+	if err != nil {
+		return port.BookListSnapshot{}, listFailure(ctx, err)
+	}
 
-		for rows.Next() {
-			var readCommitted, parentDeleted bool
-			var parentData, itemData []byte
-			var total int64
+	return port.BookListSnapshot{
+		ParentFound:   page.parent.found,
+		ParentDeleted: page.parent.deleted,
+		Parent:        page.parent.scope,
+		Items:         page.items,
+		Total:         page.total,
+	}, nil
+}
 
-			if err := rows.Scan(&readCommitted, &parentData, &parentDeleted, &total, &itemData); err != nil {
-				return err
-			}
+// bookListPage collects the rows of one page and refuses rows the query must not return.
+type bookListPage struct {
+	size   int
+	items  []port.BookListItem
+	total  int64
+	parent bookListParent
+	seen   bool
+	empty  bool
+}
 
-			if !readCommitted || total < 0 {
-				return query.ErrUnavailable
-			}
+type bookListParent struct {
+	found   bool
+	deleted bool
+	scope   accountstate.Scope
+}
 
-			found := len(parentData) != 0 && string(parentData) != "null"
-			var parent accountstate.Scope
-			if found {
-				var row accountRow
-				if err := json.Unmarshal(parentData, &row); err != nil {
-					return err
-				}
+func (p *bookListPage) readRow(rows pgx.Rows) error {
+	var row bookListRow
+	if err := rows.Scan(&row.readCommitted, &row.parentData, &row.parentDeleted, &row.total, &row.itemData); err != nil {
+		return err
+	}
 
-				parent = row.scope()
-			}
+	return p.add(row)
+}
 
-			if seen && (result.Total != total || result.ParentFound != found ||
-				result.ParentDeleted != parentDeleted || result.Parent != parent) {
-				return query.ErrUnavailable
-			}
+func (p *bookListPage) add(row bookListRow) error {
+	if !row.readCommitted || row.total < 0 {
+		return query.ErrUnavailable
+	}
 
-			result.ParentFound, result.ParentDeleted, result.Parent = found, parentDeleted, parent
-			result.Total = total
+	parent, err := row.parent()
+	if err != nil {
+		return err
+	}
+	// Every row repeats the total and the parent, and the row of an empty page is the only one.
+	if p.seen && (p.empty || p.total != row.total || p.parent != parent) {
+		return query.ErrUnavailable
+	}
 
-			if len(itemData) == 0 || string(itemData) == "null" {
-				if seen {
-					return query.ErrUnavailable
-				}
+	first := !p.seen
+	p.seen, p.total, p.parent = true, row.total, parent
 
-				sentinel = true
-			} else {
-				if sentinel || !found || parentDeleted || len(result.Items) >= int(size) {
-					return query.ErrUnavailable
-				}
-
-				var row bookRow
-				if err := json.Unmarshal(itemData, &row); err != nil {
-					return err
-				}
-
-				scope := domain.BookScope{
-					ID:              ident.BookID(row.ID),
-					AccountID:       ident.AccountID(row.AccountID),
-					Owner:           ident.OwnerID(row.Owner),
-					Venue:           row.Venue,
-					Status:          row.Status,
-					Generation:      row.Generation,
-					ProductFamily:   row.ProductFamily,
-					PositionMode:    row.PositionMode,
-					SettlementAsset: row.SettlementAsset,
-				}
-				view := query.Book{
-					ID:              strconv.FormatInt(row.ID, 10),
-					AccountID:       strconv.FormatInt(row.AccountID, 10),
-					Venue:           row.Venue,
-					DisplayName:     row.DisplayName,
-					ProductFamily:   row.ProductFamily,
-					PositionMode:    row.PositionMode,
-					SettlementAsset: row.SettlementAsset,
-					ReviewTimezone:  row.ReviewTimezone,
-					Status:          string(row.Status),
-					CreatedAt:       row.CreatedAt,
-				}
-				result.Items = append(result.Items, port.BookListItem{Scope: scope, View: view})
-			}
-
-			seen = true
-		}
-
-		if err := rows.Err(); err != nil {
-			return err
-		}
-
-		if !seen {
+	if !hasRow(row.itemData) {
+		if !first {
 			return query.ErrUnavailable
 		}
 
+		p.empty = true
 		return nil
-	})
-	if err != nil {
-		if cause := ctx.Err(); cause != nil {
-			err = errors.Join(cause, err)
-		}
-
-		return port.BookListSnapshot{}, errors.Join(query.ErrUnavailable, err)
 	}
 
-	return result, nil
+	if !parent.found || parent.deleted || len(p.items) >= p.size {
+		return query.ErrUnavailable
+	}
+
+	item, err := row.item()
+	if err != nil {
+		return err
+	}
+
+	p.items = append(p.items, item)
+	return nil
+}
+
+type bookListRow struct {
+	readCommitted bool
+	parentData    []byte
+	parentDeleted bool
+	total         int64
+	itemData      []byte
+}
+
+func (r bookListRow) parent() (bookListParent, error) {
+	if !hasRow(r.parentData) {
+		return bookListParent{deleted: r.parentDeleted}, nil
+	}
+
+	var stored accountRow
+	if err := json.Unmarshal(r.parentData, &stored); err != nil {
+		return bookListParent{}, err
+	}
+
+	return bookListParent{found: true, deleted: r.parentDeleted, scope: stored.scope()}, nil
+}
+
+func (r bookListRow) item() (port.BookListItem, error) {
+	var stored bookRow
+	if err := json.Unmarshal(r.itemData, &stored); err != nil {
+		return port.BookListItem{}, err
+	}
+
+	return port.BookListItem{Scope: stored.scope(), View: stored.view()}, nil
 }

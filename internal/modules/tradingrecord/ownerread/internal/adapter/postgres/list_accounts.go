@@ -2,13 +2,10 @@ package postgres
 
 import (
 	"context"
-	"errors"
-	"strconv"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
-	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/accountstate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/lifecycle"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread/internal/port"
@@ -36,93 +33,119 @@ func (r *Reader) ListAccounts(ctx context.Context, owner ident.OwnerID, offset i
 		return port.AccountListSnapshot{}, query.ErrInvalidArgument
 	}
 
-	result := port.AccountListSnapshot{Items: make([]port.AccountListItem, 0, int(size))}
-	err := r.scope.ReadRows(
-		ctx,
-		r.pool,
-		listAccountsSQL,
-		[]any{int64(owner), offset, size},
-		func(rows pgx.Rows) error {
-			seen, sentinel := false, false
-
-			for rows.Next() {
-				var readCommitted bool
-				var total int64
-				var id, ownerID, generation pgtype.Int8
-				var venue, name, status pgtype.Text
-				var createdAt pgtype.Timestamptz
-				if err := rows.Scan(&readCommitted, &total, &id, &ownerID, &venue, &name, &status, &generation, &createdAt); err != nil {
-					return err
-				}
-
-				if !readCommitted || total < 0 || (seen && result.Total != total) {
-					return query.ErrUnavailable
-				}
-
-				result.Total = total
-				if !id.Valid {
-					if seen ||
-						ownerID.Valid ||
-						venue.Valid ||
-						name.Valid ||
-						status.Valid ||
-						generation.Valid ||
-						createdAt.Valid {
-						return query.ErrUnavailable
-					}
-
-					sentinel = true
-				} else {
-					if sentinel ||
-						!ownerID.Valid ||
-						!venue.Valid ||
-						!name.Valid ||
-						!status.Valid ||
-						!generation.Valid ||
-						!createdAt.Valid ||
-						createdAt.InfinityModifier != pgtype.Finite ||
-						len(result.Items) >= int(size) {
-						return query.ErrUnavailable
-					}
-
-					scope := accountstate.Scope{
-						ID:         ident.AccountID(id.Int64),
-						Owner:      ident.OwnerID(ownerID.Int64),
-						Venue:      venue.String,
-						Status:     lifecycle.Status(status.String),
-						Generation: generation.Int64,
-					}
-					view := query.Account{
-						ID:          strconv.FormatInt(id.Int64, 10),
-						Venue:       venue.String,
-						DisplayName: name.String,
-						Status:      status.String,
-						CreatedAt:   createdAt.Time,
-					}
-					result.Items = append(result.Items, port.AccountListItem{Scope: scope, View: view})
-				}
-
-				seen = true
-			}
-
-			if err := rows.Err(); err != nil {
-				return err
-			}
-
-			if !seen {
-				return query.ErrUnavailable
-			}
-
-			return nil
-		},
-	)
+	page := accountListPage{size: int(size), items: make([]port.AccountListItem, 0, int(size))}
+	args := []any{int64(owner), offset, size}
+	err := r.scope.ReadRows(ctx, r.pool, listAccountsSQL, args, func(rows pgx.Rows) error {
+		return readListRows(rows, page.readRow)
+	})
 	if err != nil {
-		if cause := ctx.Err(); cause != nil {
-			err = errors.Join(cause, err)
-		}
-
-		return port.AccountListSnapshot{}, errors.Join(query.ErrUnavailable, err)
+		return port.AccountListSnapshot{}, listFailure(ctx, err)
 	}
 
-	return result, nil
+	return port.AccountListSnapshot{Items: page.items, Total: page.total}, nil
+}
+
+// accountListPage collects the rows of one page and refuses rows the query must not return.
+type accountListPage struct {
+	size  int
+	items []port.AccountListItem
+	total int64
+	seen  bool
+	empty bool
+}
+
+func (p *accountListPage) readRow(rows pgx.Rows) error {
+	row, err := scanAccountListRow(rows)
+	if err != nil {
+		return err
+	}
+
+	return p.add(row)
+}
+
+func (p *accountListPage) add(row accountListRow) error {
+	if !row.readCommitted || row.total < 0 {
+		return query.ErrUnavailable
+	}
+	// Every row repeats the total, and the row of an empty page is the only one.
+	if p.seen && (p.empty || p.total != row.total) {
+		return query.ErrUnavailable
+	}
+
+	first := !p.seen
+	p.seen, p.total = true, row.total
+
+	if row.blank() {
+		if !first {
+			return query.ErrUnavailable
+		}
+
+		p.empty = true
+		return nil
+	}
+
+	if !row.complete() || len(p.items) >= p.size {
+		return query.ErrUnavailable
+	}
+
+	p.items = append(p.items, row.item())
+	return nil
+}
+
+type accountListRow struct {
+	readCommitted         bool
+	total                 int64
+	id, owner, generation pgtype.Int8
+	venue, name, status   pgtype.Text
+	createdAt             pgtype.Timestamptz
+}
+
+func scanAccountListRow(rows pgx.Rows) (accountListRow, error) {
+	var row accountListRow
+	err := rows.Scan(
+		&row.readCommitted,
+		&row.total,
+		&row.id,
+		&row.owner,
+		&row.venue,
+		&row.name,
+		&row.status,
+		&row.generation,
+		&row.createdAt,
+	)
+	return row, err
+}
+
+func (r accountListRow) blank() bool {
+	return !r.id.Valid &&
+		!r.owner.Valid &&
+		!r.venue.Valid &&
+		!r.name.Valid &&
+		!r.status.Valid &&
+		!r.generation.Valid &&
+		!r.createdAt.Valid
+}
+
+func (r accountListRow) complete() bool {
+	return r.id.Valid &&
+		r.owner.Valid &&
+		r.venue.Valid &&
+		r.name.Valid &&
+		r.status.Valid &&
+		r.generation.Valid &&
+		r.createdAt.Valid &&
+		r.createdAt.InfinityModifier == pgtype.Finite
+}
+
+func (r accountListRow) item() port.AccountListItem {
+	stored := accountRow{
+		ID:          r.id.Int64,
+		Owner:       r.owner.Int64,
+		Venue:       r.venue.String,
+		DisplayName: r.name.String,
+		Status:      lifecycle.Status(r.status.String),
+		Generation:  r.generation.Int64,
+		CreatedAt:   r.createdAt.Time,
+	}
+	return port.AccountListItem{Scope: stored.scope(), View: stored.view()}
 }
