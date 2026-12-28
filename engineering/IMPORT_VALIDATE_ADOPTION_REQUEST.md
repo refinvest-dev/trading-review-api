@@ -162,10 +162,10 @@ Context 결정과 별개로 이 저장소에서 확정한다.
 ## 근거와 확인하지 못한 것
 
 - context: [ADR 목록](https://github.com/refinvest-dev/context/blob/main/docs/DECISIONS.md),
-  [계약 후보](https://github.com/refinvest-dev/context/blob/main/docs/TRADING_REVIEW_IMPORT_CONTRACT_DRAFT.md),
-  [재호출 후보](https://github.com/refinvest-dev/context/blob/main/docs/TRADING_REVIEW_IMPORT_REPLAY_DRAFT.md),
-  [응답 후보](https://github.com/refinvest-dev/context/blob/main/docs/TRADING_REVIEW_IMPORT_RESPONSE_DRAFT.md),
-  [내부 HTTP 초안](https://github.com/refinvest-dev/context/blob/main/docs/TRADING_REVIEW_IMPORT_HTTP_DRAFT.md).
+  [계약 후보](https://github.com/refinvest-dev/context/blob/main/docs/trading-review/import/drafts/TRADING_REVIEW_IMPORT_CONTRACT_DRAFT.md),
+  [재호출 후보](https://github.com/refinvest-dev/context/blob/main/docs/trading-review/import/drafts/TRADING_REVIEW_IMPORT_REPLAY_DRAFT.md),
+  [응답 후보](https://github.com/refinvest-dev/context/blob/main/docs/trading-review/import/drafts/TRADING_REVIEW_IMPORT_RESPONSE_DRAFT.md),
+  [내부 HTTP 초안](https://github.com/refinvest-dev/context/blob/main/docs/trading-review/import/drafts/TRADING_REVIEW_IMPORT_HTTP_DRAFT.md).
 - Go: [Validate 카드](../docs/design/importing-usecases/validation-and-retry.md),
   [NormalizationRun](../docs/design/importing-domain/normalization-run.md),
   [ID·인계](../docs/design/importing-storage/identity-and-handover.md),

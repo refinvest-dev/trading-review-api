@@ -118,8 +118,8 @@ fixture의 30초 lease·1시간 가용성은 테스트 설정이며 운영 budge
 ## 근거
 
 - [Go Worker/입력 경계 설계](../docs/architecture/15-input-queue-guards.md)
-- context [Persistence](../../../context/docs/TRADING_REVIEW_PERSISTENCE.md),
-  [Runtime deletion](../../../context/docs/TRADING_RUNTIME_DELETION.md).
+- context [Persistence](../../../context/docs/trading-review/TRADING_REVIEW_PERSISTENCE.md),
+  [Runtime deletion](../../../context/docs/trading-review/compute-protocol/TRADING_RUNTIME_DELETION.md).
 - [PostgreSQL 17 SELECT/SKIP LOCKED](https://www.postgresql.org/docs/17/sql-select.html),
   [explicit locking](https://www.postgresql.org/docs/17/explicit-locking.html),
   [isolation](https://www.postgresql.org/docs/17/transaction-iso.html).
