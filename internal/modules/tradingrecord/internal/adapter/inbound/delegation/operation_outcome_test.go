@@ -17,6 +17,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ledgerrevision"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
@@ -105,6 +106,9 @@ func TestUnclassifiedErrorOfEachOperation(t *testing.T) {
 		"list Books":          ownerquery.ErrUnavailable,
 		"get ImportSession":   importsession.ErrIntegrity,
 		"list ImportSessions": importsession.ErrIntegrity,
+
+		"get LedgerRevision":   ledgerrevision.ErrIntegrity,
+		"list LedgerRevisions": ledgerrevision.ErrIntegrity,
 	}
 	for _, op := range operations {
 		t.Run(op.name, func(t *testing.T) {

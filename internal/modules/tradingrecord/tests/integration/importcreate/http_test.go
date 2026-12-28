@@ -106,7 +106,8 @@ func newImportHTTPIdentityAt(t *testing.T, clock func() time.Time, beforeReply f
 			`"` + analysisAdmitScope + `"`, `"` + analysisGetScope + `"`, `"` + analysisListScope + `"`,
 			`"` + analysisReviewScope + `"`, `"` + analysisMetricScope + `"`, `"` + analysisUnitsScope + `"`,
 			`"` + analysisUnitScope + `"`, `"` + analysisPairsScope + `"`,
-			`"` + analysisEvidenceScope + `"`:
+			`"` + analysisEvidenceScope + `"`,
+			`"` + ledgerGetScope + `"`, `"` + ledgerListScope + `"`:
 		default:
 			t.Error("wrong scope reached authority fixture")
 			w.WriteHeader(400)

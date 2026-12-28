@@ -373,6 +373,8 @@ func TestOwnerRuntimeGrantsAnOperationOnlyToCoreWhileItIsOn(t *testing.T) {
 		{"importValidateEnabled", "validateImportAllowed", features["importValidate"], false},
 		{"importSessionGetEnabled", "getImportSessionAllowed", nil, false},
 		{"importSessionListEnabled", "listImportSessionsAllowed", map[string]any{"importSessionListResponseBytes": 1024}, false},
+		{"ledgerRevisionGetEnabled", "getLedgerRevisionAllowed", nil, false},
+		{"ledgerRevisionListEnabled", "listLedgerRevisionsAllowed", map[string]any{"ledgerRevisionListResponseBytes": 1024}, false},
 	} {
 		t.Run(operation.permission, func(t *testing.T) {
 			on := func() ownerSettings {

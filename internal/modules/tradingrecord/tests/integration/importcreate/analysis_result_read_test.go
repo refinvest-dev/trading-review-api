@@ -132,6 +132,7 @@ func mustFitPublicSchema(t *testing.T, read resultRead, body []byte) {
 		analysisReviewScope: "TradingReview", analysisMetricScope: "BehaviorMetric",
 		analysisUnitsScope: "ReviewUnitPage", analysisUnitScope: "ReviewUnit",
 		analysisPairsScope: "ExposureChangePairPage", analysisEvidenceScope: "ReviewUnitEvidencePage",
+		ledgerGetScope: "LedgerRevision", ledgerListScope: "LedgerRevisionPage",
 	}[read.scope]
 	python := exec.CommandContext(t.Context(), "python", "-B", "-c", publicSchemaCheck, document, schema)
 	python.Stdin = bytes.NewReader(body)

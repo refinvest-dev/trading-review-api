@@ -2,6 +2,9 @@
 
 상태: [Use Case 후보](README.md). LP01~04·새 ingress/오류 추가는 [매핑 후보](api-mapping.md)의 미채택 상태를 따른다.
 
+> 후속(2026-12-28): 두 조회는 Context ADR-103이 채택했고 Go에 [격리 구현](../../../engineering/LEDGER_REVISION_READ_VERIFICATION.md)했다(기본 꺼짐).
+> 필드의 출처·오류·정렬은 그 정책을 따른다. 아래는 채택 전의 검토다.
+
 ## LUC-01 — GetLedgerRevision
 
 | 항목 | 상세 |

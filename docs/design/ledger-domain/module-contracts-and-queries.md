@@ -31,6 +31,7 @@ business 계약에 기술 scope를 전달하지 않고 composition이 [ADR-0001]
 
 현재 OpenAPI는 `GET /trading-books/{id}/ledger-revisions`, `GET /ledger-revisions/{id}`와
 AnalysisRun 하위 ReviewUnit/Evidence 세 경로를 정의한다. 검토한 Core TR source에서 동일 이름의 query 구현을 찾지 못했다.
+Go의 Revision 단건·목록은 이후 ADR-103에 따라 [격리 구현](../../../engineering/LEDGER_REVISION_READ_VERIFICATION.md)했다(2026-12-28).
 LedgerRevisionStore.find와 Import publication summary가 있다는 사실을 이 public API 전체 구현/배포 증거로 사용하지 않는다.
 별도 public GetManifest·Record 조회 endpoint를 이번에 추가하지 않는다. manifest export는 Analytics 소비자의 내부 능력이다.
 

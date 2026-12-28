@@ -152,6 +152,9 @@ func newOwnerRuntimeHTTP(
 		Accounts:                    selection.accountListEnabled,
 		Books:                       selection.bookListEnabled,
 		ImportSessionsResponseBytes: selection.importSessionListBytes,
+
+		LedgerRevision:               selection.ledgerRevisionGetEnabled,
+		LedgerRevisionsResponseBytes: selection.ledgerRevisionListBytes,
 	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission, upload.UploadSession, deleteBook, deleteAccount, deleteArtifact, validateImport, deleteSession, mountAnalysis)
 	closeUpload := func() {
 		if upload.Close != nil {

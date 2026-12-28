@@ -17,6 +17,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/composition"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ledgerread"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
 
@@ -151,11 +152,14 @@ func (m *Module) NewBookCreateHTTP(
 	return composition.NewBookCreateHTTP(m.pool, runner, ownerAdmissionOptions(options, nil, nil), nextID)
 }
 
-// OwnerListSelection identifies the list callbacks selected for Main.
+// OwnerListSelection identifies the lists and LedgerRevision reads selected for Main.
 type OwnerListSelection struct {
 	Accounts                    bool
 	Books                       bool
 	ImportSessionsResponseBytes int // zero leaves this route unmounted
+
+	LedgerRevision               bool // the single read
+	LedgerRevisionsResponseBytes int  // zero leaves this route unmounted
 }
 
 type (
@@ -192,6 +196,9 @@ func (m *Module) NewOwnerRuntimeHTTP(
 		if err := m.bindImportSessionList(runner, &admission, lists.ImportSessionsResponseBytes); err != nil {
 			return nil, nil, err
 		}
+	}
+	if err := m.bindLedgerReads(runner, &admission, lists); err != nil {
+		return nil, nil, err
 	}
 	if importSessionGet {
 		get, err := importing.NewSessionQuery(m.pool, runner, options.Now)
@@ -285,5 +292,27 @@ func (m *Module) bindImportSessionList(runner *database.Runner, admission *compo
 
 	admission.ListImportSessions = list
 	admission.ImportSessionListResponseBytes = responseBytes
+	return nil
+}
+
+func (m *Module) bindLedgerReads(runner *database.Runner, admission *composition.OwnerAdmissionOptions, selected OwnerListSelection) error {
+	if !selected.LedgerRevision && selected.LedgerRevisionsResponseBytes == 0 {
+		return nil
+	}
+	if selected.LedgerRevisionsResponseBytes < 0 || selected.LedgerRevisionsResponseBytes > ledgerread.MaxListResponseBytes {
+		return owneradmission.ErrConfig
+	}
+	get, list, err := ledgerread.New(m.pool, runner)
+	if err != nil {
+		return owneradmission.ErrConfig
+	}
+
+	if selected.LedgerRevision {
+		admission.GetLedgerRevision = get
+	}
+	if selected.LedgerRevisionsResponseBytes > 0 {
+		admission.ListLedgerRevisions = list
+		admission.LedgerRevisionListResponseBytes = selected.LedgerRevisionsResponseBytes
+	}
 	return nil
 }
