@@ -1,6 +1,6 @@
 # C12 결정 자료 — `sourceRowHash`의 정의
 
-상태: **제안이다. 채택되지 않았다**(2026-12-28). Context가 정하기 전에는 계약과 code를 바꾸지 않는다.
+상태: **채택됐다**(2026-12-28). Context [ADR-109](https://github.com/refinvest-dev/context/blob/8c7c05f00d4cddd7538d24d0c4764dea01ae859f/docs/DECISIONS.md)가 아래의 안 A를 정했다. 정본은 Context의 [데이터 수명 주기 5.2](https://github.com/refinvest-dev/context/blob/8c7c05f00d4cddd7538d24d0c4764dea01ae859f/docs/trading-review/TRADING_DATA_LIFECYCLE.md#52-source-row-hash)이며, 아래는 결정 전에 쓴 자료다.
 
 `sourceRowHash`는 거래의 근거가 된 CSV 행 하나를 가리키는 SHA-256이다. Compute가 만들고, Go가 저장해 [근거 조회](review-unit-evidence.md)로 owner에게 보낸다.
 [근거 조회 연결 시험](https://github.com/refinvest-dev/integration/pull/108)에서 계약의 정의와 실제 값이 다르다는 것이 드러났다.
