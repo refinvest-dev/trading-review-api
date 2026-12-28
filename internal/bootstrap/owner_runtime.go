@@ -17,6 +17,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ledgerread"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/strictjson"
 )
 
@@ -51,13 +52,16 @@ type ownerRuntime struct {
 	tls                     *tls.Config
 	admission               tradingrecord.OwnerQueryAdmissionOptions
 	maxConnections          int
+
+	ledgerRevisionGetEnabled bool
+	ledgerRevisionListBytes  int
 }
 
 func (s ownerRuntime) hasRoute() bool {
 	return s.metadataEnabled || s.accountListEnabled || s.bookListEnabled ||
 		s.accountCreateEnabled || s.bookCreateEnabled || s.bookDeleteEnabled || s.accountDeleteEnabled || s.importCreateEnabled || s.importSessionGetEnabled ||
 		s.importValidateEnabled || s.importUploadEnabled || s.artifactDeleteEnabled || s.sessionDeleteEnabled ||
-		s.importSessionListBytes > 0 || s.analysisReadEnabled
+		s.importSessionListBytes > 0 || s.ledgerRevisionGetEnabled || s.ledgerRevisionListBytes > 0 || s.analysisReadEnabled
 }
 
 func (s ownerRuntime) allocatesID() bool {
@@ -133,6 +137,7 @@ func ownerRuntimeFields(raw []byte) (map[string]json.RawMessage, error) {
 	return optionalOwnerObject(raw, []string{
 		"metadataEnabled", "accountListEnabled", "bookListEnabled", "importSessionGetEnabled",
 		"importSessionListEnabled", "importSessionListResponseBytes",
+		"ledgerRevisionGetEnabled", "ledgerRevisionListEnabled", "ledgerRevisionListResponseBytes",
 		"accountCreateEnabled", "bookCreateEnabled", "bookDeleteEnabled", "accountDeleteEnabled", "importCreateEnabled",
 		"importCreateSettings", "snowflakeNode", "snowflakeTimeout",
 		"importArtifactUploadEnabled", "importArtifactUploadSettings", "importArtifactDeleteEnabled",
@@ -148,7 +153,7 @@ func ownerRuntimeFields(raw []byte) (map[string]json.RawMessage, error) {
 
 func decodeOwnerOperations(fields map[string]json.RawMessage, result *ownerRuntime) error {
 	result.metadataEnabled = true // Preserve the original two-GET file when selectors are absent.
-	var importSessionListEnabled bool
+	var importSessionListEnabled, ledgerRevisionListEnabled bool
 	for name, target := range map[string]*bool{
 		"metadataEnabled": &result.metadataEnabled, "accountListEnabled": &result.accountListEnabled,
 		"bookListEnabled":                    &result.bookListEnabled,
@@ -160,6 +165,8 @@ func decodeOwnerOperations(fields map[string]json.RawMessage, result *ownerRunti
 		"importValidateEnabled":              &result.importValidateEnabled,
 		"importSessionGetEnabled":            &result.importSessionGetEnabled,
 		"importSessionListEnabled":           &importSessionListEnabled,
+		"ledgerRevisionGetEnabled":           &result.ledgerRevisionGetEnabled,
+		"ledgerRevisionListEnabled":          &ledgerRevisionListEnabled,
 		"importArtifactUploadEnabled":        &result.importUploadEnabled,
 		"importArtifactDeleteEnabled":        &result.artifactDeleteEnabled,
 		"importSessionDeleteEnabled":         &result.sessionDeleteEnabled,
@@ -173,13 +180,16 @@ func decodeOwnerOperations(fields map[string]json.RawMessage, result *ownerRunti
 		}
 	}
 
-	listBytes, hasListBudget := fields["importSessionListResponseBytes"]
-	if hasListBudget != importSessionListEnabled {
-		return errOwnerRuntime
+	var err error
+	result.importSessionListBytes, err = ownerListBudget(fields, "importSessionListResponseBytes",
+		importSessionListEnabled, importing.MaxSessionListResponseBytes)
+	if err != nil {
+		return err
 	}
-	if importSessionListEnabled && (json.Unmarshal(listBytes, &result.importSessionListBytes) != nil ||
-		result.importSessionListBytes < 1 || result.importSessionListBytes > importing.MaxSessionListResponseBytes) {
-		return errOwnerRuntime
+	result.ledgerRevisionListBytes, err = ownerListBudget(fields, "ledgerRevisionListResponseBytes",
+		ledgerRevisionListEnabled, ledgerread.MaxListResponseBytes)
+	if err != nil {
+		return err
 	}
 
 	// ADR-106 does not open admission while its Runs and results cannot be read.
@@ -190,6 +200,17 @@ func decodeOwnerOperations(fields map[string]json.RawMessage, result *ownerRunti
 		return errOwnerRuntime
 	}
 	return nil
+}
+
+// ownerListBudget reads the response limit of a list, which is present exactly when the list is enabled.
+func ownerListBudget(fields map[string]json.RawMessage, name string, enabled bool, maximum int) (int, error) {
+	return decodeOwnerFeature(fields, name, enabled, func(raw []byte) (int, error) {
+		var limit int
+		if json.Unmarshal(raw, &limit) != nil || limit < 1 || limit > maximum {
+			return 0, errOwnerRuntime
+		}
+		return limit, nil
+	})
 }
 
 func decodeOwnerTLS(fields map[string]json.RawMessage) (*tls.Config, error) {
@@ -358,6 +379,8 @@ var ownerCorePermissions = []struct {
 	{func(c tradingrecord.OwnerQueryCaller) bool { return c.ValidateImportAllowed }, func(r ownerRuntime) bool { return r.importValidateEnabled }},
 	{func(c tradingrecord.OwnerQueryCaller) bool { return c.GetImportSessionAllowed }, func(r ownerRuntime) bool { return r.importSessionGetEnabled }},
 	{func(c tradingrecord.OwnerQueryCaller) bool { return c.ListImportSessionsAllowed }, func(r ownerRuntime) bool { return r.importSessionListBytes > 0 }},
+	{func(c tradingrecord.OwnerQueryCaller) bool { return c.GetLedgerRevisionAllowed }, func(r ownerRuntime) bool { return r.ledgerRevisionGetEnabled }},
+	{func(c tradingrecord.OwnerQueryCaller) bool { return c.ListLedgerRevisionsAllowed }, func(r ownerRuntime) bool { return r.ledgerRevisionListBytes > 0 }},
 	{func(c tradingrecord.OwnerQueryCaller) bool { return c.AdmitAnalysisAllowed }, func(r ownerRuntime) bool { return r.analysisAdmitEnabled }},
 	{readsAnalysis, func(r ownerRuntime) bool { return r.analysisReadEnabled }},
 }
@@ -478,6 +501,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			"listAccountsAllowed", "listBooksAllowed", "createAccountAllowed", "createBookAllowed",
 			"deleteBookAllowed", "deleteAccountAllowed", "deleteArtifactAllowed", "deleteImportSessionAllowed",
 			"validateImportAllowed", "createImportAllowed", "getImportSessionAllowed", "listImportSessionsAllowed", "uploadArtifactAllowed",
+			"getLedgerRevisionAllowed", "listLedgerRevisionsAllowed",
 			"admitAnalysisAllowed", "getAnalysisRunAllowed", "listAnalysisRunsAllowed", "getAnalysisReviewAllowed",
 			"getAnalysisMetricAllowed", "listAnalysisUnitsAllowed", "getAnalysisUnitAllowed", "listAnalysisPairsAllowed",
 			"getAnalysisUnitEvidenceAllowed",
@@ -504,6 +528,8 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			"getImportSessionAllowed":    &caller.GetImportSessionAllowed,
 			"listImportSessionsAllowed":  &caller.ListImportSessionsAllowed,
 			"uploadArtifactAllowed":      &caller.UploadArtifactAllowed,
+			"getLedgerRevisionAllowed":   &caller.GetLedgerRevisionAllowed,
+			"listLedgerRevisionsAllowed": &caller.ListLedgerRevisionsAllowed,
 			"admitAnalysisAllowed":       &caller.AdmitAnalysisAllowed,
 			"getAnalysisRunAllowed":      &caller.GetAnalysisRunAllowed,
 			"listAnalysisRunsAllowed":    &caller.ListAnalysisRunsAllowed,

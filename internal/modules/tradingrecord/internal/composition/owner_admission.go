@@ -21,6 +21,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ledgerrevision"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
@@ -28,6 +29,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/inbound/delegation"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/adapter/outbound/coreauthority"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ledgerread"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/ownerread"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 )
@@ -68,6 +70,10 @@ type OwnerAdmissionOptions struct {
 	ImportSessionListResponseBytes int
 	Analysis                       bool
 	MountAnalysis                  MountAnalysis
+
+	GetLedgerRevision               ledgerrevision.Get
+	ListLedgerRevisions             ledgerrevision.List
+	LedgerRevisionListResponseBytes int
 }
 
 // AnalysisRoutes are the routes of the Analysis module, which serves them behind this gate.
@@ -110,7 +116,7 @@ type ownerRoute struct {
 func openOwnerRoutes(gate *delegation.Gate, o OwnerAdmissionOptions) (http.Handler, error) {
 	var routes []ownerRoute
 	for _, open := range []func(*delegation.Gate, OwnerAdmissionOptions) ([]ownerRoute, error){
-		openWriteRoutes, openImportRoute, openAnalysisRoute,
+		openWriteRoutes, openImportRoute, openLedgerRoute, openAnalysisRoute,
 	} {
 		opened, err := open(gate, o)
 		if err != nil {
@@ -213,6 +219,27 @@ func openImportRoute(gate *delegation.Gate, o OwnerAdmissionOptions) ([]ownerRou
 	return []ownerRoute{{matches: imports.Matches, handler: imports}}, nil
 }
 
+// openLedgerRoute opens one handler for the selected ADR-103 reads.
+func openLedgerRoute(gate *delegation.Gate, o OwnerAdmissionOptions) ([]ownerRoute, error) {
+	inputs := ledgerread.HTTPOptions{Timeout: o.RequestTimeout}
+	if o.GetLedgerRevision != nil {
+		inputs.Get = gate.GetLedgerRevisionInput
+	}
+	if o.ListLedgerRevisions != nil {
+		inputs.List = gate.ListLedgerRevisionsInput
+		inputs.ListMaxInFlight, inputs.ListMaxResponseBytes = o.MaxInFlight, o.LedgerRevisionListResponseBytes
+	}
+	if inputs.Get == nil && inputs.List == nil {
+		return nil, nil
+	}
+
+	revisions, err := ledgerread.NewHTTP(inputs)
+	if err != nil {
+		return nil, err
+	}
+	return []ownerRoute{{matches: revisions.Matches, handler: revisions}}, nil
+}
+
 func openAnalysisRoute(gate *delegation.Gate, o OwnerAdmissionOptions) ([]ownerRoute, error) {
 	if o.MountAnalysis == nil {
 		return nil, nil
@@ -261,6 +288,8 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks, CreateAccount: o.CreateAccount, CreateBook: o.CreateBook, CreateImport: o.CreateImport, ValidateImport: o.ValidateImport, GetImportSession: o.GetImportSession,
 		ListImportSessions:  o.ListImportSessions,
 		UploadArtifact:      o.UploadArtifact,
+		GetLedgerRevision:   o.GetLedgerRevision,
+		ListLedgerRevisions: o.ListLedgerRevisions,
 		DeleteBook:          o.DeleteBook,
 		DeleteAccount:       o.DeleteAccount,
 		DeleteArtifact:      o.DeleteArtifact,

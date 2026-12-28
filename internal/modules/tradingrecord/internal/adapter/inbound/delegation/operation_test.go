@@ -16,6 +16,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ledgerrevision"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
@@ -269,6 +270,32 @@ var operations = []operation{
 		remove: func(o *delegation.Options) { o.DeleteImportSession = nil },
 		call: func(ctx context.Context, g *delegation.Gate, r owneradmission.Request, u *useCase) error {
 			return failure(g.DeleteImportSessionInput(ctx, r, input(u, sessiondelete.Input{})))
+		},
+	},
+	{
+		name: "get LedgerRevision", audience: "refinvest:trading-review:ledger:v1", scope: "trading-review:ledger:revision:read",
+		grant: func(c *delegation.Caller) { c.GetLedgerRevisionAllowed = true },
+		serve: func(o *delegation.Options, u *useCase) {
+			o.GetLedgerRevision = func(_ context.Context, q ledgerrevision.Query) (ledgerrevision.Revision, error) {
+				return ledgerrevision.Revision{}, u.run(q.OwnerID, 0)
+			}
+		},
+		remove: func(o *delegation.Options) { o.GetLedgerRevision = nil },
+		call: func(ctx context.Context, g *delegation.Gate, r owneradmission.Request, u *useCase) error {
+			return failure(g.GetLedgerRevisionInput(ctx, r, input(u, "1")))
+		},
+	},
+	{
+		name: "list LedgerRevisions", audience: "refinvest:trading-review:ledger:v1", scope: "trading-review:ledger:revisions:list",
+		grant: func(c *delegation.Caller) { c.ListLedgerRevisionsAllowed = true },
+		serve: func(o *delegation.Options, u *useCase) {
+			o.ListLedgerRevisions = func(_ context.Context, q ledgerrevision.ListQuery) (ledgerrevision.Page, error) {
+				return ledgerrevision.Page{}, u.run(q.OwnerID, 0)
+			}
+		},
+		remove: func(o *delegation.Options) { o.ListLedgerRevisions = nil },
+		call: func(ctx context.Context, g *delegation.Gate, r owneradmission.Request, u *useCase) error {
+			return failure(g.ListLedgerRevisionsInput(ctx, r, input(u, owneradmission.LedgerRevisionListQuery{})))
 		},
 	},
 	analysisOperation("admit Analysis", "trading-review:analysis:admit",

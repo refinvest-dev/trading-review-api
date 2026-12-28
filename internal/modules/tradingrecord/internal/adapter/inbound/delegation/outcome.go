@@ -13,6 +13,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ledgerrevision"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
@@ -45,6 +46,10 @@ func operationError(profile authority.Profile, err error) error {
 	switch profile {
 	case authority.ImportSessionGetProfile, authority.ImportSessionListProfile:
 		return importReadError(err)
+	case authority.LedgerRevisionGetProfile, authority.LedgerRevisionListProfile:
+		return firstOf(err, ledgerrevision.ErrIntegrity,
+			context.Canceled, context.DeadlineExceeded, ledgerrevision.ErrInvalidArgument,
+			ledgerrevision.ErrNotFound, ledgerrevision.ErrDeleted, ledgerrevision.ErrUnavailable)
 	case authority.AccountListProfile:
 		// An Account list names no resource that could be missing or deleted.
 		if isAny(err, ownerquery.ErrNotFound, ownerquery.ErrDeleted) {

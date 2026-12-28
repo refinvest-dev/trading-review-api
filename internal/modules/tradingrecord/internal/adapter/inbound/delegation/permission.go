@@ -36,6 +36,8 @@ var permissions = []permission{
 	{authority.ImportSessionGetProfile, coreOnly, func(c Caller) bool { return c.GetImportSessionAllowed }, func(o Options) bool { return o.GetImportSession != nil }},
 	{authority.ImportSessionListProfile, coreOnly, func(c Caller) bool { return c.ListImportSessionsAllowed }, func(o Options) bool { return o.ListImportSessions != nil }},
 	{authority.ImportArtifactUploadProfile, coreOnly, func(c Caller) bool { return c.UploadArtifactAllowed }, func(o Options) bool { return o.UploadArtifact != nil }},
+	{authority.LedgerRevisionGetProfile, coreOnly, func(c Caller) bool { return c.GetLedgerRevisionAllowed }, func(o Options) bool { return o.GetLedgerRevision != nil }},
+	{authority.LedgerRevisionListProfile, coreOnly, func(c Caller) bool { return c.ListLedgerRevisionsAllowed }, func(o Options) bool { return o.ListLedgerRevisions != nil }},
 	{authority.AnalysisAdmitProfile, coreOnly, func(c Caller) bool { return c.AdmitAnalysisAllowed }, servesAnalysis},
 	{authority.AnalysisRunGetProfile, coreOnly, func(c Caller) bool { return c.GetAnalysisRunAllowed }, servesAnalysis},
 	{authority.AnalysisRunListProfile, coreOnly, func(c Caller) bool { return c.ListAnalysisRunsAllowed }, servesAnalysis},

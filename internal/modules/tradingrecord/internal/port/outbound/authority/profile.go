@@ -27,6 +27,8 @@ const (
 	AnalysisUnitGetProfile
 	AnalysisUnitEvidenceGetProfile
 	AnalysisPairListProfile
+	LedgerRevisionGetProfile
+	LedgerRevisionListProfile
 )
 
 const AccountListScope = "trading-review:owner:accounts:list"
@@ -51,13 +53,21 @@ const AnalysisUnitListScope = "trading-review:analysis:review-units:list"
 const AnalysisUnitGetScope = "trading-review:analysis:review-unit:read"
 const AnalysisUnitEvidenceGetScope = "trading-review:analysis:review-unit-evidence:read"
 const AnalysisPairListScope = "trading-review:analysis:metric-pairs:list"
+const LedgerRevisionGetScope = "trading-review:ledger:revision:read"
+const LedgerRevisionListScope = "trading-review:ledger:revisions:list"
 const ImportAudience = "refinvest:trading-review:import:v1"
 const AnalysisAudience = "refinvest:trading-review:analysis:v1"
+const LedgerAudience = "refinvest:trading-review:ledger:v1"
 const AccountBookWriteAudience = "refinvest:trading-review:account-book:v1"
 
 func (p Profile) Valid() bool {
 	return p == MetadataProfile || p == AccountListProfile || p == BookListProfile ||
-		p == ImportSessionGetProfile || p == ImportSessionListProfile || p.IsAnalysis() || p.IsWrite()
+		p == ImportSessionGetProfile || p == ImportSessionListProfile || p.IsLedger() || p.IsAnalysis() || p.IsWrite()
+}
+
+// IsLedger reports an ADR-103 read.
+func (p Profile) IsLedger() bool {
+	return p == LedgerRevisionGetProfile || p == LedgerRevisionListProfile
 }
 
 // IsAnalysis reports an ADR-102 or ADR-106 to ADR-108 operation.
@@ -80,6 +90,9 @@ func (p Profile) Audience() string {
 	}
 	if p.IsAnalysis() {
 		return AnalysisAudience
+	}
+	if p.IsLedger() {
+		return LedgerAudience
 	}
 	if p == ImportCreateProfile || p == ImportSessionGetProfile || p == ImportSessionListProfile || p == ImportArtifactUploadProfile ||
 		p == ImportArtifactDeleteProfile || p == ImportValidateProfile || p == ImportSessionDeleteProfile {
@@ -121,6 +134,10 @@ func (p Profile) Scope() string {
 		return ImportValidateScope
 	case ImportSessionDeleteProfile:
 		return ImportSessionDeleteScope
+	case LedgerRevisionGetProfile:
+		return LedgerRevisionGetScope
+	case LedgerRevisionListProfile:
+		return LedgerRevisionListScope
 	case AnalysisAdmitProfile:
 		return AnalysisAdmitScope
 	case AnalysisRunGetProfile:

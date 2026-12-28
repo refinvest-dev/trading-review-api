@@ -19,6 +19,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ledgerrevision"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/sessiondelete"
@@ -48,6 +49,9 @@ type Gate struct {
 	budget             time.Duration
 	slots              chan struct{}
 	closed             atomic.Bool
+
+	getLedgerRevision   ledgerrevision.Get
+	listLedgerRevisions ledgerrevision.List
 }
 
 type Key struct {
@@ -73,6 +77,8 @@ type Caller struct {
 	GetImportSessionAllowed    bool
 	ListImportSessionsAllowed  bool
 	UploadArtifactAllowed      bool
+	GetLedgerRevisionAllowed   bool
+	ListLedgerRevisionsAllowed bool
 	AdmitAnalysisAllowed       bool
 	GetAnalysisRunAllowed      bool
 	ListAnalysisRunsAllowed    bool
@@ -108,6 +114,8 @@ type Options struct {
 	GetImportSession    importsession.Get
 	ListImportSessions  importsession.List
 	UploadArtifact      importartifact.UploadSession
+	GetLedgerRevision   ledgerrevision.Get
+	ListLedgerRevisions ledgerrevision.List
 	// Analysis serves the Authorize capabilities of the ADR-102 and ADR-106 to ADR-108 operations, which hold no use case here.
 	Analysis    bool
 	Timeout     time.Duration
@@ -140,6 +148,8 @@ func New(o Options) (*Gate, error) {
 		listImportSessions: o.ListImportSessions,
 		uploadArtifact:     o.UploadArtifact,
 		budget:             o.Timeout, slots: make(chan struct{}, o.MaxInFlight),
+
+		getLedgerRevision: o.GetLedgerRevision, listLedgerRevisions: o.ListLedgerRevisions,
 	}
 	for _, key := range o.Keys {
 		id := keyID{key.Issuer, key.KID}
