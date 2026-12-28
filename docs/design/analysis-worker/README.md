@@ -19,6 +19,7 @@ AP01~06·ADR-071/073~078 DRAFT의 채택이나 업무 구현 전환을 의미하
 | [D14 결과 수신·보존·발행·ACK](result-publication-and-ack.md) | AW07~09의 저장 배치·검증·발행 Tx·최신 포인터·ACK·결과 삭제 결정 |
 | [D10 결과 조회](result-reads.md) | ADR-106의 네 조회와 완료 Run의 상태·목록 표현 |
 | [C11 거래의 근거 조회](review-unit-evidence.md) | 미뤄 둔 `getReviewUnitEvidence`의 선택지·응답 크기·계약 영향. ADR-108이 채택했다 |
+| [C12 `sourceRowHash`의 정의](source-row-hash.md) | 원본 행 hash의 계약과 실제 값이 다른 문제의 선택지·저장된 행 처리(제안, 미채택) |
 | [ACK·정리·종료](ack-cleanup-and-shutdown.md) | AW09~11 outbox·실제 부재·drain/join |
 | [source·수용 계획](review-and-acceptance.md) | AWR-R01~10·AWR-A01~28 미실행 계획·후속 gate |
 
@@ -131,6 +132,7 @@ Context에 먼저 올릴 질문: [C7](poll-grant-and-retry.md#context에서-먼�
 같은 자료가 손실이 잦은 분석의 결과가 Compute 한도를 넘는 문제를 [C10](result-size-limit.md)으로 제안한다.
 C9·C10은 [ADR-107](https://github.com/refinvest-dev/context/blob/1a61f8d6983b967ccbf98adce839f7e6af9c42e2/docs/TRADING_REVIEW_ANALYSIS_RESULT_SIZE_POLICY.md)이 정했다(2026-12-26). [결과 V2 검증](../../../engineering/ANALYSIS_RESULT_V2_VERIFICATION.md)과 [pair 저장·조회](../../../engineering/ANALYSIS_PAIR_READ_VERIFICATION.md), [접수의 거래 수 한도](../../../engineering/ANALYSIS_TRADE_LIMIT_VERIFICATION.md)를 격리 구현했다. Compute의 V2 생산과 자릿수 문제도 끝났다([compute-api#142](https://github.com/refinvest-dev/compute-api/pull/142)·[#143](https://github.com/refinvest-dev/compute-api/pull/143)). API Main의 [선택 설정](../../../engineering/ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)은 기본 꺼짐이다.
 ADR-106이 다음 차수로 미룬 거래의 근거 조회는 [C11](review-unit-evidence.md)로 제안했고 [ADR-108](https://github.com/refinvest-dev/context/blob/6b0a1c7659a7ab0805b34089afa4467bc27e6e99/docs/TRADING_REVIEW_UNIT_EVIDENCE_POLICY.md)이 채택했다(2026-12-27). Go는 [격리 구현](../../../engineering/ANALYSIS_UNIT_EVIDENCE_READ_VERIFICATION.md)했다(2026-12-28, 기본 꺼짐).
+근거 조회 연결 시험에서 드러난 원본 행 hash의 정의 차이는 [C12](source-row-hash.md)로 제안한다(2026-12-28). Context가 정하기 전에는 바꾸지 않는다.
 
 ## 후속 저장 Port·SQL 상세화
 
