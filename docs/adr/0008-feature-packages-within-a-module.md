@@ -136,6 +136,8 @@ Book 조회가 부모 Account를 같은 SQL에서 확인하고 행 타입을 함
 - 후속(2026-12-26): 발행한 결과의 조회는 `analysis/resultquery`에 두었다. 접근 순서는 `runquery`와 같지만 읽는 결과와 오류가 달라
   따로 둔다. 두 조회가 함께 쓰는 Run 한 건의 읽기는 `analysis/internal`의 `runrow`로 옮겼다. 분석한 Revision의 capability와 품질 값은
   새 `tradingrecord/analysisreview`가 공개 contract로 제공한다. 그 품질 투영은 ImportSession 조회와 함께 쓴다.
+- 후속(2026-12-28): 발행된 Revision의 소유자 조회(ADR-103)는 `tradingrecord/ledgerread`에 두었다. 읽기만 하므로 발행 상태를 바꾸는
+  `normalization`과 나눴고, 같은 품질 투영을 쓴다. 결과와 오류는 `contract/ledgerrevision`이 공개한다.
 
 ### Domain 이전
 
