@@ -11,7 +11,7 @@
 
 context ADR-074와 `docs/TRADING_REVIEW_OWNER_QUERY_CONTRACT_DRAFT.md`,
 `openapi/drafts/trading-review-owner-query.yaml`은 **미채택 초안**이다. 현재 Core/Compute OpenAPI와
-Go in-process contract의 정본 지위를 바꾸지 않는다. [서비스 경계](https://github.com/refinvest-dev/context/blob/main/docs/TRADING_REVIEW_SERVICE_BOUNDARY.md)를 유지한다.
+Go in-process contract의 정본 지위를 바꾸지 않는다. [서비스 경계](https://github.com/refinvest-dev/context/blob/main/docs/trading-review/TRADING_REVIEW_SERVICE_BOUNDARY.md)를 유지한다.
 검토 초안의 내용을 Go 문서에 별도의 제품 정본으로 복제하지 않는다.
 
 추천 초안은 TLS의 caller별 service Bearer credential과 별도 RS256 사용자 위임을 함께 요구한다.

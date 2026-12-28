@@ -97,9 +97,9 @@ G02도 다음 이유로 전체 완료로 표시하지 않는다.
 
 ## 근거
 
-- context [서비스 경계](../../../context/docs/TRADING_REVIEW_SERVICE_BOUNDARY.md),
-  [Persistence 7.4](../../../context/docs/TRADING_REVIEW_PERSISTENCE.md),
-  [Runtime deletion](../../../context/docs/TRADING_RUNTIME_DELETION.md).
+- context [서비스 경계](../../../context/docs/trading-review/TRADING_REVIEW_SERVICE_BOUNDARY.md),
+  [Persistence 7.4](../../../context/docs/trading-review/TRADING_REVIEW_PERSISTENCE.md),
+  [Runtime deletion](../../../context/docs/trading-review/compute-protocol/TRADING_RUNTIME_DELETION.md).
 - Core source: `tradingreview/adapter/persistence/.../JdbcTradingDeletionWorkStore.kt`의 control/queue,
   `JdbcTradingBookDeletionCascade.kt`의 Account lock/count를 비교했다. 같은 구현을 복사하지 않았다.
 - [PostgreSQL 17 isolation](https://www.postgresql.org/docs/17/transaction-iso.html),
