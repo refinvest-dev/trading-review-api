@@ -111,6 +111,18 @@ RetryPolicy(`retryPolicyVersion`, `maxAttempts`, `maxElapsedSeconds`, `initialDe
 기본값은 비활성이며 Auth의 Member 잠금 함수가 확정되기 전에는 운영 활성화를 하지 않는다.
 [Go 검증 기록](../../engineering/IMPORT_VALIDATE_HTTP_VERIFICATION.md)
 
+## 장부 Revision 조회 선택
+
+ADR-103의 두 GET은 같은 listener와 admission gate를 쓴다. 둘은 따로 켜며 기본값은 비활성이다.
+
+| 선택 | 여는 operation | `callers[]`의 권한(`core-api`만) |
+|---|---|---|
+| `ledgerRevisionGetEnabled` | 단건 | `getLedgerRevisionAllowed` |
+| `ledgerRevisionListEnabled` | Book별 목록 | `listLedgerRevisionsAllowed` |
+
+목록을 켜면 `ledgerRevisionListResponseBytes`(1 byte~128 MiB)가 필요하고, 끄면 받지 않는다. 넘는 응답은 자르지 않고 `503`이다.
+[Go 검증 기록](../../engineering/LEDGER_REVISION_READ_VERIFICATION.md)
+
 ## 분석 접수·조회 선택
 
 ADR-102·106·107·108의 아홉 operation은 같은 listener와 admission gate를 쓴다. 두 선택 모두 기본값은 비활성이다.

@@ -2,6 +2,7 @@
 
 상태: **Go 매핑/정합화 후보·미채택**. 현재 Context public/Compute OpenAPI·Core/Go runtime을 변경하지 않는다.
 새 Core→Go Ledger profile·HTTP draft는 별도 Context 계약이며 현재 Account/Book·Import profile를 재사용한다고 가정하지 않는다.
+이 가운데 Revision 단건·목록은 Context ADR-103이 채택했고 Go에 [격리 구현](../../../engineering/LEDGER_REVISION_READ_VERIFICATION.md)했다(2026-12-28).
 
 ## 경계와 필드 매핑
 
