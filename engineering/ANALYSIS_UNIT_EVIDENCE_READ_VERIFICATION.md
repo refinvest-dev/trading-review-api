@@ -8,7 +8,7 @@ Context [ADR-108](https://github.com/refinvest-dev/context/blob/6b0a1c7659a7ab08
 | `getOwnerReviewUnitEvidence` | `GET /internal/trading-review/v1/analysis-runs/{analysisRunId}/review-units/{reviewUnitId}/evidence` | `trading-review:analysis:review-unit-evidence:read` |
 
 **운영 활성화가 아니다.** 기본 Main은 분석 HTTP를 조립하지 않는다. [선택 설정](ANALYSIS_OWNER_RUNTIME_VERIFICATION.md)의 `analysisReadEnabled`가 이 route도 열지만 기본
-꺼짐이고, caller 권한 `getAnalysisUnitEvidenceAllowed`를 따로 줘야 한다. **Core 중계는 없다.** 새 migration도 없다.
+꺼짐이고, caller 권한 `getAnalysisUnitEvidenceAllowed`를 따로 줘야 한다. Core 중계([core-api#221](https://github.com/refinvest-dev/core-api/pull/221))와 [서비스 E2E](https://github.com/refinvest-dev/integration/blob/29f6aef/docs/analysis-main-e2e.md)도 기본 꺼짐인 채로 끝났다(2026-12-28). 새 migration은 없다.
 
 ## 구현
 
@@ -97,7 +97,7 @@ Context [ADR-108](https://github.com/refinvest-dev/context/blob/6b0a1c7659a7ab08
 
 ## 남은 것
 
-- Core 중계와 실제 권위의 scope 등록, integration 서비스 E2E(CSV 행과 응답의 일치, 원본 삭제 뒤의 조회).
+- 운영 권위의 scope 등록과 권한 부여. 로컬 서비스 E2E는 CSV 행과 응답의 일치, 원본 삭제 뒤의 조회까지 통과했다.
 - 운영과 비슷한 환경의 측정.
-- 응답의 `sourceRowHash`는 계약의 정의와 다르다. 이 조회가 만든 값이 아니라 저장된 값 그대로다. 어느 쪽에 맞출지는 [C12](../docs/design/analysis-worker/source-row-hash.md)로 제안했다.
+- 응답의 `sourceRowHash`는 저장된 값 그대로다. 계약의 정의가 달랐던 문제는 Context [ADR-109](https://github.com/refinvest-dev/context/blob/8c7c05f00d4cddd7538d24d0c4764dea01ae859f/docs/DECISIONS.md)가 실제 값에 맞춰 풀었다([C12](../docs/design/analysis-worker/source-row-hash.md)). Go는 바꾸지 않았다.
 - 같은 CSV의 똑같은 체결 행 둘은 하나로 합쳐져 앞선 행만 보인다([알려 둘 한계](https://github.com/refinvest-dev/context/blob/6b0a1c7659a7ab0805b34089afa4467bc27e6e99/docs/TRADING_REVIEW_UNIT_EVIDENCE_POLICY.md#알려-둘-한계)).

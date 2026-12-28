@@ -8,7 +8,7 @@ Context [ADR-103](https://github.com/refinvest-dev/context/blob/8c7c05f00d4cddd7
 | `getLedgerRevision` | `GET /internal/trading-review/v1/ledger-revisions/{ledgerRevisionId}` | `trading-review:ledger:revision:read` |
 | `listLedgerRevisions` | `GET /internal/trading-review/v1/books/{bookId}/ledger-revisions` | `trading-review:ledger:revisions:list` |
 
-**운영 활성화가 아니다.** 기본 Main은 두 route를 열지 않는다. **Core 중계는 없다.** 새 migration도 없다.
+**운영 활성화가 아니다.** 기본 Main은 두 route를 열지 않는다. Core 중계와 서비스 E2E는 [로컬에서 통과했고](#서비스-e2e와-한도-제안-2026-12-29) 아직 병합 전이다. 새 migration은 없다.
 
 ## 선택 설정
 
@@ -66,7 +66,7 @@ Revision 100개인 Book을 만들어 [opt-in test](../internal/modules/tradingre
 
 - 상품은 record 전체에서 찾으므로 시간은 page의 record 수에 비례한다. record 20만 개인 page가 약 1.7초다. 더 큰 장부는 재지 않았다.
 - 품질 보고가 모두 한도까지 차도 100개는 128 MiB 안에 든다. 다만 10초 가까이 걸리고 메모리를 200 MiB가량 쓴다.
-- 이 값은 로컬 관찰이다. 정책이 요구한 응답 한도와 timeout은 Core가 받을 수 있는 크기까지 함께 정해야 하므로 여기서 정하지 않았다.
+- 이 값은 로컬 관찰이다. 정책이 요구한 응답 한도와 timeout은 Core를 거쳐 잰 [아래의 제안](#서비스-e2e와-한도-제안-2026-12-29)을 따로 두었다.
 
 ## 실행
 
@@ -84,8 +84,27 @@ Revision 100개인 Book을 만들어 [opt-in test](../internal/modules/tradingre
 - `bookdeletion`은 처음에 위의 다른 묶음과 함께 한 process로 돌려 package 전체의 10분 제한에 걸렸다. 나눠서 다시 실행한 결과가 위의 값이다.
 - 미실행: `go test -race`, Linux(CI), 실제 Compute.
 
+## 서비스 E2E와 한도 제안 (2026-12-29)
+
+Core의 중계와 integration의 `-CoreMode ledger-revision` 시험을 더했다. 이 Go `bade73f`를 바꾸지 않고 시나리오 14개가 계약 검사와 함께 통과했다. 로컬 Windows의 임시 schema이며 운영 수용이 아니다.
+Core와 integration의 변경은 아직 병합하지 않았다(Core `613af46`, integration `fed9f6e`).
+
+- 업로드한 거래에서 발행된 Revision이 원본 파일, 가져오기 설정, 저장된 행과 같다. page, 권한, 회원 차단·Book 삭제와 겹친 조회도 확인했다.
+- 이 API에 결함 6개를 하나씩 심은 실행 파일은 모두 실패로 드러났다. 관측 구간, 시간대, page 위치, 응답 한도, Book 소유자, Book 삭제의 결함이다.
+
+켜기 전에 정할 값의 제안이다. 확정이 아니다.
+
+| 설정 | 제안 |
+|---|---|
+| `ledgerRevisionListResponseBytes` | 128 MiB(Core `page-bytes`도 같음) |
+| Core `staging-bytes` | 256 MiB. 두 건을 동시에 받고 셋째는 `503` |
+| `requestTimeout` | Go 29초, Core 30초. `TRADING_REVIEW_WRITE_TIMEOUT`은 40초로 시험했다 |
+
+약 95 MB인 100개 page는 Core를 거쳐 한 요청 15.4~20.2초, 두 요청 동시 16.8~25.8초였다(네 번 실행). 가장 느린 값은 다른 작업이 함께 돌던 실행이다. 30초의 여유는 크지 않다.
+Core의 요청 timeout은 owner 중계 전체가 함께 쓰므로, 올리면 다른 중계의 대기 상한도 늘어난다.
+
 ## 남은 것
 
-- Core 중계, 실제 권위의 scope 등록, integration 서비스 E2E.
-- 응답 한도와 timeout 결정, 운영과 비슷한 환경과 더 큰 장부의 측정.
+- 운영 권위의 scope 등록과 권한 부여.
+- 위 한도와 timeout의 확정, 운영과 비슷한 환경과 더 큰 장부의 측정.
 - 활성화 전에 운영 DB의 기존 Revision이 모두 이 출처로 만들어지는지 확인하는 일(ADR-103).
