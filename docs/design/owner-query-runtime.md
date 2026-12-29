@@ -111,6 +111,14 @@ RetryPolicy(`retryPolicyVersion`, `maxAttempts`, `maxElapsedSeconds`, `initialDe
 기본값은 비활성이며 Auth의 Member 잠금 함수가 확정되기 전에는 운영 활성화를 하지 않는다.
 [Go 검증 기록](../../engineering/IMPORT_VALIDATE_HTTP_VERIFICATION.md)
 
+## Import 재시도 접수 선택
+
+ADR-110 내부 `POST /internal/trading-review/v1/import-sessions/{sessionId}/retry`는 같은 listener와 admission gate를 쓴다.
+보호된 owner 구성에서 `importRetryEnabled`를 `true`로 지정하고 `callers[]`의 `retryImportAllowed`를 `core-api`에만 준다.
+`importValidateSettings`를 함께 쓰므로 `importValidateEnabled` 없이는 시작하지 않는다. 기본값은 비활성이며, 정책은 검증 접수와
+Normalization Worker가 켜진 뒤에만 켜도록 한다.
+[Go 검증 기록](../../engineering/IMPORT_RETRY_ADMISSION_VERIFICATION.md)
+
 ## 장부 Revision 조회 선택
 
 ADR-103의 두 GET은 같은 listener와 admission gate를 쓴다. 둘은 따로 켜며 기본값은 비활성이다.

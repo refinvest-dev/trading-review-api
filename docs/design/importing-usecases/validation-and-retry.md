@@ -3,7 +3,7 @@
 [공통 기준](README.md)과 [Run Domain](../importing-domain/normalization-run.md)을 함께 읽는다.
 두 command는 계산 완료가 아니라 durable 실행 접수다. Worker의 실제 grant/poll/result/publication/ACK 구현은 후속이다.
 Validate 정책은 ADR-099가 채택했고 Go의 처리 순서·저장 형식은 [접수 설계](../import-validate-admission.md)를 따른다.
-Retry는 아직 채택 전이다.
+Retry 정책은 ADR-110이 채택했고 Go 접수는 [격리 구현](../../../engineering/IMPORT_RETRY_ADMISSION_VERIFICATION.md)했다. 아래 Retry 절은 채택 전의 조사이며 다르면 ADR-110을 따른다.
 
 ## ValidateImportSession
 
