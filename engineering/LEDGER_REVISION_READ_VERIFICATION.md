@@ -8,7 +8,7 @@ Context [ADR-103](https://github.com/refinvest-dev/context/blob/8c7c05f00d4cddd7
 | `getLedgerRevision` | `GET /internal/trading-review/v1/ledger-revisions/{ledgerRevisionId}` | `trading-review:ledger:revision:read` |
 | `listLedgerRevisions` | `GET /internal/trading-review/v1/books/{bookId}/ledger-revisions` | `trading-review:ledger:revisions:list` |
 
-**운영 활성화가 아니다.** 기본 Main은 두 route를 열지 않는다. Core 중계와 서비스 E2E는 [로컬에서 통과했고](#서비스-e2e와-한도-제안-2026-12-29) 아직 병합 전이다. 새 migration은 없다.
+**운영 활성화가 아니다.** 기본 Main은 두 route를 열지 않는다. Core 중계와 서비스 E2E는 [로컬에서 통과했고](#서비스-e2e와-한도-제안-2026-12-29) 병합했다. 새 migration은 없다.
 
 ## 선택 설정
 
@@ -87,7 +87,7 @@ Revision 100개인 Book을 만들어 [opt-in test](../internal/modules/tradingre
 ## 서비스 E2E와 한도 제안 (2026-12-29)
 
 Core의 중계와 integration의 `-CoreMode ledger-revision` 시험을 더했다. 이 Go `bade73f`를 바꾸지 않고 시나리오 14개가 계약 검사와 함께 통과했다. 로컬 Windows의 임시 schema이며 운영 수용이 아니다.
-Core와 integration의 변경은 아직 병합하지 않았다(Core `613af46`, integration `fed9f6e`).
+시험한 commit은 Core `613af46`, integration `fed9f6e`이며 둘 다 병합했다([core-api#227](https://github.com/refinvest-dev/core-api/pull/227), [integration#111](https://github.com/refinvest-dev/integration/pull/111)).
 
 - 업로드한 거래에서 발행된 Revision이 원본 파일, 가져오기 설정, 저장된 행과 같다. page, 권한, 회원 차단·Book 삭제와 겹친 조회도 확인했다.
 - 이 API에 결함 6개를 하나씩 심은 실행 파일은 모두 실패로 드러났다. 관측 구간, 시간대, page 위치, 응답 한도, Book 소유자, Book 삭제의 결함이다.

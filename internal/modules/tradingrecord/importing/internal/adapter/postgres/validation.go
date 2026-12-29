@@ -89,10 +89,14 @@ FROM trading_import_sessions WHERE id=$1 AND owner_member_id=$2 AND trading_book
 }
 
 func (s *Store) ClaimValidationKey(ctx context.Context, owner ident.OwnerID, key, fingerprint string) (port.ValidationClaim, error) {
+	return s.claimRunKey(ctx, validateOperation, owner, key, fingerprint)
+}
+
+func (s *Store) claimRunKey(ctx context.Context, operation string, owner ident.OwnerID, key, fingerprint string) (port.ValidationClaim, error) {
 	count, err := s.scope.Exec(ctx, s.pool, `
 INSERT INTO trading_idempotency(owner_member_id,operation_id,request_key,payload_fingerprint)
 VALUES($1,$4,$2,$3)
-ON CONFLICT(owner_member_id,operation_id,request_key) DO NOTHING`, int64(owner), key, fingerprint, validateOperation)
+ON CONFLICT(owner_member_id,operation_id,request_key) DO NOTHING`, int64(owner), key, fingerprint, operation)
 	if err != nil {
 		return port.ValidationClaim{}, safe(err)
 	}
@@ -106,7 +110,7 @@ ON CONFLICT(owner_member_id,operation_id,request_key) DO NOTHING`, int64(owner),
 	err = s.scope.Scan(ctx, s.pool, `
 SELECT resource_id, payload_fingerprint FROM trading_idempotency
 WHERE owner_member_id=$1 AND operation_id=$3 AND request_key=$2 FOR UPDATE`,
-		[]any{int64(owner), key, validateOperation}, &resource, &claim.Fingerprint)
+		[]any{int64(owner), key, operation}, &resource, &claim.Fingerprint)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return port.ValidationClaim{}, importvalidate.ErrIntegrity
 	}
@@ -121,10 +125,14 @@ WHERE owner_member_id=$1 AND operation_id=$3 AND request_key=$2 FOR UPDATE`,
 }
 
 func (s *Store) CompleteValidationKey(ctx context.Context, owner ident.OwnerID, key string, id ident.SessionID) error {
+	return s.completeRunKey(ctx, validateOperation, owner, key, id)
+}
+
+func (s *Store) completeRunKey(ctx context.Context, operation string, owner ident.OwnerID, key string, id ident.SessionID) error {
 	count, err := s.scope.Exec(ctx, s.pool, `
 UPDATE trading_idempotency SET resource_id=$3
 WHERE owner_member_id=$1 AND operation_id=$4 AND request_key=$2 AND resource_id IS NULL`,
-		int64(owner), key, int64(id), validateOperation)
+		int64(owner), key, int64(id), operation)
 	if err != nil {
 		return safe(err)
 	}
@@ -252,9 +260,14 @@ FROM trading_source_artifacts WHERE import_session_id=$1 ORDER BY id LIMIT $2 FO
 	return rows, nil
 }
 
-// InsertAdmission stores the Run, its first attempt, its Dispatch, the VALIDATING transition and the audit
-// event. Any failure rolls the transaction back, including the key claim taken earlier.
+// InsertAdmission stores the first Run of a received Session.
 func (s *Store) InsertAdmission(ctx context.Context, scope port.ValidationScope, a normalizationrun.Admission) error {
+	return s.insertRun(ctx, scope, a, domain.Received, "VALIDATION_ADMITTED")
+}
+
+// insertRun stores the Run, its first attempt, its Dispatch, the transition of the Session from the given status to
+// VALIDATING and the audit event. Any failure rolls the transaction back, including the key claim taken earlier.
+func (s *Store) insertRun(ctx context.Context, scope port.ValidationScope, a normalizationrun.Admission, from domain.Status, event string) error {
 	var active bool
 	if err := s.scope.Scan(ctx, s.pool, `
 SELECT EXISTS (SELECT 1 FROM trading_normalization_runs WHERE import_session_id=$1 AND status IN (`+activeRunStates+`))`,
@@ -273,12 +286,13 @@ INSERT INTO trading_normalization_runs
  deletion_generation, status, current_attempt, attempt_token, compute_job_id,
  last_failure_code, next_attempt_at, created_at, started_at, updated_at, completed_at, version,
  result_schema_version, result_hash_specification_version)
-VALUES ($1::uuid,NULL,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10::jsonb,$11,$12,$13::jsonb,$14::jsonb,
+VALUES ($1::uuid,NULLIF($20,'')::uuid,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10::jsonb,$11,$12,$13::jsonb,$14::jsonb,
  $15,'DISPATCH_PENDING',1,$16::uuid,NULL,NULL,$17,$17,NULL,$17,NULL,0,$18,$19)`,
 		a.RunID, int64(scope.ID), int64(scope.BookID), int64(scope.Owner), a.InputFingerprint, a.LogicalKey,
 		a.InputJSON, a.InputIdentityJSON, a.TargetVersionSetJSON, a.InstrumentTermsJSON, a.DataPolicyVersion,
 		a.RetryPolicyVersion, a.RetryPolicyJSON, a.DeliveryPolicyJSON,
-		a.Generation, a.AttemptToken, a.CreatedAt, a.ResultPin.SchemaVersion, a.ResultPin.HashSpecificationVersion)
+		a.Generation, a.AttemptToken, a.CreatedAt, a.ResultPin.SchemaVersion, a.ResultPin.HashSpecificationVersion,
+		a.RetryOfRunID)
 	if err != nil {
 		return safe(err)
 	}
@@ -314,8 +328,8 @@ UPDATE trading_import_sessions SET status='VALIDATING', active_normalization_run
     validation_started_at=$7, updated_at=$7,
     failure_code=NULL, failure_retryable=NULL, failure_user_action=NULL, failure_occurred_at=NULL, version=version+1
 WHERE id=$1 AND owner_member_id=$2 AND trading_book_id=$3 AND version=$4 AND deletion_generation=$5
-  AND status='RECEIVED' AND NOT deletion_pending`,
-		int64(scope.ID), int64(scope.Owner), int64(scope.BookID), scope.Version, scope.Generation, a.RunID, a.CreatedAt)
+  AND status=$8 AND NOT deletion_pending`,
+		int64(scope.ID), int64(scope.Owner), int64(scope.BookID), scope.Version, scope.Generation, a.RunID, a.CreatedAt, string(from))
 	if err != nil {
 		return safe(err)
 	}
@@ -324,8 +338,8 @@ WHERE id=$1 AND owner_member_id=$2 AND trading_book_id=$3 AND version=$4 AND del
 	}
 
 	count, err = s.scope.Exec(ctx, s.pool, `
-INSERT INTO trading_normalization_audit(run_id,event,safe_failure_code,occurred_at) VALUES ($1::uuid,'VALIDATION_ADMITTED',NULL,$2)`,
-		a.RunID, a.CreatedAt)
+INSERT INTO trading_normalization_audit(run_id,event,safe_failure_code,occurred_at) VALUES ($1::uuid,$3,NULL,$2)`,
+		a.RunID, a.CreatedAt, event)
 	if err != nil {
 		return safe(err)
 	}

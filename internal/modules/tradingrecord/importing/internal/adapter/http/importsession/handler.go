@@ -8,6 +8,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importretry"
 	query "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
@@ -17,6 +18,7 @@ import (
 type Handler struct {
 	create   *createHandler
 	validate *validateHandler
+	retry    *retryHandler
 	get      *getHandler
 	list     *listHandler
 	upload   *uploadHandler
@@ -28,6 +30,7 @@ type Options struct {
 	Timeout  time.Duration
 	Create   func(context.Context, owneradmission.Request, func() (command.Command, error)) (query.SessionView, error)
 	Validate func(context.Context, owneradmission.Request, func() (importvalidate.Command, error)) (query.SessionView, error)
+	Retry    func(context.Context, owneradmission.Request, func() (importretry.Command, error)) (query.SessionView, error)
 	Get      func(context.Context, owneradmission.Request, func() (string, error)) (query.SessionView, error)
 	List     func(context.Context, owneradmission.Request, func() (owneradmission.ImportSessionListQuery, error)) (query.Page, error)
 	Upload   func(context.Context, owneradmission.Request, string, importartifact.ReadUpload) (importartifact.Result, error)
@@ -38,7 +41,7 @@ type Options struct {
 }
 
 func (o Options) Empty() bool {
-	return o.Create == nil && o.Validate == nil && o.Get == nil && o.List == nil && o.Upload == nil
+	return o.Create == nil && o.Validate == nil && o.Retry == nil && o.Get == nil && o.List == nil && o.Upload == nil
 }
 
 func New(o Options) (*Handler, error) {
@@ -52,6 +55,9 @@ func New(o Options) (*Handler, error) {
 	}
 	if o.Validate != nil {
 		h.validate = newValidate(o.Validate, o.Timeout)
+	}
+	if o.Retry != nil {
+		h.retry = newRetry(o.Retry, o.Timeout)
 	}
 	if o.Get != nil {
 		h.get = newGet(o.Get, o.Timeout)
@@ -93,6 +99,8 @@ func (h *Handler) route(r *http.Request) http.Handler {
 		return h.create
 	case h.validate != nil && matchesValidate(r):
 		return h.validate
+	case h.retry != nil && matchesRetry(r):
+		return h.retry
 	case h.get != nil && matchesGet(r):
 		return h.get
 	case h.list != nil && matchesList(r):

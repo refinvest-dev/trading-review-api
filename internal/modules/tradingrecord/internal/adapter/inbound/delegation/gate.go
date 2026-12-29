@@ -17,6 +17,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importretry"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ledgerrevision"
@@ -43,6 +44,7 @@ type Gate struct {
 	deleteSession      sessiondelete.ExecuteAuthorized
 	createImport       importcreate.Admit
 	validateImport     importvalidate.Execute
+	retryImport        importretry.Execute
 	getImportSession   importsession.Get
 	listImportSessions importsession.List
 	uploadArtifact     importartifact.UploadSession
@@ -74,6 +76,7 @@ type Caller struct {
 	DeleteImportSessionAllowed bool
 	CreateImportAllowed        bool
 	ValidateImportAllowed      bool
+	RetryImportAllowed         bool
 	GetImportSessionAllowed    bool
 	ListImportSessionsAllowed  bool
 	UploadArtifactAllowed      bool
@@ -111,6 +114,7 @@ type Options struct {
 	DeleteImportSession sessiondelete.ExecuteAuthorized
 	CreateImport        importcreate.Admit
 	ValidateImport      importvalidate.Execute
+	RetryImport         importretry.Execute
 	GetImportSession    importsession.Get
 	ListImportSessions  importsession.List
 	UploadArtifact      importartifact.UploadSession
@@ -141,6 +145,7 @@ func New(o Options) (*Gate, error) {
 		keys: make(map[keyID]*rsa.PublicKey), check: o.Check, now: o.Now,
 		account: o.Account, book: o.Book, listAccounts: o.ListAccounts, listBooks: o.ListBooks,
 		createAccount: o.CreateAccount, createBook: o.CreateBook, createImport: o.CreateImport, validateImport: o.ValidateImport, getImportSession: o.GetImportSession,
+		retryImport:        o.RetryImport,
 		deleteBook:         o.DeleteBook,
 		deleteAccount:      o.DeleteAccount,
 		deleteArtifact:     o.DeleteArtifact,

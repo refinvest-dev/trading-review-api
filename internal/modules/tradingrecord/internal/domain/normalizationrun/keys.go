@@ -43,7 +43,7 @@ func LogicalKey(owner int64, inputSetHash string, generation int64, pin ResultPi
 	})
 }
 
-// ComputeKey is the immutable create identity of the Compute job; a new key is never minted for a retry.
+// ComputeKey is the immutable create identity of one Compute job.
 func ComputeKey(runID, logicalKey, initialAttemptToken, versionSetHash string, generation int64) (string, error) {
 	if !validUUID(runID) || !validUUID(initialAttemptToken) || !lowerSHA(logicalKey) || !lowerSHA(versionSetHash) || generation < 0 {
 		return "", ErrInvalidValue
@@ -61,8 +61,18 @@ func ComputeKey(runID, logicalKey, initialAttemptToken, versionSetHash string, g
 // ValidateFingerprint is the public idempotency fingerprint: each part is framed by its UTF-8 byte
 // length and ':' before hashing. Target is the canonical request target, or empty when none was sent.
 func ValidateFingerprint(sessionID int64, canonicalTarget string) string {
+	return requestFingerprint(strconv.FormatInt(sessionID, 10), canonicalTarget, "validate")
+}
+
+// RetryFingerprint is the public idempotency fingerprint of an explicit retry, which has no target. It keeps the
+// parts Core used, so a key that Core admitted is recognized as the same request.
+func RetryFingerprint(sessionID int64) string {
+	return requestFingerprint(strconv.FormatInt(sessionID, 10), "", "retry")
+}
+
+func requestFingerprint(parts ...string) string {
 	var framed []byte
-	for _, part := range []string{strconv.FormatInt(sessionID, 10), canonicalTarget, "validate"} {
+	for _, part := range parts {
 		framed = strconv.AppendInt(framed, int64(len(part)), 10)
 		framed = append(framed, ':')
 		framed = append(framed, part...)

@@ -11,6 +11,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importretry"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
@@ -178,7 +179,7 @@ func (m *Module) NewOwnerRuntimeHTTP(
 	lists OwnerListSelection, nextAccountID, nextBookID func(context.Context) (int64, error),
 	importSessionGet bool, importCreation *importing.AdmissionOptions, upload importartifact.UploadSession,
 	deleteBook bookdelete.Execute, deleteAccount accountdelete.ExecuteAuthorized,
-	deleteArtifact artifactdelete.ExecuteAuthorized, validateImport importvalidate.Execute,
+	deleteArtifact artifactdelete.ExecuteAuthorized, validateImport importvalidate.Execute, retryImport importretry.Execute,
 	deleteSession sessiondelete.ExecuteAuthorized, mountAnalysis MountAnalysis,
 ) (http.Handler, func(), error) {
 	if m == nil {
@@ -191,6 +192,7 @@ func (m *Module) NewOwnerRuntimeHTTP(
 	admission.DeleteArtifact = deleteArtifact
 	admission.DeleteImportSession = deleteSession
 	admission.ValidateImport = validateImport
+	admission.RetryImport = retryImport
 	admission.MountAnalysis = mountAnalysis
 	if lists.ImportSessionsResponseBytes != 0 {
 		if err := m.bindImportSessionList(runner, &admission, lists.ImportSessionsResponseBytes); err != nil {

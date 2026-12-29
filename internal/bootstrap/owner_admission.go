@@ -12,6 +12,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/artifactdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importretry"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ownerquery"
@@ -77,11 +78,12 @@ func newOwnerRuntimeHTTP(
 	var deleteArtifact artifactdelete.ExecuteAuthorized
 	var deleteSession sessiondelete.ExecuteAuthorized
 	var validateImport importvalidate.Execute
+	var retryImport importretry.Execute
 	var importAdmission *importing.AdmissionOptions
 	var upload importartifact.UploadCapabilities
 	var admitAnalysis analysisadmission.Admit
 	if selection.importValidateEnabled {
-		validateImport, err = prepareImportValidateRuntime(startup, pool, runner, selection, pins)
+		validateImport, retryImport, err = prepareImportValidateRuntime(startup, pool, runner, selection, pins)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -155,7 +157,7 @@ func newOwnerRuntimeHTTP(
 
 		LedgerRevision:               selection.ledgerRevisionGetEnabled,
 		LedgerRevisionsResponseBytes: selection.ledgerRevisionListBytes,
-	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission, upload.UploadSession, deleteBook, deleteAccount, deleteArtifact, validateImport, deleteSession, mountAnalysis)
+	}, nextAccountID, nextBookID, selection.importSessionGetEnabled, importAdmission, upload.UploadSession, deleteBook, deleteAccount, deleteArtifact, validateImport, retryImport, deleteSession, mountAnalysis)
 	closeUpload := func() {
 		if upload.Close != nil {
 			if err := upload.Close(); err != nil {

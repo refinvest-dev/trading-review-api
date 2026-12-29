@@ -37,13 +37,16 @@ type AdmissionInput struct {
 	RunID               string
 	DispatchID          string
 	AttemptToken        string
-	Now                 time.Time
+	// RetryOfRunID is the failed Run an explicit retry follows, empty for a first admission.
+	RetryOfRunID string
+	Now          time.Time
 }
 
 // Admission is the detached set of values for the Run, its first attempt and its Dispatch.
 // The initial state is DISPATCH_PENDING, attempt 1, version 0; execution has not started.
 type Admission struct {
 	RunID, DispatchID, AttemptToken           string
+	RetryOfRunID                              string
 	InputFingerprint, LogicalKey, ComputeKey  string
 	InputJSON, InputIdentityJSON              string
 	TargetVersionSetJSON, InstrumentTermsJSON string
@@ -58,6 +61,7 @@ func NewAdmission(in AdmissionInput) (Admission, error) {
 	if in.Owner <= 0 || in.Generation < 0 || in.Now.IsZero() || in.DataPolicyVersion == "" ||
 		!validUUID(in.RunID) || !validUUID(in.DispatchID) || !validUUID(in.AttemptToken) ||
 		in.RunID == in.DispatchID || in.RunID == in.AttemptToken || in.DispatchID == in.AttemptToken ||
+		in.RetryOfRunID != "" && (!validUUID(in.RetryOfRunID) || in.RetryOfRunID == in.RunID) ||
 		in.VersionSetJSON == "" || in.InstrumentTermsJSON == "" {
 		return Admission{}, ErrInvalidValue
 	}
@@ -99,7 +103,7 @@ func NewAdmission(in AdmissionInput) (Admission, error) {
 	}
 
 	return Admission{
-		RunID: in.RunID, DispatchID: in.DispatchID, AttemptToken: in.AttemptToken,
+		RunID: in.RunID, DispatchID: in.DispatchID, AttemptToken: in.AttemptToken, RetryOfRunID: in.RetryOfRunID,
 		InputFingerprint: identity.InputSetHash(), LogicalKey: logical, ComputeKey: compute,
 		InputJSON: input, InputIdentityJSON: identity.CanonicalJSON(),
 		TargetVersionSetJSON: in.VersionSetJSON, InstrumentTermsJSON: in.InstrumentTermsJSON,

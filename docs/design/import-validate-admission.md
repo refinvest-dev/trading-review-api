@@ -13,7 +13,7 @@
 | 구분 | 항목 |
 |---|---|
 | 포함 | 접수 Use Case, Tx Store, Run·Attempt·Dispatch 저장 형식, 이후 내부 HTTP·Main 선택의 경계 |
-| 제외 | Retry, Normalization Worker·grant·polling, 결과 발행, Core 중계, Writer 전환, Run DDL |
+| 제외 | Retry([별도 구현](../../engineering/IMPORT_RETRY_ADMISSION_VERIFICATION.md)), Normalization Worker·grant·polling, 결과 발행, Core 중계, Writer 전환, Run DDL |
 
 접수만 켜면 Session이 `VALIDATING`에 머문다. Worker와 결과 발행이 준비되기 전에는 route를 활성화하지 않는다.
 Raw 조회·업로드의 선택 설정은 Validate를 켜지 않으며 Validate는 자체 scope와 선택 설정을 쓴다.

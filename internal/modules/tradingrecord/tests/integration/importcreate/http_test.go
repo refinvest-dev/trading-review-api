@@ -102,7 +102,7 @@ func newImportHTTPIdentityAt(t *testing.T, clock func() time.Time, beforeReply f
 			return
 		}
 		switch string(claims["scope"]) {
-		case `"` + importScope + `"`, `"` + importGetScope + `"`, `"` + importListScope + `"`, `"` + importUploadScope + `"`, `"` + importValidateScope + `"`,
+		case `"` + importScope + `"`, `"` + importGetScope + `"`, `"` + importListScope + `"`, `"` + importUploadScope + `"`, `"` + importValidateScope + `"`, `"` + importRetryScope + `"`,
 			`"` + analysisAdmitScope + `"`, `"` + analysisGetScope + `"`, `"` + analysisListScope + `"`,
 			`"` + analysisReviewScope + `"`, `"` + analysisMetricScope + `"`, `"` + analysisUnitsScope + `"`,
 			`"` + analysisUnitScope + `"`, `"` + analysisPairsScope + `"`,

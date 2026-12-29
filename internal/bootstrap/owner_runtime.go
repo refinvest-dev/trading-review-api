@@ -33,6 +33,7 @@ type ownerRuntime struct {
 	accountDeleteEnabled    bool
 	importCreateEnabled     bool
 	importValidateEnabled   bool
+	importRetryEnabled      bool
 	importUploadEnabled     bool
 	artifactDeleteEnabled   bool
 	sessionDeleteEnabled    bool
@@ -142,7 +143,7 @@ func ownerRuntimeFields(raw []byte) (map[string]json.RawMessage, error) {
 		"importCreateSettings", "snowflakeNode", "snowflakeTimeout",
 		"importArtifactUploadEnabled", "importArtifactUploadSettings", "importArtifactDeleteEnabled",
 		"importSessionDeleteEnabled",
-		"importValidateEnabled", "importValidateSettings",
+		"importValidateEnabled", "importValidateSettings", "importRetryEnabled",
 		"normalizationArtifactGrantsEnabled", "normalizationArtifactGrantSettings",
 		"analysisInputGrantsEnabled", "analysisInputGrantSettings",
 		"analysisReadEnabled", "analysisAdmissionEnabled",
@@ -163,6 +164,7 @@ func decodeOwnerOperations(fields map[string]json.RawMessage, result *ownerRunti
 		"accountDeleteEnabled":               &result.accountDeleteEnabled,
 		"importCreateEnabled":                &result.importCreateEnabled,
 		"importValidateEnabled":              &result.importValidateEnabled,
+		"importRetryEnabled":                 &result.importRetryEnabled,
 		"importSessionGetEnabled":            &result.importSessionGetEnabled,
 		"importSessionListEnabled":           &importSessionListEnabled,
 		"ledgerRevisionGetEnabled":           &result.ledgerRevisionGetEnabled,
@@ -194,6 +196,10 @@ func decodeOwnerOperations(fields map[string]json.RawMessage, result *ownerRunti
 
 	// ADR-106 does not open admission while its Runs and results cannot be read.
 	if result.analysisAdmitEnabled && !result.analysisReadEnabled {
+		return errOwnerRuntime
+	}
+	// ADR-110 opens a retry only with validation, whose settings and catalog it uses.
+	if result.importRetryEnabled && !result.importValidateEnabled {
 		return errOwnerRuntime
 	}
 	if !result.hasRoute() {
@@ -377,6 +383,7 @@ var ownerCorePermissions = []struct {
 	{func(c tradingrecord.OwnerQueryCaller) bool { return c.UploadArtifactAllowed }, func(r ownerRuntime) bool { return r.importUploadEnabled }},
 	{func(c tradingrecord.OwnerQueryCaller) bool { return c.CreateImportAllowed }, func(r ownerRuntime) bool { return r.importCreateEnabled }},
 	{func(c tradingrecord.OwnerQueryCaller) bool { return c.ValidateImportAllowed }, func(r ownerRuntime) bool { return r.importValidateEnabled }},
+	{func(c tradingrecord.OwnerQueryCaller) bool { return c.RetryImportAllowed }, func(r ownerRuntime) bool { return r.importRetryEnabled }},
 	{func(c tradingrecord.OwnerQueryCaller) bool { return c.GetImportSessionAllowed }, func(r ownerRuntime) bool { return r.importSessionGetEnabled }},
 	{func(c tradingrecord.OwnerQueryCaller) bool { return c.ListImportSessionsAllowed }, func(r ownerRuntime) bool { return r.importSessionListBytes > 0 }},
 	{func(c tradingrecord.OwnerQueryCaller) bool { return c.GetLedgerRevisionAllowed }, func(r ownerRuntime) bool { return r.ledgerRevisionGetEnabled }},
@@ -500,7 +507,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 		fields, err := optionalOwnerObject(entry, []string{
 			"listAccountsAllowed", "listBooksAllowed", "createAccountAllowed", "createBookAllowed",
 			"deleteBookAllowed", "deleteAccountAllowed", "deleteArtifactAllowed", "deleteImportSessionAllowed",
-			"validateImportAllowed", "createImportAllowed", "getImportSessionAllowed", "listImportSessionsAllowed", "uploadArtifactAllowed",
+			"validateImportAllowed", "retryImportAllowed", "createImportAllowed", "getImportSessionAllowed", "listImportSessionsAllowed", "uploadArtifactAllowed",
 			"getLedgerRevisionAllowed", "listLedgerRevisionsAllowed",
 			"admitAnalysisAllowed", "getAnalysisRunAllowed", "listAnalysisRunsAllowed", "getAnalysisReviewAllowed",
 			"getAnalysisMetricAllowed", "listAnalysisUnitsAllowed", "getAnalysisUnitAllowed", "listAnalysisPairsAllowed",
@@ -525,6 +532,7 @@ func ownerCallers(raw []byte) ([]tradingrecord.OwnerQueryCaller, error) {
 			"deleteImportSessionAllowed": &caller.DeleteImportSessionAllowed,
 			"createImportAllowed":        &caller.CreateImportAllowed,
 			"validateImportAllowed":      &caller.ValidateImportAllowed,
+			"retryImportAllowed":         &caller.RetryImportAllowed,
 			"getImportSessionAllowed":    &caller.GetImportSessionAllowed,
 			"listImportSessionsAllowed":  &caller.ListImportSessionsAllowed,
 			"uploadArtifactAllowed":      &caller.UploadArtifactAllowed,

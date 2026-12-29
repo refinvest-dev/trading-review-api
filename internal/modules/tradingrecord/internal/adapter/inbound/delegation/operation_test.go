@@ -14,6 +14,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importretry"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ledgerrevision"
@@ -200,6 +201,19 @@ var operations = []operation{
 		remove: func(o *delegation.Options) { o.ValidateImport = nil },
 		call: func(ctx context.Context, g *delegation.Gate, r owneradmission.Request, u *useCase) error {
 			return failure(g.ValidateImportInput(ctx, r, input(u, importvalidate.Command{OwnerID: 1, MemberRevision: 1})))
+		},
+	},
+	{
+		name: "retry Import", audience: importAudience, scope: "trading-review:import:retry", writes: true,
+		grant: func(c *delegation.Caller) { c.RetryImportAllowed = true },
+		serve: func(o *delegation.Options, u *useCase) {
+			o.RetryImport = func(_ context.Context, cmd importretry.Command) (importsession.SessionView, error) {
+				return importsession.SessionView{}, u.runID(cmd.OwnerID, cmd.MemberRevision)
+			}
+		},
+		remove: func(o *delegation.Options) { o.RetryImport = nil },
+		call: func(ctx context.Context, g *delegation.Gate, r owneradmission.Request, u *useCase) error {
+			return failure(g.RetryImportInput(ctx, r, input(u, importretry.Command{OwnerID: 1, MemberRevision: 1})))
 		},
 	},
 	{

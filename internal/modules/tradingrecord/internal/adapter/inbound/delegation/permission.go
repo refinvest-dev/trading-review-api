@@ -33,6 +33,7 @@ var permissions = []permission{
 	{authority.ImportSessionDeleteProfile, coreOnly, func(c Caller) bool { return c.DeleteImportSessionAllowed }, func(o Options) bool { return o.DeleteImportSession != nil }},
 	{authority.ImportCreateProfile, coreOnly, func(c Caller) bool { return c.CreateImportAllowed }, func(o Options) bool { return o.CreateImport != nil }},
 	{authority.ImportValidateProfile, coreOnly, func(c Caller) bool { return c.ValidateImportAllowed }, func(o Options) bool { return o.ValidateImport != nil }},
+	{authority.ImportRetryProfile, coreOnly, func(c Caller) bool { return c.RetryImportAllowed }, func(o Options) bool { return o.RetryImport != nil }},
 	{authority.ImportSessionGetProfile, coreOnly, func(c Caller) bool { return c.GetImportSessionAllowed }, func(o Options) bool { return o.GetImportSession != nil }},
 	{authority.ImportSessionListProfile, coreOnly, func(c Caller) bool { return c.ListImportSessionsAllowed }, func(o Options) bool { return o.ListImportSessions != nil }},
 	{authority.ImportArtifactUploadProfile, coreOnly, func(c Caller) bool { return c.UploadArtifactAllowed }, func(o Options) bool { return o.UploadArtifact != nil }},
