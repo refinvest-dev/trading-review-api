@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importretry"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
@@ -68,11 +69,13 @@ func decodeImportValidateRuntime(raw []byte) (importValidateRuntime, error) {
 	return result, nil
 }
 
-// prepareImportValidateRuntime loads the approved catalog once and builds the admission. The catalog answers
-// only whether a stored pin is exactly supported; it never selects a pin for a Session that already has one.
+// prepareImportValidateRuntime loads the approved catalog once and builds the admission, and the admission of an
+// explicit retry when it is selected (ADR-110). Both use the same settings, so a retry follows the policies in force
+// for new Runs. The catalog answers only whether a stored pin is exactly supported; it never selects a pin for a
+// Session that already has one.
 func prepareImportValidateRuntime(
 	startup context.Context, pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime, pins config.ImportPins,
-) (importvalidate.Execute, error) {
+) (importvalidate.Execute, importretry.Execute, error) {
 	prepare, cancel := context.WithTimeout(startup, pins.PrepareTimeout)
 	defer cancel()
 
@@ -83,18 +86,29 @@ func prepareImportValidateRuntime(
 		ActualBuilds:      selection.importValidate.builds,
 	})
 	if cause := prepare.Err(); cause != nil {
-		return nil, cause
+		return nil, nil, cause
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	settings := selection.importValidate
-	return importing.NewValidator(pool, runner, importing.ValidateOptions{
-		Supports:            catalog.Supports,
-		ResultSchemaVersion: settings.resultSchemaVersion, ResultHashSpecification: settings.resultHashSpecification,
+	run := importing.RunOptions{
+		Supports:           catalog.Supports,
 		RetryPolicyVersion: settings.retryPolicyVersion, MaxAttempts: settings.maxAttempts,
 		MaxElapsed: settings.maxElapsed, InitialDelay: settings.initialDelay, MaxDelay: settings.maxDelay,
 		Jitter: settings.jitter, MaxAcceptedPayloadBytes: settings.maxAcceptedPayloadBytes,
+	}
+	validate, err := importing.NewValidator(pool, runner, importing.ValidateOptions{
+		Run:                 run,
+		ResultSchemaVersion: settings.resultSchemaVersion, ResultHashSpecification: settings.resultHashSpecification,
 	})
+	if err != nil || !selection.importRetryEnabled {
+		return validate, nil, err
+	}
+	retry, err := importing.NewRetrier(pool, runner, run)
+	if err != nil {
+		return nil, nil, err
+	}
+	return validate, retry, nil
 }

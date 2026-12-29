@@ -18,7 +18,7 @@ func TestTLSAuthorityBindsTheValidatedOperationProfile(t *testing.T) {
 		authority.MetadataProfile, authority.AccountListProfile, authority.BookListProfile,
 		authority.AccountCreateProfile, authority.BookCreateProfile, authority.BookDeleteProfile, authority.AccountDeleteProfile, authority.ImportCreateProfile,
 		authority.ImportSessionGetProfile, authority.ImportSessionListProfile, authority.ImportArtifactUploadProfile,
-		authority.ImportArtifactDeleteProfile, authority.ImportValidateProfile,
+		authority.ImportArtifactDeleteProfile, authority.ImportValidateProfile, authority.ImportRetryProfile,
 		authority.AnalysisAdmitProfile, authority.AnalysisRunGetProfile, authority.AnalysisRunListProfile,
 		authority.AnalysisReviewGetProfile, authority.AnalysisMetricGetProfile,
 		authority.AnalysisUnitListProfile, authority.AnalysisUnitGetProfile,

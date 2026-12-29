@@ -29,6 +29,7 @@ const (
 	AnalysisPairListProfile
 	LedgerRevisionGetProfile
 	LedgerRevisionListProfile
+	ImportRetryProfile
 )
 
 const AccountListScope = "trading-review:owner:accounts:list"
@@ -43,6 +44,7 @@ const ImportSessionListScope = "trading-review:import:sessions:list"
 const ImportArtifactUploadScope = "trading-review:import:upload"
 const ImportArtifactDeleteScope = "trading-review:import:artifact:delete"
 const ImportValidateScope = "trading-review:import:validate"
+const ImportRetryScope = "trading-review:import:retry"
 const ImportSessionDeleteScope = "trading-review:import:session:delete"
 const AnalysisAdmitScope = "trading-review:analysis:admit"
 const AnalysisRunGetScope = "trading-review:analysis:run:read"
@@ -81,7 +83,7 @@ func (p Profile) IsAnalysis() bool {
 func (p Profile) IsWrite() bool {
 	return p == AccountCreateProfile || p == BookCreateProfile || p == BookDeleteProfile || p == AccountDeleteProfile ||
 		p == ImportCreateProfile || p == ImportArtifactUploadProfile || p == ImportArtifactDeleteProfile ||
-		p == ImportValidateProfile || p == ImportSessionDeleteProfile || p == AnalysisAdmitProfile
+		p == ImportValidateProfile || p == ImportRetryProfile || p == ImportSessionDeleteProfile || p == AnalysisAdmitProfile
 }
 
 func (p Profile) Audience() string {
@@ -95,7 +97,7 @@ func (p Profile) Audience() string {
 		return LedgerAudience
 	}
 	if p == ImportCreateProfile || p == ImportSessionGetProfile || p == ImportSessionListProfile || p == ImportArtifactUploadProfile ||
-		p == ImportArtifactDeleteProfile || p == ImportValidateProfile || p == ImportSessionDeleteProfile {
+		p == ImportArtifactDeleteProfile || p == ImportValidateProfile || p == ImportRetryProfile || p == ImportSessionDeleteProfile {
 		return ImportAudience
 	}
 	if p.IsWrite() {
@@ -132,6 +134,8 @@ func (p Profile) Scope() string {
 		return ImportArtifactDeleteScope
 	case ImportValidateProfile:
 		return ImportValidateScope
+	case ImportRetryProfile:
+		return ImportRetryScope
 	case ImportSessionDeleteProfile:
 		return ImportSessionDeleteScope
 	case LedgerRevisionGetProfile:

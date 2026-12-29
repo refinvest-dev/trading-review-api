@@ -11,6 +11,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importretry"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ledgerrevision"
@@ -26,7 +27,7 @@ func outlivesRequest(err error) bool {
 	return isAny(err,
 		accountcreate.ErrOutcomeUnknown, accountdelete.ErrOutcomeUnknown,
 		bookcreate.ErrOutcomeUnknown, bookdelete.ErrOutcomeUnknown,
-		importcreate.ErrOutcomeUnknown, importvalidate.ErrOutcomeUnknown,
+		importcreate.ErrOutcomeUnknown, importvalidate.ErrOutcomeUnknown, importretry.ErrOutcomeUnknown,
 		importartifact.ErrOutcomeUnknown, importartifact.ErrBodyDeadline,
 		artifactdelete.ErrOutcomeUnknown, sessiondelete.ErrOutcomeUnknown,
 	)

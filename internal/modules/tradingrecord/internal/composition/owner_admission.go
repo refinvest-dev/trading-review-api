@@ -19,6 +19,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importretry"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ledgerrevision"
@@ -64,6 +65,7 @@ type OwnerAdmissionOptions struct {
 	DeleteImportSession            sessiondelete.ExecuteAuthorized
 	CreateImport                   importcreate.Admit
 	ValidateImport                 importvalidate.Execute
+	RetryImport                    importretry.Execute
 	GetImportSession               importsession.Get
 	ListImportSessions             importsession.List
 	UploadArtifact                 importartifact.UploadSession
@@ -199,6 +201,9 @@ func openImportRoute(gate *delegation.Gate, o OwnerAdmissionOptions) ([]ownerRou
 	if o.ValidateImport != nil {
 		inputs.Validate = gate.ValidateImportInput
 	}
+	if o.RetryImport != nil {
+		inputs.Retry = gate.RetryImportInput
+	}
 	if o.GetImportSession != nil {
 		inputs.Get = gate.GetImportSessionInput
 	}
@@ -286,6 +291,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 	options := delegation.Options{
 		Now: o.Now, Timeout: o.RequestTimeout, MaxInFlight: o.MaxInFlight,
 		Account: o.Account, Book: o.Book, ListAccounts: o.ListAccounts, ListBooks: o.ListBooks, CreateAccount: o.CreateAccount, CreateBook: o.CreateBook, CreateImport: o.CreateImport, ValidateImport: o.ValidateImport, GetImportSession: o.GetImportSession,
+		RetryImport:         o.RetryImport,
 		ListImportSessions:  o.ListImportSessions,
 		UploadArtifact:      o.UploadArtifact,
 		GetLedgerRevision:   o.GetLedgerRevision,

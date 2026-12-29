@@ -15,6 +15,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/bookdelete"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importretry"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/ledgerrevision"
@@ -54,6 +55,7 @@ func TestUnknownOutcomeSurvivesTheEndOfTheRequest(t *testing.T) {
 		{"delete Account", accountdelete.ErrOutcomeUnknown},
 		{"create Import", importcreate.ErrOutcomeUnknown},
 		{"validate Import", importvalidate.ErrOutcomeUnknown},
+		{"retry Import", importretry.ErrOutcomeUnknown},
 		{"upload artifact", importartifact.ErrOutcomeUnknown},
 		{"upload artifact", importartifact.ErrBodyDeadline},
 		{"delete artifact", artifactdelete.ErrOutcomeUnknown},

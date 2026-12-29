@@ -90,7 +90,12 @@ CREATE FUNCTION lock_trading_import_validate_member(target bigint, approved bigi
 LANGUAGE SQL VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp
 RETURN (SELECT CASE WHEN NOT allowed THEN false WHEN revision=approved THEN true ELSE NULL END
         FROM auth_member_access WHERE member_id=target AND target>0 AND approved>0 FOR SHARE);
-REVOKE ALL ON FUNCTION lock_trading_import_validate_member(bigint,bigint) FROM PUBLIC;`
+REVOKE ALL ON FUNCTION lock_trading_import_validate_member(bigint,bigint) FROM PUBLIC;
+CREATE FUNCTION lock_trading_import_retry_member(target bigint, approved bigint) RETURNS boolean
+LANGUAGE SQL VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp
+RETURN (SELECT CASE WHEN NOT allowed THEN false WHEN revision=approved THEN true ELSE NULL END
+        FROM auth_member_access WHERE member_id=target AND target>0 AND approved>0 FOR SHARE);
+REVOKE ALL ON FUNCTION lock_trading_import_retry_member(bigint,bigint) FROM PUBLIC;`
 
 type validateRig struct {
 	*harness
@@ -155,18 +160,24 @@ func (h *harness) validator(t *testing.T, pin normalizationrun.ResultPin) import
 }
 
 func (h *harness) newValidator(schema, hashSpecification string) (importvalidate.Execute, error) {
-	stored := profile("TRADING_DATA_POLICY_V1")
 	return importing.NewValidator(h.pool, h.runner, importing.ValidateOptions{
+		Run: runOptions(), ResultSchemaVersion: schema, ResultHashSpecification: hashSpecification,
+	})
+}
+
+// runOptions support the pin of the fixture Session and hold the policies of a default deployment.
+func runOptions() importing.RunOptions {
+	stored := profile("TRADING_DATA_POLICY_V1")
+	return importing.RunOptions{
 		Supports: func(p command.PinProfile) bool {
 			return p.DataPolicyVersion == stored.DataPolicyVersion && p.RetentionPolicy == stored.RetentionPolicy &&
 				p.MaskingPolicyVersion == stored.MaskingPolicyVersion && p.EvidenceRetention == stored.EvidenceRetention &&
 				p.DeletionPolicyVersion == stored.DeletionPolicyVersion && p.VersionSetJSON == stored.VersionSetJSON &&
 				p.Origin == stored.Origin
 		},
-		ResultSchemaVersion: schema, ResultHashSpecification: hashSpecification,
 		RetryPolicyVersion: "TRADING_NORMALIZATION_RETRY_V1", MaxAttempts: 5, MaxElapsed: 30 * time.Minute,
 		InitialDelay: 2 * time.Second, MaxDelay: time.Minute, Jitter: "FULL_JITTER", MaxAcceptedPayloadBytes: 52428800,
-	})
+	}
 }
 
 func (r validateRig) command(key string) importvalidate.Command {

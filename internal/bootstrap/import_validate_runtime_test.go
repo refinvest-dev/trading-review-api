@@ -113,6 +113,47 @@ func TestOwnerRuntimeImportValidationFailsClosed(t *testing.T) {
 	}
 }
 
+// ADR-110 opens a retry apart from validation, and only while validation is open.
+func TestOwnerRuntimeSelectsImportRetryOnlyBesideValidation(t *testing.T) {
+	retrying := func() (material, caller map[string]any) {
+		material = validateMaterial(t)
+		material["importRetryEnabled"] = true
+		caller = material["callers"].([]any)[0].(map[string]any)
+		caller["retryImportAllowed"] = true
+		return material, caller
+	}
+
+	material, _ := retrying()
+	selected, err := decodeValidateMaterial(t, material)
+	if err != nil || !selected.importRetryEnabled || selected.allocatesID() || !selected.admission.Callers[0].RetryImportAllowed {
+		t.Fatalf("%+v %v", selected, err)
+	}
+	selected, err = decodeValidateMaterial(t, validateMaterial(t))
+	if err != nil || selected.importRetryEnabled || selected.admission.Callers[0].RetryImportAllowed {
+		t.Fatalf("validation opened a retry: %+v %v", selected, err)
+	}
+
+	for name, change := range map[string]func(material, caller map[string]any){
+		"without validation": func(m, c map[string]any) {
+			m["metadataEnabled"], m["importValidateEnabled"] = true, false
+			delete(m, "importValidateSettings")
+			c["readAllowed"], c["validateImportAllowed"] = true, false
+		},
+		"permission without selector": func(m, _ map[string]any) { m["importRetryEnabled"] = false },
+		"unsupported caller":          func(_, c map[string]any) { c["id"], c["validateImportAllowed"] = "gateway", false },
+		"selector as string":          func(m, _ map[string]any) { m["importRetryEnabled"] = "true" },
+		"own settings":                func(m, _ map[string]any) { m["importRetrySettings"] = validateSettings() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			material, caller := retrying()
+			change(material, caller)
+			if _, err := decodeValidateMaterial(t, material); err == nil {
+				t.Fatal("an invalid retry configuration was accepted")
+			}
+		})
+	}
+}
+
 func TestOwnerRuntimeValidationNeedsNoSnowflakeNode(t *testing.T) {
 	material := validateMaterial(t)
 	material["snowflakeNode"], material["snowflakeTimeout"] = 25, "1s"

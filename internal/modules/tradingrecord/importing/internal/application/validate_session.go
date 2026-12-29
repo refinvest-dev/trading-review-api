@@ -125,7 +125,7 @@ func (v *Validator) admit(
 		return importsession.SessionView{}, err
 	}
 	if !claim.New {
-		return v.replay(ctx, store, scope, claim, fingerprint)
+		return replayAdmission(ctx, store, scope, claim, fingerprint, v.now().UTC())
 	}
 
 	if err := checkTarget(cmd.Target, scope); err != nil {
@@ -134,7 +134,7 @@ func (v *Validator) admit(
 	switch scope.Status {
 	case domain.Received:
 	case domain.Validating:
-		return v.joinActive(ctx, store, scope, cmd.Key)
+		return joinActiveRun(ctx, store, scope, cmd.Key, v.now().UTC())
 	default:
 		return importsession.SessionView{}, importvalidate.ErrStateConflict
 	}
@@ -187,14 +187,14 @@ func (v *Validator) admit(
 	if err := store.InsertAdmission(ctx, scope, admission); err != nil {
 		return importsession.SessionView{}, err
 	}
-	return v.complete(ctx, store, scope, cmd.Key, now)
+	return completeAdmission(ctx, store, scope, cmd.Key, now)
 }
 
-// replay returns the original admission's current Session. The pin, the catalog and raw expiry are not checked
+// replayAdmission returns the original admission's current Session. The pin, the catalog and raw expiry are not checked
 // again, so a version withdrawn later does not block recovering an admission that already committed.
-func (v *Validator) replay(
+func replayAdmission(
 	ctx context.Context, store port.ImportValidationStore, scope port.ValidationScope,
-	claim port.ValidationClaim, fingerprint string,
+	claim port.ValidationClaim, fingerprint string, now time.Time,
 ) (importsession.SessionView, error) {
 	if claim.SessionID <= 0 {
 		return importsession.SessionView{}, importvalidate.ErrIntegrity
@@ -205,11 +205,13 @@ func (v *Validator) replay(
 	if claim.SessionID != scope.ID {
 		return importsession.SessionView{}, importvalidate.ErrIntegrity
 	}
-	return store.ValidationView(ctx, scope, v.now().UTC())
+	return store.ValidationView(ctx, scope, now)
 }
 
-// joinActive records a new key for a Session whose validation is already running, without a second Run.
-func (v *Validator) joinActive(ctx context.Context, store port.ImportValidationStore, scope port.ValidationScope, key string) (importsession.SessionView, error) {
+// joinActiveRun records a new key for a Session whose Run is already active, without a second Run.
+func joinActiveRun(
+	ctx context.Context, store port.ImportValidationStore, scope port.ValidationScope, key string, now time.Time,
+) (importsession.SessionView, error) {
 	current, err := store.ActiveRunIsCurrent(ctx, scope)
 	if err != nil {
 		return importsession.SessionView{}, err
@@ -217,10 +219,12 @@ func (v *Validator) joinActive(ctx context.Context, store port.ImportValidationS
 	if !current {
 		return importsession.SessionView{}, importvalidate.ErrStateConflict
 	}
-	return v.complete(ctx, store, scope, key, v.now().UTC())
+	return completeAdmission(ctx, store, scope, key, now)
 }
 
-func (v *Validator) complete(ctx context.Context, store port.ImportValidationStore, scope port.ValidationScope, key string, now time.Time) (importsession.SessionView, error) {
+func completeAdmission(
+	ctx context.Context, store port.ImportValidationStore, scope port.ValidationScope, key string, now time.Time,
+) (importsession.SessionView, error) {
 	if err := store.CompleteValidationKey(ctx, scope.Owner, key, scope.ID); err != nil {
 		return importsession.SessionView{}, err
 	}

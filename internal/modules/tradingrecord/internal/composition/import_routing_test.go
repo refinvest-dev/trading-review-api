@@ -16,6 +16,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/accountcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importartifact"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
+	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importretry"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importsession"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importvalidate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/owneradmission"
@@ -46,6 +47,11 @@ var importRoutes = []struct {
 	{"validate", http.MethodPost, sessionPath + "/validation", authority.ImportValidateScope, func(o *OwnerAdmissionOptions) {
 		o.ValidateImport = func(context.Context, importvalidate.Command) (importsession.SessionView, error) {
 			panic("unauthorized validate")
+		}
+	}},
+	{"retry", http.MethodPost, sessionPath + "/retry", authority.ImportRetryScope, func(o *OwnerAdmissionOptions) {
+		o.RetryImport = func(context.Context, importretry.Command) (importsession.SessionView, error) {
+			panic("unauthorized retry")
 		}
 	}},
 	{"get", http.MethodGet, sessionPath, authority.ImportSessionGetScope, func(o *OwnerAdmissionOptions) {

@@ -36,7 +36,7 @@ func newValidate(
 
 // matchesValidate identifies the validation POST before the handler validates the Session ID.
 func matchesValidate(r *http.Request) bool {
-	_, matches := validationSegment(r)
+	_, matches := actionSegment(r, validationSuffix)
 	return r.Method == http.MethodPost && matches
 }
 
@@ -44,7 +44,7 @@ func (h *validateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	id, matches := validationSegment(r)
+	id, matches := actionSegment(r, validationSuffix)
 	if r.Method != http.MethodPost || !matches {
 		w.WriteHeader(http.StatusNotFound)
 		return
@@ -103,9 +103,10 @@ func (h *validateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Write(body)
 }
 
-func validationSegment(r *http.Request) (string, bool) {
+// actionSegment returns the ID segment of a Session action path such as /validation.
+func actionSegment(r *http.Request, action string) (string, bool) {
 	tail, prefix := strings.CutPrefix(r.URL.EscapedPath(), sessionPrefix)
-	id, suffix := strings.CutSuffix(tail, validationSuffix)
+	id, suffix := strings.CutSuffix(tail, action)
 	return id, prefix && suffix && id != "" && !strings.Contains(id, "/")
 }
 

@@ -118,7 +118,7 @@ func ledgerServer(t *testing.T, pool *pgxpool.Pool, limit int, change func(*trad
 	}
 	handler, close, err := module.NewOwnerRuntimeHTTP(runner, options, nil, nil,
 		tradingrecord.OwnerListSelection{LedgerRevision: true, LedgerRevisionsResponseBytes: limit},
-		nil, nil, false, nil, nil, nil, nil, nil, nil, nil, nil)
+		nil, nil, false, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
