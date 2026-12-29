@@ -6,6 +6,8 @@
 
 Import pin에 한정한 최신 [로컬 사전 집계/SQL](import-pin-readiness/README.md)과 [행별 legacy inventory 절차](../docs/design/import-pin-legacy-inventory.md)를 추가했다. target/history·baseline/설치 승인은 그대로 미확정이다.
 
+Go migration·Auth 권한 SQL·설정의 순서와 되돌리기, 시험용 DB 리허설은 [운영 전환 순서](ACTIVATION_PLAN.md)에 있다.
+
 ## Migration authority
 
 Core는 JPA ddl-auto=validate와 Flyway baseline-on-migrate=true/baseline-version=0 설정을 사용한다.
