@@ -153,7 +153,7 @@ Go가 쓰기 시작한 뒤에는 Core 중계만 끄면 안 된다. 다음을 순
 
 ## 시험용 DB 리허설
 
-[리허설 기록](https://github.com/refinvest-dev/integration/blob/2e17ee5312c9387cf33b20bc291d8e5d7e9e4547/docs/activation-rehearsal-e2e.md)은 임시 schema에서 설치 1~6, 쓰기 전환, 분석, 되돌리기, 다시 켜기를 차례로 실행한 것이다. 확인한 것은 다음과 같다.
+[리허설 기록](https://github.com/refinvest-dev/integration/blob/8a03ba95f4d2593b1908b4ec47114031151f1aec/docs/activation-rehearsal-e2e.md)은 임시 schema에서 설치 1~6, 쓰기 전환, 분석, 되돌리기, 다시 켜기를 차례로 실행한 것이다. 확인한 것은 다음과 같다.
 
 - superuser가 아닌 소유자 역할만으로 Core Flyway와 Go·Auth SQL 전부가 적용된다. 시작 전부터 있던 Account 세 개에 제어 행이 생긴다.
 - `analysis/0003`을 0011 전에, 권한 파일을 표보다 먼저 실행하면 실패하고 schema가 바뀌지 않는다.
