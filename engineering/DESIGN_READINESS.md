@@ -94,6 +94,8 @@ Account 목록의 [ADR-087 HTTP/위임 적용](../docs/design/account-list-http-
 
 ## 남은 조건 — 운영 인계
 
+설치·활성화·되돌리기 순서와 시작 전에 정할 결정 D1~D9는 [운영 전환 순서](ACTIVATION_PLAN.md)에 모았다. 시험용 DB 리허설이며 아래 운영 증거를 대신하지 않는다.
+
 | 기존 분류/소유자 | 남은 사실 | 닫을 증거 |
 |---|---|---|
 | E01/E02·WF-G08 / 운영·Core/Go | 대상 DB/history/checksum·TR 소유권·Core TR 모든 writer 중단 | 확정 target/권한·설치/legacy upgrade·원 작업/receipt/ID 보존·리허설·단일 writer 인계 |
