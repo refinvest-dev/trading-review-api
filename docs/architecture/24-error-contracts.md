@@ -115,6 +115,9 @@ displayName처럼 필드명을 명시적으로 연결한다. 신규 번역 체�
   panic을 정상 terminal 결과로 저장하지 않으며 restart/lease·영속 checkpoint를 통한 복구를 구분한다.
 - raw panic value/request/header dump를 기본 로그로 남기지 않는다. 진단 정보도 기존 보안·관측 정책을 따른다.
 
+회원 권한 확인처럼 여러 기술 실패를 하나의 공개 오류로 합치는 곳은 고정 단계와 숫자만 Warn으로 남긴다.
+현재 적용은 [16번의 회원 권한 확인 실패 진단](16-runtime-foundation.md#회원-권한-확인-실패-진단)이다.
+
 기존 HTTPErrorLog는 발생만 기록하고, 현재 command의 세부 실패/진단 체계는 아직 구현하지 않았다.
 규약 정의와 실제 recovery/mapping·지표 구축을 구분한다.
 

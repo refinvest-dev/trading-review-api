@@ -53,6 +53,7 @@ type OwnerAdmissionOptions struct {
 	AuthorityCredential            func(context.Context) (string, error)
 	AuthorityTimeout               time.Duration
 	AuthorityConnections           int
+	ObserveAuthorityFailure        func(owneradmission.AuthorityFailure)
 	Account                        func(context.Context, ownerquery.Request) (ownerquery.Account, error)
 	Book                           func(context.Context, ownerquery.Request) (ownerquery.Book, error)
 	ListAccounts                   func(context.Context, ownerquery.ListAccountsQuery) (ownerquery.AccountPage, error)
@@ -314,6 +315,7 @@ func prepareOwnerAdmission(o OwnerAdmissionOptions) (*delegation.Gate, func(), e
 		Endpoint: o.AuthorityEndpoint, RootCAs: o.AuthorityRootCAs,
 		Credential: o.AuthorityCredential, ForbiddenCredentials: forbidden,
 		Timeout: o.AuthorityTimeout, MaxConnections: o.AuthorityConnections,
+		ObserveFailure: o.ObserveAuthorityFailure,
 	})
 	if err != nil {
 		return nil, nil, owneradmission.ErrConfig

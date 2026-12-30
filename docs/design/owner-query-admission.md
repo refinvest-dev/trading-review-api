@@ -62,6 +62,7 @@ Core-target credential은 별도 getter로 공급하고 inbound 자격을 재사
 매 요청 crypto/rand checkId를 생성하고 원 compact token hash/모든 identity·exp/revision·UTC checkedAt을
 검증한다. active=false는 정확한4 fields, active=true는 정확한12 fields만 받는다. 중복/unknown/case/type·
 size4096+1·status/media/no-store/content-encoding·전송/읽기 오류를 거절한다. raw 원인/token/URL을 wrapping하지 않는다.
+실패 단계는 [고정 이름과 숫자로만](../architecture/16-runtime-foundation.md#회원-권한-확인-실패-진단) 관측하며 반환 오류는 합친 그대로 둔다.
 application retry는 하지 않고 transport의 내부 안전 재시도까지 횟수/전역 exactly-once로 주장하지 않는다.
 
 ## 검증과 남은 범위

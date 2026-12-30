@@ -41,6 +41,9 @@ type OwnerQueryAdmissionOptions struct {
 	AuthorityCredential  func(context.Context) (string, error)
 	AuthorityTimeout     time.Duration
 	AuthorityConnections int
+	// ObserveAuthorityFailure is told about each authority check that ends without a decision, but not about a
+	// denied Member or a canceled caller. It runs on the request goroutine; nil observes nothing.
+	ObserveAuthorityFailure func(owneradmission.AuthorityFailure)
 }
 
 func (OwnerQueryAdmissionOptions) String() string     { return "OwnerQueryAdmissionOptions(redacted)" }
@@ -100,7 +103,8 @@ func ownerAdmissionOptions(o OwnerQueryAdmissionOptions,
 		Now: o.Now, RequestTimeout: o.RequestTimeout, MaxInFlight: o.MaxInFlight,
 		AuthorityEndpoint: o.AuthorityEndpoint, AuthorityRootCAs: o.AuthorityRootCAs,
 		AuthorityCredential: o.AuthorityCredential, AuthorityTimeout: o.AuthorityTimeout,
-		AuthorityConnections: o.AuthorityConnections, Account: account, Book: book,
+		AuthorityConnections: o.AuthorityConnections, ObserveAuthorityFailure: o.ObserveAuthorityFailure,
+		Account: account, Book: book,
 	}
 	for _, key := range o.Keys {
 		options.Keys = append(options.Keys, composition.OwnerAdmissionKey{Issuer: key.Issuer, KID: key.KID, Public: key.Public})
