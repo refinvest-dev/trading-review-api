@@ -45,6 +45,16 @@ Go 1.27.3/Windows, loopback `refinvest_integration`의 disposable schema에서 �
 [조립/DB](../internal/modules/tradingrecord/tests/integration/owneradmission/admission_test.go)를 따른다.
 Kotlin 출처·원 hash·이전 실험 기록과 새 검증 범위는 [testdata](../internal/modules/tradingrecord/tests/integration/owneradmission/testdata/README.md)에 구분했다.
 
+## 권한 확인 실패 로그 (2026-12-30)
+
+[실패 진단 로그](../docs/architecture/16-runtime-foundation.md#회원-권한-확인-실패-진단)를 추가했다. 공개 응답·오류 분류·timeout은 그대로이고 재시도는 없다.
+
+- [단계별 검사](../internal/modules/tradingrecord/internal/adapter/outbound/coreauthority/attempt_test.go): 여섯 단계, OS 오류 코드 10014,
+  재사용한 연결, 요청 기한 만료를 확인한다. 응답 단계는 HTTP/1.1과 HTTP/2에서 모두 확인한다. 회원 차단과 취소는 관측하지 않는다.
+- [조립 검사](../internal/bootstrap/authority_failure_test.go): Main이 쓰는 조립으로 실제 요청을 보내 503 응답과 로그 한 줄을 확인하고,
+  token·credential·회원 ID·주소·오류 문구가 로그에 없는지 확인한다. 권한 서버는 fixture이며 실제 Core나 운영 로그 수집을 검증한 것은 아니다.
+- Windows에서 vet·import-boundary·전체 테스트를 통과했다. DB가 필요한 테스트는 연결 설정이 없어 skip됐고, `-race`는 로컬에서 실행 파일이 시작되지 않아 확인하지 못했다.
+
 ## 검증하지 않은 경계와 다음 작업
 
 TLS server는 contract fixture다. 실제 Core issuer를 이번에 재실행하거나 실제 Core network/Member DB와

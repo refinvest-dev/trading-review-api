@@ -209,6 +209,28 @@ stage는 내부 고정값 resources/listener이며 errors.As로 실제 syscall.E
 [Windows 비교 기록](../../engineering/WINDOWS_LISTENER_DIAGNOSTIC.md)에서 변경 전 코드의 10014와 현재 Main의 listener/10014를 확인했다.
 직접 원인을 발생시킨 Windows/Go/Winsock 구성요소는 미확정이다. 실패/성공을 모두 보존하고 Linux CI를 Windows 수용으로 일반화하지 않는다.
 
+## 회원 권한 확인 실패 진단
+
+Core 회원 권한 확인이 결정 없이 끝나면 API는 `authority_check` Warn 로그 한 줄을 남긴다. 공개 응답은 원인을 구분하지 않으므로
+운영자는 이 줄로 구분한다. code는 `authority_check_failed` 하나이고 stage가 실패한 단계다.
+
+| stage | 뜻 |
+|---|---|
+| `prepare` | 보내기 전 실패. 자격 증명이나 요청을 준비하지 못했거나 client가 이미 닫힘 |
+| `connect` | 연결을 얻지 못함. 이름 조회, TCP 연결, 연결 상한 대기 |
+| `tls` | TLS handshake 실패. 인증서 신뢰 포함 |
+| `response` | 연결 뒤 응답이 오지 않거나 본문이 끝나기 전에 끊김 |
+| `status` | 200이 아닌 상태 코드 |
+| `format` | 200이지만 header나 본문이 이 확인의 응답 형식·결속과 다름 |
+
+- `elapsed_ms`는 확인을 시작한 뒤 걸린 시간이다. 시간 초과는 별도 stage가 아니라 멈춘 단계로 남으며, 이 값이 설정한 timeout에 가깝다.
+- `os_error_code`는 errors.As로 실제 syscall.Errno를 찾은 때만, `http_status`는 응답을 받은 때만 넣는다.
+- 오류 문자열·URL·token·credential·회원 ID는 넣지 않는다. adapter는 고정 단계와 숫자만 담은 값을 넘기고 bootstrap이 로그를 남긴다.
+- 회원 차단 결정과 호출자가 취소한 요청은 남기지 않는다. 확인 도중 요청 기한이 끝난 경우는 남긴다.
+- 쓰기의 DB Tx 안에서 하는 회원 revision 재확인은 Core를 부르지 않는다. 그 실패도 503 `AUTHORITY_UNAVAILABLE`이지만 이 로그가 없다.
+
+공개 응답·오류 분류·timeout은 이 로그와 무관하며 실패를 재시도하지 않는다.
+
 ## 종료와 자원 수명
 
 `cmd`는 `os.Interrupt`/`SIGTERM`을 process Context로 전달한다. HTTP request Context를 이
