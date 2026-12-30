@@ -49,6 +49,18 @@ type analysisRuntime struct {
 	snapshot  *database.Runner         // REPEATABLE READ, for analysisReadEnabled
 }
 
+// logAuthorityFailure tells apart the failures that the caller sees as one unavailable authority.
+func logAuthorityFailure(logger *slog.Logger, failure owneradmission.AuthorityFailure) {
+	attributes := []any{"code", "authority_check_failed", "stage", string(failure.Stage)}
+	if failure.OSErrorCode != 0 {
+		attributes = append(attributes, "os_error_code", failure.OSErrorCode)
+	}
+	if failure.HTTPStatus != 0 {
+		attributes = append(attributes, "http_status", failure.HTTPStatus)
+	}
+	logger.Warn("authority_check", append(attributes, "elapsed_ms", failure.Elapsed.Milliseconds())...)
+}
+
 // newOwnerRuntimeHTTP uses one Gate, authority client and in-flight window for the selected operations.
 func newOwnerRuntimeHTTP(
 	startup context.Context, pool *pgxpool.Pool, runner *database.Runner, selection ownerRuntime, pins config.ImportPins,
@@ -150,7 +162,11 @@ func newOwnerRuntimeHTTP(
 			return newAnalysisRoutes(pool, analysis.snapshot, selection.admission.RequestTimeout, admitAnalysis, access)
 		}
 	}
-	handler, closeAdmission, err := records.NewOwnerRuntimeHTTP(runner, selection.admission, account, book, tradingrecord.OwnerListSelection{
+	admission := selection.admission
+	admission.ObserveAuthorityFailure = func(failure owneradmission.AuthorityFailure) {
+		logAuthorityFailure(logger, failure)
+	}
+	handler, closeAdmission, err := records.NewOwnerRuntimeHTTP(runner, admission, account, book, tradingrecord.OwnerListSelection{
 		Accounts:                    selection.accountListEnabled,
 		Books:                       selection.bookListEnabled,
 		ImportSessionsResponseBytes: selection.importSessionListBytes,

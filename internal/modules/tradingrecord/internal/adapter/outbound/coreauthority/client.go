@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"mime"
 	"net"
@@ -34,6 +35,7 @@ type Client struct {
 	transport  *http.Transport
 	credential func(context.Context) (string, error)
 	forbidden  [][32]byte
+	observe    func(owneradmission.AuthorityFailure)
 	closed     atomic.Bool
 }
 
@@ -44,6 +46,9 @@ type Options struct {
 	ForbiddenCredentials []string
 	Timeout              time.Duration
 	MaxConnections       int
+	// ObserveFailure is told about each check that ends without a decision, before Check returns.
+	// It is not told about a denied Member or a canceled caller. Nil observes nothing.
+	ObserveFailure func(owneradmission.AuthorityFailure)
 }
 
 var credentialPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
@@ -69,7 +74,7 @@ func New(o Options) (*Client, error) {
 		IdleConnTimeout: 30 * time.Second,
 	}
 	c := &Client{
-		endpoint: u.String(), credential: o.Credential, transport: transport,
+		endpoint: u.String(), credential: o.Credential, transport: transport, observe: o.ObserveFailure,
 		http: &http.Client{Transport: transport, Timeout: o.Timeout,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
@@ -95,9 +100,16 @@ func (c *Client) Check(ctx context.Context, expected authority.Expected) (result
 	if ctx == nil {
 		return result, owneradmission.ErrAuthorityUnavailable
 	}
+	if ctx.Err() != nil {
+		return result, ctx.Err()
+	}
+	check := newAttempt()
 	defer func() {
 		if ctx.Err() != nil {
 			result, err = authority.Decision{}, ctx.Err()
+		}
+		if c != nil && c.observe != nil && isFailure(err) {
+			c.observe(check.failure())
 		}
 	}()
 	if c == nil || c.http == nil || c.closed.Load() || !validExpected(expected) {
@@ -134,7 +146,7 @@ func (c *Client) Check(ctx context.Context, expected authority.Expected) (result
 	if err != nil || len(body) > 8192 {
 		return result, owneradmission.ErrAuthorityUnavailable
 	}
-	request, err := http.NewRequestWithContext(probe, http.MethodPost, c.endpoint, bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(check.trace(probe), http.MethodPost, c.endpoint, bytes.NewReader(body))
 	if err != nil {
 		return result, owneradmission.ErrAuthorityUnavailable
 	}
@@ -147,24 +159,39 @@ func (c *Client) Check(ctx context.Context, expected authority.Expected) (result
 	}
 	response, err := c.http.Do(request)
 	if err != nil {
+		check.fail(err)
 		return result, classify(ctx)
 	}
 	defer response.Body.Close()
+	check.status = response.StatusCode
+	if response.StatusCode != http.StatusOK {
+		check.reach(owneradmission.AuthorityStatus)
+		return result, owneradmission.ErrAuthorityUnavailable
+	}
 	media, parameters, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
-	if response.StatusCode != http.StatusOK || err != nil || media != "application/json" ||
+	if err != nil || media != "application/json" ||
 		(parameters["charset"] != "" && !strings.EqualFold(parameters["charset"], "utf-8")) ||
 		len(response.Header.Values("Content-Type")) != 1 || len(response.Header.Values("Cache-Control")) != 1 ||
 		response.Header.Get("Cache-Control") != "no-store" || len(response.Header.Values("Content-Encoding")) != 0 ||
 		response.ContentLength > 4096 {
+		check.reach(owneradmission.AuthorityFormat)
 		return result, owneradmission.ErrAuthorityUnavailable
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, 4097))
-	if err != nil || len(data) > 4096 || probe.Err() != nil {
+	if err != nil || probe.Err() != nil {
+		check.fail(err)
+		return result, classify(ctx)
+	}
+	if len(data) > 4096 {
+		check.reach(owneradmission.AuthorityFormat)
 		return result, classify(ctx)
 	}
 	result, err = decision(data, expected, checkID)
 	if probe.Err() != nil {
 		return authority.Decision{}, classify(ctx)
+	}
+	if errors.Is(err, owneradmission.ErrAuthorityUnavailable) {
+		check.reach(owneradmission.AuthorityFormat)
 	}
 	return result, err
 }
