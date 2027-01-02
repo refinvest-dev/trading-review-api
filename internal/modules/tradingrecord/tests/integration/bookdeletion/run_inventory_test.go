@@ -23,9 +23,11 @@ func setupRunInventory(t *testing.T) fixture {
 func (f fixture) installRunInventory(t *testing.T, filename string) {
 	t.Helper()
 
-	// The Record guard and the Analysis tables are migrations; the others are still candidates.
 	paths, ok := map[string][]string{
 		"record-run-guard.sql": {"migrations/tradingrecord/0011_run_identity_guard.sql"},
+		"reprocessing.sql":     {"migrations/tradingrecord/0014_reprocessing_deletion_inventory.sql"},
+		// A recovery script for a database with earlier deletions, not a migration.
+		"recover-parents.sql": {"engineering/sql/book-deletion-inventory/recover-parents.sql"},
 		"analysis.sql": {
 			"migrations/analysis/0003_run_identities_book_deletion_inventory.sql",
 			"migrations/analysis/0002_session_deletion_inventory.sql",
@@ -41,7 +43,7 @@ func (f fixture) installRunInventory(t *testing.T, filename string) {
 		},
 	}[filename]
 	if !ok {
-		paths = []string{"engineering/sql/book-deletion-inventory/" + filename}
+		t.Fatal("unknown Run inventory: " + filename)
 	}
 	// 0010 also alters the Account tables of 0001.
 	if filename == "analysis.sql" {

@@ -28,7 +28,6 @@ const (
 func (r resultRig) installDeletion(t *testing.T) {
 	t.Helper()
 	const migrations = "../../../../../../migrations/"
-	const inventory = "../../../../../../engineering/sql/book-deletion-inventory/"
 	r.ddl(t, `ALTER TABLE trading_source_artifacts ADD COLUMN IF NOT EXISTS deletion_failure text`)
 	bookdeletion.InstallRequests(t, r.ctx, r.pool)
 	bookdeletion.InstallWorksetsOverRuns(t, r.ctx, r.pool, migrations+"tradingrecord/0002_book_deletion_parents.sql")
@@ -36,7 +35,7 @@ func (r resultRig) installDeletion(t *testing.T) {
 		migrations + "tradingrecord/0001_raw_upload_candidates.sql",
 		migrations + "tradingrecord/0008_raw_artifact_deletion_details.sql",
 		migrations + "tradingrecord/0009_raw_deletion_normalization_inventory.sql",
-		migrations + "tradingrecord/0011_run_identity_guard.sql", inventory + "reprocessing.sql",
+		migrations + "tradingrecord/0011_run_identity_guard.sql", migrations + "tradingrecord/0014_reprocessing_deletion_inventory.sql",
 		migrations + "analysis/0003_run_identities_book_deletion_inventory.sql",
 		migrations + "analysis/0002_session_deletion_inventory.sql",
 		migrations + "tradingrecord/0004_account_deletion_worksets.sql",

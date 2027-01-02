@@ -1,6 +1,6 @@
 # 운영 전환 순서
 
-상태: **후보 순서. 시험용 DB에서만 리허설했고 운영 DB는 조사하거나 변경하지 않았다.** 기준일 2026-12-30.
+상태: **후보 순서. 시험용 DB에서만 리허설했고 운영 DB는 조사하거나 변경하지 않았다.** 기준일 2027-01-02.
 이 문서는 Go migration, Core Auth 권한 SQL, 설정을 켜는 순서와 되돌리는 순서를 한곳에 모은다. 정책을 새로 정하지 않는다.
 인계 조건은 [DB 인계](DATABASE_HANDOVER.md)와
 [Context 운영 인계 순서](https://github.com/refinvest-dev/context/blob/e992366ea31dddbeaa0d587490fd0c59721ec6a3/docs/trading-review/deletion/TRADING_REVIEW_DELETION_HANDOFF_POLICY.md#운영-인계-순서)가 정본이다.
@@ -19,9 +19,9 @@
 | # | 결정 | 현재 상태 | 리허설에서 쓴 값 |
 |---|---|---|---|
 | D1 | Go SQL을 누가 어떤 도구로 적용하고 이력을 어디에 남기는가 | [두 대안](DATABASE_HANDOVER.md#migration-authority) 중 미선택. 적용한 Go 파일을 기록하는 표가 없다 | 표 소유자가 파일마다 Tx 하나로 직접 적용 |
-| D2 | ID 발급 표 `trading_review_snowflake_nodes`의 migration과 node 번호 배정 | [ADR-0002](../docs/adr/0002-durable-snowflake-allocation.md)에 DDL 본문만 있고 migration 파일이 없다 | integration의 시험용 SQL |
-| D3 | Import pin 표 `trading_import_pin_artifacts`·`trading_import_pin_origins`의 migration | migration 파일이 없다 | integration의 시험용 SQL |
-| D4 | 재처리 삭제 표의 migration | [후보 SQL](sql/book-deletion-inventory/reprocessing.sql)만 있다 | 후보 SQL 그대로 |
+| D2 | ID를 발급할 node 번호의 배정과 시작 값 | 표는 [platform 0001](../migrations/platform/0001_snowflake_nodes.sql)이 만든다. 행은 넣지 않는다. 번호 배정과 [기존 ID를 넘는 시작 값](../docs/adr/0002-durable-snowflake-allocation.md#저장-형태와-적용-gate)은 미정 | integration의 시험용 SQL과 node 두 개 |
+| D3 | Import pin 표의 migration | **작성함.** [tradingrecord 0013](../migrations/tradingrecord/0013_import_pin_origins.sql) | integration의 시험용 SQL |
+| D4 | 재처리 삭제 표의 migration | **작성함.** 후보 SQL을 [tradingrecord 0014](../migrations/tradingrecord/0014_reprocessing_deletion_inventory.sql)로 옮겼다. 표 정의는 그대로다 | 옮기기 전 후보 SQL |
 | D5 | `trading_ledger_allocations`의 색인 두 개 | 삭제 Worker를 켜기 전에 필요하다는 [측정 결론](LEDGER_DELETION_SIZE_VERIFICATION.md#결정)은 있으나 표를 소유한 Core에 migration이 없다 | 색인 없이 작은 자료로 실행 |
 | D6 | 기존 회원과 새 회원을 `auth_member_access`에 등록하는 방법 | Core에 저장 기능은 있으나 호출하는 코드가 없다. 등록되지 않은 회원의 요청은 거절된다 | 시험용 회원을 SQL로 등록 |
 | D7 | raw 파일 저장소와 키를 Go에 넘기는 방법 | [초안](https://github.com/refinvest-dev/context/blob/e992366ea31dddbeaa0d587490fd0c59721ec6a3/docs/trading-review/import/drafts/TRADING_REVIEW_RAW_STORAGE_SHARING_DRAFT.md)의 열린 질문 | Core와 Go가 다른 저장소를 사용 |
@@ -60,8 +60,8 @@ Go 프로세스를 표 소유자나 superuser로 실행하지 않는다. 역할�
 | 3-2 | `migrations/tradingrecord` 0003 | 기존 Account마다 제어 행을 한 번 만든다. **이후 Core가 만든 Account에는 제어 행이 없다** |
 | 3-3 | `migrations/tradingrecord` 0004~0011 | 0011의 함수를 다음 단계가 쓴다 |
 | 3-4 | `migrations/analysis` 0001~0015 | 0003이 tradingrecord 0011을 요구한다 |
-| 3-5 | `migrations/tradingrecord` 0012 | Analysis 표를 참조한다 |
-| 4 | 재처리 삭제 표(D4), ID 발급 표(D2), Import pin 표(D3) | 재처리 표는 0011의 함수를 요구한다 |
+| 3-5 | `migrations/tradingrecord` 0012~0014 | 0012는 Analysis 표를 참조한다. 0013은 `trading_import_sessions`에 열·FK·색인을 더하는 동안 그 표를 잠근다. 0014는 0011의 함수를 요구한다 |
+| 4 | `migrations/platform` 0001 | 다른 표에 의존하지 않는다. 권한 파일보다 먼저면 된다 |
 | 5 | `api.sql`, `worker.sql`, `api-member-locks.sql`, `check.sql` | 앞 단계가 빠졌으면 여기서 실패한다 |
 | 6 | node 행, Auth policy·caller·key 행, 회원 등록(D6) | node 행이 없으면 ID를 발급하지 않고 오류를 반환한다 |
 
@@ -150,6 +150,18 @@ Go가 쓰기 시작한 뒤에는 Core 중계만 끄면 안 된다. 다음을 순
 
 **다시 켤 때**는 쓰기 전환 준비부터 다시 한다. Core가 그동안 만든 Account에는 제어 행이 없어 Go가 그 Account에 쓰지 못한다.
 준비 4의 INSERT가 이를 채운다.
+
+## 새 migration의 설치 확인
+
+2027-01-02에 platform 0001과 tradingrecord 0013·0014를 일회용 PostgreSQL 17에 설치했다. Core `V1`~`V23`과 Auth SQL 12개,
+Go 파일 전부를 superuser가 아닌 소유자로 적용했다. 운영 DB에는 적용하지 않았다.
+
+- 권한 파일 세 개가 모두 적용되고 `check.sql`은 두 역할 모두 0행이다.
+- 세 파일은 두 번 적용하면 실패한다.
+- 0013의 색인은 삭제할 때 쓴다. Session 50,000개에서 200개와 그 출처를 지우는 데 색인이 있으면 약 0.05초, 없으면 약 1.8초였다.
+
+아래 리허설은 이 파일들이 생기기 전의 것이다. integration의 설치 코드는 아직 옮기기 전 후보 SQL의 경로를 읽고 Import pin 표를 직접 만든다.
+새 파일을 쓰도록 바꾼 뒤 리허설을 다시 실행해야 한다.
 
 ## 시험용 DB 리허설
 

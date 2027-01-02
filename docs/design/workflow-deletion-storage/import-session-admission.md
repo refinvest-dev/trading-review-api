@@ -108,7 +108,7 @@ count는 Account·Book 0, Session 1이고 Artifact·Revision은 현재 행 수�
 ## 재처리·Analysis inventory
 
 지금의 Run identity([Analysis](../../../migrations/analysis/0003_run_identities_book_deletion_inventory.sql),
-[재처리 후보](../../../engineering/sql/book-deletion-inventory/reprocessing.sql))는 Run이 속한 Book만 저장한다. identity만으로는
+[재처리](../../../migrations/tradingrecord/0014_reprocessing_deletion_inventory.sql))는 Run이 속한 Book만 저장한다. identity만으로는
 Session의 영향을 셀 수 없다. Analysis의 [Run 행](../../../migrations/analysis/0004_run_admission.sql)은 Revision ID를
 저장하므로 Analysis는 [Session의 Run을 세고 정리한다](../../../engineering/ANALYSIS_RUN_DELETION_VERIFICATION.md). 재처리는
 아직 연결이 없어 0만 허용한다.
