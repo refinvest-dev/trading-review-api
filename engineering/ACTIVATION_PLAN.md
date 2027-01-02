@@ -22,7 +22,7 @@
 | D2 | ID를 발급할 node 번호의 배정과 시작 값 | 표는 [platform 0001](../migrations/platform/0001_snowflake_nodes.sql)이 만든다. 행은 넣지 않는다. 번호 배정과 [기존 ID를 넘는 시작 값](../docs/adr/0002-durable-snowflake-allocation.md#저장-형태와-적용-gate)은 미정 | integration의 시험용 SQL과 node 두 개 |
 | D3 | Import pin 표의 migration | **작성함.** [tradingrecord 0013](../migrations/tradingrecord/0013_import_pin_origins.sql) | integration의 시험용 SQL |
 | D4 | 재처리 삭제 표의 migration | **작성함.** 후보 SQL을 [tradingrecord 0014](../migrations/tradingrecord/0014_reprocessing_deletion_inventory.sql)로 옮겼다. 표 정의는 그대로다 | 옮기기 전 후보 SQL |
-| D5 | `trading_ledger_allocations`의 색인 두 개 | 삭제 Worker를 켜기 전에 필요하다는 [측정 결론](LEDGER_DELETION_SIZE_VERIFICATION.md#결정)은 있으나 표를 소유한 Core에 migration이 없다 | 색인 없이 작은 자료로 실행 |
+| D5 | `trading_ledger_allocations`의 색인 두 개 | 삭제 Worker를 켜기 전에 필요하다는 [측정 결론](LEDGER_DELETION_SIZE_VERIFICATION.md#결정)에 따라 Core V24로 작성했다([core-api#230](https://github.com/refinvest-dev/core-api/pull/230)). 병합과 운영 표의 크기 확인, 적용 방법이 남았다 | 색인 없이 작은 자료로 실행 |
 | D6 | 기존 회원과 새 회원을 `auth_member_access`에 등록하는 방법 | Core에 저장 기능은 있으나 호출하는 코드가 없다. 등록되지 않은 회원의 요청은 거절된다 | 시험용 회원을 SQL로 등록 |
 | D7 | raw 파일 저장소와 키를 Go에 넘기는 방법 | [초안](https://github.com/refinvest-dev/context/blob/e992366ea31dddbeaa0d587490fd0c59721ec6a3/docs/trading-review/import/drafts/TRADING_REVIEW_RAW_STORAGE_SHARING_DRAFT.md)의 열린 질문 | Core와 Go가 다른 저장소를 사용 |
 | D8 | raw 파일과 Session의 보관 기한 처리 | Core의 retention Worker를 끄면 대신할 Go Worker가 없다 | 처리하지 않음 |
@@ -54,7 +54,7 @@ Go 프로세스를 표 소유자나 superuser로 실행하지 않는다. 역할�
 
 | 단계 | 적용 | 이유와 확인 |
 |---|---|---|
-| 1 | Core 배포. Flyway V1~V23, 중계 설정은 모두 끔 | V22는 [별도 절차](https://github.com/refinvest-dev/core-api/blob/f7721cbd7d575619fa1a208425b5f3c6cc858dae/engineering/TRADING_EVIDENCE_RECORD_ROWS_ROLLOUT.md#deployment)를 따른다. 기존 화면이 그대로 동작하는지 확인한다 |
+| 1 | Core 배포. Flyway V1~V24, 중계 설정은 모두 끔 | V22는 [별도 절차](https://github.com/refinvest-dev/core-api/blob/f7721cbd7d575619fa1a208425b5f3c6cc858dae/engineering/TRADING_EVIDENCE_RECORD_ROWS_ROLLOUT.md#deployment)를 따른다. V24는 색인을 만드는 동안 `trading_ledger_allocations` 쓰기를 막으므로 D5를 먼저 정한다. 기존 화면이 그대로 동작하는지 확인한다 |
 | 2 | Auth `member-authority-candidate.sql`, 이어서 `member-authority-<기능>-candidate.sql` 11개 | 함수가 첫 파일의 표를 참조한다. 이미 옛 Auth 표가 있는 DB만 `*-permission-candidate.sql`로 열을 추가한다 |
 | 3-1 | `migrations/tradingrecord` 0001, 0002 | |
 | 3-2 | `migrations/tradingrecord` 0003 | 기존 Account마다 제어 행을 한 번 만든다. **이후 Core가 만든 Account에는 제어 행이 없다** |
@@ -160,8 +160,8 @@ Go 파일 전부를 superuser가 아닌 소유자로 적용했다. 운영 DB에�
 - 세 파일은 두 번 적용하면 실패한다.
 - 0013의 색인은 삭제할 때 쓴다. Session 50,000개에서 200개와 그 출처를 지우는 데 색인이 있으면 약 0.05초, 없으면 약 1.8초였다.
 
-아래 리허설은 이 파일들이 생기기 전의 것이다. integration의 설치 코드는 아직 옮기기 전 후보 SQL의 경로를 읽고 Import pin 표를 직접 만든다.
-새 파일을 쓰도록 바꾼 뒤 리허설을 다시 실행해야 한다.
+integration의 설치 코드도 이 파일들을 쓰도록 바꿨고([integration#115](https://github.com/refinvest-dev/integration/pull/115)), 같은 날 로컬에서 다시 실행한
+리허설의 시나리오 38개가 모두 통과했다. Core V24는 이 설치와 리허설에 들어 있지 않다.
 
 ## 시험용 DB 리허설
 

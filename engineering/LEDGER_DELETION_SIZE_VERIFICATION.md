@@ -1,7 +1,7 @@
 # 큰 원장의 삭제 시간과 필요한 index
 
 2026-12-26. 큰 Revision이 있는 Book의 삭제가 삭제 Worker의 기본 `TICK_TIMEOUT`(20초) 안에 끝나지 않아 같은 일을 반복했다. 원인과 해결에 필요한
-index를 쟀다. **`trading_ledger_allocations`에 index 두 개가 필요하며, Core migration은 아직 없다.** 삭제 code와 기본값은 바꾸지 않았다.
+index를 쟀다. **`trading_ledger_allocations`에 index 두 개가 필요하다.** Core migration은 2027-01-02에 V24로 작성했다([core-api#230](https://github.com/refinvest-dev/core-api/pull/230)). 삭제 code와 기본값은 바꾸지 않았다.
 
 ## 증상
 
@@ -66,7 +66,7 @@ Session과 Account 삭제도 같은 table을 같은 순서로 지우므로 같�
 
 ## 남은 것
 
-- Core migration 작성·병합과 운영 적용.
+- Core V24의 병합과 운영 적용. 운영 표의 크기는 확인하지 않았다.
 - 한 삭제가 큰 Revision을 여러 개 지우는 경우. 한 Tx가 Book의 모든 Revision을, Account 삭제는 내부 Book 전체를 지운다. index가 있어도 이 크기
   하나에 1.5~3.2초이므로 여러 개면 20초를 넘을 수 있다. 재지 않았다.
 - 시간 초과로 반복되는 삭제를 알리는 경보.
