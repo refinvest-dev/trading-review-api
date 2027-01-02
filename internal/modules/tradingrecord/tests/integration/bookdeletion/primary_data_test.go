@@ -17,17 +17,17 @@ var primaryDataFixture string
 
 func TestBookWorkerPurgesPrimaryDataAndRetainsControl(t *testing.T) {
 	f, worker, lease := setupPrimaryData(t)
+	// The fixture's Session table lacks the key that Core declares and the migration refers to.
+	f.exec(t, `ALTER TABLE trading_import_sessions ADD UNIQUE (id, owner_member_id)`)
+	postgres.InstallMigration(t, f.context, f.db.Pool, "tradingrecord/0013_import_pin_origins.sql")
 	f.exec(t, `
-CREATE TABLE trading_import_pin_artifacts (digest text PRIMARY KEY);
-INSERT INTO trading_import_pin_artifacts VALUES ('shared');
-CREATE TABLE trading_import_pin_origins (
-    session_id bigint PRIMARY KEY REFERENCES trading_import_sessions(id) ON DELETE RESTRICT,
-    digest text NOT NULL REFERENCES trading_import_pin_artifacts(digest)
-);
-INSERT INTO trading_import_pin_origins VALUES (101,'shared'),(102,'shared');
-ALTER TABLE trading_import_sessions ADD COLUMN native_pin_origin_id bigint
-    REFERENCES trading_import_pin_origins(session_id) DEFERRABLE INITIALLY DEFERRED;
-UPDATE trading_import_sessions SET native_pin_origin_id=id`)
+INSERT INTO trading_import_pin_artifacts (content_sha256,content_bytes,byte_count)
+VALUES (encode(sha256('shared'),'hex'),'shared',6);
+INSERT INTO trading_import_pin_origins
+    (session_id,owner_member_id,hash_rule_id,manifest_sha256,profile_id,approval_evidence_sha256,terms_snapshot_id,terms_sha256)
+SELECT s.id,s.owner_member_id,'TRADING_IMPORT_NORMALIZATION_PIN_HASH_V1',a.content_sha256,'profile',a.content_sha256,'terms',a.content_sha256
+FROM trading_import_sessions s CROSS JOIN trading_import_pin_artifacts a WHERE s.id IN (101,102);
+UPDATE trading_import_sessions SET native_pin_origin_id=id WHERE id IN (101,102)`)
 
 	result, err := worker.PurgePrimary(f.context, lease)
 	if err != nil || result != bookdelete.PrimaryPurgeRecorded {

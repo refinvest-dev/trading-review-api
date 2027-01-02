@@ -1,6 +1,6 @@
 # Import pin 출처의 물리 저장·Tx 설계
 
-상태: ADR-085의 [논리 계약](import-pin-provenance-storage.md)을 구체화한 **Go 기술 우선안**이다. 후속 [Origin SQL 실험](../../engineering/IMPORT_PIN_ORIGIN_SQL_VERIFICATION.md)에서 일부 관계/원자성/경합을 test-only PostgreSQL fixture로 검증했다. 실제 migration/Store에 적용하지 않았다.
+상태: ADR-085의 [논리 계약](import-pin-provenance-storage.md)을 구체화한 **Go 기술 우선안**이다. 후속 [Origin SQL 실험](../../engineering/IMPORT_PIN_ORIGIN_SQL_VERIFICATION.md)에서 일부 관계/원자성/경합을 test-only PostgreSQL fixture로 검증했다. 이후 Store를 구현했고, 표·열·FK는 [tradingrecord 0013](../../migrations/tradingrecord/0013_import_pin_origins.sql)이 만든다(2027-01-02, 적용한 환경 없음). legacy proof 관계는 만들지 않았다.
 제품 의미는 [Context Versioning §2.2](https://github.com/refinvest-dev/context/blob/61f29035bbb1547af0be4a6d98a1f99f600d4828/docs/TRADING_VERSIONING.md#22-신규-import-normalization-pin-hash-규칙)가 정본이다.
 [공급물 계약](import-pin-artifact-supply.md), [조사·검증 기록](../../engineering/IMPORT_PIN_STORAGE_REVIEW.md)을 함께 읽는다.
 

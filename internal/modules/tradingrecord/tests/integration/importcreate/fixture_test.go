@@ -17,6 +17,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/internal/domain/ident"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
+	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 )
 
 const owner int64 = 9007199254740993
@@ -44,6 +45,10 @@ func setup(t *testing.T) *harness {
 	_, err := db.Pool.Exec(ctx, importSchema)
 	if err != nil {
 		t.Fatal("Import fixture setup failed")
+	}
+	postgres.InstallMigration(t, ctx, db.Pool, "tradingrecord/0013_import_pin_origins.sql")
+	if _, err := db.Pool.Exec(ctx, pinObservation); err != nil {
+		t.Fatal("pin observation setup failed", err)
 	}
 
 	runner, err := database.NewRunner(db.Pool, database.Options{
