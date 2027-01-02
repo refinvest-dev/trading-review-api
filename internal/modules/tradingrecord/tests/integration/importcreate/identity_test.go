@@ -9,15 +9,12 @@ import (
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/identity"
+	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 )
 
 func TestImportMissingAllocatorRollsBackFenceAndKeepsOriginalReceipt(t *testing.T) {
 	h := setup(t)
-	if _, err := h.pool.Exec(h.ctx, `CREATE TABLE trading_review_snowflake_nodes(
-node_id smallint PRIMARY KEY CHECK(node_id BETWEEN 0 AND 1023),last_millisecond bigint NOT NULL CHECK(last_millisecond BETWEEN -1 AND 2199023255551),
-sequence integer NOT NULL CHECK(sequence BETWEEN 0 AND 4095),CHECK(last_millisecond>=0 OR sequence=0))`); err != nil {
-		t.Fatal(err)
-	}
+	postgres.InstallMigration(t, h.ctx, h.pool, "platform/0001_snowflake_nodes.sql")
 	g, err := identity.NewSnowflake(h.pool, h.runner, 35, time.Second)
 	if err != nil {
 		t.Fatal(err)

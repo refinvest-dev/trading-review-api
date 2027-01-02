@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,36 @@ import (
 type Database struct {
 	Pool  *pgxpool.Pool
 	Other *pgxpool.Pool
+}
+
+// InstallMigration applies one file of the repository's migrations directory, such as
+// "tradingrecord/0013_import_pin_origins.sql", to the schema of a disposable fixture.
+func InstallMigration(t *testing.T, ctx context.Context, pool *pgxpool.Pool, name string) {
+	t.Helper()
+
+	// A test runs in the directory of its package, at any depth below the module root.
+	root, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(root, "go.mod")); err == nil {
+			break
+		}
+		parent := filepath.Dir(root)
+		if parent == root {
+			t.Fatal("module root not found")
+		}
+		root = parent
+	}
+
+	ddl, err := os.ReadFile(filepath.Join(root, "migrations", filepath.FromSlash(name)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, string(ddl)); err != nil {
+		t.Fatalf("migration %s failed: %v", name, err)
+	}
 }
 
 func Open(t *testing.T) Database {

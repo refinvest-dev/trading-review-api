@@ -3,12 +3,15 @@ package importcreate_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	command "github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/contract/importcreate"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing/testsupport"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/database"
+	"github.com/refinvest-dev/trading-review-api/internal/testsupport/accountbook"
+	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 )
 
 func nativeCounts(t *testing.T, h *harness, sessions, artifacts int) {
@@ -52,6 +55,59 @@ WHERE s.id=$1::bigint`, result.SessionID).Scan(&same)
 			string(raw) != expected || size != int64(len(expected)) {
 			t.Fatalf("archive bytes changed: %v", err)
 		}
+	}
+}
+
+func TestImportPinMigrationKeepsTheSessionsOfCoreAndFreezesItsRecords(t *testing.T) {
+	db := accountbook.Open(t)
+	ctx := t.Context()
+	exec := func(sql string) error {
+		_, err := db.Pool.Exec(ctx, sql)
+		return err
+	}
+	if err := exec(importSchema); err != nil {
+		t.Fatal(err)
+	}
+	const session = `INSERT INTO trading_import_sessions(id,trading_book_id,owner_member_id,source_timezone,review_timezone,
+declared_position_mode,data_policy_version,retention_policy,masking_policy_version,evidence_retention,deletion_policy_version,
+version_set_json,status,created_at,updated_at%s) SELECT %d,id,owner_member_id,'UTC','UTC','ONE_WAY','D','R','M','BOOK_LIFECYCLE','P',
+'{}','RECEIVED',now(),now()%s FROM trading_books WHERE id=9223372036854775807`
+	if err := exec(fmt.Sprintf(session, "", 1, "")); err != nil {
+		t.Fatal(err)
+	}
+
+	postgres.InstallMigration(t, ctx, db.Pool, "tradingrecord/0013_import_pin_origins.sql")
+
+	var kept bool
+	if err := db.Pool.QueryRow(ctx, `SELECT native_pin_origin_id IS NULL FROM trading_import_sessions WHERE id=1`).
+		Scan(&kept); err != nil || !kept {
+		t.Fatal("a Session of Core was marked as native", err)
+	}
+	const archive = `INSERT INTO trading_import_pin_artifacts VALUES (encode(sha256('pin'),'hex'),'pin',3);`
+	const origin = `INSERT INTO trading_import_pin_origins SELECT s.id,s.owner_member_id,'TRADING_IMPORT_NORMALIZATION_PIN_HASH_V1',
+a.content_sha256,'profile',a.content_sha256,'terms',a.content_sha256 FROM trading_import_sessions s, trading_import_pin_artifacts a WHERE s.id=2;`
+	native := fmt.Sprintf(session, ",native_pin_origin_id", 2, ",2")
+	if err := exec(native); err == nil {
+		t.Fatal("a native Session was committed without its origin")
+	}
+	if err := exec(archive + native + ";" + origin); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, sql := range map[string]string{
+		"origin of another Session": `UPDATE trading_import_sessions SET native_pin_origin_id=2 WHERE id=1`,
+		"changed origin":            `UPDATE trading_import_pin_origins SET profile_id='other'`,
+		"changed archive":           `UPDATE trading_import_pin_artifacts SET content_sha256=encode(sha256('new'),'hex'),content_bytes='new'`,
+		"archive in use removed":    `DELETE FROM trading_import_pin_artifacts`,
+		"origin in use removed":     `DELETE FROM trading_import_pin_origins`,
+		"wrong digest":              `INSERT INTO trading_import_pin_artifacts VALUES (repeat('0',64),'pin',3)`,
+	} {
+		if err := exec(sql); err == nil {
+			t.Errorf("accepted: %s", name)
+		}
+	}
+	if err := exec(`BEGIN; DELETE FROM trading_import_pin_origins; DELETE FROM trading_import_sessions WHERE id=2; COMMIT`); err != nil {
+		t.Fatal("a Session could not be removed with its origin", err)
 	}
 }
 
@@ -166,8 +222,8 @@ func TestNativeReceiptReplayIgnoresExecutionTermsPayloadCorruption(t *testing.T)
 		t.Fatal(err)
 	}
 	// Only this disposable schema: simulate unavailable/corrupt execution bytes.
-	_, err = h.pool.Exec(h.ctx, `ALTER TABLE trading_import_pin_artifacts DROP CONSTRAINT pin_artifact_digest;
-DROP TRIGGER pin_artifact_immutable ON trading_import_pin_artifacts;`)
+	_, err = h.pool.Exec(h.ctx, `ALTER TABLE trading_import_pin_artifacts DROP CONSTRAINT trading_import_pin_artifacts_digest;
+DROP TRIGGER trading_import_pin_artifacts_immutable ON trading_import_pin_artifacts;`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +283,7 @@ func TestInsertRejectsDomainPolicyThatDiffersFromPreparedSelection(t *testing.T)
 
 func TestArchiveAdoptionChecksExistingBytesAndDoesNotOverwriteCorruption(t *testing.T) {
 	h := setup(t)
-	if _, err := h.pool.Exec(h.ctx, `ALTER TABLE trading_import_pin_artifacts DROP CONSTRAINT pin_artifact_digest`); err != nil {
+	if _, err := h.pool.Exec(h.ctx, `ALTER TABLE trading_import_pin_artifacts DROP CONSTRAINT trading_import_pin_artifacts_digest`); err != nil {
 		t.Fatal(err)
 	}
 	digest := profile("TRADING_DATA_POLICY_V1").Origin.ManifestSHA256

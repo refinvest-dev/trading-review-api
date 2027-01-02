@@ -48,7 +48,7 @@ internal/
   platform/
     {database,computehttp,config,logging,observability,identity,security}/
 api/openapi/                       # context에서 확정된 계약 snapshot
-migrations/{tradingrecord,analysis}/
+migrations/{platform,tradingrecord,analysis}/
 docs/{architecture,context}/        # context 하위는 향후 snapshot, 현재 생성하지 않음
 engineering/
 ```

@@ -178,9 +178,8 @@ WHERE table_schema=current_schema() AND table_name='trading_books' AND column_na
 	if !present {
 		a.installMigrations(t, "tradingrecord/"+pointerMigration)
 	}
-	a.installMigrations(t, "analysis/0014_result_receipt.sql")
-	a.ddl(t, `CREATE TABLE trading_review_snowflake_nodes(node_id bigint PRIMARY KEY,last_millisecond bigint NOT NULL,
-sequence bigint NOT NULL); INSERT INTO trading_review_snowflake_nodes VALUES (41,-1,0)`)
+	a.installMigrations(t, "analysis/0014_result_receipt.sql", "platform/0001_snowflake_nodes.sql")
+	a.ddl(t, `INSERT INTO trading_review_snowflake_nodes VALUES (41,-1,0)`)
 }
 
 // receiver is one Worker over the same database, disk and Compute.

@@ -1,4 +1,6 @@
--- Design candidate. Install in a disposable schema with the Core-compatible baseline.
+-- The Reprocessing Runs of a Book and the work list of a Book deletion. Every Session, Book and Account deletion reads
+-- them, even while no release starts a Reprocessing Run. Apply after 0011, whose function guards the identities. No
+-- environment applies it yet.
 CREATE TABLE trading_reprocessing_run_identities (
     id bigint PRIMARY KEY CHECK (id > 0),
     owner_member_id bigint NOT NULL,

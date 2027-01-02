@@ -72,7 +72,7 @@ Analysis·Reprocessing 저장소와 Worker의 실제 정리는 별도 수용 범
 
 [통합 테스트](../internal/modules/tradingrecord/tests/integration/bookdeletion/run_inventory_test.go)는
 격리 PostgreSQL에 [Analysis identity migration](../migrations/analysis/0003_run_identities_book_deletion_inventory.sql)과
-[재처리 SQL 후보](sql/book-deletion-inventory/reprocessing.sql)를 설치하고 실제
+[재처리 migration](../migrations/tradingrecord/0014_reprocessing_deletion_inventory.sql)를 설치하고 실제
 [`NewBookDeletionAdmission`](../internal/bootstrap/book_deletion.go)을 호출한다. 기존 Core 호환 Record
 스키마와 Member 권위 fixture를 사용한다. 두 Run 식별자 테이블에는 합성 입력을 넣고, count와 정리 작업 저장은
 각 모듈의 Adapter가 수행한다.

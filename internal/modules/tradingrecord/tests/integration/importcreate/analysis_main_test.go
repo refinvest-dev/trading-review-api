@@ -83,9 +83,8 @@ func newAnalysisMainRig(t *testing.T) analysisRig {
 	t.Helper()
 	a := newAnalysisRig(t)
 	a.installMigrations(t, "analysis/0006_run_list_index.sql", "analysis/0012_result_storage.sql",
-		"analysis/0015_result_pairs.sql")
-	a.ddl(t, `CREATE TABLE trading_review_snowflake_nodes(node_id bigint PRIMARY KEY,last_millisecond bigint NOT NULL,
-sequence bigint NOT NULL); INSERT INTO trading_review_snowflake_nodes VALUES (37,-1,0)`)
+		"analysis/0015_result_pairs.sql", "platform/0001_snowflake_nodes.sql")
+	a.ddl(t, `INSERT INTO trading_review_snowflake_nodes VALUES (37,-1,0)`)
 
 	return a
 }
