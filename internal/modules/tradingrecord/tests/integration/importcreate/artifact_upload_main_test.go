@@ -13,6 +13,7 @@ import (
 
 	"github.com/refinvest-dev/trading-review-api/internal/bootstrap"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
+	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 )
 
 const uploadMainStorageID = "ab09a781-098b-427a-a023-ec9064129001"
@@ -121,8 +122,8 @@ func TestImportArtifactUploadMainRejectsInvalidStartup(t *testing.T) {
 func TestImportArtifactUploadMainPersistsDuringDrain(t *testing.T) {
 	h := admissionSetup(t)
 	options, cmd := uploadFixture(t, h)
-	if _, err := h.pool.Exec(h.ctx, `CREATE TABLE trading_review_snowflake_nodes(node_id bigint PRIMARY KEY,last_millisecond bigint NOT NULL,sequence bigint NOT NULL);
-INSERT INTO trading_review_snowflake_nodes VALUES (37,-1,0)`); err != nil {
+	postgres.InstallMigration(t, h.ctx, h.pool, "platform/0001_snowflake_nodes.sql")
+	if _, err := h.pool.Exec(h.ctx, `INSERT INTO trading_review_snowflake_nodes VALUES (37,-1,0)`); err != nil {
 		t.Fatal("Snowflake fixture setup failed", err)
 	}
 

@@ -19,6 +19,7 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/bootstrap"
 	"github.com/refinvest-dev/trading-review-api/internal/modules/tradingrecord/importing"
 	"github.com/refinvest-dev/trading-review-api/internal/platform/config"
+	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 )
 
 const importPinDirectory = "TRADING_REVIEW_IMPORT_PIN_DIRECTORY"
@@ -198,8 +199,8 @@ func TestImportCreateMainSelectionAndPreparation(t *testing.T) {
 
 func TestImportCreateMainPersistsAndDrains(t *testing.T) {
 	h := admissionSetup(t)
-	_, err := h.pool.Exec(h.ctx, `CREATE TABLE trading_review_snowflake_nodes(node_id bigint PRIMARY KEY,last_millisecond bigint NOT NULL,sequence bigint NOT NULL);
-INSERT INTO trading_review_snowflake_nodes VALUES (37,-1,0)`)
+	postgres.InstallMigration(t, h.ctx, h.pool, "platform/0001_snowflake_nodes.sql")
+	_, err := h.pool.Exec(h.ctx, `INSERT INTO trading_review_snowflake_nodes VALUES (37,-1,0)`)
 	if err != nil {
 		t.Fatal("Snowflake fixture setup failed", err)
 	}

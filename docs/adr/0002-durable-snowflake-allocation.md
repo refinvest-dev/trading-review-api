@@ -39,7 +39,8 @@ block reservation·background prefetch를 추가하지 않는다. 처리량/SLO�
 
 ## 저장 형태와 적용 gate
 
-아래는 **격리 fixture에서만 사용한 형태**이며 실행 migration/baseline 명령이 아니다.
+아래 형태는 처음에 격리 fixture에서만 썼다. 2027-01-02부터 [platform 0001](../../migrations/platform/0001_snowflake_nodes.sql)이 같은 표를 만든다.
+적용한 환경은 없고 node 행도 넣지 않으며, 아래 gate는 그대로 남아 있다.
 
 ```sql
 CREATE TABLE trading_review_snowflake_nodes (

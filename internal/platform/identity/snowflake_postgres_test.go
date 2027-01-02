@@ -14,12 +14,6 @@ import (
 	"github.com/refinvest-dev/trading-review-api/internal/testsupport/postgres"
 )
 
-const ddl = `CREATE TABLE trading_review_snowflake_nodes(
-node_id smallint PRIMARY KEY CHECK(node_id BETWEEN 0 AND 1023),
-last_millisecond bigint NOT NULL CHECK(last_millisecond BETWEEN -1 AND 2199023255551),
-sequence integer NOT NULL CHECK(sequence BETWEEN 0 AND 4095),
-CHECK(last_millisecond>=0 OR sequence=0))`
-
 func runner(t *testing.T, pool *pgxpool.Pool) *database.Runner {
 	t.Helper()
 	r, err := database.NewRunner(pool, database.Options{CleanupTimeout: time.Second, ObserveCleanup: func(error) {}})
@@ -43,9 +37,7 @@ func generator(t *testing.T, pool *pgxpool.Pool, node int64, timeout time.Durati
 func setup(t *testing.T) postgres.Database {
 	t.Helper()
 	db := postgres.Open(t)
-	if _, err := db.Pool.Exec(context.Background(), ddl); err != nil {
-		t.Fatal("owned state fixture setup failed")
-	}
+	postgres.InstallMigration(t, context.Background(), db.Pool, "platform/0001_snowflake_nodes.sql")
 
 	return db
 }
